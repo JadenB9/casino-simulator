@@ -127,7 +127,7 @@ export const READ_MODEL = () => {
       if (!rotor || !flap) return { err: `no ${rotorName}/${flapName}` };
       let tip;
       if (flap.isMesh) {
-        // the Bandit Wheel's strap: its last ring of vertices is the tip
+        // the Yard Wheel's strap: its last ring of vertices is the tip
         const pos = flap.geometry.attributes.position;
         tip = V();
         for (let i = pos.count - 4; i < pos.count; i++) tip.add(V(pos.getX(i), pos.getY(i), pos.getZ(i)));

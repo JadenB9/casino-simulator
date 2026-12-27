@@ -3,6 +3,13 @@
 What changed in each numbered release of the casino. Older releases are described by their
 merge commits in the site repo.
 
+## 1.5.1 (2026-12-27)
+
+- The login screen says that this is play money and for adults, with a link to the terms.
+- Delete my account, at the foot of the profile: it takes the password and can't be undone.
+- Report, in the chat's head, says where to write about something that shouldn't be there.
+- The Bandit Wheel is the Yard Wheel now, and its room the Tin Yard. The game is the same.
+
 ## 1.5 (2026-10-24)
 
 The overhaul: refined graphics everywhere, a cleaner interface, smoother motion, nothing covering

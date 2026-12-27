@@ -11,7 +11,7 @@ body.calm .mn-grid.shake,
 body.calm .tw-tower.shake,
 body.calm .kn-tile.full { animation: none; }
 
-/* The Bandit Wheel's winning slot: its gold ring stays lit (no four quick blinks). */
+/* The Yard Wheel's winning slot: its gold ring stays lit (no four quick blinks). */
 body.calm .bw-slot.won .bw-slot-face { animation: none; }
 
 /* Plinko's bin: a small dip where the ball lands, without the flash of brightness. */

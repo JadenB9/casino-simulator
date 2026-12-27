@@ -1,6 +1,6 @@
 // A longer memory of a table's results than the server's last twenty, for the hot and cold
 // numbers and the tallies under each history strip (roulette's here; Sic Bo, Big Six and the
-// Bandit Wheel use it too). The server's own list is the truth: every snapshot and every result
+// Yard Wheel use it too). The server's own list is the truth: every snapshot and every result
 // is merged into the log by lining the two up where they overlap, and a log that doesn't line up
 // (the table started over, or too much happened while away to tell) starts again from the
 // server's list, so it never claims spins that weren't. A solo table's log is kept in this

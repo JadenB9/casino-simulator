@@ -1,4 +1,4 @@
-// Where everything at the Bandit Wheel stands, in the station's own metres: the wheel on its frame
+// Where everything at the Yard Wheel stands, in the station's own metres: the wheel on its frame
 // at the back (−z), ten betting terminals in an arc round it, and a stool at each terminal. The
 // model, the chips, the camera and the tests all read these numbers.
 //

@@ -1,4 +1,4 @@
-// The Bandit Wheel: the big wheel from Rust's Bandit Camp as data (docs/rules/table-games.md §9).
+// The Yard Wheel: a big wheel like the one in the game Rust, as data (docs/rules/table-games.md §9).
 // Twenty-five painted slots in the order they sit round the rim, five numbers to bet on, and what
 // each pays. Settlement never looks at the wheel's angle: the server draws a slot index uniformly
 // and a bet wins when that slot carries the bet's number.

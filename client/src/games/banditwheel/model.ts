@@ -1,4 +1,4 @@
-// The Bandit Wheel as it stands on the floor: a big wooden wheel in a steel band, hung on a timber
+// The Yard Wheel as it stands on the floor: a big wooden wheel in a steel band, hung on a timber
 // frame bolted to a heavy base of sleepers, a leather flapper at the top under Rust's red pointer,
 // a stencilled sign on the beam and two caged work lamps; in front of it, ten betting terminals in
 // an arc, each a painted steel box on a post with the five squares on top and an amber screen, and

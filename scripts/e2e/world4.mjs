@@ -10,7 +10,7 @@
 //   walked from the spawn: every station's players' side, every seat, teller window, counter, case
 //   and mannequin, and every waiter loop's points reached.
 // shots: every room from its doorway and from inside. map: the Map (N) with a room picked.
-// seated: sitting at an online desk and at the Bandit Wheel. calls: draw calls and frame time
+// seated: sitting at an online desk and at the Yard Wheel. calls: draw calls and frame time
 //   over every room turning round and every doorway looking in, on High (and QUALITY=low); fails
 //   past CALL_LIMIT (250).
 // GPU=1 renders on the machine's GPU (Metal) for real frame times; otherwise SwiftShader.
@@ -423,7 +423,7 @@ if (checks.includes('map')) {
   await page.close();
 }
 
-// --- seated at an online desk and at the Bandit Wheel ----------------------------------------------------
+// --- seated at an online desk and at the Yard Wheel ----------------------------------------------------
 if (checks.includes('seated')) {
   for (const [id, seat] of [
     ['pk-1', null],

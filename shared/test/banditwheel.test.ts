@@ -58,7 +58,7 @@ function round(sim: Sim): void {
 // ---------------------------------------------------------------------------------------------
 // The wheel
 
-describe('bandit wheel: the wheel', () => {
+describe('yard wheel: the wheel', () => {
   it('has 25 slots: twelve 1s, six 3s, four 5s, two 10s and one 20', () => {
     expect(WHEEL).toHaveLength(25);
     expect(SLOTS).toBe(25);
@@ -119,7 +119,7 @@ describe('bandit wheel: the wheel', () => {
 // ---------------------------------------------------------------------------------------------
 // The paytable
 
-describe('bandit wheel: paytable', () => {
+describe('yard wheel: paytable', () => {
   it('pays the number to 1, in Rust colours', () => {
     expect(SPOTS.map((s) => [s.key, s.pays, s.slots, s.colour])).toEqual([
       [1, 1, 12, 'yellow'],
@@ -164,7 +164,7 @@ describe('bandit wheel: paytable', () => {
 // ---------------------------------------------------------------------------------------------
 // Parsing
 
-describe('bandit wheel: parseAction', () => {
+describe('yard wheel: parseAction', () => {
   it('accepts the actions in their shapes', () => {
     expect(parseAction({ type: 'bet', bets: [{ spot: 20, amount: 500 }] })).toEqual({ type: 'bet', bets: [{ spot: 20, amount: 500 }] });
     expect(parseAction({ type: 'max', spot: 3 })).toEqual({ type: 'max', spot: 3 });
@@ -202,7 +202,7 @@ describe('bandit wheel: parseAction', () => {
 // ---------------------------------------------------------------------------------------------
 // The engine
 
-describe('bandit wheel: the loop', () => {
+describe('yard wheel: the loop', () => {
   it('sets up a table: ten seats (one alone), $1 to $1,000 a number, whole dollars', () => {
     const m = engine.config('', 'multi');
     expect(m.maxSeats).toBe(10);
@@ -387,7 +387,7 @@ describe('bandit wheel: the loop', () => {
   });
 });
 
-describe('bandit wheel: bets', () => {
+describe('yard wheel: bets', () => {
   it('pays each number its own multiple plus the stake, and takes the rest', () => {
     for (const spot of SPOTS) {
       const { rng, next } = steerable();

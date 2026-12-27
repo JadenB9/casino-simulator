@@ -182,7 +182,7 @@ describe('what feats cost the house (shared/src/feats.ts)', () => {
     // Diamonds: 210 and 7 of the 16,807 hands
     expect(210 / 16_807).toBeLessThanOrEqual(odds('dm-four'));
     expect(7 / 16_807).toBeLessThanOrEqual(odds('dm-five'));
-    // Big Six, Bandit Wheel, Sic Bo, Three Card trips and straight flushes
+    // Big Six, Yard Wheel, Sic Bo, Three Card trips and straight flushes
     expect(2 / 54).toBeLessThanOrEqual(odds('b6-star'));
     expect(2 / 25).toBeLessThanOrEqual(odds('bw-10'));
     expect(6 / 216).toBeLessThanOrEqual(odds('sb-triple'));
@@ -376,7 +376,7 @@ describe('the wheels and the dice', () => {
     expect(moments('sicbo', [s('double:2', 1_100)])).toEqual([]);
   });
 
-  it('the Bandit Wheel: its keys are numbers', () => {
+  it('the Yard Wheel: its keys are numbers', () => {
     const s = (n: number, back: number) => ({ type: 'settle', round: 1, slot: 0, number: n, seats: { 0: { wagered: 100, returned: back, bets: [[n, 100, back]] } } }) as unknown as BanditEvent;
     expect(moments('banditwheel', [s(20, 2_100)])).toEqual(['bw-20']);
     expect(moments('banditwheel', [s(10, 1_100)])).toEqual(['bw-10']);

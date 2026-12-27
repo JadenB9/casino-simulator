@@ -179,7 +179,7 @@ const GAME_WON_NAMES: Record<GameId, string> = {
   keno: 'Ticket Writer',
   hilo: 'Card Reader',
   crash: 'Flight Plan',
-  banditwheel: 'Camp Regular',
+  banditwheel: 'Yard Regular',
   coinflip: 'Heads or Tails',
   wheel: 'Round and Round',
   cases: 'Case Closed',
@@ -311,9 +311,9 @@ export const FEATS: readonly Feat[] = [
   A('dm-four', 'diamonds', 'Four Alike', 'Set down four gems of a colour.', { cash: $(750) }, 210 / 16_807),
   A('dm-five', 'diamonds', 'Five Alike', 'Set down five gems of one colour.', { cash: $(10_000), title: 'Jeweller' }, 7 / 16_807),
 
-  // --- the bandit wheel ----------------------------------------------------------------------
+  // --- the yard wheel ----------------------------------------------------------------------
   A('bw-10', 'banditwheel', 'Ten to One', 'Win on the 10.', { cash: $(1_000) }, 2 / 25),
-  A('bw-20', 'banditwheel', 'Bandit Twenty', 'Win on the 20.', { cash: $(2_500) }, 1 / 25),
+  A('bw-20', 'banditwheel', 'Twenty to One', 'Win on the 20.', { cash: $(2_500) }, 1 / 25),
 
   // --- the bingo hall and the pachinko parlour --------------------------------------------------
   A('bg-bingo', 'bingo', 'Bingo', 'Complete a pattern on one of your cards.', { cash: $(500) }, 1),

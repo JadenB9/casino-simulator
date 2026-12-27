@@ -1,6 +1,6 @@
 // Bingo in the hall (docs/rules/parlour-games.md §1): cards on sale for a while, "Eyes down", then
 // the caller draws balls on a clock and every card is checked as each one comes out. The hall runs
-// itself like the Bandit Wheel: nobody presses Start, a game follows a game while anyone is
+// itself like the Yard Wheel: nobody presses Start, a game follows a game while anyone is
 // seated. Alone, a sale waits for your first card, and Call starts the game at once.
 //
 // Money: a card's price comes off the stack when it is bought, and each prize is paid the moment

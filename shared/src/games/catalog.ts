@@ -72,7 +72,7 @@ export const CATALOG: Record<GameId, GameInfo> = {
   keno: { id: 'keno', name: 'Keno', prefix: 'kn', seats: { min: 1, max: 1 }, multiplayer: false, variants: [], online: true },
   hilo: { id: 'hilo', name: 'Hi-Lo', prefix: 'hl', seats: { min: 1, max: 1 }, multiplayer: false, variants: [], online: true },
   crash: { id: 'crash', name: 'Crash', prefix: 'cs', seats: { min: 1, max: 12 }, multiplayer: true, variants: [], online: true, autoStart: true },
-  banditwheel: { id: 'banditwheel', name: 'Bandit Wheel', prefix: 'bw', seats: { min: 1, max: 10 }, multiplayer: true, variants: [], autoStart: true },
+  banditwheel: { id: 'banditwheel', name: 'Yard Wheel', prefix: 'bw', seats: { min: 1, max: 10 }, multiplayer: true, variants: [], autoStart: true },
   coinflip: { id: 'coinflip', name: 'Coinflip', prefix: 'cf', seats: { min: 1, max: 1 }, multiplayer: false, variants: [], online: true },
   wheel: { id: 'wheel', name: 'Wheel', prefix: 'wh', seats: { min: 1, max: 1 }, multiplayer: false, variants: [], online: true },
   cases: { id: 'cases', name: 'Cases', prefix: 'ca', seats: { min: 1, max: 1 }, multiplayer: false, variants: [], online: true },

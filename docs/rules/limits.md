@@ -24,7 +24,7 @@ picked limits. A private lobby's PIN shows its table (host, limits, seats) befor
 | Casino War (the bet) | $5–$500 | $10–$1,000 | $25–$5,000 | $100–$10,000 | $1,000–$100,000 | $5,000–$500,000 | to $1,000,000 |
 | Sic Bo (Small, Big, Odd, Even) | $1–$500 | $5–$5,000 | $25–$10,000 | $100–$50,000 | $1,000–$100,000 | $5,000–$500,000 | to $1,000,000 |
 | Big Six (each spot) | $1–$100 | $1–$500 | $5–$1,000 | $25–$5,000 | $100–$25,000 | $1,000–$100,000 | to $100,000 |
-| Bandit Wheel, the online games | $1–$100 | $1–$1,000 | $5–$5,000 | $25–$10,000 | $100–$50,000 | $1,000–$100,000 | to $100,000 |
+| Yard Wheel, the online games | $1–$100 | $1–$1,000 | $5–$5,000 | $25–$10,000 | $100–$50,000 | $1,000–$100,000 | to $100,000 |
 
 Texas Hold'em chooses its blinds, from the micros to the nosebleeds: $0.50/$1, $1/$2, $2/$5, **$5/$10**
 (Standard), $10/$20, $25/$50, $50/$100, $100/$200, $250/$500, $500/$1,000, $1,000/$2,000,
@@ -34,7 +34,7 @@ half dollars. The bots at a solo table are drawn by the stakes: loose, passive p
 strong regulars at the top ([cards-and-machines.md](cards-and-machines.md) 4.9).
 
 **Custom limits**, for a game of bets: the minimum is $1 up to a tenth of the game's ceiling ($100,000
-at the tables, $10,000 at Big Six, the Bandit Wheel and the online games), in whole dollars; the
+at the tables, $10,000 at Big Six, the Yard Wheel and the online games), in whole dollars; the
 maximum is at least ten times the minimum and at most the ceiling, in whole dollars. The panel says
 which rule a pair breaks as you type it; the server clamps the minimum into its range and then the
 maximum into the range that minimum allows, and a body whose limits aren't two amounts is refused.
@@ -99,7 +99,7 @@ whichever is less:
 | Roulette, Big Six, Sic Bo | Pick Max, then click any spot: its own maximum, within what the table maximum a round leaves |
 | Craps | Pick Max, then click: a flat bet to its maximum (a lay bet with its commission paid from what you have), or full odds behind your line or come bet |
 | Hold'em | All-in (A, pressed twice), and Max beside the pot-size presets sets the amount to all in |
-| Bandit Wheel | Pick Max (A) in the terminal, then a number |
+| Yard Wheel | Pick Max (A) in the terminal, then a number |
 | The online games | Max in the bet panel |
 
 Playing several hands alone (blackjack's circles, Three Card and War hands), every limit is per

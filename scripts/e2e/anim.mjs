@@ -6,7 +6,7 @@
 //              the pocket floor's and the number ring's own texture coordinates (both wheels)
 //   craps      each die's top face: its mesh's face groups turned by the die's world rotation,
 //   sicbo      and the pips counted on the top face's own texture
-//   bigsix     the stop under the clapper's tip, and the slot under the Bandit Wheel's flapper
+//   bigsix     the stop under the clapper's tip, and the slot under the Yard Wheel's flapper
 //   bandit     tip, in the wheel's frame, against the painted face's layout
 //   slots      every reel's offset on its strip, against the server's stops (all six machines)
 // Also: the dice rest flat on the table and inside the dome, the ball rests in its pocket, and

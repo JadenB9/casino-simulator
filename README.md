@@ -6,14 +6,15 @@ Las Vegas Strip rules and pay real odds. Play it at **[j4den.com/casino](https:/
 ![The casino floor](docs/screenshot.jpg)
 
 Names are first come, first served: pick a password with a new name and the name is yours. The
-money is play money.
+money is play money: nothing here can be bought, cashed out or won. An account can be deleted from
+its own profile.
 
 ## What's in it
 
 - **The building.** A 62 × 58 m casino built in code, in fourteen rooms: a lobby with a fountain,
   the table pit under a 4.4 m coffered ceiling, a slots hall, a bar and a lounge, a poker room, a
-  high limit salon, an online lounge of gaming desks, Bandit Camp (a Rust-style wheel in a scrap
-  yard), the cashier and bank, a boutique, and a north wing with a Pachinko Parlour (twelve
+  high limit salon, an online lounge of gaming desks, the Tin Yard (a big wooden wheel in a
+  scrap yard), the cashier and bank, a boutique, and a north wing with a Pachinko Parlour (twelve
   machines), the Jade Room (Let It Ride and Pai Gow Poker) and a Bingo Hall. You walk it with WASD
   and the mouse (F switches to first person), sit on any chair, stool or sofa, and see everyone
   else walking, sitting and emoting, with their name over their head. M opens the map, with every
@@ -31,7 +32,7 @@ money is play money.
   once a visit).
 - **Twenty-eight games.** Blackjack (a continuous shuffler), roulette (American and European),
   craps, baccarat, Three Card Poker, Let It Ride, Pai Gow Poker, Casino War, Sic Bo, the Big Six
-  wheel, the Bandit Wheel, no-limit Texas Hold'em, Jacks or Better video poker, six slot machines,
+  wheel, the Yard Wheel, no-limit Texas Hold'em, Jacks or Better video poker, six slot machines,
   bingo and pachinko, plus twelve online-style games on the lounge's computers: Plinko, Dice, Limbo,
   Keno, Tower, Mines, Hi-Lo, Crash, Coinflip, Wheel, Cases and Diamonds (all but Hi-Lo with an Auto
   mode that stops on a profit or a loss). Every table game can be played alone or in a lobby with
@@ -137,7 +138,7 @@ within three standard errors of the published one:
 | Slots: Classic Sevens / Neon Nights / 5x Wild | | 94.428% / 95.374% / 89.820% RTP | 94.563% / 95.325% / 89.968% RTP |
 | Slots: Diamond Line / Lucky Cherries / Gold Rush | | 94.983% / 94.028% / 92.994% RTP | 94.929% / 94.126% / 93.138% RTP |
 | Slots: Straw, Sticks & Bricks | the Blowdown included | 94.685% RTP | 94.872% RTP (10M spins) |
-| Bandit Wheel | 1 / 10 / 20 | 4% / 12% / 16% | 3.965% / 12.085% / 15.946% (10M spins) |
+| Yard Wheel | 1 / 10 / 20 | 4% / 12% / 16% | 3.965% / 12.085% / 15.946% (10M spins) |
 | Plinko | 16 rows, High | 98.976% RTP (every board 98.906–99.160%) | 98.938% RTP (4M drops) |
 | Dice | 49.50% to win, $1 | 99% RTP before the cent | 98.978% RTP (10M rolls) |
 | Limbo | 2× target | 99% RTP (every target) | 98.974% RTP (10M bets) |

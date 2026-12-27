@@ -178,7 +178,7 @@ describe('per-spot limits scale with the table', () => {
     expect(Number.isSafeInteger(top.buyIn.max * 9)).toBe(true);
   });
 
-  it('the online games and the Bandit Wheel: the bet, and the buy-in with it', () => {
+  it('the online games and the Yard Wheel: the bet, and the buy-in with it', () => {
     for (const g of ['dice', 'plinko', 'crash', 'banditwheel'] as GameId[]) {
       const c = cfgAt(g, { min: 25 * D, max: 10_000 * D });
       expect(c.limits.default).toEqual({ min: 25 * D, max: 10_000 * D, step: D });

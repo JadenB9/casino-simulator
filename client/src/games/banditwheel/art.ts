@@ -1,4 +1,4 @@
-// The Bandit Wheel's paint, drawn in code: weathered timber, rusted steel, the terminals' chipped
+// The Yard Wheel's paint, drawn in code: weathered timber, rusted steel, the terminals' chipped
 // paint, a leather strap, the wheel's face (twenty-five hand-painted wedges gone dull with dirt,
 // scratched and chipped at the edges, the cream centre stained with rust), the five painted
 // squares on each terminal, the terminals' little amber screens and the stencilled sign.
@@ -657,7 +657,7 @@ export function drawScreen(c: HTMLCanvasElement, s: ScreenState): void {
   } else {
     g.fillStyle = 'rgba(255,177,59,0.55)';
     g.font = `600 ${h * 0.22}px ${STENCIL_FONT}`;
-    g.fillText('BANDIT WHEEL', w / 2, h * 0.5);
+    g.fillText('YARD WHEEL', w / 2, h * 0.5);
   }
   g.shadowBlur = 0;
   // scanlines and a dirty glass
@@ -673,7 +673,7 @@ export function drawScreen(c: HTMLCanvasElement, s: ScreenState): void {
 // ---------------------------------------------------------------------------------------------
 // The sign
 
-/** "BANDIT WHEEL" sprayed through a stencil onto a sheet of corrugated iron. 4:1. */
+/** "YARD WHEEL" sprayed through a stencil onto a sheet of corrugated iron. 4:1. */
 export function paintSign(width = 1024): HTMLCanvasElement {
   const h = width / 4;
   const { c, g } = canvas(width, h);
@@ -695,7 +695,7 @@ export function paintSign(width = 1024): HTMLCanvasElement {
     g.fillRect(x, 0, width / waves, h);
   }
   // the lettering: sprayed cream through a stencil, with the stencil's bridges left bare
-  const text = 'BANDIT WHEEL';
+  const text = 'YARD WHEEL';
   g.font = `600 ${h * 0.62}px ${STENCIL_FONT}`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';

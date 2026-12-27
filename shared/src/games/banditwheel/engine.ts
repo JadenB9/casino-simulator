@@ -1,4 +1,4 @@
-// The Bandit Wheel: chips on the five numbers at your terminal, the wheel spins on a clock, and
+// The Yard Wheel: chips on the five numbers at your terminal, the wheel spins on a clock, and
 // every bet on the number the flapper stops on is paid from the fixed table in rules.ts.
 //
 // The wheel runs itself, as Rust's does: while anyone is seated a betting window opens, "No more

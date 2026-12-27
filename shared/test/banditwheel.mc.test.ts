@@ -17,7 +17,7 @@ const published = (i: number) => edgeOf(SPOTS[i]!).num / edgeOf(SPOTS[i]!).den;
 // chi-square critical value at p = 0.001 for 24 degrees of freedom
 const CHI_CRIT = 51.18;
 
-describe('bandit wheel (Monte Carlo)', () => {
+describe('yard wheel (Monte Carlo)', () => {
   it('lands within 3 SE of the published edge on every number', () => {
     const n = mcRounds(10_000_000);
     const rng = mcRng(20260923);
@@ -30,11 +30,11 @@ describe('bandit wheel (Monte Carlo)', () => {
     }
     SPOTS.forEach((spot, k) => {
       const t = tallies[k]!;
-      console.log(t.summary(`bandit wheel ${spot.key} (${spot.pays} to 1)`, published(k)));
+      console.log(t.summary(`yard wheel ${spot.key} (${spot.pays} to 1)`, published(k)));
       expect(Math.abs(t.edge - published(k))).toBeLessThanOrEqual(3 * t.se);
     });
     const chi = chiSquareUniform(counts);
-    console.log(`bandit wheel slots: chi-square ${chi.toFixed(2)} over ${SLOTS - 1} df (critical ${CHI_CRIT} at p = 0.001)`);
+    console.log(`yard wheel slots: chi-square ${chi.toFixed(2)} over ${SLOTS - 1} df (critical ${CHI_CRIT} at p = 0.001)`);
     expect(chi).toBeLessThan(CHI_CRIT);
   });
 
@@ -56,7 +56,7 @@ describe('bandit wheel (Monte Carlo)', () => {
     expect(sim.rounds).toHaveLength(n);
     SPOTS.forEach((spot, k) => {
       const t = tallies[k]!;
-      console.log(t.summary(`bandit wheel engine ${spot.key}`, published(k)));
+      console.log(t.summary(`yard wheel engine ${spot.key}`, published(k)));
       expect(Math.abs(t.edge - published(k))).toBeLessThanOrEqual(3 * t.se);
     });
   });

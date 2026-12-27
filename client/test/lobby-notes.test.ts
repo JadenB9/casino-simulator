@@ -13,7 +13,7 @@ describe('the single-player line in the station panel', () => {
     for (const g of multi) expect(/\bdeal\b/i.test(soloNote(g)), g).toBe(dealt.has(g));
   });
 
-  it('says Crash runs its own rounds and the Bandit Wheel spins', () => {
+  it('says Crash runs its own rounds and the Yard Wheel spins', () => {
     expect(soloNote('crash')).toMatch(/cash out before it crashes/);
     expect(soloNote('banditwheel')).toMatch(/Spin/);
   });

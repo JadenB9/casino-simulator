@@ -1,4 +1,4 @@
-// The Bandit Wheel on the wire: the actions a seat may send, the events the table animates, and
+// The Yard Wheel on the wire: the actions a seat may send, the events the table animates, and
 // the view.
 //
 // Actions (inside `{ t: 'act', aid, a }`):

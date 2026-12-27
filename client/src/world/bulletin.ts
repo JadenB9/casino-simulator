@@ -86,9 +86,9 @@ export const NEWS: readonly News[] = [
   {
     title: 'More to play',
     where: 'All over the floor',
-    short: 'Bingo, Pachinko, the Jade Room, the Bandit Wheel and more',
+    short: 'Bingo, Pachinko, the Jade Room, the Yard Wheel and more',
     long: () =>
-      'The Bingo Hall, the Pachinko Parlour, the Jade Room (Pai Gow and Let It Ride), the Bandit Wheel, the online lounge (Plinko, Crash, Mines, Keno and the rest), Hold\'em in the Poker Room and the High Limit Salon.',
+      'The Bingo Hall, the Pachinko Parlour, the Jade Room (Pai Gow and Let It Ride), the Yard Wheel, the online lounge (Plinko, Crash, Mines, Keno and the rest), Hold\'em in the Poker Room and the High Limit Salon.',
   },
   {
     title: 'Achievements',

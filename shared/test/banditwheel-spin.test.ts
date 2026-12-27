@@ -22,7 +22,7 @@ function plan(slot: number, duration = FULL) {
   return { theta0: rand() * 40 - 20, duration, slot, ...chooseEnding(rand) };
 }
 
-describe('bandit wheel flapper geometry', () => {
+describe('yard wheel flapper geometry', () => {
   it('touches a peg just before the top and lets it go a little after', () => {
     expect(A_TOUCH).toBeLessThan(0);
     expect(A_TOUCH).toBeGreaterThan(-0.02);
@@ -84,7 +84,7 @@ describe('bandit wheel flapper geometry', () => {
   });
 });
 
-describe('bandit wheel spin', () => {
+describe('yard wheel spin', () => {
   it('always stops on the chosen slot, a full spin or the end of one', () => {
     for (let i = 0; i < 500; i++) {
       const slot = i % SLOTS;

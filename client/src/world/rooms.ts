@@ -618,12 +618,12 @@ export const ROOMS: RoomSpec[] = [
     ],
   },
 
-  // --- the Bandit Camp: the Bandit Wheel in a yard of scrap and timber ---------------------------------
+  // --- the Tin Yard: the Yard Wheel in a yard of scrap and timber ---------------------------------
   {
     id: 'yard',
-    name: 'Bandit Camp',
-    sign: 'BANDIT CAMP',
-    about: 'The Bandit Wheel in a yard of scrap and timber',
+    name: 'Tin Yard',
+    sign: 'TIN YARD',
+    about: 'The Yard Wheel, among tin and timber',
     x0: -31,
     z0: 3,
     x1: -17,

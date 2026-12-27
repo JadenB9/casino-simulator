@@ -1,4 +1,4 @@
-// The Bandit Wheel's DOM: the betting panel, laid out like Rust's own betting terminal (the time to
+// The Yard Wheel's DOM: the betting panel, laid out like Rust's own betting terminal (the time to
 // the next spin, the five painted squares, your winnings), the strip of recent results, the list
 // of players at the wheel and the name tags over their terminals. Elements, classes and
 // textContent only (the page's CSP blocks inline style attributes).
@@ -39,7 +39,7 @@ export type Pick = { kind: 'chip'; spec: ChipSpec } | { kind: 'max' };
 export class Panel {
   readonly root = el('section', 'bw-panel');
   readonly slots = new Map<WheelNumber, { btn: HTMLButtonElement; mine: HTMLElement; all: HTMLElement }>();
-  private readonly title = el('span', 'bw-title', 'Bandit Wheel');
+  private readonly title = el('span', 'bw-title', 'Yard Wheel');
   private readonly seatNote = el('span', 'bw-seat');
   private readonly timeLabel = el('div', 'bw-time-label', 'Time until next spin');
   private readonly timeNote = el('div', 'bw-time-note');
@@ -61,7 +61,7 @@ export class Panel {
   private defaultHint = '';
 
   constructor(h: PanelHandlers) {
-    this.root.setAttribute('aria-label', 'Bandit Wheel betting terminal');
+    this.root.setAttribute('aria-label', 'Yard Wheel betting terminal');
     const head = el('header', 'bw-head');
     head.append(this.title, this.seatNote);
 

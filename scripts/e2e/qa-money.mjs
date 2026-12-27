@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The money pass, headless, on the real floor (not the dev harness): every online game at its desk
-// in the Online Lounge, two-player Crash, the Bandit Wheel alone and with others, and money at the
+// in the Online Lounge, two-player Crash, the Yard Wheel alone and with others, and money at the
 // edges (logins, buy-ins at big limits, top-ups, cash-outs, the bank, the boutique and the bar, the
 // leaderboards). After each part every account it touched is audited in the local D1 with the
 // load script's invariants (ledger = balance, in_play = escrows, rounds' net = what moved), and
@@ -557,7 +557,7 @@ if (wanted('crash2')) {
 }
 
 // ------------------------------------------------------------------------------------------------------
-// Part: the Bandit Wheel in Bandit Camp, alone and with a second player
+// Part: the Yard Wheel in Tin Yard, alone and with a second player
 
 const wheelState = (p) => p.page.evaluate(() => window.casino.app.table?.session.view?.debug?.state());
 

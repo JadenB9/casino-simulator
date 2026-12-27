@@ -113,7 +113,7 @@ export const CHAIRS: Record<ChairKind, { w: number; d: number; h: number; round?
  * (measured from the models: blackjack 0.80 m, baccarat and the carnival games 0.76, roulette 0.80,
  * Sic Bo 0.78, the Big Six's layout 0.90, a slot's button deck 0.82). A seat sits about a fifth of
  * a metre under the rail, so knees go under it. Games not listed keep their own (Hold'em's chairs,
- * the Bandit Wheel's stools, the desks' gaming chairs, video poker's) or are played standing
+ * the Yard Wheel's stools, the desks' gaming chairs, video poker's) or are played standing
  * (craps, at its rail).
  */
 export const SEATING: Partial<Record<GameId, { kind: ChairKind; top: number; high?: { kind: ChairKind; top: number } }>> = {

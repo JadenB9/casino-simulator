@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Headless check of the Bandit Wheel in the dev harness: buy in, look at the station from the floor
+// Headless check of the Yard Wheel in the dev harness: buy in, look at the station from the floor
 // and from a terminal, put chips on numbers through the panel, press Spin now, and take screenshots
 // as the wheel races, as the camera closes on the flapper, at rest and paid. Checks the flapper
 // stopped on the slot the server drew. Then a Twenty played through the view for the celebration,
@@ -211,7 +211,7 @@ async function farCopy() {
     const anchor = t.stage.anchor;
     const model = anchor.children.find((c) => c.name !== '' && c.getObjectByName?.('bw-rotor')) ?? anchor.getObjectByName('bw-wheel');
     const engine = window.casino.engine;
-    const station = { id: 'bw-1', game: 'banditwheel', variant: '', anchor, model, footprint: { width: 4, depth: 3 }, zone: 'feature', name: 'Bandit Wheel', limits: '', yaw: 0 };
+    const station = { id: 'bw-1', game: 'banditwheel', variant: '', anchor, model, footprint: { width: 4, depth: 3 }, zone: 'feature', name: 'Yard Wheel', limits: '', yaw: 0 };
     const lod = new StationLod([station], engine.quality);
     // hide the table view's own additions so only the station shows
     t.stage.root.visible = false;

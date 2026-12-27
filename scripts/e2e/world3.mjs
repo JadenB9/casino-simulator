@@ -1037,7 +1037,7 @@ if (checks.includes('read')) {
 
   // (2) seated, in the game proper: a round at each table and machine, then a celebration's light
   // every table of the building (the pit, both wheels, the salon at its high limits, the poker
-  // room, the Bandit Camp) and one of each machine
+  // room, the Tin Yard) and one of each machine
   const SEATED = [
     ['bj-1', 'blackjack'], ['bc-1', 'baccarat'], ['tc-1', 'threecard'], ['wr-1', 'war'], ['he-1', 'holdem'],
     ['rl-us', 'roulette'], ['rl-eu', 'roulette'], ['cr-1', 'craps'], ['sb-1', 'sicbo'], ['b6-1', 'bigsix'],

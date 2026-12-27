@@ -1,6 +1,6 @@
 # Table Game Rules and Odds
 
-Blackjack, roulette, craps, baccarat, Casino War, the Big Six wheel, Sic Bo, the Bandit Wheel, Let It
+Blackjack, roulette, craps, baccarat, Casino War, the Big Six wheel, Sic Bo, the Yard Wheel, Let It
 Ride and Pai Gow Poker as this casino deals them. For each game this page lists the house rules, every bet's payout, its house edge with
 a source, and the standard deviation (SD) per bet. The Monte Carlo tests use the SD to work out how
 many rounds they need.
@@ -1173,9 +1173,9 @@ rounds through the whole engine (bet, shake, settle, chip moves).
 
 ---
 
-## Bandit Wheel
+## Yard Wheel
 
-Rust's big wheel, from the casino in the Bandit Camp: a wheel of 25 painted slots, five numbers to
+Plays like the big wheel in the game Rust, which this has no connection with: a wheel of 25 painted slots, five numbers to
 bet on at a terminal, and the wheel spinning on its own clock. You win the number times your bet,
 and your bet back. Researched 2026-09-24; the sources for this section are listed at its end
 ([R1]–[R8]).
@@ -1267,7 +1267,7 @@ the 10 and the 20 (see below) would move those edges by 8 and 16 points, far pas
 | How the result is decided | Rust spins a simulated wheel with a random pull between 7 and 10 [R5], so where the wheel starts shifts the odds of a spin a little, and players have tracked that [R5] | The server draws each slot with probability exactly 1/25 and the wheel is turned onto it: the published odds hold on every spin, whatever the wheel showed before |
 | How often it spins | Every 45 seconds in Rust, a server setting [R1] | 20 second windows at a shared wheel (about 32 seconds a round), 12 alone |
 
-### Sources for the Bandit Wheel
+### Sources for the Yard Wheel
 
 - [R1] Facepunch, "The Bandit Town Update" (2018-08-02), Casino: "You can bet on 1, 3, 5, 10 or 20.
   Every 45 seconds the wheel spins, and if it lands on your number you get your original bet back

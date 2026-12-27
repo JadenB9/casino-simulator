@@ -85,7 +85,7 @@ export const SALON_CEILING = 1_000_000_000_000;
 /** The games the High Limit Salon has tables for, which take the salon's ceiling there. */
 export const SALON_GAMES: ReadonlySet<GameId> = new Set<GameId>(['blackjack', 'baccarat', 'roulette']);
 
-/** The online games and the Bandit Wheel: $1 to $1,000 a bet at Standard. */
+/** The online games and the Yard Wheel: $1 to $1,000 a bet at Standard. */
 const ONLINE = (): LimitSpec => bets('default', ladder([1, 100], [1, 1_000], [5, 5_000], [25, 10_000], [100, 50_000], [1_000, 100_000]), ONLINE_CEILING);
 
 export const LIMITS: Partial<Record<GameId, LimitSpec>> = {

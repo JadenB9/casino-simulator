@@ -1,4 +1,4 @@
-// The Bandit Wheel through the real table host: a wheel that runs on its own clock with nobody
+// The Yard Wheel through the real table host: a wheel that runs on its own clock with nobody
 // pressing Start or Spin, two players betting into one window, a player who drops while the wheel
 // turns, one who stands up with chips down, and a restart in the middle of a window.
 //
@@ -138,7 +138,7 @@ async function twoAtTheWheel(buy = 50_000) {
 
 // ---------------------------------------------------------------------------------------------
 
-describe('bandit wheel at the table host', () => {
+describe('yard wheel at the table host', () => {
   it('starts with its first seat, with nobody pressing Start, and runs a window on its own clock', async () => {
     const { ca, snapA, deadline, tableId } = await twoAtTheWheel();
     expect(snapA.meta).toMatchObject({ game: 'banditwheel', mode: 'multi', started: true });
@@ -345,7 +345,7 @@ describe('bandit wheel at the table host', () => {
   });
 });
 
-describe('bandit wheel alone', () => {
+describe('yard wheel alone', () => {
   it('runs the same loop with a shorter window, and Spin now spins at once', async () => {
     const p = await player('solo');
     const { client } = await connect('solo/banditwheel', p.token);

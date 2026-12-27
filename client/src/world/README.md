@@ -112,7 +112,7 @@ laid out in `rooms.ts`, each with its own floor, walls, ceiling, light and sign 
 | Poker Room | 9..31, -31..-19 | 22 x 12 m | four Hold'em tables `he-1..4` with lamps hung low over each, a host stand, armchairs |
 | High Limit Salon | -9..9, -31..-19 | 18 x 12 m | `vip-bj-1`, `vip-bc-1`, `vip-rl-1` in plush chairs under chandeliers, opening at the High limit tier; tub chairs |
 | Online Lounge | -31..-9, -31..-19 | 22 x 12 m | twenty-four desks, two for each House Original (`pk-1..2`, `tw`, `mn`, `dc`, `lb`, `kn`, `hl`, `cs`, `cf`, `wh`, `ca`, `dm`), in two islands of twelve either side of the way to the parlour, gaming-cafe light, HOUSE ORIGINALS in neon on the west wall |
-| Bandit Camp | -31..-17, 3..15 | 14 x 12 m | the Bandit Wheel `bw-1` in a yard of concrete, rusted sheet, steel trusses, scrap, crates, barrels and a burning drum under a string of bulbs |
+| Tin Yard | -31..-17, 3..15 | 14 x 12 m | the Yard Wheel `bw-1` in a yard of concrete, rusted sheet, steel trusses, scrap, crates, barrels and a burning drum under a string of bulbs |
 | Cashier & Bank | -17..-7, 3..15 | 10 x 12 m | the cage along the north wall with three teller windows and the vault behind them, benches |
 | Boutique | 7..17, 3..15 | 10 x 12 m | a shop front on the lobby with windows, two display cases, four mannequins wearing the shop's pieces, the counter and its lit shelves |
 | Pachinko Parlour | -31..-9, -43..-31 | 22 x 12 m | twelve Sakura Storm machines `pa-1..12` back to back in two islands (numbered end caps, a crown with its LED strip, a parlour stool at each), the prize counter with its wall of prizes and gold special prizes under the glass, drinks machines and benches, red paper lanterns strung across, a black ceiling ruled in pink and ice-blue LED lines, indigo wave walls, PACHINKO in neon, noren over its doors |
@@ -166,7 +166,7 @@ Every table game shows its seats: a chair or stool at each `seats()` position (f
 Six and the slots, chairs at Let It Ride and Pai Gow, narrow stacking chairs at bingo's long
 tables, a parlour stool with a low back at each pachinko machine; craps is played standing at its
 rail). The salon's tables get plush chairs.
-Hold'em's chairs, the Bandit Wheel's stools and the desks' gaming chairs are the modules' own. The
+Hold'em's chairs, the Yard Wheel's stools and the desks' gaming chairs are the modules' own. The
 seat tops sit a fifth of a metre under each table's rail, inside what npcs' downward ray counts
 (0.3-0.95 m), so other players sit on them. The chair you're sitting in is left out while you play.
 

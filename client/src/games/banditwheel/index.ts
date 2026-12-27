@@ -1,4 +1,4 @@
-// The Bandit Wheel: Rust's big wheel. You sit at one of ten terminals round it, put chips on
+// The Yard Wheel: Rust's big wheel. You sit at one of ten terminals round it, put chips on
 // 1, 3, 5, 10 or 20, and the wheel spins on its own clock: a betting window, "No more bets", the
 // wheel hauled round with the flapper clattering over the pegs until it stops, and every bet on
 // that number paid. Nobody presses Spin (alone, "Spin now" skips the rest of the window).

@@ -107,7 +107,7 @@ describe('the tables at custom limits', () => {
     holds(sim, 6 * D, 60 * D, (amount) => ({ type: 'bet', bets: [{ spot: 'triple:6', amount }] }));
   });
 
-  it('the Bandit Wheel: each number at the limits, and its own Max', () => {
+  it('the Yard Wheel: each number at the limits, and its own Max', () => {
     const l = { min: 3 * D, max: 300 * D };
     holds(at('banditwheel', l), l.min, l.max, (amount) => ({ type: 'bet', bets: [{ spot: 5, amount }] }));
     // Max: the table maximum, or every chip when that is less

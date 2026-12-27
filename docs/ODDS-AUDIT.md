@@ -34,7 +34,7 @@ Stake's published tables for the online originals.
 | Casino War | war on ties (2:1 bonus) / surrender / tie 10:1 | 2.330% / 3.698% / 18.65% | 2.33-2.88% / 3.70% / 18.65% | war.test (closed form and exactOdds) | war.mc, war-spots.mc | Realistic |
 | Big Six | $1 to $20, Star/Crown 40:1 | 11.1% to 24.1% | 11-24% | bigsix.test "exact enumeration of the 54 stops" | bigsix.mc | Realistic (a sucker bet, as in Vegas) |
 | Sic Bo | small/big to specific triple | 2.78% to 18.98% | same (Atlantic City table) | sicbo.test "exact enumeration of the 216 rolls" | sicbo.mc | Realistic |
-| Bandit Wheel | 1/3/5, 10, 20 | 4%, 12%, 16% | Rust's wheel; a Big Six cousin | banditwheel.test "exact edges ... by enumerating the 25 slots" | banditwheel.mc | Realistic |
+| Yard Wheel | 1/3/5, 10, 20 | 4%, 12%, 16% | Rust's wheel; a Big Six cousin | banditwheel.test "exact edges ... by enumerating the 25 slots" | banditwheel.mc | Realistic |
 | Let It Ride | the three bets / 3-Card Bonus | 3.506% of a unit / 7.095% | 3.51% / 7.10% | letitride-exact.test | letitride.mc | Realistic |
 | Pai Gow Poker | house way vs house way / Fortune PT2 | 2.731% / 7.766% | 2.72-2.73% / 7.77% | paigow-fortune.exact.mc (all 154,143,080 hands); house way by MC | paigow.mc | Realistic |
 | Video poker | 9/6 Jacks or Better, 5 coins | 99.544% RTP | 99.54% (full pay; the Strip often has 8/5 97.3%) | videopoker.exact.mc (hold list optimal on every deal) | videopoker.mc | Realistic, player-friendly end |

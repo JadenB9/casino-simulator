@@ -139,7 +139,7 @@ describe('what the floor says about a win, and when', () => {
     expect(describeWin('threecard', '', [{ type: 'hand', to: 0, seat: 0, cards: ['9h', 'Th', 'Jh'] }, { type: 'result', seat: 0, result: { pairPlus: 41_000, bonus: 0 } }], 0, 1_000, 41_000)).toBe('Beat the dealer');
   });
 
-  it('the online games and the Bandit Wheel name what paid, to the hundredth of the multiplier', () => {
+  it('the online games and the Yard Wheel name what paid, to the hundredth of the multiplier', () => {
     expect(describeWin('plinko', '', [{ type: 'drop', seat: 0, rows: 16, risk: 'high', bet: 500, bin: 0, mult: 100_000, payout: 500_000 }], 0, 500, 500_000)).toBe('16 rows High, 1,000x');
     expect(describeWin('limbo', '', [{ type: 'result', seat: 0, bet: 1_000, target: 4_567, result: 5_000, win: true, payout: 45_670 }], 0, 1_000, 45_670)).toBe('Target 45.67x');
     expect(describeWin('dice', '', [{ type: 'roll', seat: 0, bet: 1_000, target: 200, over: false, chance: 200, roll: 123, win: true, payout: 49_500 }], 0, 1_000, 49_500)).toBe('Rolled 1.23 under 2.00');

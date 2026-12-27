@@ -116,7 +116,7 @@ export function roundFacts(game: GameId, variant: string, step: Pick<Step<unknow
   return out;
 }
 
-/** Settled bets as the wheel and dice games send them (the Bandit Wheel's keys are numbers). */
+/** Settled bets as the wheel and dice games send them (the Yard Wheel's keys are numbers). */
 type Settled = [key: string | number, amount: number, returned: number][];
 
 /** A seat's settled bets from a wheel or dice game's settle event. */

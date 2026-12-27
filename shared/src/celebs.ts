@@ -53,7 +53,7 @@ export const ROUTES: Record<RouteId, Route> = {
     pts: [[0, 14.2], [0, 8.2], [0, 0.5], [0.16, -8.9], [10, -6], [25.4, -6.2], [21, -3], [23.7, 5], [24, 8.6], [21.1, -2.9], [21, -3], [10, -6], [0, 0.5], [0, 8.2], [0, 14.2]],
     stops: [{ at: 1, kind: 'greet', secs: 24, face: 0 }, { at: 3, kind: 'table', secs: 45, face: 2 }, { at: 5, kind: 'sign', secs: 50, face: -1 }, { at: 8, kind: 'pose', secs: 40, face: 0 }, { at: 14, kind: 'bye', secs: 9, face: 2 }],
   },
-  // down the slots hall's aisle and out to the Bandit Wheel in the yard
+  // down the slots hall's aisle and out to the Yard Wheel in the yard
   yard: {
     pts: [[0, 14.2], [0, 8.2], [0, 0.5], [-10, -6], [-22, -6.2], [-23.4, 9.8], [-22, -6.2], [-10, -6], [0, 0.5], [0, 8.2], [0, 14.2]],
     stops: [{ at: 1, kind: 'greet', secs: 24, face: 0 }, { at: 4, kind: 'sign', secs: 50, face: 1 }, { at: 5, kind: 'table', secs: 45, face: 0 }, { at: 10, kind: 'bye', secs: 9, face: 2 }],

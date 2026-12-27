@@ -54,7 +54,7 @@ describe('celebrity routes', () => {
       for (const s of ROUTES[id].stops.filter((q) => q.kind === 'table')) {
         const [x, z] = ROUTES[id].pts[s.at]!;
         const yaw = faceYaw(s.face);
-        // two metres ahead of them is a station (or the Bandit Wheel's yard)
+        // two metres ahead of them is a station (or the Yard Wheel's yard)
         const ax = x + Math.sin(yaw) * 2;
         const az = z + Math.cos(yaw) * 2;
         const near = plan.stations.filter((st) => Math.hypot(st.x - ax, st.z - az) < 2.6);
