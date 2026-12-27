@@ -74,3 +74,18 @@
   .pf-chart-head { flex-wrap: wrap; gap: 4px 12px; }
   .pf-games th:nth-child(4), .pf-games td:nth-child(4), .pf-games th:nth-child(6), .pf-games td:nth-child(6), .pf-games th:nth-child(7), .pf-games td:nth-child(7) { display: none; }
 }
+
+/* Delete my account: out of the way at the foot, and its dialog. */
+.pf-del { margin-top: 22px; color: var(--ink-3); }
+.pf-del:hover:not(:disabled) { border-color: var(--lose); color: var(--lose); }
+.scrim.pf-over { z-index: 36; }
+.modal .pf-del-final { font-weight: 600; color: var(--ink); }
+.pf-del-form { display: grid; gap: 6px; margin-top: 12px; }
+.pf-del-form label { font-size: 15px; color: var(--ink-2); }
+.pf-del-form input { height: 44px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--field); color: var(--ink); font: 600 18px var(--ui); }
+.pf-del-form input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.modal .pf-del-line { min-height: 20px; margin: 0; font-size: 15px; color: var(--lose); }
+.pf-del-go { border-color: var(--lose); color: var(--lose); }
+@media (pointer: coarse) {
+  .pf-del, .pf-del-go { min-height: 44px; }
+}

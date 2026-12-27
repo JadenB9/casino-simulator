@@ -24,6 +24,7 @@ export interface AccountApi {
   saveLook(look: Look): Promise<Look>;
   takeLoan(): Promise<LoanResponse>;
   forgetToken(): void;
+  deleteAccount(password: string): Promise<void>;
 }
 
 /** Enough of Engine3D to put a character in the scene and point the camera at it. */

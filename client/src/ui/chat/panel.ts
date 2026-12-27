@@ -28,6 +28,7 @@ import { el } from '../kit.ts';
 import { holdKeyboard, isTyping, overlayCount } from '../keyboard.ts';
 import { RoomLog, SendGate, chatLook, continues, mentions, nameHue, type RoomId } from './model.ts';
 import { isKey, keyLabel, keyed } from '../keys.ts';
+import { siteLink } from '../menu/parts.ts';
 
 /** Where a room's lines go out: FloorLink.say, or the table socket. False while it's down. */
 export interface RoomLink {
@@ -155,7 +156,9 @@ export class ChatPanel {
     close.setAttribute('aria-label', 'Close chat');
     close.append(icon('down'));
     close.addEventListener('click', () => this.show(false));
-    head.append(tabs, this.muteBtn, this.pinBtn, close);
+    const report = siteLink('Report', '/terms#report', 'chat-report');
+    report.title = "Report something that shouldn't be here (opens in a new tab)";
+    head.append(tabs, report, this.muteBtn, this.pinBtn, close);
 
     const room = (id: RoomId, label: string): Room => {
       const tab = el('button', 'chat-tab');

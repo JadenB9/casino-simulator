@@ -2,7 +2,7 @@
 // across the top (net worth, lifetime net, wagered, rounds, win rate), the last fourteen days'
 // net as a bar chart beside the record (won, lost, biggest win and loss, streak, achievements),
 // every game played in one sortable table, then your best leaderboard places, where your chips
-// are and the loans you've taken.
+// are and the loans you've taken. Delete my account is at the very foot.
 //
 // It draws from the session at once (balance, chips on tables, lifetime stats) and fills in from
 // GET /stats and the leaderboards; /me refreshes the money and asks tables holding old escrows
@@ -15,7 +15,8 @@ import { formatCompact, formatMoney } from '../../../../shared/src/money.ts';
 import { titleOf } from '../../../../shared/src/feats.ts';
 import { favouriteGame, formatRate, winRateBp } from '../../../../shared/src/stats.ts';
 import type { GameId } from '../../../../shared/src/engine.ts';
-import { el } from '../kit.ts';
+import { PASSWORD_MAX } from '../../../../shared/src/password.ts';
+import { button, el, modal } from '../kit.ts';
 import type { AccountApi, Closable, SessionLike } from '../menu/deps.ts';
 import { openSheet } from '../menu/sheet.ts';
 import { formatDate, formatDateTime, gameName, problemText, statTile } from '../menu/parts.ts';
@@ -27,12 +28,14 @@ import { dayLabel, dayTick, fortnight, gameRows, unplayed, type GameSort } from 
 
 export interface ProfileDeps {
   root: HTMLElement;
-  api: Pick<AccountApi, 'me'>;
+  api: Pick<AccountApi, 'me' | 'deleteAccount'>;
   session: SessionLike;
   /** v6 stats6: your record and the boards (the social API unless the dev page stands in). */
   stats?: () => Promise<StatsResponse>;
   boards?: () => Promise<LeaderboardResponse>;
   onClose?(): void;
+  /** The account is deleted: nothing here works any more. */
+  onDeleted(): void;
 }
 
 const DASH = '—';
@@ -296,6 +299,65 @@ function renderLoans(p: Profile): HTMLElement {
   return wrap;
 }
 
+/** Asks for the password and says what goes; `done` once the account is deleted. */
+function askDelete(name: string, api: ProfileDeps['api'], done: () => void): void {
+  const form = el('form', 'pf-del-form');
+  form.noValidate = true;
+  const label = el('label', '', 'Your password');
+  const pass = el('input');
+  pass.id = 'pf-del-pass';
+  label.htmlFor = pass.id;
+  pass.type = 'password';
+  pass.maxLength = PASSWORD_MAX;
+  pass.autocomplete = 'current-password';
+  const line = el('p', 'pf-del-line');
+  line.id = 'pf-del-line';
+  line.setAttribute('role', 'alert');
+  pass.setAttribute('aria-describedby', line.id);
+  form.append(label, pass, line);
+
+  let busy = false;
+  const close = () => {
+    if (!busy) m.close();
+  };
+  const go = async () => {
+    if (busy) return;
+    if (!pass.value) {
+      line.textContent = 'Enter your password.';
+      pass.focus();
+      return;
+    }
+    busy = true;
+    line.textContent = '';
+    del.textContent = 'Deleting';
+    for (const c of [pass, del, keep]) c.disabled = true;
+    try {
+      await api.deleteAccount(pass.value);
+      m.close();
+      done();
+    } catch (err) {
+      busy = false;
+      del.textContent = 'Delete my account';
+      for (const c of [pass, del, keep]) c.disabled = false;
+      line.textContent = problemText(err);
+      pass.select();
+    }
+  };
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    void go();
+  });
+  const del = button('Delete my account', () => void go(), { cls: 'pf-del-go' });
+  const keep = button('Keep it', close, { cls: 'ghost' });
+  const m = modal(
+    `Delete ${name}?`,
+    ['Your balance, the bank, everything you bought, your stats, achievements and chat lines all go, and anyone can take the name. Money you sent stays on the other player\'s statement.', el('p', 'pf-del-final', 'It cannot be undone.'), form],
+    [del, keep],
+    close,
+  );
+  m.root.parentElement?.classList.add('pf-over');
+}
+
 // ---------------------------------------------------------------------------------------------
 
 export function openProfile(deps: ProfileDeps): Closable {
@@ -393,6 +455,15 @@ export function openProfile(deps: ProfileDeps): Closable {
     loans.append(section(`Loans taken: ${p.loansTaken}`), renderLoans(p));
     lower.append(places, chips, loans);
     sheet.body.append(lower);
+
+    const del = button('Delete my account', () =>
+      askDelete(p.name, deps.api, () => {
+        sheet.close();
+        deps.onDeleted();
+      }),
+    { cls: 'ghost pf-del' });
+    del.dataset.key = 'delete';
+    sheet.body.append(del);
     sheet.body.scrollTop = scroll;
     if (hadFocus) sheet.body.querySelector<HTMLElement>(`[data-key="${focused}"]`)?.focus({ preventScroll: true });
   };

@@ -115,6 +115,11 @@ body.calm .front-rise { animation-name: front-fade; }
 /* A player's initial on a brass disc (the remembered name, the menu's "who"). */
 .monogram { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border: 1px solid var(--line-strong); border-radius: 50%; background: rgba(var(--brass-rgb), 0.14); color: var(--brass-hi); font: 700 19px/1 var(--serif); letter-spacing: 0; }
 
+/* What the chips are worth, on the login screen and the menu. */
+.play-note { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ink-2); }
+.play-note a { color: var(--brass-hi); text-underline-offset: 3px; }
+.play-note a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
 /* menu: you, then the choices */
 .menu-who { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .menu-who .monogram { width: 48px; height: 48px; font-size: 22px; }
@@ -177,7 +182,9 @@ body.calm .front-rise { animation-name: front-fade; }
   .front-brand { grid-area: brand; }
   .front-main { grid-area: main; }
   .front-aside { grid-area: aside; align-self: end; }
-  .front-menu .front-col { grid-template-areas: 'brand main' 'who main' 'hints main'; grid-template-rows: auto auto 1fr; }
+  .front-menu .front-col { grid-template-areas: 'brand main' 'who main' 'play main' 'hints main'; grid-template-rows: auto auto auto 1fr; }
+  .front-menu .play-note { grid-area: play; }
+  .play-note { font-size: 13px; line-height: 1.35; }
   .front-menu .menu-who { grid-area: who; align-self: start; }
   .front-menu .menu-hints { grid-area: hints; align-self: end; justify-content: flex-start; padding-top: 10px; }
   .front-title { font-size: 26px; }
@@ -209,7 +216,8 @@ body.calm .front-rise { animation-name: front-fade; }
   .front { padding: 76px 16px 56px; }
   .front-col { gap: 18px; width: 100%; padding: 24px 20px 20px; border-radius: 12px; }
   .front-title { font-size: 30px; }
-  .menu-item.primary { padding-inline: 16px 14px; }
+  .menu-item.primary { gap: 8px; padding-inline: 14px 12px; }
+  .menu-item.primary .menu-fact { letter-spacing: 0.03em; }
   .menu-item.primary .menu-label { font-size: 20px; white-space: nowrap; }
   .menu-label { font-size: 18px; }
   .sheet-scrim { padding: 12px 10px; }

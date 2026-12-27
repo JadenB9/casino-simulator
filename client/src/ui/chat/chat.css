@@ -161,6 +161,10 @@
 .chat-tab[aria-selected='true'] { color: var(--brass-hi); background: rgba(var(--brass-rgb), 0.1); }
 .chat-tab:focus-visible, .chat-icon:focus-visible, .chat-send:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
+.chat-report { flex: none; display: grid; align-items: center; height: 30px; padding: 0 6px; font-size: 14px; color: var(--ink-3); text-underline-offset: 3px; }
+.chat-report:hover { color: var(--ink); }
+.chat-report:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
 .chat-icon {
   display: grid;
   place-items: center;
@@ -409,6 +413,7 @@ body.calm .chat-line, body.calm .chat-jump, body.calm .chat-peek, body.calm .cha
   .chat-head { height: 52px; }
   .chat-tab { height: 44px; }
   .chat-icon { width: 44px; height: 44px; }
+  .chat-report { height: 44px; }
   .chat-input { height: 44px; }
   .chat-send { width: 44px; height: 44px; }
 }
@@ -426,4 +431,10 @@ body.calm .chat-line, body.calm .chat-jump, body.calm .chat-peek, body.calm .cha
   --chat-hue3: #2c62a0;
   --chat-hue4: #6b4fa8;
   --chat-hue5: #1f7a78;
+}
+
+/* Two tabs, an unread count, Report and three buttons in a 360 px phone's width. */
+@media (max-width: 420px) {
+  .chat-tab { gap: 4px; padding: 0 7px; letter-spacing: 0.08em; }
+  .chat-report { padding: 0 4px; }
 }

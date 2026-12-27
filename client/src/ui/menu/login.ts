@@ -15,7 +15,7 @@ import { el } from '../kit.ts';
 import type { AccountApi, Closable, SessionLike, SfxLike } from './deps.ts';
 import { frontShell, monogram } from './front.ts';
 import { glyph } from './glyphs.ts';
-import { keycap, problemText } from './parts.ts';
+import { keycap, playMoneyNote, problemText } from './parts.ts';
 import { calm, setCalm } from '../../app/comfort.ts';
 
 export interface LoginDeps {
@@ -137,7 +137,7 @@ export function mountLogin(deps: LoginDeps): Closable {
     paintSteady();
   });
   paintSteady();
-  aside.append(note, steady);
+  aside.append(playMoneyNote(), note, steady);
   shell.col.append(form, aside);
 
   let busy = false;

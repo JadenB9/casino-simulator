@@ -119,6 +119,10 @@ export function fixtureApi(start: Profile, opts: { lastName?: string | null; lat
       return { profile: structuredClone(p), loan: { amount, at } };
     },
     forgetToken() {},
+    async deleteAccount(password) {
+      await wait(ms * 2);
+      if (password !== 'casino-dev') throw new ApiError(403, { error: 'UNAUTHORIZED', msg: 'Wrong password.' });
+    },
   };
 }
 

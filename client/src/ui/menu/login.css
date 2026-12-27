@@ -3,7 +3,8 @@
    server's answer after a try), and Enter. The note for new names and Reduce flashing & motion
    sit under a hairline at the card's foot. */
 
-.login-form { display: grid; gap: 14px; }
+/* (minmax: a text box's own width would push the form past the card on a 360 px phone) */
+.login-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 
 /* Continue as: the remembered name's initial, the name, its key. Gold while it is the way in. */
 .continue-btn { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 16px 10px 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: rgba(var(--lift-rgb), 0.03); color: var(--ink); text-align: left; cursor: pointer; transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.08s; }
@@ -25,7 +26,7 @@
 
 /* A field: the label and what sits at its right (the name's count, the Caps Lock hint), the box,
    the rule. The box shakes when Enter finds it wrong (comfort.css stills that while calm). */
-.login-field { display: grid; gap: 6px; }
+.login-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 16px; }
 .login-field .field-label { font-weight: 600; letter-spacing: 0.14em; color: var(--ink-2); }
 .name-row { display: flex; align-items: center; gap: 6px; height: 50px; padding: 0 5px 0 14px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--field); transition: border-color 0.15s, box-shadow 0.15s; }

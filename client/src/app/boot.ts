@@ -342,7 +342,7 @@ class App {
         menu.close();
         openEditor({ root: this.ui, api, session, engine: this.engine, characters: this.world.characterFactory, sfx: this.sfx, onClose: () => this.showMenu() });
       },
-      onProfile: () => openProfile({ root: this.ui, api, session, onClose: () => menu.focus() }),
+      onProfile: () => openProfile({ root: this.ui, api, session, onClose: () => menu.focus(), onDeleted: () => this.accountGone() }),
       onSettings: () => openSettings({ root: this.ui, sfx: this.sfx, quality: this.engine.quality, onClose: () => menu.focus() }),
       onLogout: () => {
         this.menu = null;
@@ -550,7 +550,7 @@ class App {
       root: this.ui,
       session,
       sfx: this.sfx,
-      onProfile: () => openProfile({ root: this.ui, api, session }),
+      onProfile: () => openProfile({ root: this.ui, api, session, onDeleted: () => this.accountGone() }),
       onMenu: () => void this.backToMenu(),
       onBreak: () => void this.takeBreak(), // v6.1 casino61: the play reminder
       onOnline: () => this.v7?.openOnline(), // v7
@@ -956,6 +956,9 @@ class App {
   private endsSession(code?: number): boolean {
     if (code === CLOSE.REPLACED) {
       this.halt('Opened in another tab', 'The casino is open in another tab or window with this name. Only one can play at a time.');
+    } else if (code === CLOSE.UNAUTHORIZED && api.deletingAccount()) {
+      // The floor hears of a deleted account before this page gets its answer.
+      this.accountGone();
     } else if (code === CLOSE.UNAUTHORIZED) {
       api.forgetToken();
       this.halt('Log in again', 'Your session ended.');
@@ -968,7 +971,12 @@ class App {
     return true;
   }
 
-  private halt(title: string, text: string): void {
+  private accountGone(): void {
+    api.forgetAccount();
+    this.halt('Your account is deleted', 'Its money, history and everything you bought are gone, and the name is free again.', 'Close');
+  }
+
+  private halt(title: string, text: string, label = 'Reload'): void {
     if (this.stopped) return;
     this.stopped = true;
     this.away?.close();
@@ -980,7 +988,8 @@ class App {
     this.feats = null;
     this.disconnectFloor();
     this.world.player.setEnabled(false);
-    modal(title, [text], [button('Reload', () => location.reload(), { cls: 'primary' })]);
+    const m = modal(title, [text], [button(label, () => location.reload(), { cls: 'primary' })]);
+    m.root.parentElement?.classList.add('halt'); // over a sheet that happens to be open
   }
 
   /** The floor refused this connection: say why, and try again when asked. */

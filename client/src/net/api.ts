@@ -77,6 +77,27 @@ export async function login(name: string, password: string): Promise<Profile> {
   return r.profile;
 }
 
+let deleting = false;
+/** A delete is under way: the floor closing on us now means it worked, not that the login ran out. */
+export const deletingAccount = (): boolean => deleting;
+
+/** Delete the account that is logged in (its password again); this browser forgets it too. */
+export async function deleteAccount(password: string): Promise<void> {
+  deleting = true;
+  try {
+    await call<{ ok: true }>('me/delete', { method: 'POST', body: JSON.stringify({ password }) });
+    forgetAccount();
+  } finally {
+    deleting = false;
+  }
+}
+
+/** Nothing left of the account in this browser: not its login, nor its name on the login screen. */
+export function forgetAccount(): void {
+  forgetToken();
+  store('local')?.removeItem(NAME_KEY);
+}
+
 export const me = async (): Promise<Profile> => (await call<MeResponse>('me')).profile;
 export const saveLook = async (look: Look): Promise<Look> => (await call<{ look: Look }>('me/look', { method: 'PUT', body: JSON.stringify({ look }) })).look;
 export const takeLoan = (): Promise<LoanResponse> => call<LoanResponse>('bank/loan', { method: 'POST' });

@@ -12,7 +12,7 @@ import { el } from '../kit.ts';
 import type { Closable, SessionLike, SfxLike } from './deps.ts';
 import { frontShell, monogram } from './front.ts';
 import { glyph, type GlyphName } from './glyphs.ts';
-import { keycap } from './parts.ts';
+import { keycap, playMoneyNote } from './parts.ts';
 import { overlayCount } from './sheet.ts';
 import { outfitName } from '../editor/palettes.ts';
 
@@ -87,7 +87,7 @@ export function mountMenu(deps: MenuDeps): MenuHandle {
   hints.setAttribute('aria-hidden', 'true');
   hints.append(keycap('↑'), keycap('↓'), el('span', '', 'Select'), keycap('Enter'), el('span', '', 'Open'));
 
-  shell.col.append(who, nav, hints);
+  shell.col.append(who, nav, playMoneyNote(), hints);
 
   let sel = 0;
   let online: number | null = null;

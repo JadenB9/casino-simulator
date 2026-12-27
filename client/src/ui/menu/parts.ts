@@ -100,6 +100,22 @@ export function formatDuration(ms: number): string {
 }
 
 /** The problem an API call ran into, as one line for the screen. */
+/** A link to one of the site's own pages, in a new tab: following it must not drop anyone's game. */
+export function siteLink(label: string, href: string, cls = ''): HTMLAnchorElement {
+  const a = el('a', cls, label);
+  a.href = href;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  return a;
+}
+
+/** What the chips are worth: on the login screen, and on the menu a returning player opens to. */
+export function playMoneyNote(): HTMLElement {
+  const p = el('p', 'play-note', 'Play money only. Nothing here can be bought, cashed out or won. For adults. ');
+  p.append(siteLink('Terms', '/terms#casino'));
+  return p;
+}
+
 export function problemText(err: unknown): string {
   if (err && typeof err === 'object' && 'body' in err) {
     const msg = (err as { body?: { msg?: unknown } }).body?.msg;

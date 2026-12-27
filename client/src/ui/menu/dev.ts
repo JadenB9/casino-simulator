@@ -115,7 +115,7 @@ function showMenu(): void {
       menu.close();
       openEditor({ root: ui, api, session, engine, sfx, onClose: () => showMenu() });
     },
-    onProfile: () => openProfile({ root: ui, api, session, onClose: () => menu.focus() }),
+    onProfile: () => openProfile({ root: ui, api, session, onClose: () => menu.focus(), onDeleted: () => location.reload() }),
     onSettings: () => openSettings({ root: ui, sfx, onClose: () => menu.focus() }),
     onLogout: () => {
       api.forgetToken();
@@ -132,7 +132,7 @@ function enterFloor(): void {
     root: ui,
     session,
     sfx,
-    onProfile: () => openProfile({ root: ui, api, session }),
+    onProfile: () => openProfile({ root: ui, api, session, onDeleted: () => location.reload() }),
     onMenu: () => {
       hud?.close();
       hud = null;
@@ -178,7 +178,7 @@ async function start(): Promise<void> {
     case 'profile':
       await ensureSession();
       // v6 stats6: the stats sheet's record and places from the social fixtures too
-      openProfile({ root: ui, api, session, ...(fixture ? { stats: socialFixtures.stats, boards: () => socialFixtures.leaderboard() } : {}) });
+      openProfile({ root: ui, api, session, onDeleted: () => location.reload(), ...(fixture ? { stats: socialFixtures.stats, boards: () => socialFixtures.leaderboard() } : {}) });
       break;
     case 'editor':
       await ensureSession();
