@@ -75,8 +75,50 @@ export async function touchAccount(db: D1Database, id: number, now: number): Pro
   await db.prepare(`UPDATE casino_accounts SET last_seen = ?2 WHERE id = ?1`).bind(id, now).run();
 }
 
+/** An account by id; a deleted one (deleteAccount) is not found. */
 export async function getAccount(db: D1Database, id: number): Promise<AccountRow | null> {
-  return (await db.prepare(`SELECT * FROM casino_accounts WHERE id = ?1`).bind(id).first<AccountRow>()) ?? null;
+  return (await db.prepare(`SELECT * FROM casino_accounts WHERE id = ?1 AND pass_hash IS NOT '${DELETED}'`).bind(id).first<AccountRow>()) ?? null;
+}
+
+/** The pass_hash of a deleted account: not a hash, so no password opens it, and not null, so nobody can claim it. */
+const DELETED = 'deleted';
+
+/** Everything kept about one account besides its own row. */
+const ACCOUNT_TABLES = [
+  'casino_ledger', 'casino_loans', 'casino_stats', 'casino_items', 'casino_orders', 'casino_feats', 'casino_tally',
+  'casino_jail', 'casino_bank', 'casino_savings', 'casino_deposits', 'casino_holdings', 'casino_fair', 'casino_checks',
+] as const;
+
+/** Whether this account can still be used: its row is there and it wasn't deleted. */
+export async function accountLives(db: D1Database, id: number): Promise<boolean> {
+  return (await db.prepare(`SELECT 1 AS x FROM casino_accounts WHERE id = ?1 AND pass_hash IS NOT '${DELETED}'`).bind(id).first()) !== null;
+}
+
+/**
+ * Delete an account: its history goes and its name is free again. False, with nothing changed,
+ * while it has chips on a table.
+ *
+ * The row itself stays, emptied. Ids are plain rowids, so SQLite gives a deleted newest id to
+ * the next sign-up, and the tokens (30 days) and solo tables made for the old account carry only
+ * the id: they would open the new player's. Transfers stay for the other player's statement,
+ * without the note.
+ */
+export async function deleteAccount(db: D1Database, id: number): Promise<boolean> {
+  const gone = `EXISTS (SELECT 1 FROM casino_accounts WHERE id = ?1 AND pass_hash = '${DELETED}')`;
+  const [emptied] = await db.batch([
+    // "#17" isn't a name anyone can sign up with (names.ts)
+    db
+      .prepare(
+        `UPDATE casino_accounts
+            SET name = '#' || id, balance = 0, banked = 0, loans_taken = 0, rev = rev + 1, look = '{}',
+                created_at = 0, last_seen = 0, pass_hash = '${DELETED}', pass_salt = ''
+          WHERE id = ?1 AND in_play = 0 AND NOT EXISTS (SELECT 1 FROM casino_escrow WHERE account_id = ?1)`,
+      )
+      .bind(id),
+    ...ACCOUNT_TABLES.map((t) => db.prepare(`DELETE FROM ${t} WHERE account_id = ?1 AND ${gone}`).bind(id)),
+    db.prepare(`UPDATE casino_transfers SET note = NULL WHERE from_id = ?1 AND ${gone}`).bind(id),
+  ]);
+  return emptied!.meta.changes > 0;
 }
 
 /**

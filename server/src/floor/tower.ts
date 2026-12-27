@@ -51,6 +51,11 @@ export class Tower {
     this.sql.exec(`UPDATE apartments SET items = ?2, tier = ?3 WHERE account_id = ?1`, id, JSON.stringify(items), Math.max(r.tier, more.tier ?? 0));
   }
 
+  /** A deleted account's apartment goes; the others keep their floors. */
+  forget(id: number): void {
+    this.sql.exec(`DELETE FROM apartments WHERE account_id = ?1`, id);
+  }
+
   has(id: number): boolean {
     return this.row(id) !== null;
   }

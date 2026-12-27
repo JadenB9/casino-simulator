@@ -108,6 +108,11 @@ export class Effects {
     this.sql.exec(`CREATE INDEX IF NOT EXISTS fx_slot ON fx (slot, until)`);
   }
 
+  /** A deleted account's effects go; one that is playing now plays out. */
+  forget(accountId: number): void {
+    this.sql.exec(`DELETE FROM fx WHERE account_id = ?1`, accountId);
+  }
+
   /**
    * Hold a slot for an effect this player is buying, standing at (x, z) cm. The same key again is
    * the same reservation (a retry), whatever state it's in.

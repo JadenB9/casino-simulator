@@ -12,10 +12,10 @@ import type { GameId } from '../../shared/src/engine.ts';
 import { ROOMS } from '../../shared/src/law/plan.ts';
 import { notYet } from '../../shared/src/bank.ts';
 import { closeWith, corsHeaders, fail, json, originAllowed, readJson } from './http.ts';
-import { bearer, logIn, signToken, verifyToken } from './auth.ts';
+import { MISSES_PER_IP, MISS_WINDOW_MS, bearer, logIn, signToken, verifyPassword, verifyToken } from './auth.ts';
 import { signTicket, ticketTarget, verifyTicket } from './tickets.ts';
 import { API_BURST, API_PER_SEC, KeyedBuckets } from './ratelimit.ts';
-import { bumpRate, escrowsOf, getAccount, loadProfile, ownedOf, setLook } from './db.ts';
+import { accountLives, bumpRate, deleteAccount, escrowsOf, getAccount, loadProfile, ownedOf, setLook } from './db.ts';
 import { carItem, isFreeEmote, emoteItem } from '../../shared/src/items.ts';
 import { gunItem } from '../../shared/src/arms.ts'; // v7
 import { homeItem, homeTier } from '../../shared/src/estate.ts'; // v7
@@ -120,6 +120,25 @@ async function handleApi(request: Request, env: Env, route: string, cors: Record
   const claims = await verifyToken(env.CASINO_TOKEN_SECRET, bearer(request), now);
   if (!claims) return fail(401, 'UNAUTHORIZED', 'Log in again.', cors);
   if (!apiLimits.take(`a${claims.a}`)) return fail(429, 'RATE_LIMITED', 'Slow down a little.', cors);
+  // A token outlives a deleted account by up to 30 days.
+  if (!(await accountLives(env.DB, claims.a))) return fail(401, 'UNAUTHORIZED', 'That account is gone.', cors);
+
+  // Delete the account, with its password again: a page left signed in isn't enough.
+  if (route === 'me/delete' && request.method === 'POST') {
+    if (!(await bumpRate(env.DB, 'casino-delete', `a${claims.a}`, MISSES_PER_IP, MISS_WINDOW_MS, now))) return fail(429, 'RATE_LIMITED', 'Too many tries. Wait a few minutes and try again.', cors);
+    const password = ((await readJson(request)) as { password?: unknown } | null)?.password;
+    const account = await getAccount(env.DB, claims.a);
+    if (!isValidPassword(password) || !account?.pass_hash || !account.pass_salt) return fail(400, 'BAD_REQUEST', 'Enter your password.', cors);
+    if (!(await verifyPassword(password, { hash: account.pass_hash, salt: account.pass_salt }))) return fail(403, 'UNAUTHORIZED', 'Wrong password.', cors);
+    await reconcileStale(env, claims.a, now);
+    if (!(await deleteAccount(env.DB, claims.a))) return fail(409, 'BUSY', 'You have chips on a table. Cash out first.', cors);
+    try {
+      await floor(env).forget(claims.a);
+    } catch (err) {
+      console.error('floor forget failed', err);
+    }
+    return json({ ok: true }, 200, cors);
+  }
 
   if (route === 'me' && request.method === 'GET') {
     const stacks = await reconcileStale(env, claims.a, now);

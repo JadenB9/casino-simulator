@@ -92,6 +92,12 @@ export class ChatRoom {
     return { ok: true, line };
   }
 
+  /** A deleted account's lines go; its mute, which has no name on it, runs out by itself. */
+  forget(accountId: number): void {
+    this.ensure();
+    this.sql.exec(`DELETE FROM chat_lines WHERE account_id = ?1`, accountId);
+  }
+
   /** When this account's mute ends, or 0 if it isn't muted. */
   mutedUntil(accountId: number, now = Date.now()): number {
     this.ensure();

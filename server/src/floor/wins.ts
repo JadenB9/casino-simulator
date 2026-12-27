@@ -423,6 +423,11 @@ export class Wins {
     return 'sent';
   }
 
+  /** A deleted account's announcements go; the day's total has no names in it. */
+  forget(accountId: number): void {
+    this.sql.exec(`DELETE FROM bigwins WHERE account_id = ?1`, accountId);
+  }
+
   /** The announcements a newcomer is shown, newest first. */
   recent(): BigWin[] {
     return this.sql

@@ -438,6 +438,26 @@ export class CasinoFloor extends DurableObject<Env> {
     this.statues.lookChanged(accountId, look);
   }
 
+  /** An account was deleted (the Worker, me/delete): off the floor, and out of everything it kept by name. */
+  async forget(accountId: number): Promise<void> {
+    for (const ws of this.ctx.getWebSockets(`a:${accountId}`)) {
+      this.fairGone(ws);
+      try {
+        ws.close(CLOSE.UNAUTHORIZED, 'account deleted');
+      } catch {
+        /* already closing */
+      }
+      this.buckets.delete(ws);
+      this.directory.unwatch(ws);
+      this.presence.onClose(ws);
+    }
+    this.chat.room.forget(accountId);
+    this.wins.forget(accountId);
+    this.fx.forget(accountId);
+    this.tower.forget(accountId);
+    await this.statues.refresh(this.env.DB, Date.now());
+  }
+
   /** v7: an account owns more now (the shop's purchase): its sockets may drive the car, draw the gun, ride to its apartment. */
   grantKit(accountId: number, kit: { guns?: string[]; cars?: string[]; home?: number; homes?: string[] }): void {
     const { homes, ...rest } = kit;
