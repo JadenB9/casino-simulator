@@ -207,7 +207,7 @@ for (const key of list) {
 
   async function floorChecks() {
     // Walk with the stick in the open: inside the doors, facing down the entrance aisle, a thumb on
-    // the resting ring pushed up (forward) to just inside the rim, which is 95% of a walk (2.6 m/s).
+    // the resting ring pushed up (forward) to just inside the rim, which is 95% of a walk (2.2 m/s).
     // The speed is read between two moments mid-stride, in game time: no start-up, no slowing to a
     // stop, and nothing a slow screenshot or a slow frame could skew.
     await page.evaluate(() => window.casino.world.teleport(0, 12.8, Math.PI));
@@ -236,7 +236,7 @@ for (const key of list) {
       const [a, b] = samples;
       const dist = Math.hypot(b.x - a.x, b.z - a.z);
       const speed = dist / Math.max(1e-3, b.t - a.t);
-      log(`${key}: the stick walked ${dist.toFixed(2)} m in ${(b.t - a.t).toFixed(2)} s of game time: ${speed.toFixed(2)} m/s (a walk is 2.6)`);
+      log(`${key}: the stick walked ${dist.toFixed(2)} m in ${(b.t - a.t).toFixed(2)} s of game time: ${speed.toFixed(2)} m/s (a walk is 2.2)`);
       if (speed < 2 || speed > 2.8) fail(`the stick walked at ${speed.toFixed(2)} m/s`);
     }
 

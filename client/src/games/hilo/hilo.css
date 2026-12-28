@@ -56,7 +56,7 @@
 .hl-guess:active:not(:disabled) { transform: translateY(1px); }
 .hl-guess:disabled { cursor: default; opacity: 0.45; }
 .hl-guess.capped .hl-guess-odds { text-decoration: line-through; }
-.hl-guess.tip-pick { outline: 3px solid var(--focus, #f1d59a); outline-offset: 2px; }
+.hl-guess.tip-pick { outline: 3px solid var(--focus); outline-offset: 2px; }
 .hl-arrow { width: 20px; height: 20px; }
 .hl-guess.hi .hl-arrow { fill: #1fd65f; }
 .hl-guess.lo .hl-arrow { fill: #ff5a5f; }

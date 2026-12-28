@@ -3,6 +3,20 @@
 What changed in each numbered release of the casino. Older releases are described by their
 merge commits in the site repo.
 
+## 1.8 (2026-12-28)
+
+The street, the cars and the apartment remade in the floor's realistic style. The games, their
+rules and their odds are the same.
+
+### The cars
+- All eighteen are detailed models, at the valet, in the lot, in the traffic and in your garage:
+  metallic paint under a clear coat, glass you see through, chrome, spoked and alloy wheels, lamps
+  that light. They're made from openly licensed models, each credited in docs/CREDITS.md.
+- The valet's pictures are photographs of the cars themselves, and the showroom's light runs along
+  their lines as it would in a dealer's.
+- You sit in the driver's seat, not on top of it, and C looks out over the dash of your own car.
+- Two people taking cars out of their garages at once come out one behind the other.
+
 ## 1.7 (2026-12-28)
 
 A new look for the menus, and four things put right on the floor. The games, their rules and their

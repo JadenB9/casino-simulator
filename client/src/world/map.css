@@ -46,7 +46,7 @@
 .map-game-far { grid-area: far; font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 
 /* The whole plan in view, however tall the building grows: as wide as there's room, never taller than the window allows */
-.map-svg { display: block; width: auto; max-width: 100%; height: auto; max-height: calc(100dvh - 260px); margin: 0 auto; background: #0c0a08; border: 1px solid var(--line); border-radius: 4px; }
+.map-svg { display: block; width: auto; max-width: 100%; height: auto; max-height: calc(100dvh - 260px); margin: 0 auto; background: #0b111c; border: 1px solid var(--line); border-radius: 4px; }
 .map-directory .map-svg { max-height: calc(100dvh - 200px); }
 .map-room { stroke: rgba(0, 0, 0, 0.35); stroke-width: 0.1; opacity: 0.62; cursor: pointer; transition: opacity 0.15s; }
 .map-room:hover { opacity: 0.8; }
@@ -139,8 +139,8 @@ body.calm .map-route.on { animation: none; }
 body.calm .map-way { animation: none; transition: none; }
 
 /* Light (app/theme.ts): the plan on paper rather than on a dark board. */
-:root[data-theme='light'] .map-svg { background: #f4eee2; }
-:root[data-theme='light'] .map-labels text { fill: #2a2016; stroke: rgba(255, 250, 240, 0.85); }
-:root[data-theme='light'] .map-stations rect:not(.on) { fill: rgba(60, 40, 10, 0.22); }
+:root[data-theme='light'] .map-svg { background: #eef3fb; }
+:root[data-theme='light'] .map-labels text { fill: #131c2d; stroke: rgba(244, 248, 255, 0.85); }
+:root[data-theme='light'] .map-stations rect:not(.on) { fill: rgba(20, 40, 80, 0.2); }
 :root[data-theme='light'] .map-room { opacity: 0.55; }
 :root[data-theme='light'] .map-room.on { opacity: 0.85; }

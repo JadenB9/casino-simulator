@@ -34,8 +34,8 @@
   display: grid;
   place-items: center;
   border-radius: 3px;
-  background: #0b0807;
-  box-shadow: inset 0 0 0 2px #6a4a2a, inset 0 2px 8px rgba(0, 0, 0, 0.8);
+  background: #070b13;
+  box-shadow: inset 0 0 0 2px #33425e, inset 0 2px 8px rgba(0, 0, 0, 0.8);
 }
 .lift-display-floor { font-family: var(--meter); font-size: 22px; color: #ffa53a; text-shadow: 0 0 6px rgba(255, 150, 40, 0.55); }
 .lift-here { font-family: var(--ui); font-size: 15px; color: #2a2b2f; }
@@ -108,7 +108,7 @@
   place-content: center;
   justify-items: center;
   gap: 14px;
-  background: #050403;
+  background: #04060a;
   opacity: 0;
   transition: opacity 0.38s ease;
   z-index: 45;
@@ -122,8 +122,8 @@
   gap: 18px;
   padding: 14px 26px;
   border-radius: 4px;
-  background: #0b0807;
-  box-shadow: inset 0 0 0 3px #6a4a2a, inset 0 0 0 5px #2a1a0e, 0 0 40px rgba(255, 140, 40, 0.08);
+  background: #070b13;
+  box-shadow: inset 0 0 0 3px #33425e, inset 0 0 0 5px #111a2b, 0 0 40px rgba(80, 140, 255, 0.08);
 }
 .lift-ride-floor {
   min-width: 2.2ch;
@@ -137,7 +137,7 @@
 .lift-ride-arrow.up { border-bottom: 24px solid #ffa53a; filter: drop-shadow(0 0 6px rgba(255, 150, 40, 0.6)); }
 .lift-ride-arrow.down { border-top: 24px solid #ffa53a; filter: drop-shadow(0 0 6px rgba(255, 150, 40, 0.6)); }
 .lift-ride-arrow.stopped { opacity: 0.2; filter: none; }
-.lift-ride-name { font-family: var(--display); font-size: 18px; color: rgba(241, 213, 154, 0.8); font-weight: 700; }
+.lift-ride-name { font-family: var(--display); font-size: 18px; color: rgba(214, 226, 248, 0.86); font-weight: 700; }
 
 @media (max-width: 520px) {
   .lift-panel { right: 16px; left: 16px; width: auto; top: auto; bottom: 110px; transform: none; }

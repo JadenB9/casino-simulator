@@ -126,7 +126,7 @@
 .os-seg button:disabled { cursor: default; opacity: 0.5; }
 .os-seg button.on:disabled { opacity: 0.75; }
 .os-seg button:hover:not(:disabled):not(.on) { color: var(--os-ink); background: rgba(47, 69, 83, 0.6); }
-.os-seg button.tip-pick { box-shadow: inset 0 0 0 2px var(--focus, #f1d59a); }
+.os-seg button.tip-pick { box-shadow: inset 0 0 0 2px var(--focus); }
 .os-seg.dense button { font-size: 13px; padding: 0; font-variant-numeric: tabular-nums; }
 
 /* Manual or Auto at the top of the panel: a pill pair */
@@ -145,7 +145,7 @@
 .os-action:hover:not(:disabled) { filter: brightness(1.08); }
 .os-action:active:not(:disabled) { transform: translateY(1px); }
 .os-action:disabled { filter: grayscale(0.6) brightness(0.7); cursor: default; }
-.os-action.tip-pick { outline: 3px solid var(--focus, #f1d59a); outline-offset: 2px; }
+.os-action.tip-pick { outline: 3px solid var(--focus); outline-offset: 2px; }
 .os-action[hidden] { display: none; }
 
 /* A control's key, printed on it as a keycap (data-key; a touch screen has none to press) */
