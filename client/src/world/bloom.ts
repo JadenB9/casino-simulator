@@ -507,18 +507,18 @@ function tail(n: number): number {
   return n - Math.floor(n * 0.9);
 }
 
+/** The fewest pixels (a screen pixel's share, each way) High draws on a card that can't keep up. */
+const LEAST = 0.75;
+
 /**
- * Pixel ratio on High: start at min(devicePixelRatio, 2); step down 0.25 (not below 1.25) when the
- * 90th-percentile frame is over 17 ms for two seconds, back up when under 12 ms for eight, but
- * never within half a minute of stepping down. Every step resizes the canvas, which stalls the page
+ * Pixel ratio on High: start at min(devicePixelRatio, 2); step down 0.25 when the
+ * 90th-percentile frame is over 17 ms for two seconds (to 1.25; on to LEAST when it's over 23), back
+ * up when under 12 ms for eight, but never within half a minute of stepping down. Every step resizes the canvas, which stalls the page
  * while the GPU catches up (a fifth of a second or more on a busy machine), so a frame rate hovering
  * near the line mustn't see-saw. The Resolution option (render/graphics.ts) can hold it instead:
  * Sharp at the screen's own, Fast at one (three quarters on Low); and the battery saver's thirty
  * frames a second would read as slow frames, so it holds it too.
  */
-/** The fewest pixels (a screen pixel's share, each way) High draws on a card that can't keep up. */
-const LEAST = 0.75;
-
 export class PixelRatio {
   /** The last 60 frame times (ms), as a ring. */
   private readonly samples = new Float32Array(60);
