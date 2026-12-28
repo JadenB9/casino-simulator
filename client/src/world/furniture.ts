@@ -13,6 +13,8 @@ import type { Mats } from './materials.ts';
 import { CHAIRS, FURNITURE, type ChairKind } from './furniture-spec.ts';
 import type { FloorPlan } from './layout.ts';
 import type { FurnitureKind } from './rooms.ts';
+import { piece, pieceMat, type PiecePart } from './pieces.ts';
+import type { Quality } from '../render/engine3d.ts';
 
 type Kind = ChairKind | FurnitureKind;
 
@@ -34,12 +36,14 @@ interface Inst {
 
 export class Furniture {
   readonly group = new THREE.Group();
-  private readonly kinds = new Map<Kind, { meshes: THREE.InstancedMesh[]; list: Inst[] }>();
+  private readonly kinds = new Map<Kind, { meshes: THREE.InstancedMesh[]; parts: PiecePart[]; list: Inst[] }>();
+  private quality: Quality;
   private visible: Set<string> | null = null;
   private readonly hidden = new Set<string>();
 
   constructor(plan: FloorPlan, private readonly mats: Mats) {
     this.group.name = 'furniture';
+    this.quality = mats.quality;
     const lists = new Map<Kind, Inst[]>();
     const push = (kind: Kind, inst: Inst) => lists.set(kind, [...(lists.get(kind) ?? []), inst]);
     const place = (x: number, z: number, yaw: number, sy = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(UP, yaw), new THREE.Vector3(1, sy, 1));
@@ -51,16 +55,35 @@ export class Furniture {
       if (!BUILDERS[f.kind]) continue;
       push(f.kind, { matrix: place(f.x, f.z, f.yaw), room: f.room });
     }
-    for (const [kind, list] of lists) {
-      const parts = merge(BUILDERS[kind]!());
-      const meshes = parts.map((p) => {
-        const mesh = new THREE.InstancedMesh(p.geo, mats.get(p.mat), list.length);
-        mesh.name = `furniture:${kind}:${p.mat}`;
-        return mesh;
-      });
-      for (const m of meshes) this.group.add(m);
-      this.kinds.set(kind, { meshes, list });
+    for (const [kind, list] of lists) this.kinds.set(kind, { meshes: [], parts: [], list });
+    this.make();
+    this.refresh();
+  }
+
+  /** The meshes of every kind at the quality in use: one a part, an instance a piece. */
+  private make(): void {
+    for (const [kind, k] of this.kinds) {
+      for (const m of k.meshes.splice(0)) {
+        m.removeFromParent();
+        m.dispose();
+      }
+      // (the shapes belong to the pack, shared with whoever else stands one: never disposed here)
+      k.parts = piece(PIECE[kind] ?? kind, this.quality) ?? merge((BUILDERS[kind] ?? (() => []))()).map((p) => ({ ...p, mat: `@${p.mat}`, matrix: new THREE.Matrix4() }));
+      for (const part of k.parts) {
+        const mesh = new THREE.InstancedMesh(part.geo, this.mats.get(pieceMat(this.mats, part.mat)), k.list.length);
+        mesh.name = `furniture:${kind}:${part.mat}`;
+        mesh.castShadow = mesh.receiveShadow = true;
+        k.meshes.push(mesh);
+        this.group.add(mesh);
+      }
     }
+  }
+
+  /** The other quality's shapes (its pack must be in: pieces.ts loadPieces). */
+  setQuality(q: Quality): void {
+    if (q === this.quality) return;
+    this.quality = q;
+    this.make();
     this.refresh();
   }
 
@@ -87,20 +110,18 @@ export class Furniture {
   }
 
   dispose(): void {
-    for (const { meshes } of this.kinds.values()) for (const m of meshes) {
-      m.geometry.dispose();
-      m.dispose();
-    }
+    for (const { meshes } of this.kinds.values()) for (const m of meshes) m.dispose();
     this.group.removeFromParent();
   }
 
   private refresh(): void {
-    for (const { meshes, list } of this.kinds.values()) {
+    const at = new THREE.Matrix4();
+    for (const { meshes, parts, list } of this.kinds.values()) {
       let n = 0;
       for (const inst of list) {
         if (this.visible && !this.visible.has(inst.room)) continue;
         if (inst.key && this.hidden.has(inst.key)) continue;
-        for (const m of meshes) m.setMatrixAt(n, inst.matrix);
+        meshes.forEach((m, i) => m.setMatrixAt(n, at.multiplyMatrices(inst.matrix, parts[i]!.matrix)));
         n++;
       }
       for (const m of meshes) {
@@ -114,6 +135,9 @@ export class Furniture {
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
+
+/** Kinds drawn with another's piece. */
+const PIECE: Partial<Record<Kind, string>> = { bulletin: 'directory' };
 
 /** One geometry per material from a piece's parts. */
 function merge(parts: Part[]): Part[] {
