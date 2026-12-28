@@ -139,6 +139,9 @@ export interface GarageDeps {
   mats: CarMaterials;
 }
 
+/** The street's own sidewalk, for the ground out front. */
+const paving = (q: Quality) => surfaceMaterial(q, { fixed: { layer: LAYER.sidewalk, rough: 0.5, metal: 0, tint: '#ffffff' } });
+
 export class Garage {
   readonly group = new THREE.Group();
   /** The cars you own, each in its bay; their meshes; and whether their full models have been asked for. */
@@ -147,6 +150,7 @@ export class Garage {
   private fetched = false;
   private gone = false;
   private quality: Quality;
+  private fore!: THREE.Mesh;
   /** The cars in here reflect the showroom, not the street. */
   readonly carMats: CarMaterials;
   private readonly shown = new THREE.Group();
@@ -420,9 +424,8 @@ export class Garage {
     const fg = new THREE.PlaneGeometry(G.x0 - lot.x0, lot.z1 - lot.z0).rotateX(-Math.PI / 2).translate((lot.x0 + G.x0) / 2, 0.01, (lot.z0 + lot.z1) / 2);
     const [at, uv] = [fg.getAttribute('position'), fg.getAttribute('uv')];
     for (let i = 0; i < at.count; i++) uv.setXY(i, at.getX(i) / metres(LAYER.sidewalk), at.getZ(i) / metres(LAYER.sidewalk));
-    const fore = new THREE.Mesh(fg, surfaceMaterial(this.quality, { fixed: { layer: LAYER.sidewalk, rough: 0.5, metal: 0, tint: '#ffffff' } }));
-    fore.name = 'forecourt';
-    this.group.add(fore);
+    this.fore = new THREE.Mesh(fg, paving(this.quality));
+    this.group.add(this.fore);
     this.disposables.push(mat, floor.geometry, fg);
   }
 
@@ -702,6 +705,7 @@ export class Garage {
   setQuality(q: Quality): void {
     if (q !== this.quality) this.fetched = false;
     this.quality = q;
+    this.fore.material = paving(q);
     const old = this.carMats.get('paint');
     this.carMats.setQuality(q);
     const now = this.carMats.get('paint');
