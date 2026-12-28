@@ -184,7 +184,10 @@ export async function bodyTextures(recipe, part, isl, avatar, size, paintOver = 
   swatch(px, hex('#17171b'), 0.38);
   swatch(px + patch, hex('#c79a45'), 0.3);
   const uvAt = (x) => [(x + patch / 2) / size, (py + patch) / size];
-  const kindAt = (u, v) => Math.min(region[Math.min(size - 1, Math.floor(v * size)) * size + Math.min(size - 1, Math.floor(u * size))], REGION.white) % REGION.hair;
+  const kindAt = (u, v) => {
+    const r = region[Math.min(size - 1, Math.floor(v * size)) * size + Math.min(size - 1, Math.floor(u * size))];
+    return r <= REGION.skin ? r : KIND.fixed;
+  };
   return { size, color: img, normal: nor, mask, kindAt, silk: uvAt(px), brass: uvAt(px + patch) };
 }
 

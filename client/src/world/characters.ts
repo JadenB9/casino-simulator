@@ -737,7 +737,8 @@ export class Person implements Character {
     const riding = this.rideOn(dt);
     const sitting = this.seatTop !== null;
     this.sitK = riding ? 0 : fresh || !(dt > 0) || !this.sitEase ? (sitting ? 1 : 0) : stepToward(this.sitK, sitting ? 1 : 0, dt / SIT_S);
-    const sat = smooth(this.sitK);
+    // (a throne is sat on too, with nothing to ease)
+    const sat = riding && this.ride?.spec.stance === 'seat' ? 1 : smooth(this.sitK);
     // idle -> walk -> run, eased so starts and stops cross-fade (a rider stands still on it): with
     // the feet planted where the model's strides are known, else by weight alone
     const s = riding ? 0 : this.speed;
@@ -750,7 +751,8 @@ export class Person implements Character {
     // then the hand posing, each layer on top of the last: legs, body, head, arms
     this.root.updateWorldMatrix(true, false);
     this.root.getWorldQuaternion(_rootQ).invert();
-    _rootInv.copy(this.root.matrixWorld).invert();
+    _frame.copy(this.root.matrixWorld);
+    _rootInv.copy(_frame).invert();
     let drop = 0;
     this.legsDone = false;
     if (this.sitK > 0) drop = this.sitPose(sat);
@@ -1025,7 +1027,7 @@ export class Person implements Character {
       this.moved.set(bone, p.copy(bone.position));
     }
     bone.parent.updateWorldMatrix(true, false);
-    bone.position.copy(bone.parent.worldToLocal(this.root.localToWorld(_pt.copy(to))));
+    bone.position.copy(bone.parent.worldToLocal(_pt.copy(to).applyMatrix4(_frame)));
     bone.updateMatrixWorld(true);
   }
 
@@ -1678,23 +1680,17 @@ export class Person implements Character {
     model.quaternion.copy(this.modelQ).multiply(_rq.setFromEuler(_reu.set((side ? ride.lean : ride.pitch) * on, yaw, (side ? 0 : ride.lean) * on, 'YXZ')));
     model.updateMatrixWorld(true);
     model.getWorldQuaternion(_rootQ).invert();
-    _rootInv.copy(model.matrixWorld).invert();
+    _frame.copy(model.matrixWorld);
+    _rootInv.copy(_frame).invert();
     this.tag.position.y = NAME_Y + lift;
     if (spec.stance === 'seat') {
-      // A throne: sat on as on any chair (thighs, torso), the seat's height over the footrest.
-      // The model comes down onto the seat, and so would the feet (targets of their own, under
-      // the floor); they go onto the footrest instead, the legs solved to them, and the forearms
-      // rest along the arms with the hands over their scrolls.
-      // the shin's length to the foot, measured standing (sitting moves the knee off the line)
-      const shin = this.bones.shinR;
-      const foot = model.getObjectByName('FootR') ?? model.getObjectByName('Foot.R');
-      const shinTo = shin && foot ? local(shin, _rk).distanceTo(local(foot, _ra)) : undefined;
+      // A throne: sat on as on any chair, the seat's height over the footrest the feet stand on, and
+      // the forearms along the arms with the hands over their scrolls.
       const was = this.sitAt;
       this.sitAt = spec.seat ?? 0.45;
       const drop = this.sitPose();
       this.sitAt = was;
-      this.rideLegs(spec, drop, 1, shinTo);
-      this.rideHands(ride, { palm: [0, -1, 0.1], fingers: [0.05, -0.15, 1], fist: 0.35, elbow: [-1, -0.8, -0.6] });
+      this.rideHands(ride, { palm: [0, -1, 0.1], fingers: [0.05, -0.15, 1], fist: 0.35, elbow: [-1, -0.8, -0.6] }, 1, drop);
       return lift - drop;
     }
     const find = (n: string) => boneOf(model, n);
@@ -1706,7 +1702,7 @@ export class Person implements Character {
       body.position.copy(body.parent.worldToLocal(at));
       body.updateMatrixWorld(true);
     }
-    this.rideLegs(spec, 0, 0, undefined, on);
+    this.rideLegs(spec, on);
     this.turn('torso', [side ? 0.12 : 0.06, side ? 0.12 : 0, 0], on);
     if (side) {
       // looking along the board, arms out a little for balance (facing ahead for an emote: square on)
@@ -1726,14 +1722,11 @@ export class Person implements Character {
   }
 
   /**
-   * Each foot to its place on the deck (the ride's `feet`), `up` over where the animation has it
-   * (a seated rider's model has come down that far), the leg solved to reach it: the thigh turned
-   * to where the knee must be, the shin to the foot, the foot moved there (it is a target of its
-   * own, not the shin's child) and its toes turned. The knees bend forward, and `rise` tips them
-   * up (a seated rider's knees point ahead and up); `shinTo` is the shin's length to the foot when
-   * the pose before this one has already moved the knee.
+   * Each foot to its place on the deck (the ride's `feet`), the leg solved to reach it: the thigh
+   * turned to where the knee must be, the shin to the foot, the foot moved there (it is a target of
+   * its own, not the shin's child) and its toes turned. The knees bend forward.
    */
-  private rideLegs(spec: RideSpec, up: number, rise: number, shinTo?: number, w = 1): void {
+  private rideLegs(spec: RideSpec, w: number): void {
     if (w <= 0) return;
     this.legsDone = true;
     const model = this.model!;
@@ -1750,13 +1743,13 @@ export class Person implements Character {
       const K0 = local(shin, _rk);
       const A0 = local(foot, _ra);
       const a = H.distanceTo(K0);
-      const b = shinTo ?? K0.distanceTo(A0);
+      const b = this.legLengths()?.[i][1] ?? K0.distanceTo(A0);
       // where the shin ends, in its own frame: it stays that way as the leg turns
       const end = shin.worldToLocal(foot.getWorldPosition(_re));
       const [fx, fz] = spec.feet[s === 1 ? 0 : 1];
       // (`w` of the way from where the animation has the foot: stepping off, it comes back to it)
-      const want = _rv.set(fx, A0.y + up, fz).lerp(A0, 1 - w);
-      const reached = kneeFor(H, want, a, b, _rw.set(0.25 * s, rise, 1), _rn);
+      const want = _rv.set(fx, A0.y, fz).lerp(A0, 1 - w);
+      const reached = kneeFor(H, want, a, b, _rw.set(0.25 * s, 0, 1), _rn);
       const knee = _rn;
       this.rotate(thigh, _rq.setFromUnitVectors(_rd.subVectors(K0, H).normalize(), _rd2.subVectors(knee, H).normalize()));
       const K = local(shin, _rk);
@@ -1769,8 +1762,8 @@ export class Person implements Character {
     }
   }
 
-  /** Both hands to the ride's grips (a bar, a throne's arms), shaped by `hand` (given for the right; the left mirrors). */
-  private rideHands(ride: Ride, hand: Omit<Hand, 'at'>, k = 1): void {
+  /** Both hands to the ride's grips (a bar, a throne's arms), shaped by `hand` (given for the right; the left mirrors); `up`: how far the model has yet to come down. */
+  private rideHands(ride: Ride, hand: Omit<Hand, 'at'>, k = 1, up = 0): void {
     const r = this.arms.R;
     if (k <= 0) return;
     const l = this.arms.L;
@@ -1784,7 +1777,9 @@ export class Person implements Character {
     ] as const) {
       const g = ride.grip(m === 1 ? 1 : -1, _rg);
       if (!g) continue;
-      g.applyMatrix4(_rootInv).sub(mid).divideScalar(len);
+      g.applyMatrix4(_rootInv).sub(mid);
+      g.y += up;
+      g.divideScalar(len);
       this.arm(arm, m, { ...hand, at: [g.x * m, g.y, g.z] }, mid, len, k);
     }
   }
@@ -1933,6 +1928,8 @@ const _gf = new THREE.Vector3();
 const _gx = new THREE.Vector3();
 const _gy = new THREE.Vector3();
 const _gm = new THREE.Matrix4();
+/** The frame a pose is given in (the character's root, or a rider's model up on the deck), and its inverse. */
+const _frame = new THREE.Matrix4();
 const _rootInv = new THREE.Matrix4();
 
 /** Where a bone's joint is, in the character's frame. */

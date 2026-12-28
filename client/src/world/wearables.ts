@@ -2035,12 +2035,12 @@ interface ClothesSpec {
 
 /**
  * The jacket's front opening on the two models jackets are cut from (measured off them): the
- * height it closes at (the button) and the collar, below the neck's base, and its half-width at
- * each. The lapels lie along it.
+ * height it closes at (the button) and the collar, below the neck's base, its half-width at each,
+ * and how wide the lapels along it are.
  */
-const OPENING: Record<'m' | 'f', { button: number; collar: number; v0: number; v1: number }> = {
-  m: { button: 0.09, collar: 0.005, v0: 0.012, v1: 0.07 },
-  f: { button: 0.26, collar: 0.03, v0: 0.01, v1: 0.046 },
+const OPENING: Record<'m' | 'f', { button: number; collar: number; v0: number; v1: number; wide: number }> = {
+  m: { button: 0.286, collar: 0.03, v0: 0.002, v1: 0.066, wide: 0.066 },
+  f: { button: 0.3, collar: 0.044, v0: 0.008, v1: 0.056, wide: 0.05 },
 };
 
 const CLOTHES: Record<string, ClothesSpec> = {
@@ -2097,9 +2097,10 @@ const CLOTH_GLSL: Record<ClothesSpec['cloth'], { color?: string; pbr?: string; n
   // long fur: clumps and strands, a soft sheen, no shine at all
   fur: {
     color: `
-      float clump = wNoise(vRest * vec3(55.0, 22.0, 55.0));
-      float strand = wNoise(vRest * vec3(1400.0, 180.0, 1400.0));
-      diffuseColor.rgb *= mix(vec3(1.0), vec3(0.86 + 0.14 * clump) * (0.84 + 0.2 * strand), top);`,
+      float clump = wNoise(vRest * vec3(38.0, 13.0, 38.0));
+      float strand = wNoise(vRest * vec3(430.0, 55.0, 430.0) + clump * 4.0);
+      // (the pile hides the cloth under it: its own colour, not the weave's)
+      diffuseColor.rgb = mix(diffuseColor.rgb, uGold * (0.5 + 0.5 * clump) * (0.55 + 0.6 * strand), 0.88 * top);`,
     pbr: `roughnessFactor = mix(roughnessFactor, 1.0, top);`,
     normal: `normal = normalize(normal + top * (viewMatrix * vec4(vec3(wNoise(vRest * vec3(900.0, 120.0, 900.0)) - 0.5, -0.35, wNoise(vRest * vec3(900.0, 120.0, 900.0) + 4.0) - 0.5) * 1.1 + wFacet(vRest, 1600.0) * 0.45, 0.0)).xyz);`,
     sheen: `material.sheenColor *= top;`,
@@ -2225,12 +2226,13 @@ function clothPatch(id: string, fit: Fit): Patch | null {
       s.uniforms.uCx = { value: cx };
       s.uniforms.uGold = { value: new THREE.Color(spec.top) };
       s.uniforms.uNeckY = { value: neckY };
+      s.uniforms.uLapelW = { value: O.wide };
       s.uniforms.uLapel = { value: new THREE.Vector4(neckY - O.button, neckY - O.collar, O.v0, O.v1) };
       s.fragmentShader = s.fragmentShader
         .replace(
           '#include <common>',
           `#include <common>
-uniform float uTime; uniform float uCx; uniform float uNeckY; uniform vec4 uLapel; uniform vec3 uGold; uniform vec2 uWrist; uniform float uSleeves;
+uniform float uTime; uniform float uCx; uniform float uNeckY; uniform vec4 uLapel; uniform float uLapelW; uniform vec3 uGold; uniform vec2 uWrist; uniform float uSleeves;
 ${NOISE_GLSL}
 // The jacket's lapels: a band beside the front opening from the button up to the collar, wider
 // at the top, and the collar round the back of the neck.
@@ -2238,7 +2240,7 @@ float lapel(vec3 p, vec3 n) {
   float dx = abs(p.x - uCx);
   float t = clamp((p.y - uLapel.x) / (uLapel.y - uLapel.x), 0.0, 1.0);
   float inner = mix(uLapel.z, uLapel.w, t);
-  float outer = inner + mix(0.006, 0.036, smoothstep(0.0, 0.85, t)) * (1.0 - smoothstep(0.9, 1.0, t) * 0.3);
+  float outer = inner + mix(0.008, uLapelW, smoothstep(0.0, 0.62, t));
   float front = step(0.25, n.z) * step(uLapel.x, p.y) * step(p.y, uLapel.y + 0.02);
   float band = step(inner - 0.004, dx) * step(dx, outer);
   float collar = step(uLapel.y - 0.015, p.y) * step(n.z, 0.6) * step(dx, 0.085);
