@@ -469,7 +469,7 @@ export async function headTextures(recipe, head, headIsl, cards, cardIsl, avatar
     img[i * 4 + 3] = col[i * 4 + 3];
     if (kindAt[i] === 2 || kindAt[i] === 5) {
       // (the white of an eye is no lighter than the skin round it, and in the lids' shade)
-      const shade = kindAt[i] === 2 ? 1 - 0.62 * step(0.08, 0.5, lum(r, g, l)) : 1;
+      const shade = kindAt[i] === 2 ? 1 - 0.45 * step(0.08, 0.5, lum(r, g, l)) : 1;
       [r, g, l].forEach((x, e) => (img[i * 4 + e] = toSrgb(x * shade)));
       continue;
     }

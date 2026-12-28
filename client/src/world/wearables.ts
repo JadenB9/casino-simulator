@@ -1251,14 +1251,15 @@ const PARTED = 0.0075;
 
 /** Teeth on the arc of the jaw just behind the lips, which part to show them (parted()), and the dark of the mouth behind. */
 function buildGrill(fit: Fit, spec: GrillSpec, out: Out, headBone: number): void {
-  const tw = fit.female ? 0.0056 : 0.0062;
+  const tw = fit.female ? 0.0056 : 0.0055;
+  const back = fit.female ? 0.0075 : 0.0115;
   const { y: my, z: mz } = fit.mouth;
-  const rows: [number, number, number][] = [[my - 0.0008, spec.top, 0.0098]];
+  const rows: [number, number, number][] = [[my - 0.0016, spec.top, 0.0098]];
   if (spec.rows === 2) rows.push([my - PARTED - 0.0022, spec.top, 0.0082]);
   const metal = METALS[spec.metal];
-  const k = 15;
+  const k = fit.female ? 15 : 19;
   for (const [y, count, th] of rows) {
-    const z0 = mz - 0.0075 - (y < my - 0.004 ? 0.0016 : 0);
+    const z0 = mz - back - (y < my - 0.004 ? 0.0016 : 0);
     for (let i = 0; i < count; i++) {
       const dx = (i - (count - 1) / 2) * tw * 1.02;
       const slope = -2 * k * dx;
@@ -1319,16 +1320,17 @@ function buildWatch(fit: Fit, spec: WatchSpec, out: Out): void {
   }
   const place = THREE.MathUtils.clamp(cuff + 0.011, -0.014, 0.014);
   const c = wrist.clone().addScaledVector(axis, place);
-  // the arm's radius there, from the forearm's own skin
+  // the arm's radius there, from the forearm's own skin (over a sleeve that comes down past it)
+  const over = cuff > place - 0.006;
   let r = 0;
   for (let i = 0; i < fit.forearmL.length; i += 4) {
-    if (!fit.forearmL[i + 3]) continue;
+    if (!fit.forearmL[i + 3] && !over) continue;
     p.set(fit.forearmL[i]!, fit.forearmL[i + 1]!, fit.forearmL[i + 2]!).sub(c);
     const along = p.dot(axis);
     if (Math.abs(along) > 0.012) continue;
     r = Math.max(r, p.addScaledVector(axis, -along).length());
   }
-  r = r === 0 ? 0.03 : Math.min(r, 0.036);
+  r = r === 0 ? 0.03 : Math.min(r, over ? 0.044 : 0.036);
   // the back of the wrist: outward from the body, a little forward
   const outward = c.clone().sub(V(fit.cx, c.y, fit.zc)).setY(0).normalize().add(V(0, 0, 0.35)).normalize();
   outward.addScaledVector(axis, -outward.dot(axis)).normalize();
@@ -1609,7 +1611,7 @@ function hatSeat(fit: Fit, band: number): { x0: number; z0: number; seat: number
 }
 
 /** How far over the eyes a hat's band sits (m). */
-const HAT_UP = 0.066;
+const HAT_UP = 0.055;
 
 function buildHat(fit: Fit, straw: boolean, out: Out, headBone: number): void {
   const band = fit.female ? 0.104 : 0.1;
