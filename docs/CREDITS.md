@@ -3,7 +3,7 @@
 Everything in this game that wasn't written for it, with its licence. Code is MIT (see LICENSE).
 Anything not listed here (chips, tables, the roulette wheel, slot machines, felt layouts, the
 carpet, neon signs, the LED sign over the pit and its 5x7 dot font, the day's meter, the
-pachinko machines, the boutique's pieces and rides, the statues, the cars, the fountain, the
+pachinko machines, the boutique's pieces and rides, the statues, the fountain, the
 street, the jail and the skyline, and the furniture, palms, bottles and lamps bar the pieces named
 below) is drawn or modelled in code in this repo; the furniture's own shapes are scripts/furniture/.
 
@@ -54,6 +54,37 @@ below) is drawn or modelled in code in this repo; the furniture's own shapes are
 
 The staff's uniforms, badges and bow ties, the hats, chains and special clothes are made in code on
 the people above (scripts/people/, client/src/world/wearables.ts); they add no files.
+
+## The cars
+
+The eighteen cars (`assets/models/cars/`, and their pictures in `assets/cars/`) are made from the
+models below, each used under the Creative Commons Attribution 4.0 licence (CC BY 4.0,
+https://creativecommons.org/licenses/by/4.0/). They have been changed: badges, number plates, team
+lettering and makers' marks taken off, colours, leather and wheels redone, some parts added or left
+out (the stretch saloon is the saloon made longer, the monster truck is a pickup on another's
+chassis), and everything thinned and repacked (scripts/assets-cars.mjs, scripts/cars/). The
+authors don't endorse this game, and the cars' names here are made up. The Sketchfab models were
+fetched from the Objaverse collection (https://huggingface.co/datasets/allenai/objaverse).
+
+| Car here | Id | Model | By | Source |
+|---|---|---|---|---|
+| halden-roadster | `f1aaf6d0` | AC Cobra 289 Mk.2 roadster 1963 | freeReef | https://sketchfab.com/3d-models/none-f1aaf6d037414a179fb544a853c89b39 |
+| brenner-rally | `d78bdfc3` | Placeholder MV6 '83 - Low poly model | Daniel Zhabotinsky | https://sketchfab.com/3d-models/none-d78bdfc34e024ac7926853f9ae863190 |
+| stallard-440 | `955edc73` | Phoenix 455 '71 - Low poly model | Daniel Zhabotinsky | https://sketchfab.com/3d-models/none-955edc733c6d44fabc0ad7c246a15896 |
+| solenne-cabriolet | `d85e6f53` | MGA Roadster | JalenJacobson | https://sketchfab.com/3d-models/none-d85e6f53c445408bab71e9c68eb59140 |
+| ardent-overland | `2866efdf` | Urban '10 - Low poly model | Daniel Zhabotinsky | https://sketchfab.com/3d-models/none-2866efdfa943484391ef8313768e074d |
+| aurelian-saloon, aurelian-stretch | `bf29aca0` | Gourami - Luxury Saloon | Fishboe | https://sketchfab.com/3d-models/none-bf29aca039c447ab913608e3f6818875 |
+| raffica-v10 | `3ab97705` | Saba V12 '95 - Low poly model | Daniel Zhabotinsky | https://sketchfab.com/3d-models/none-3ab977050c334c13b6abb5de078b4957 |
+| vanta-wedge | `ef641186` | Hazer Turbo '81 - Low poly model | Daniel Zhabotinsky | https://sketchfab.com/3d-models/none-ef6411864cd24046aad6ae75dbdb7ea7 |
+| nocturne-v16 | `152dbf04` | 1933 Pierce Arrow Silver Arrow look-alike V2 | Libau Media | https://sketchfab.com/3d-models/none-152dbf047cc24ec0979639fe91a9ad9f |
+| strale-gt | `b2261c47` | Sanremo '70 - Low poly model | Daniel Zhabotinsky | https://sketchfab.com/3d-models/none-b2261c471645417a8b7e5882d541c248 |
+| lumen-lm | `8f711f4d` | Le Mans Prototype | mudkipz321 | https://sketchfab.com/3d-models/none-8f711f4dc62648fb8b9d5b3c6c1ec931 |
+| ombra-hyper, ombra-oro | `e426a6e5` | Selva Hypercar concept by Max Hordin 2019 | Max Hordin | https://sketchfab.com/3d-models/none-e426a6e57b364b3fa6c29775c72cac05 |
+| spectre-ev | `28d9ed5a` | Sara Solis electric concept car | LazyDreamsArt | https://sketchfab.com/3d-models/none-28d9ed5ade804934ac47d202241155a7 |
+| halden-boattail | `0f46c24f` | Morgan Plus Six | bluoppVR | https://sketchfab.com/3d-models/none-0f46c24f81c24e8f8f3883f9c7028fe9 |
+| aerion-concept | `khronos` | Car Concept | Eric Chadwick, (c) 2024 Darmstadt Graphics Group GmbH | https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept |
+| kodiak-monster | `67beae18` | Lightbody Lifted '85 - Low poly model | Daniel Zhabotinsky | https://sketchfab.com/3d-models/none-67beae18c3d24be68f9c8f0ec382d8e3 |
+| kodiak-monster | `47221822` | [Game Ready] Monster Truck Chassis | Jorma Rysky | https://sketchfab.com/3d-models/none-47221822252247df81af228b44f11c67 |
 
 ## Microsoft Rocketbox
 

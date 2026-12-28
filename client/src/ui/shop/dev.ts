@@ -32,7 +32,8 @@ import { openBank, type BankPane } from '../bank/bank.ts';
 import { fixtureBank } from '../bank/fixtures.ts';
 import { openValet } from '../cars/valet.ts';
 import { carPicture } from '../cars/art.ts';
-import { CarMaterials } from '../../world/cars/materials.ts';
+import { CarMaterials, loadCarSheet } from '../../world/cars/materials.ts';
+import { loadLiteCars } from '../../world/cars/models.ts';
 import { gunLine, openStore } from '../stores/store.ts';
 import { itemPicture } from './art.ts';
 import { entries } from './catalog.ts';
@@ -232,7 +233,7 @@ function gallery(): void {
   const cars = el('div', 'art-grid');
   for (const c of CARS) {
     const cell = el('figure', 'art-cell');
-    cell.append(carPicture(c.id, 200, 90, 'art-pic'), el('figcaption', '', c.id));
+    cell.append(carPicture(c.id, 200, 100, 'art-pic'), el('figcaption', '', c.id));
     cars.append(cell);
   }
   box.append(cars);
@@ -329,6 +330,7 @@ async function start(): Promise<void> {
     open();
     (window as unknown as { openBank: () => void }).openBank = open;
   } else if (screen === 'valet') {
+    await Promise.all([loadLiteCars(), loadCarSheet(quality, 8)]);
     const mats = new CarMaterials(quality, engine.scene.environment);
     const you = session.profile!;
     let curb: CarCall | null = q.get('curb') ? { id: you.id, name: you.name, car: q.get('curb')!, slot: 0, at: serverNow() - 20_000, until: serverNow() + CURB_MS - 20_000 } : null;

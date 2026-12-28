@@ -3,17 +3,22 @@
 // and clear of each other and the door, the collection order, and every car building into a
 // sensible shape.
 
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { CARS } from '../../shared/src/items.ts';
 import { CURB } from '../../shared/src/valet.ts';
 import { LOTS, inRect } from '../../shared/src/zones.ts';
 import { CURB_LANE, GARAGE, STALL_D, STALL_W, THROUGH_LANE, VALET, along, arrivalPath, bays, collection, departurePath, parked, pathLength, stalls } from '../src/world/cars/layout.ts';
 import { CAR_SPECS } from '../src/world/cars/specs.ts';
-import { carKit, mergeCars } from '../src/world/cars/models.ts';
+import { CAR_SIZES } from '../src/world/cars/sizes.ts';
+import { carKit, mergeCars, wheelMatrix } from '../src/world/cars/models.ts';
 import { CarFleet, lotCars } from '../src/world/cars/lot.ts';
 import { CarMaterials } from '../src/world/cars/materials.ts';
 import { Collider } from '../src/world/collision.ts';
 import * as THREE from 'three';
+import { existsSync, readFileSync } from 'node:fs';
+import { carsFromDisk } from './cars-disk.ts';
+
+beforeAll(() => carsFromDisk());
 
 describe('valet lot', () => {
   it('lays the stand-in stalls where the city does: inside the lot, apart, and clear of the drive', () => {
@@ -105,37 +110,66 @@ describe('garage', () => {
 });
 
 describe('car models', () => {
-  it('has a shape for every car, and each builds into a car-sized body on four wheels on the ground', () => {
+  const boxOf = (geos: Iterable<THREE.BufferGeometry>, m = new THREE.Matrix4()) => {
+    const box = new THREE.Box3();
+    for (const g of geos) {
+      g.computeBoundingBox();
+      box.union(g.boundingBox!.clone().applyMatrix4(m));
+    }
+    return box;
+  };
+
+  it('has a model for every car, full and light, car-sized, on four wheels on the ground', () => {
     for (const c of CARS) {
       expect(CAR_SPECS[c.id], c.id).toBeTruthy();
-      const k = carKit(c.id);
-      expect(k.length, c.id).toBeGreaterThan(3.5);
-      expect(k.length, c.id).toBeLessThan(8);
-      expect(k.width, c.id).toBeGreaterThan(1.4);
-      expect(k.width, c.id).toBeLessThan(2.2);
-      expect(k.height, c.id).toBeGreaterThan(0.8);
-      // (v7: a lifted truck stands taller than the rest)
-      expect(k.height, c.id).toBeLessThan(c.id === 'kodiak-monster' ? 2.5 : 2.1);
-      expect(k.wheels).toHaveLength(4);
-      for (const w of k.wheels) {
-        expect(Math.abs(w.z), c.id).toBeLessThan(k.length / 2);
-        expect(w.y, c.id).toBeCloseTo(CAR_SPECS[c.id]!.wheelR);
+      for (const light of [false, true]) {
+        const k = carKit(c.id, light);
+        expect(k.full, c.id).toBe(!light);
+        expect(k.length, c.id).toBeGreaterThan(3.5);
+        expect(k.length, c.id).toBeLessThan(8);
+        expect(k.width, c.id).toBeGreaterThan(1.4);
+        // (v7: a lifted truck stands wider and taller than the rest)
+        const truck = c.id === 'kodiak-monster';
+        expect(k.width, c.id).toBeLessThan(truck ? 2.8 : 2.5);
+        expect(k.height, c.id).toBeGreaterThan(0.8);
+        expect(k.height, c.id).toBeLessThan(truck ? 3 : 2.1);
+        // the body's inside its measured size, off the ground, its middle at 0
+        const box = boxOf(k.body.values());
+        expect(box.min.y, c.id).toBeGreaterThan(-0.02);
+        expect(box.max.y, c.id).toBeLessThan(k.height + 0.03);
+        expect(box.max.z, c.id).toBeCloseTo(k.length / 2, 1);
+        expect(box.min.z, c.id).toBeCloseTo(-k.length / 2, 1);
+        expect(Math.abs(box.max.x + box.min.x), c.id).toBeLessThan(0.2);
+        // each wheel stands on the ground, under the car
+        expect(k.wheels).toHaveLength(4);
+        k.wheels.forEach((w, i) => {
+          expect(Math.abs(w.z), c.id).toBeLessThan(k.length / 2);
+          const at = boxOf(k.wheel.values(), wheelMatrix(k, i));
+          expect(at.min.y, `${c.id} wheel ${i}`).toBeGreaterThan(-0.03);
+          expect(at.min.y, `${c.id} wheel ${i}`).toBeLessThan(0.03);
+        });
+        // (the paint is what a car's colour goes on; the gold one's gold all over)
+        expect(k.body.has('paint'), c.id).toBe(c.id !== 'ombra-oro');
       }
-      // the body's geometry stays inside its measured box (the bevel's included)
-      const box = new THREE.Box3();
-      for (const g of k.body.values()) {
-        g.computeBoundingBox();
-        box.union(g.boundingBox!);
-      }
-      expect(box.min.y, c.id).toBeGreaterThan(-0.01);
-      expect(box.max.z - box.min.z, c.id).toBeLessThan(k.length + 0.4);
+      // the light one is light, whatever the source weighed
+      const tris = [...carKit(c.id, true).body.values()].reduce((n, g) => n + g.index!.count / 3, 0);
+      expect(tris, c.id).toBeLessThan(6000);
     }
   });
 
+  it('knows no car it has no size or picture for, and credits every model', () => {
+    expect(Object.keys(CAR_SIZES).sort()).toEqual(CARS.map((c) => c.id).sort());
+    for (const c of CARS) expect(existsSync(new URL(`../public/assets/cars/${c.id}.webp`, import.meta.url)), c.id).toBe(true);
+    const credits = readFileSync(new URL('../../docs/CREDITS.md', import.meta.url), 'utf8');
+    const sources = readFileSync(new URL('../../scripts/cars/sources.mjs', import.meta.url), 'utf8');
+    for (const id of new Set([...sources.matchAll(/from: '(\w+)'|\$\{staging\}\/(\w+)\//g)].map((m) => m[1] ?? m[2]!))) expect(credits, id).toContain(id);
+  });
+
   it('merges a car park into one geometry per material', () => {
-    const lot = parked().slice(0, 6).map((p) => ({ id: p.id, paint: p.paint, matrix: new THREE.Matrix4().makeTranslation(p.stall.x, 0, p.stall.z) }));
+    const lot = parked().slice(0, 6).map((p) => ({ id: p.id, paint: p.paint, lite: true, matrix: new THREE.Matrix4().makeTranslation(p.stall.x, 0, p.stall.z) }));
     const merged = mergeCars(lot);
-    expect(merged.size).toBeLessThanOrEqual(6);
+    // (paint, lamps and everything else)
+    expect(merged.size).toBe(3);
     for (const g of merged.values()) {
       expect(g.getAttribute('color')).toBeTruthy();
       expect(g.getAttribute('normal')).toBeTruthy();
@@ -146,7 +180,8 @@ describe('car models', () => {
     const col = new Collider();
     const mats = new CarMaterials('low', null);
     const lot = lotCars(stalls(), mats, { collider: col });
-    expect(lot.group.children.length).toBeLessThanOrEqual(6);
+    // (and their shadows)
+    expect(lot.group.children.length).toBe(4);
     expect(col.boxes.length).toBe(parked(stalls()).length);
     lot.dispose();
   });
@@ -154,7 +189,7 @@ describe('car models', () => {
   it('runs traffic as instances: placed, painted and taken off the road', () => {
     const fleet = new CarFleet('aurelian-saloon', 4, new CarMaterials('low', null));
     const meshes = fleet.group.children as THREE.InstancedMesh[];
-    expect(meshes.length).toBeLessThanOrEqual(6);
+    expect(meshes.length).toBe(4);
     fleet.place(2, new THREE.Matrix4().makeTranslation(155, 0, -20), '#5a0f16');
     const m = new THREE.Matrix4();
     meshes[0]!.getMatrixAt(2, m);

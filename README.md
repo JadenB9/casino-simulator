@@ -227,9 +227,10 @@ pages and the headless scripts in `scripts/e2e/` log in with the password `casin
 ## Credits
 
 The cards, sounds, props and textures are CC0, the fonts SIL OFL, and the people and their motion
-capture are from Microsoft Rocketbox (MIT); every one is
+capture are from Microsoft Rocketbox (MIT). The cars are made from models by eleven artists and
+studios under CC BY 4.0. Every one is
 listed with its source in [docs/CREDITS.md](docs/CREDITS.md). Everything else (the tables, the
-wheel, the slot and pachinko machines, the felts, the carpet, the boutique's pieces, the cars, the
+wheel, the slot and pachinko machines, the felts, the carpet, the boutique's pieces, the
 street and the skyline) is drawn in code here, and the rest of the sounds are synthesized.
 
 Code is MIT licensed; see [LICENSE](LICENSE).

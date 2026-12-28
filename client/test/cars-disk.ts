@@ -1,0 +1,18 @@
+// The car models for tests: read from the files the game fetches.
+
+import { readFileSync } from 'node:fs';
+import { CARS } from '../../shared/src/items.ts';
+import { takeCars } from '../src/world/cars/models.ts';
+import { unpack } from '../src/world/cars/pack.ts';
+
+const DIR = new URL('../public/assets/models/cars/', import.meta.url);
+const read = (name: string) => {
+  const b = readFileSync(new URL(name, DIR));
+  return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+};
+
+/** Every car's light model, and (unless told not to) every full one. */
+export async function carsFromDisk(full = true): Promise<void> {
+  takeCars(await unpack(read('lite.bin')), false);
+  if (full) await Promise.all(CARS.map(async (c) => takeCars(await unpack(read(`${c.id}.bin`)), true)));
+}

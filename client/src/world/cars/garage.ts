@@ -16,7 +16,8 @@ import { formatMoney } from '../../../../shared/src/money.ts';
 import type { Quality } from '../../render/engine3d.ts';
 import type { Box, Collider, Post } from '../collision.ts';
 import { CarMaterials } from './materials.ts';
-import { MatBatch, carKit, type CarMat } from './models.ts';
+import { MatBatch, carKit, loadCar } from './models.ts';
+import { showroomEnv } from './env.ts';
 import { shadowMesh } from './lot.ts';
 import { CAR_SPECS } from './specs.ts';
 import { GARAGE, GARAGE_LOT, LOUNGE, collection, type Bay } from './layout.ts';
@@ -86,43 +87,6 @@ function mergeLit(list: THREE.BufferGeometry[], alpha = false): THREE.BufferGeom
   return out;
 }
 
-/**
- * The showroom the cars reflect: a dark room with long soft boxes overhead and a warm band round
- * the walls, prefiltered once.
- */
-function showroomEnv(renderer: THREE.WebGLRenderer): THREE.Texture {
-  const scene = new THREE.Scene();
-  const room = new THREE.Mesh(new THREE.BoxGeometry(30, 12, 30), new THREE.MeshBasicMaterial({ color: '#0d0c0b', side: THREE.BackSide }));
-  room.position.y = 5;
-  scene.add(room);
-  const panel = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 4.8, 4.5) });
-  for (const x of [-5, 0, 5]) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 14), panel);
-    m.rotation.x = Math.PI / 2;
-    m.position.set(x, 10.8, 0);
-    scene.add(m);
-  }
-  const warm = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.1, 0.6) });
-  for (let i = 0; i < 4; i++) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(30, 1.2), warm);
-    m.rotation.y = (i * Math.PI) / 2;
-    m.position.set(Math.sin(m.rotation.y) * -14.9, 7.5, Math.cos(m.rotation.y) * -14.9);
-    scene.add(m);
-  }
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#2a2622' }));
-  scene.add(floor);
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const env = pmrem.fromScene(scene, 0.02).texture;
-  pmrem.dispose();
-  scene.traverse((o) => {
-    const m = o as THREE.Mesh;
-    if (m.isMesh) m.geometry.dispose();
-  });
-  panel.dispose();
-  warm.dispose();
-  return env;
-}
-
 export interface GarageDeps {
   col: Collider;
   aniso: number;
@@ -134,6 +98,12 @@ export interface GarageDeps {
 
 export class Garage {
   readonly group = new THREE.Group();
+  /** The cars you own, each in its bay; their meshes; and whether their full models have been asked for. */
+  private standing: { bay: Bay; car: string }[] = [];
+  private carMeshes: THREE.Mesh[] = [];
+  private fetched = false;
+  private gone = false;
+  private quality: Quality;
   /** The cars in here reflect the showroom, not the street. */
   readonly carMats: CarMaterials;
   private readonly shown = new THREE.Group();
@@ -156,6 +126,7 @@ export class Garage {
 
   constructor(private readonly deps: GarageDeps) {
     this.group.name = 'garage';
+    this.quality = deps.quality;
     this.env = showroomEnv(deps.renderer);
     this.carMats = new CarMaterials(deps.quality, this.env);
     this.group.add(this.shown, this.turntable);
@@ -166,7 +137,7 @@ export class Garage {
     this.nameTex = texture(this.nameCanvas, deps.aniso);
     [this.floorCanvas] = canvas(Math.round(W * FLOOR_PX), Math.round(D * FLOOR_PX));
     this.floorTex = texture(this.floorCanvas, deps.aniso);
-    this.disposables.push(this.plaqueTex, this.plaqueMat, this.nameTex, this.floorTex, this.carMats, this.env);
+    this.disposables.push(this.plaqueTex, this.plaqueMat, this.nameTex, this.floorTex, this.carMats);
     this.buildShell();
     this.set([], '');
   }
@@ -263,7 +234,7 @@ export class Garage {
     this.group.add(new THREE.Mesh(selfGeo, selfMat));
     this.disposables.push(selfGeo, selfMat);
     for (const [m, geo] of fit.build()) {
-      this.group.add(new THREE.Mesh(geo, this.deps.mats.get(m as CarMat)));
+      this.group.add(new THREE.Mesh(geo, this.deps.mats.get(m)));
       this.disposables.push(geo);
     }
     const glassGeo = mergeLit(glass);
@@ -407,7 +378,7 @@ export class Garage {
       glow(bay.x, bay.z, bay.hero ? 5 : 4, 'rgba(255,232,196,A)', 0.42);
       if (!owned) continue;
       // the car's paint, blurred out across the polish around it
-      const paint = new THREE.Color(CAR_SPECS[car]!.gold ? '#d9a93e' : CAR_SPECS[car]!.paint);
+      const paint = new THREE.Color(CAR_SPECS[car]!.paint);
       const k = carKit(car);
       g.save();
       g.translate(px(bay.x), pz(bay.z));
@@ -494,43 +465,62 @@ export class Garage {
 
     const layout = collection(cars);
     this.best = layout[0]!.owned ? { car: layout[0]!.car, bay: layout[0]!.bay } : null;
-    const batch = new MatBatch();
-    const hero = new MatBatch();
-    for (const { bay, car, owned: have } of layout) {
-      if (!have) continue;
+    this.standing = layout.filter((l) => l.owned);
+    for (const { bay, car } of this.standing) {
       const k = carKit(car);
-      if (bay.hero) {
-        hero.car({ id: car, matrix: new THREE.Matrix4().makeTranslation(0, 0.1, 0) });
-        this.carCols.push(col.post(bay.x, bay.z, Math.min(2.7, k.length / 2), k.height));
-      } else {
-        batch.car({ id: car, matrix: new THREE.Matrix4().makeRotationY(bay.yaw).setPosition(bay.x, PLINTH.h + 0.02, bay.z) });
-        this.carCols.push(col.box(bay.x, bay.z, k.width, k.length, bay.yaw, k.height));
-      }
+      if (bay.hero) this.carCols.push(col.post(bay.x, bay.z, Math.min(2.7, k.length / 2), k.height));
+      else this.carCols.push(col.box(bay.x, bay.z, k.width, k.length, bay.yaw, k.height));
     }
-    for (const [m, geo] of batch.build()) {
-      this.shown.add(new THREE.Mesh(geo, this.carMats.get(m)));
-      this.shownGeos.push(geo);
-    }
-    // v8: each car's shadow on its plinth, and the turntable's on the disc (it turns with it)
-    for (const [b, parent, name] of [[batch, this.shown, 'garage-shadows'], [hero, this.turntable, 'turntable-shadow']] as const) {
-      const shadow = b.shadows();
-      if (!shadow) continue;
-      parent.add(shadowMesh(shadow, this.carMats.shadow, name));
-      this.shownGeos.push(shadow);
-    }
+    this.park();
+    this.fetched = false;
     const heroBay = layout[0]!.bay;
     this.turntable.position.set(heroBay.x, 0, heroBay.z);
     this.turntable.rotation.y = heroBay.yaw;
     const disc = new MatBatch().add('trim', new THREE.CylinderGeometry(TURNTABLE_R, TURNTABLE_R, 0.05, 64).translate(0, 0.075, 0), '#1b1c20');
     for (let i = 0; i < 24; i++) disc.add('metal', new THREE.BoxGeometry(0.02, 0.005, TURNTABLE_R * 0.9).translate(0, 0.1, TURNTABLE_R * 0.45).applyMatrix4(new THREE.Matrix4().makeRotationY((i / 24) * Math.PI * 2)), '#6d6a64');
-    for (const [b, mats] of [[disc, this.deps.mats], [hero, this.carMats]] as const)
-      for (const [m, geo] of b.build()) {
-        this.turntable.add(new THREE.Mesh(geo, mats.get(m)));
-        this.shownGeos.push(geo);
-      }
+    for (const [m, geo] of disc.build()) {
+      this.turntable.add(new THREE.Mesh(geo, this.deps.mats.get(m)));
+      this.shownGeos.push(geo);
+    }
     this.paintPlaques(layout);
     this.paintName(cars.length);
     this.paintFloor(layout);
+  }
+
+  /** The cars in their bays, from the best models there are now: the rows merged, the turntable's its own. */
+  private park(): void {
+    for (const m of this.carMeshes) {
+      m.geometry.dispose();
+      m.removeFromParent();
+    }
+    this.carMeshes = [];
+    const rows = new MatBatch();
+    const hero = new MatBatch();
+    for (const { bay, car } of this.standing) {
+      if (bay.hero) hero.car({ id: car, matrix: new THREE.Matrix4().makeTranslation(0, 0.1, 0) });
+      else rows.car({ id: car, matrix: new THREE.Matrix4().makeRotationY(bay.yaw).setPosition(bay.x, PLINTH.h + 0.02, bay.z) });
+    }
+    for (const [b, parent, name] of [[rows, this.shown, 'garage-shadows'], [hero, this.turntable, 'turntable-shadow']] as const) {
+      for (const [m, geo] of b.build()) this.carMeshes.push(new THREE.Mesh(geo, this.carMats.get(m)));
+      // v8: each car's shadow on its plinth, and the turntable's on the disc (it turns with it)
+      const shadow = b.shadows();
+      if (shadow) this.carMeshes.push(shadowMesh(shadow, this.carMats.shadow, name));
+      for (const m of this.carMeshes) if (!m.parent) parent.add(m);
+    }
+  }
+
+  /**
+   * Your cars' full models, the first time you're down here with the garage as it stands (on Low
+   * only the turntable's: the rows keep the light ones). They're swapped in all together.
+   */
+  private fetchCars(): void {
+    this.fetched = true;
+    const key = this.key;
+    const want = this.standing.filter((s) => this.quality === 'high' || s.bay.hero).map((s) => s.car);
+    if (want.every((id) => carKit(id).full)) return;
+    void Promise.all(want.map(loadCar)).then(() => {
+      if (this.key === key && !this.gone) this.park();
+    });
   }
 
   /** Every bay's plaque, drawn into the atlas and set on its stand (the turntable's beside it). */
@@ -598,6 +588,8 @@ export class Garage {
   }
 
   setQuality(q: Quality): void {
+    if (q !== this.quality) this.fetched = false;
+    this.quality = q;
     const old = this.carMats.get('paint');
     this.carMats.setQuality(q);
     const now = this.carMats.get('paint');
@@ -610,9 +602,12 @@ export class Garage {
 
   update(dt: number): void {
     this.turntable.rotation.y += dt * 0.18;
+    if (!this.fetched && this.standing.length > 0) this.fetchCars();
   }
 
   dispose(): void {
+    this.gone = true;
+    for (const m of this.carMeshes) m.geometry.dispose();
     for (const g of this.shownGeos) g.dispose();
     for (const d of this.disposables) d.dispose();
     this.group.removeFromParent();

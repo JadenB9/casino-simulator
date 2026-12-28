@@ -8,6 +8,8 @@ import { DEFAULT_LOOK, type Look } from '../../../shared/src/look.ts';
 import { GAMES } from '../games/index.ts';
 import type { CashierPoint, Station, World } from './contract.ts';
 import { SPAWN, ceilingAt, planFloor, setVpMode, type FloorPlan } from './layout.ts';
+import { loadLiteCars } from './cars/models.ts';
+import { loadCarSheet } from './cars/materials.ts';
 import { Mats, loadDetail, loadTextures } from './materials.ts';
 import { Batch } from './batch.ts';
 import { Collider } from './collision.ts';
@@ -223,7 +225,7 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
   // the floors at a low angle stay crisp toward the far wall (free on a desktop card; Low keeps 8)
   const aniso = Math.min(quality === 'high' ? 16 : 8, renderer.capabilities.getMaxAnisotropy());
   progress(0.05);
-  const [tex] = await Promise.all([loadTextures(aniso, quality === 'high'), loadSignFonts(), loadPieces(quality, aniso).catch((err) => console.warn('furniture failed to load', err)), ...Object.values(GAMES).map((g) => g.preload?.().catch(() => {}))]);
+  const [tex] = await Promise.all([loadTextures(aniso, quality === 'high'), loadSignFonts(), loadPieces(quality, aniso).catch((err) => console.warn('furniture failed to load', err)), Promise.all([loadLiteCars(), loadCarSheet(quality, aniso)]).catch((err) => console.warn('the cars failed to load', err)), ...Object.values(GAMES).map((g) => g.preload?.().catch(() => {}))]);
   progress(0.35);
 
   const root = new THREE.Group();

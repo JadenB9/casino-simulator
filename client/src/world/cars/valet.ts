@@ -13,7 +13,7 @@ import type { Box, Collider } from '../collision.ts';
 import type { Character, CharacterFactoryExt } from '../contract.ts';
 import type { Spot } from '../interact.ts';
 import { turnToward } from '../npcs.ts';
-import { MatBatch, bodyGeometries, carKit, carShadow, wheelGeometries, wheelMatrix, type CarMat } from './models.ts';
+import { MatBatch, carKit, carShadow, loadCar, wheelMatrix } from './models.ts';
 import { shadowMesh } from './lot.ts';
 import type { CarMaterials } from './materials.ts';
 import { along, arrivalPath, departurePath, pathLength } from './layout.ts';
@@ -32,37 +32,79 @@ const DRIVE_S = ARRIVE_MS / 1000 - 3;
 const LEAVE_S = 12;
 const WALK = 1.35;
 
-/** A car rigged to drive: its body, and its four wheels to turn (v7: and the front two to steer). */
+/**
+ * A car rigged to drive: its body, and its four wheels to turn (v7: and the front two to steer),
+ * its lamps on. The light model until the full one is in (fetched the first time that car is out).
+ */
 export class Rig {
   readonly root = new THREE.Group();
   private readonly wheels: THREE.Group[] = [];
-  private readonly geos: THREE.BufferGeometry[] = [];
+  private parts: THREE.Mesh[] = [];
   private spin = 0;
+  private gone = false;
+  private inside = false;
   readonly radius: number;
   readonly half: number;
 
-  constructor(readonly car: string, mats: CarMaterials) {
+  constructor(readonly car: string, private readonly mats: CarMaterials) {
     const kit = carKit(car);
     this.radius = kit.wheels[0]!.y;
     this.half = kit.width / 2;
-    // driven: its lamps are on
-    for (const [m, gs] of bodyGeometries(car)) for (const g of gs) this.mesh(this.root, g, mats.get(m === 'lamp' ? 'glow' : m));
     // v8: its shadow on the road (shared by every rig of this car: not one of the rig's own to dispose)
     this.root.add(shadowMesh(carShadow(car), mats.shadow, 'car-shadow'));
-    const wheel = wheelGeometries(car);
     for (let i = 0; i < 4; i++) {
       const w = new THREE.Group();
       w.matrixAutoUpdate = false;
       w.matrix.copy(wheelMatrix(kit, i));
-      for (const [m, gs] of wheel) for (const g of gs) this.mesh(w, g, mats.get(m));
       this.wheels.push(w);
       this.root.add(w);
     }
+    this.build();
+    if (!kit.full)
+      void loadCar(car).then((got) => {
+        if (got && !this.gone) this.build();
+      });
   }
 
-  private mesh(parent: THREE.Object3D, g: THREE.BufferGeometry, m: THREE.Material): void {
-    this.geos.push(g);
-    parent.add(new THREE.Mesh(g, m));
+  /** The meshes, from the best model there is now. */
+  private build(): void {
+    this.clear();
+    const at = new THREE.Matrix4();
+    const add = (parent: THREE.Object3D, b: MatBatch) => {
+      for (const [m, g] of b.build()) {
+        const mesh = new THREE.Mesh(g, this.mats.get(m));
+        mesh.name = `car-${m}`;
+        this.parts.push(mesh);
+        parent.add(mesh);
+      }
+    };
+    add(this.root, new MatBatch().body({ id: this.car, matrix: at, on: true }));
+    // (one wheel's geometry, drawn four times)
+    const wheel = new MatBatch().wheel(this.car, at).build();
+    for (const w of this.wheels)
+      for (const [m, g] of wheel) {
+        const mesh = new THREE.Mesh(g, this.mats.get(m));
+        this.parts.push(mesh);
+        w.add(mesh);
+      }
+    if (this.inside) this.tint(false);
+  }
+
+  /** Seen from the driver's seat: its own tinted glass out of the way (it's made to be looked at from outside). */
+  lookOut(on: boolean): void {
+    if (on === this.inside) return;
+    this.inside = on;
+    this.tint(!on);
+  }
+
+  private tint(on: boolean): void {
+    for (const p of this.parts) if (p.name === 'car-window' || p.name === 'car-tint') p.visible = on;
+  }
+
+  private clear(): void {
+    for (const g of new Set(this.parts.map((p) => p.geometry))) g.dispose();
+    for (const p of this.parts) p.removeFromParent();
+    this.parts = [];
   }
 
   /** Roll the wheels on by `d` metres (v7: the front pair turned `steer` radians, left +). */
@@ -81,8 +123,9 @@ export class Rig {
   }
 
   dispose(): void {
+    this.gone = true;
     this.root.removeFromParent();
-    for (const g of new Set(this.geos)) g.dispose();
+    this.clear();
   }
 }
 
@@ -169,7 +212,7 @@ export class Valet {
     b.add('trim', new THREE.BoxGeometry(0.05, 0.62, 0.62).translate(sx, 0.95, sz), '#15161a');
     for (const [m, geo] of b.build()) {
       this.geos.push(geo);
-      this.group.add(new THREE.Mesh(geo, this.deps.mats.get(m as CarMat)));
+      this.group.add(new THREE.Mesh(geo, this.deps.mats.get(m)));
     }
     // the sign's face, both sides: VALET in brass capitals, what it costs underneath
     const c = document.createElement('canvas');

@@ -1,12 +1,44 @@
-// The cars' materials: one of each for every car there is (the colour is in the vertices), so the
-// car park, the curb and the garage share them and a car costs no new shaders. Paint has a clear
-// coat on High; everything shiny reflects the scene's environment (the renderer's studio room)
-// more strongly than the casino's floor does, which is what makes paint and chrome read.
+// The cars' materials: one of each for every car there is (colours are in the vertices, pictures in
+// one sheet they all share), so the car park, the curb and the garage share them and a car costs no
+// new shaders. Paint has a clear coat on High; everything shiny reflects surroundings of its own
+// (env.ts: the street at night, or a showroom), which is what makes paint and chrome read.
 
 import * as THREE from 'three';
 import type { Quality } from '../../render/engine3d.ts';
 import type { CarMat } from './models.ts';
 import { shadowMaterial, shadowTexture } from '../grounding.ts';
+
+/** Every picture the models use, in one sheet, and how rough and metal each bit of it is (scripts/assets-cars.mjs). */
+interface Sheet {
+  map: THREE.Texture;
+  pbr: THREE.Texture;
+}
+let sheet: Sheet | null = null;
+let sheetComing: Promise<void> | null = null;
+/** Told when the sheet is in: the materials made before it. */
+const waiting = new Set<CarMaterials>();
+
+/** The cars' pictures (once; the floor waits for them, as for its other textures). */
+export function loadCarSheet(quality: Quality, anisotropy: number): Promise<void> {
+  return (sheetComing ??= (async () => {
+    const base = `${import.meta.env.BASE_URL}assets/models/cars/`;
+    const low = quality === 'high' ? '' : '-low';
+    const loader = new THREE.TextureLoader();
+    const [map, pbr] = await Promise.all([loader.loadAsync(`${base}sheet${low}.webp`), loader.loadAsync(`${base}sheet-pbr${low}.webp`)]);
+    for (const t of [map, pbr]) {
+      // (the models' uvs count down from the top, as glTF's do)
+      t.flipY = false;
+      t.anisotropy = anisotropy;
+    }
+    map.colorSpace = THREE.SRGBColorSpace;
+    sheet = { map, pbr };
+    for (const m of waiting) m.setSheet(sheet);
+    waiting.clear();
+  })().catch((err) => {
+    sheetComing = null;
+    throw err;
+  }));
+}
 
 export class CarMaterials {
   private readonly mats = new Map<CarMat, THREE.Material>();
@@ -15,10 +47,12 @@ export class CarMaterials {
   readonly shadow = shadowMaterial(this.shadowTex);
 
   constructor(
-    private quality: Quality,
+    public quality: Quality,
     private env: THREE.Texture | null,
   ) {
     this.build();
+    if (sheet) this.setSheet(sheet);
+    else waiting.add(this);
   }
 
   get(m: CarMat): THREE.Material {
@@ -30,14 +64,22 @@ export class CarMaterials {
     this.quality = q;
     // the paint changes kind (clear coat or not); the meshes that use it are told by their owners
     const old = this.mats.get('paint')!;
-    this.mats.set('paint', this.paint());
+    this.setPaint();
     old.dispose();
   }
 
+  /** Painted parts that keep their colour are the same paint (a stripe is under the same lacquer). */
+  private setPaint(): void {
+    const p = this.paint();
+    this.mats.set('paint', p);
+    this.mats.set('accent', p);
+  }
+
   private paint(): THREE.Material {
-    const common = { color: '#ffffff', vertexColors: true, roughness: 0.34, metalness: 0.42, envMap: this.env, envMapIntensity: 1.1 };
+    // (both sides, as everywhere on a car: the sources' panels are single sheets, some inside out)
+    const common = { color: '#ffffff', vertexColors: true, roughness: 0.32, metalness: 0.55, envMap: this.env, envMapIntensity: 1.4, side: THREE.DoubleSide };
     if (this.quality !== 'high') return new THREE.MeshStandardMaterial(common);
-    const m = new THREE.MeshPhysicalMaterial({ ...common, clearcoat: 1, clearcoatRoughness: 0.08 });
+    const m = new THREE.MeshPhysicalMaterial({ ...common, clearcoat: 1, clearcoatRoughness: 0.06 });
     // (on High only: Low leaves every pixel of paint its plain cost)
     flake(m);
     return m;
@@ -45,19 +87,37 @@ export class CarMaterials {
 
   private build(): void {
     const env = this.env;
-    this.mats.set('paint', this.paint());
+    this.setPaint();
+    // everything that isn't paint, glass or a lamp: how rough and how metal comes from the sheet
+    this.mats.set('skin', new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 1, metalness: 1, envMap: env, envMapIntensity: 0.85, side: THREE.DoubleSide }));
+    this.mats.set('window', windowGlass(env));
+    // (glass too dark to see in through; its driver sees out: valet.ts lookOut())
+    this.mats.set('tint', new THREE.MeshStandardMaterial({ color: '#05070a', roughness: 0.04, metalness: 0, envMap: env, envMapIntensity: 0.9, side: THREE.DoubleSide }));
+    // lamps: parked, the lenses only catch the light; driven, they're on (bright enough to bloom)
+    this.mats.set('lens', lampMaterial(env, 0.16));
+    this.mats.set('on', lampMaterial(env, 2.4));
+    // the light a car's neon throws on the road
+    this.mats.set('pool', new THREE.MeshBasicMaterial({ map: this.shadowTex, vertexColors: true, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -6 }));
+    // and plain ones, for what's built in the cars' materials: the garage's fittings, the lamp posts
     this.mats.set('trim', new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.72, metalness: 0.05, envMap: env, envMapIntensity: 0.5 }));
     this.mats.set('metal', new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.22, metalness: 1, envMap: env, envMapIntensity: 0.75 }));
-    this.mats.set('glass', new THREE.MeshStandardMaterial({ color: '#0b1016', roughness: 0.05, metalness: 0.9, envMap: env, envMapIntensity: 1.2 }));
-    // lamps: parked, the lenses glow softly (under the glow's threshold); driven, they're on (bright
-    // enough to bloom)
-    this.mats.set('lamp', new THREE.MeshBasicMaterial({ color: '#f0eee8', vertexColors: true }));
-    // and switched on: a car being driven, the lamp posts, the garage's light strips
     this.mats.set('glow', new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.2, 2.2), vertexColors: true }));
-    this.mats.set('gold', new THREE.MeshStandardMaterial({ color: '#c99a36', vertexColors: true, roughness: 0.3, metalness: 1, envMap: env, envMapIntensity: 0.85 }));
   }
 
-  /** The environment the shiny ones reflect (the scene's, once there is one). */
+  /** The cars' pictures, once they're in. */
+  setSheet(s: Sheet): void {
+    const skin = this.mats.get('skin') as THREE.MeshStandardMaterial;
+    skin.map = s.map;
+    skin.roughnessMap = skin.metalnessMap = s.pbr;
+    skin.needsUpdate = true;
+    for (const k of ['lens', 'on'] as const) {
+      const m = this.mats.get(k) as THREE.MeshStandardMaterial;
+      m.map = s.map;
+      m.needsUpdate = true;
+    }
+  }
+
+  /** The surroundings the shiny ones reflect (env.ts). */
   setEnv(env: THREE.Texture | null): void {
     for (const m of this.mats.values()) {
       const s = m as THREE.MeshStandardMaterial;
@@ -69,11 +129,37 @@ export class CarMaterials {
   }
 
   dispose(): void {
+    waiting.delete(this);
     for (const m of this.mats.values()) m.dispose();
     this.mats.clear();
     this.shadow.dispose();
     this.shadowTex.dispose();
   }
+}
+
+/** A lamp: its own picture or colour, giving that much light of its own. */
+function lampMaterial(env: THREE.Texture | null, light: number): THREE.Material {
+  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.12, metalness: 0, emissive: '#ffffff', emissiveIntensity: light, envMap: env, envMapIntensity: 1, side: THREE.DoubleSide });
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= diffuseColor.rgb;');
+  };
+  m.customProgramCacheKey = () => 'car-lamp-1';
+  return m;
+}
+
+/**
+ * A window: a little dark, the cabin seen through it, and what it reflects at full strength over
+ * that (ordinary see-through drawing would fade the reflections with the glass).
+ */
+function windowGlass(env: THREE.Texture | null): THREE.Material {
+  const m = new THREE.MeshStandardMaterial({ color: '#0a0e12', roughness: 0.04, metalness: 0, envMap: env, envMapIntensity: 0.9, transparent: true, opacity: 0.42, premultipliedAlpha: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <opaque_fragment>', 'gl_FragColor = vec4(totalDiffuse * diffuseColor.a + totalSpecular, diffuseColor.a);')
+      .replace('#include <premultiplied_alpha_fragment>', '');
+  };
+  m.customProgramCacheKey = () => 'car-window-1';
+  return m;
 }
 
 /**
@@ -103,12 +189,12 @@ vec3 flakeDir(vec3 p) {
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
 {
-  float near = clamp(1.0 - length(vViewPosition) / 14.0, 0.0, 1.0);
-  normal = normalize(normal + flakeDir(floor(vFlake * 260.0)) * 0.09 * near);
+  float near = clamp(1.0 - length(vViewPosition) / 5.0, 0.0, 1.0);
+  normal = normalize(normal + flakeDir(floor(vFlake * 260.0)) * 0.07 * near);
 }`,
       );
   };
-  m.customProgramCacheKey = () => 'car-paint-flake-1';
+  m.customProgramCacheKey = () => 'car-paint-flake-2';
 }
 
 let shared: CarMaterials | null = null;

@@ -237,7 +237,6 @@ describe('the zones and the cars', () => {
   it('gives every car a shadow under its body, a little past it, lying on the ground', () => {
     for (const car of CARS) {
       const g = carShadow(car.id);
-      expect(g.getIndex()).toBeNull();
       g.computeBoundingBox();
       const box = g.boundingBox!;
       const k = carKit(car.id);

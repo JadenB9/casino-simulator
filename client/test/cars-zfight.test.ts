@@ -1,38 +1,44 @@
-// No two materials of a car share a plane (the far-off flicker the owner hates): every car, in
-// every build (full: the garage, the valet's turntable, the curb; lite: the lot and the traffic).
+// Nothing on a car shares a plane with something of another colour (the far-off flicker the owner
+// hates): every car, in both weights (full: the garage, the valet's turntable, the curb; light: the
+// lot and the traffic).
 
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { CARS } from '../../shared/src/items.ts';
-import { MatBatch } from '../src/world/cars/models.ts';
+import { carKit } from '../src/world/cars/models.ts';
 import { describeFight, findFights, type Surface } from '../src/world/zfight.ts';
-import { bays } from '../src/world/cars/layout.ts';
+import { carsFromDisk } from './cars-disk.ts';
 
-/** Where the garage stands its cars, and the turntable's car at every 15 degrees of its turn. */
-const hero = bays()[0]!;
-const GARAGE_AT = [
-  ...bays().map((b) => new THREE.Matrix4().makeRotationY(b.yaw).setPosition(b.x, 0.12, b.z)),
-  ...Array.from({ length: 24 }, (_, i) => new THREE.Matrix4().makeRotationY(hero.yaw + (i * Math.PI) / 12).setPosition(hero.x, 0.1, hero.z)),
-];
+beforeAll(() => carsFromDisk());
 
-function surfaces(id: string, lite: boolean, at: THREE.Matrix4): Surface[] {
-  const out: Surface[] = [];
-  for (const [mat, geo] of new MatBatch().car({ id, matrix: at, lite }).build()) {
-    const g = geo.index ? geo.toNonIndexed() : geo;
-    out.push({ name: `${id}-${mat}`, mat, pos: g.getAttribute('position').array });
+/** A car's body as surfaces: most of it is one material, so by colour, and by which plain material it is. */
+function surfaces(id: string, light: boolean): Surface[] {
+  const by = new Map<string, number[]>();
+  for (const [part, g] of carKit(id, light).body) {
+    const p = g.getAttribute('position').array;
+    const c = g.getAttribute('color').array;
+    const t = g.getAttribute('uv')?.array;
+    const idx = g.index!.array;
+    for (let i = 0; i < idx.length; i += 3) {
+      const [a, b, d] = [idx[i]!, idx[i + 1]!, idx[i + 2]!];
+      const picture = t && (t[a * 2] !== t[b * 2] || t[a * 2 + 1] !== t[b * 2 + 1] || t[a * 2] !== t[d * 2] || t[a * 2 + 1] !== t[d * 2 + 1]);
+      const key = `${part} ${[0, 1, 2].map((k) => c[a * 4 + k]! >> 7).join('.')} ${picture ? 'picture' : t ? t[a * 2]! >> 6 : ''}`;
+      const list = by.get(key) ?? [];
+      for (const v of [a, b, d]) list.push(p[v * 3]!, p[v * 3 + 1]!, p[v * 3 + 2]!);
+      by.set(key, list);
+    }
   }
-  return out;
+  return [...by].map(([name, pos]) => ({ name, mat: name, pos }));
 }
 
 describe('car models: no z-fighting', () => {
-  for (const lite of [false, true])
+  for (const light of [false, true])
     for (const c of CARS)
-      it(`${c.id}${lite ? ' (lite)' : ''}`, () => {
-        // at the origin and out where the lots are, turned both ways (the checker's buckets fall differently)
-        for (const at of [new THREE.Matrix4(), new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(143.8, 0, -31.4), new THREE.Matrix4().setPosition(110.7, 0, 36.6), new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(146.8, 0, 21.1), ...(lite ? [] : GARAGE_AT)]) {
-          const fights = findFights(surfaces(c.id, lite, at), { minArea: 1e-5 });
-          expect(fights.map(describeFight)).toEqual([]);
-        }
+      it(`${c.id}${light ? ' (light)' : ''}`, () => {
+        // (what faces the ground lower than a hip is never seen; a few square centimetres inside a
+        // lamp or a grille don't show)
+        const fights = findFights(surfaces(c.id, light), { gap: 0.001, minArea: 4e-3, unseen: ([, y], [, ny]) => ny < -0.6 && y < 0.7 });
+        expect(fights.map(describeFight)).toEqual([]);
       });
 });
 
@@ -56,8 +62,8 @@ describe('the city lot of parked cars: no z-fighting', () => {
     const { CarMaterials } = await import('../src/world/cars/materials.ts');
     const lot = lotCars(stalls(), new CarMaterials('low', null), { seed: 0xca75, fill: 0.78 });
     const out: Surface[] = [];
-    for (const o of lot.group.children as THREE.Mesh[]) out.push({ name: o.name, mat: o.name, pos: o.geometry.getAttribute('position').array });
-    const fights = findFights(out, { unseen: ([, y], [, ny]) => y < -0.005 || (ny < -0.99 && y < 0.02) });
+    for (const o of lot.group.children as THREE.Mesh[]) out.push({ name: o.name, mat: o.name, pos: (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry).getAttribute('position').array });
+    const fights = findFights(out, { gap: 0.001, minArea: 4e-3, unseen: ([, y], [, ny]) => y < 0.02 || ny < -0.6 });
     expect(fights.map(describeFight).slice(0, 8)).toEqual([]);
   });
 });

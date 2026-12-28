@@ -1,5 +1,5 @@
 // The cars parked in the valet's stalls: real models in the paint a guest's car would be,
-// merged into the cars' materials, so however many there are the whole lot is five or six draw
+// merged into the cars' materials, so however many there are the whole lot is three or four draw
 // calls. The city lays out the stalls and draws the asphalt (world/city/); this fills them.
 // Parked cars have their lamps off.
 
@@ -67,7 +67,7 @@ export function shadowMesh(geo: THREE.BufferGeometry, mat: THREE.Material, name:
 /**
  * One car model many times over, moved every frame (the street's traffic): a set of instanced
  * meshes, one per material, lamps lit. `place(i, matrix, paint)` puts the i-th one; `hide(i)`
- * takes it off the road. Each model the traffic uses is one such set (five or six draw calls).
+ * takes it off the road. Each model the traffic uses is one such set (four draw calls).
  */
 export class CarFleet {
   readonly group = new THREE.Group();
@@ -79,7 +79,7 @@ export class CarFleet {
 
   constructor(readonly id: string, readonly count: number, mats: CarMaterials) {
     this.group.name = `fleet-${id}`;
-    const batch = new MatBatch().car({ id, paint: '#ffffff', matrix: new THREE.Matrix4(), lite: true });
+    const batch = new MatBatch().car({ id, paint: '#ffffff', matrix: new THREE.Matrix4(), lite: true, on: true });
     const add = (geo: THREE.BufferGeometry, mat: THREE.Material): THREE.InstancedMesh => {
       const mesh = new THREE.InstancedMesh(geo, mat, count);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -91,7 +91,7 @@ export class CarFleet {
       return mesh;
     };
     for (const [m, geo] of batch.build()) {
-      const mesh = add(geo, mats.get(m === 'lamp' ? 'glow' : m));
+      const mesh = add(geo, mats.get(m));
       if (m === 'paint') {
         for (let i = 0; i < count; i++) mesh.setColorAt(i, this.tint.set('#ffffff'));
         this.paintMeshes.push(mesh);
