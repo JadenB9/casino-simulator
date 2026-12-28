@@ -14,7 +14,7 @@
 //
 // Usage: node scripts/e2e/anim.mjs [port] [outDir] [part...]   (PORT_BASE=<port> npm run dev first)
 //   parts: roulette-american roulette-european craps sicbo bigsix bandit slots-<machine>
-//   ROUNDS=n rounds per part (default 12); GPU=1 draws on the machine's GPU (much faster).
+//   ROUNDS=n rounds per part (default 12); QUALITY=low|high (low); GPU=1 draws on the machine's GPU (much faster).
 
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -25,8 +25,8 @@ mkdirSync(out, { recursive: true });
 const ROUNDS = Number(process.env.ROUNDS ?? 12);
 const ROOT = process.cwd();
 const gpu = process.env.GPU === '1';
-const args = gpu ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
-const browser = await chromium.launch({ channel: 'chromium', args });
+const args = gpu ? [`--use-angle=${{ win32: 'd3d11', darwin: 'metal' }[process.platform] ?? 'gl'}`, '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+const browser = await chromium.launch({ channel: process.env.CHANNEL ?? (process.platform === 'win32' ? 'msedge' : 'chromium'), args });
 const log = (s) => console.log(new Date().toISOString().slice(11, 19), s);
 let failures = 0;
 const fail = (what) => {
@@ -52,7 +52,7 @@ async function open(part) {
   const errors = [];
   page.on('console', (m) => m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text()) && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.addInitScript(() => localStorage.setItem('casino.quality', 'low'));
+  await page.addInitScript((q) => localStorage.setItem('casino.quality', q), process.env.QUALITY ?? 'low');
   const name = `qa_${part.replace(/[^a-z]/g, '').slice(0, 13)}`;
   await page.goto(`http://localhost:${port}/casino/?dev=table&game=${spec.game}&variant=${spec.variant}&name=${name}`, { timeout: 300000 });
   await page.waitForFunction(() => document.getElementById('boot')?.classList.contains('done'), null, { timeout: 300000 });

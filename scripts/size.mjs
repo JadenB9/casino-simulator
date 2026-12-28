@@ -11,10 +11,11 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { bin } from './bin.mjs';
 
 const [depth = 2, lines = 30] = process.argv.slice(2).map(Number);
 const out = join(process.cwd(), 'dist/size');
-execFileSync('node_modules/.bin/vite', ['build', '--config', 'client/vite.config.ts', '--sourcemap', '--outDir', out, '--emptyOutDir', '--logLevel', 'error'], { stdio: 'inherit' });
+execFileSync(...bin('vite', ['build', '--config', 'client/vite.config.ts', '--sourcemap', '--outDir', out, '--emptyOutDir', '--logLevel', 'error']), { stdio: 'inherit' });
 
 const assets = join(out, 'assets');
 const html = readFileSync(join(out, 'index.html'), 'utf8');
