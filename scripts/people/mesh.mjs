@@ -10,16 +10,27 @@ import { BONES, INDEX, boneFor } from './rig.mjs';
 await MeshoptEncoder.ready;
 await MeshoptSimplifier.ready;
 
+/** The bones a mouth opens by, and how much of each: the lower lip's share of a vertex. */
+const OPENS = { MJaw: 1, MBottomLip: 1, LMouthBottom: 1, RMouthBottom: 1, LMouthCorner: 0.4, RMouthCorner: 0.4 };
+
 /** Positions are stored as 16-bit fractions of this many metres. */
 export const REACH = 2;
 
-/** One vertex list from parts (each { n, pos, nor, uv, joint, weight, bones }), corners alike joined. */
-export function weld(parts) {
+/**
+ * One vertex list from parts (each { n, pos, nor, uv, joint, weight, bones }), corners alike
+ * joined. `kindAt(u, v)` says what the piece is made of there (KIND, texture.mjs), kept with how far
+ * the vertex goes with an opening mouth; `ranges`
+ * is where each part's triangles are in the index.
+ */
+export function weld(parts, kindAt = () => 0) {
   const seen = new Map();
-  const v = { pos: [], nor: [], uv: [], joint: [], weight: [] };
-  const index = [];
+  const v = { pos: [], nor: [], uv: [], joint: [], weight: [], kind: [] };
+  const tris = [];
+  const ranges = [];
   for (const p of parts) {
+    const index = [];
     const map = p.bones.map((b) => (typeof b === 'number' ? b : boneFor(b)));
+    const opens = p.bones.map((b) => (typeof b === 'number' ? 0 : (OPENS[b.replace('Bip01_', '')] ?? 0)));
     for (let i = 0; i < p.n; i++) {
       const w = new Map();
       for (let e = 0; e < 4; e++) {
@@ -47,26 +58,33 @@ export function weld(parts) {
         v.uv.push(...uv);
         v.joint.push(...four.map((x) => x[0]));
         v.weight.push(...bytes);
+        // (a little in from the triangle's edge: a chart's own texel, not its neighbour's)
+        const t = i - (i % 3);
+        const mid = [0, 1].map((e) => (p.uv[t * 2 + e] + p.uv[t * 2 + 2 + e] + p.uv[t * 2 + 4 + e]) / 3);
+        const open = [0, 1, 2, 3].reduce((s, e) => s + p.weight[i * 4 + e] * (p.weight[i * 4 + e] > 0 ? opens[p.joint[i * 4 + e]] : 0), 0);
+        v.kind.push(kindAt(...[0, 1].map((e) => p.uv[i * 2 + e] + (mid[e] - p.uv[i * 2 + e]) * 0.15)), Math.round(Math.min(1, open) * 255));
       }
       index.push(at);
     }
+    const from = tris.length;
+    // drop triangles welded flat
+    for (let k = 0; k < index.length; k += 3) if (index[k] !== index[k + 1] && index[k] !== index[k + 2] && index[k + 1] !== index[k + 2]) tris.push(index[k], index[k + 1], index[k + 2]);
+    ranges.push([from, tris.length]);
   }
-  // drop triangles welded flat
-  const tris = [];
-  for (let k = 0; k < index.length; k += 3) if (index[k] !== index[k + 1] && index[k] !== index[k + 2] && index[k + 1] !== index[k + 2]) tris.push(index[k], index[k + 1], index[k + 2]);
-  return { count: seen.size, pos: Int16Array.from(v.pos), nor: Int8Array.from(v.nor), uv: Uint16Array.from(v.uv), joint: Uint8Array.from(v.joint), weight: Uint8Array.from(v.weight), index: Uint32Array.from(tris) };
+  return { count: seen.size, ranges, kind: Uint8Array.from(v.kind), pos: Int16Array.from(v.pos), nor: Int8Array.from(v.nor), uv: Uint16Array.from(v.uv), joint: Uint8Array.from(v.joint), weight: Uint8Array.from(v.weight), index: Uint32Array.from(tris) };
 }
 
 /** Fewer triangles over the same vertices, about `share` of them. */
-export function lighter(m, share, error = 0.02) {
+export function lighter(m, share, error = 0.02, [from, to] = [0, m.index.length]) {
   const pos = Float32Array.from(m.pos, (x) => (x / 32767) * REACH);
   const attr = new Float32Array(m.count * 5);
   for (let i = 0; i < m.count; i++) {
     for (let e = 0; e < 3; e++) attr[i * 5 + e] = m.nor[i * 3 + e] / 127;
     for (let e = 0; e < 2; e++) attr[i * 5 + 3 + e] = m.uv[i * 2 + e] / 65535;
   }
-  const target = Math.floor((m.index.length * share) / 3) * 3;
-  const [index] = MeshoptSimplifier.simplifyWithAttributes(m.index, pos, 3, attr, 5, [0.25, 0.25, 0.25, 1, 1], null, target, error);
+  const all = m.index.slice(from, to);
+  const target = Math.floor((all.length * share) / 3) * 3;
+  const [index] = MeshoptSimplifier.simplifyWithAttributes(all, pos, 3, attr, 5, [0.25, 0.25, 0.25, 1, 1], null, target, error);
   return index;
 }
 
@@ -75,7 +93,7 @@ export function compact(m, index, others = []) {
   const all = Uint32Array.from([...index]);
   const [remap, unique] = MeshoptEncoder.reorderMesh(all, true, true);
   const out = { count: unique, index: all, others: others.map((o) => Uint32Array.from(o, (i) => remap[i])) };
-  for (const [k, w] of [['pos', 3], ['nor', 3], ['uv', 2], ['joint', 4], ['weight', 4]]) {
+  for (const [k, w] of [['pos', 3], ['nor', 3], ['uv', 2], ['joint', 4], ['weight', 4], ['kind', 2]]) {
     const a = new m[k].constructor(unique * w);
     for (let i = 0; i < m.count; i++) if (remap[i] !== 0xffffffff) for (let e = 0; e < w; e++) a[remap[i] * w + e] = m[k][i * w + e];
     out[k] = a;
@@ -90,7 +108,7 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
  * primitive of its own (the badge), and the images on its material: base colour, normal, and the
  * mask in the occlusion slot.
  */
-export async function writePiece(m, lods, images, extra = null) {
+export async function writePiece(m, lods, images, extra = null, extras = {}) {
   const doc = new Document();
   doc.createExtension(KHRMeshQuantization).setRequired(true);
   doc.createExtension(EXTTextureWebP).setRequired(true);
@@ -98,10 +116,10 @@ export async function writePiece(m, lods, images, extra = null) {
   const tex = (name, bytes) => doc.createTexture(name).setMimeType('image/webp').setImage(bytes);
   const mat = doc.createMaterial('person').setBaseColorTexture(tex('color', images.color)).setOcclusionTexture(tex('mask', images.mask));
   if (images.normal) mat.setNormalTexture(tex('normal', images.normal));
-  const mesh = doc.createMesh('piece');
+  const mesh = doc.createMesh('piece').setExtras(extras);
   const acc = (type, array, norm) => doc.createAccessor().setType(type).setArray(array).setNormalized(norm).setBuffer(buf);
   const add = (name, g, indices) => {
-    const a = { POSITION: acc('VEC3', g.pos, true), NORMAL: acc('VEC3', g.nor, true), TEXCOORD_0: acc('VEC2', g.uv, true), JOINTS_0: acc('VEC4', g.joint, false), WEIGHTS_0: acc('VEC4', g.weight, true) };
+    const a = { POSITION: acc('VEC3', g.pos, true), NORMAL: acc('VEC3', g.nor, true), TEXCOORD_0: acc('VEC2', g.uv, true), JOINTS_0: acc('VEC4', g.joint, false), WEIGHTS_0: acc('VEC4', g.weight, true), _KIND: acc('VEC2', g.kind, false) };
     for (const [k, index] of Object.entries(indices)) {
       const p = doc.createPrimitive().setName(k).setMaterial(mat).setIndices(acc('SCALAR', g.count < 65536 ? Uint16Array.from(index) : index, false));
       p.setExtras({ part: k });

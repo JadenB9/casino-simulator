@@ -12,6 +12,9 @@ import { LIN, blur, lum, nearest, raster, toLinear, toSrgb } from './raster.mjs'
 const sharp = createRequire(import.meta.url)('sharp');
 
 export const REGION = { fixed: 0, top: 1, bottom: 2, shoes: 3, skin: 4, hair: 5, white: 6, paint: 7 };
+/** What a vertex is made of, as the pieces' meshes carry it (people/pieces.ts reads these). */
+// (hair is what is painted on the scalp, locks what stands off it: cards, a bun)
+export const KIND = { fixed: 0, top: 1, bottom: 2, shoes: 3, skin: 4, hair: 5, eye: 6, lash: 7, locks: 8 };
 /** Mask colours chosen so a filtered edge between any two never reads as a third. */
 const CODE = [[0, 0, 0], [255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 255]];
 /** How rough each region is before the avatar's own gloss map has its say. */
@@ -181,7 +184,8 @@ export async function bodyTextures(recipe, part, isl, avatar, size, paintOver = 
   swatch(px, hex('#17171b'), 0.38);
   swatch(px + patch, hex('#c79a45'), 0.3);
   const uvAt = (x) => [(x + patch / 2) / size, (py + patch) / size];
-  return { size, color: img, normal: nor, mask, covered, silk: uvAt(px), brass: uvAt(px + patch) };
+  const kindAt = (u, v) => Math.min(region[Math.min(size - 1, Math.floor(v * size)) * size + Math.min(size - 1, Math.floor(u * size))], REGION.white) % REGION.hair;
+  return { size, color: img, normal: nor, mask, kindAt, silk: uvAt(px), brass: uvAt(px + patch) };
 }
 
 // --- heads -----------------------------------------------------------------------------------------
@@ -480,17 +484,21 @@ export async function headTextures(recipe, head, headIsl, cards, cardIsl, avatar
     const s = glo[i];
     return (ROUGH[REGION.skin] * (1 - 0.4 * s)) * (1 - hair[i]) + 0.55 * hair[i];
   }, size, 1);
-  return { size, color: img, normal: relieved, mask, eye: kindAt };
+  const kindOf = (u, v) => {
+    const i = Math.min(size - 1, Math.floor(v * size)) * size + Math.min(size - 1, Math.floor(u * size));
+    return kindAt[i] === 2 ? KIND.eye : kindAt[i] === 5 ? KIND.lash : kindAt[i] >= 3 ? KIND.locks : hair[i] > 0.5 ? KIND.hair : KIND.skin;
+  };
+  return { size, color: img, normal: relieved, mask, kindAt: kindOf };
 }
 
-/** The images as WebP, the mask at half size without loss (its colours are codes). */
-export async function encode(t, { size = t.size, color = 80, normal = 76, relief: keep = true } = {}) {
+/** The images as WebP, the mask at half size without loss (its colours are codes); `relief`: the normals' size (0 for none). */
+export async function encode(t, { size = t.size, color = 80, normal = 76, relief: keep = size } = {}) {
   const ch = t.color.length / (t.size * t.size);
   const raw = (data, channels) => sharp(data, { raw: { width: t.size, height: t.size, channels } });
   const out = {
     color: await raw(t.color, ch).resize(size, size).webp({ quality: color, alphaQuality: 80, smartSubsample: true, effort: 6 }).toBuffer(),
     mask: await raw(t.mask, 3).resize(size / 2, size / 2, { kernel: 'cubic' }).webp({ lossless: true, nearLossless: true, quality: 60, effort: 6 }).toBuffer(),
   };
-  if (keep) out.normal = await raw(t.normal, 3).resize(size, size).webp({ quality: normal, smartSubsample: true, effort: 6 }).toBuffer();
+  if (keep) out.normal = await raw(t.normal, 3).resize(keep, keep).webp({ quality: normal, smartSubsample: true, effort: 6 }).toBuffer();
   return out;
 }

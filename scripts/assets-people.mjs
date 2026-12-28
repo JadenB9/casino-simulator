@@ -51,6 +51,20 @@ const CLIPS = {
   ],
 };
 
+/** Where on a part the point (u, v) of its map is. */
+function placeAt(p, u, v) {
+  for (let t = 0; t < p.n; t += 3) {
+    const [ax, ay, bx, by, cx, cy] = [0, 1, 2, 3, 4, 5].map((e) => p.uv[t * 2 + e]);
+    const d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+    if (Math.abs(d) < 1e-12) continue;
+    const a = ((by - cy) * (u - cx) + (cx - bx) * (v - cy)) / d;
+    const b = ((cy - ay) * (u - cx) + (ax - cx) * (v - cy)) / d;
+    if (a < 0 || b < 0 || a + b > 1) continue;
+    return [0, 1, 2].map((e) => +(a * p.pos[t * 3 + e] + b * p.pos[t * 3 + 3 + e] + (1 - a - b) * p.pos[t * 3 + 6 + e]).toFixed(4));
+  }
+  throw new Error('nothing on the map there');
+}
+
 const sizes = [];
 function put(file, bytes) {
   writeFileSync(join(OUT, file), bytes);
@@ -97,13 +111,13 @@ for (const [id, r] of Object.entries(BODIES)) {
   const z = [[0, 0], [0.02, 0], [0, 0.02]].map(([dx, dy]) => frontAt([p], bx + dx, by + dy));
   const bar = solid(badge([bx, by, Math.max(...z.slice(0, 2)) + 0.0015], [Math.atan2(z[0] - z[2], 0.02), Math.atan2(z[0] - z[1], 0.02)]), 'Chest', t.brass);
   if (r.bow) parts.push(bar);
-  const m = weld(parts);
+  const m = weld(parts, t.kindAt);
   const far = lighter(m, 0.36);
   const full = compact(m, m.index, [far]);
-  const extra = r.bow ? null : weld([bar]);
+  const extra = r.bow ? null : weld([bar], () => 0);
   const gz = put(`person-${id}.glb`, await writePiece(full, [full.index, full.others[0]], await encode(t), extra));
   const small = compact(m, lighter(m, 0.3, 0.04));
-  const lowGz = put(`person-${id}-low.glb`, await writePiece(small, [small.index], await encode(t, { size: LOW, relief: false, color: 72 }), extra));
+  const lowGz = put(`person-${id}-low.glb`, await writePiece(small, [small.index], await encode(t, { size: LOW, relief: 0, color: 72 }), extra));
   console.log(id.padEnd(12), r.from.padEnd(20), kb(gz), 'low', kb(lowGz), `${full.index.length / 3} / ${far.length / 3} tris, ${full.count} verts, low ${small.index.length / 3}`);
 }
 
@@ -114,6 +128,8 @@ for (const [id, r] of Object.entries(HEADS)) {
   let head = partOf(av, 'head');
   const isl = islands(head);
   const eye = gamePose(av.root)[INDEX.get('Eye.L')].p.toArray();
+  // the middle of the lips, for what is worn or held there (every face is on the same map)
+  const mouth = placeAt(head, 0.5, 0.3985);
   // the inside of the mouth is never seen: the lips stay closed
   const teeth = isl.boxes.map((b) => (b.x0 + b.x1) / 2 < 0.19 && b.y0 > 0.58 && b.tris < 170 && (id.startsWith('f') ? b.y > 1.53 && b.y < 1.565 : b.y > 1.59 && b.y < 1.64));
   const keep = (i) => !teeth[isl.of[(i / 3) | 0]];
@@ -139,13 +155,14 @@ for (const [id, r] of Object.entries(HEADS)) {
     }
     parts.push(cards, back);
   }
-  const m = weld(parts);
-  const far = lighter(m, 0.34);
-  const full = compact(m, m.index, [far]);
-  const gz = put(`person-${key}.glb`, await writePiece(full, [full.index, full.others[0]], await encode(t, { color: 82, normal: 72 })));
-  const small = compact(m, lighter(m, 0.28, 0.04));
-  const lowGz = put(`person-${key}-low.glb`, await writePiece(small, [small.index], await encode(t, { size: LOW, relief: false, color: 74 })));
-  console.log(key.padEnd(12), r.from.padEnd(20), kb(gz), 'low', kb(lowGz), `${full.index.length / 3} / ${far.length / 3} tris, ${full.count} verts, low ${small.index.length / 3}`);
+  const m = weld(parts, t.kindAt);
+  // further off: the face simplified, the cards' outer sides only
+  const lite = (share, error) => Uint32Array.from([...lighter(m, share, error, m.ranges[0]), ...(cards ? lighter(m, share * 1.4, 0.3, m.ranges[1]) : [])]);
+  const full = compact(m, m.index, [lite(0.34, 0.03)]);
+  const gz = put(`person-${key}.glb`, await writePiece(full, [full.index, full.others[0]], await encode(t, { color: 82, normal: 76, relief: SIZE / 2 }), null, { mouth }));
+  const small = compact(m, lite(0.28, 0.05));
+  const lowGz = put(`person-${key}-low.glb`, await writePiece(small, [small.index], await encode(t, { size: LOW, relief: 0, color: 74 }), null, { mouth }));
+  console.log(key.padEnd(12), r.from.padEnd(20), kb(gz), 'low', kb(lowGz), `${full.index.length / 3} / ${full.others[0].length / 3} tris, ${full.count} verts, low ${small.index.length / 3}`);
   if (process.env.PEEK) {
     const sharp = (await import('sharp')).default;
     const img = await encode(t);
