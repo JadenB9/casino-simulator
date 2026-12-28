@@ -1,14 +1,14 @@
 [
  {
   "file": "person-rig-m.glb",
-  "from": "Animations: m_idle_neutral_01, m_idle_neutral_02, m_idle_look_around_03, m_walk_neutral, m_run_neutral, m_sit_table_idle_neutral_02",
+  "from": "Animations: m_idle_neutral_01, m_idle_neutral_02, m_idle_look_around_03, m_walk_neutral, m_walk_fast_02, m_run_neutral, m_run_fast_01, m_sit_table_idle_neutral_02",
   "author": "Microsoft (Rocketbox)",
   "license": "MIT",
   "url": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
  {
   "file": "person-rig-f.glb",
-  "from": "Animations: f_idle_neutral_02, f_idle_neutral_03, f_idle_move_leg_01, f_walk_neutral_01, f_run_neutral_02, f_sit_table_idle_neutral_02",
+  "from": "Animations: f_idle_neutral_02, f_idle_neutral_03, f_idle_move_leg_01, f_walk_neutral_01, f_walk_fast_02, f_run_neutral_02, f_run_fast_01, f_sit_table_idle_neutral_02",
   "author": "Microsoft (Rocketbox)",
   "license": "MIT",
   "url": "https://github.com/microsoft/Microsoft-Rocketbox"

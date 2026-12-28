@@ -142,6 +142,8 @@ export async function writeRig(local, clips) {
   BONES.forEach((b, i) => (b.parent ? nodes[INDEX.get(b.parent)].addChild(nodes[i]) : scene.addChild(nodes[i])));
   for (const c of clips) {
     const anim = doc.createAnimation(c.name);
+    // how far a walk or a run went in its cycle: the client keeps the feet planted by it
+    if (c.stride) anim.setExtras({ stride: +c.stride.toFixed(4) });
     const times = new Map();
     for (const t of c.tracks) {
       const key = t.times.join();

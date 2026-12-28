@@ -11,7 +11,7 @@ export type Theme = 'light' | 'dark';
 
 const KEY = 'theme';
 /** The browser's own bar on a phone, one per theme: the page's background. */
-const BAR: Record<Theme, string> = { dark: '#0b0908', light: '#ece4d4' };
+const BAR: Record<Theme, string> = { dark: '#0b111c', light: '#e4eaf3' };
 const listeners = new Set<(t: Theme) => void>();
 
 function saved(): Theme | null {

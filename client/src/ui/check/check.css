@@ -1,4 +1,4 @@
-/* The Quick check (check.ts): the picture on a brass-edged inset, sized to the panel. */
+/* The Quick check (check.ts): the picture on a blue-edged inset, sized to the panel. */
 .check-modal { max-width: 420px; }
 .check-say { margin-bottom: 10px; }
 .check-stage { display: grid; place-items: center; min-height: 72px; }
@@ -15,6 +15,6 @@
   cursor: grab;
 }
 .check-canvas:active { cursor: grabbing; }
-.check-status { min-height: 1.4em; font-family: var(--ui); letter-spacing: 0.02em; color: var(--brass-hi); }
+.check-status { min-height: 1.4em; font-family: var(--ui); color: var(--accent-hi); }
 .check-status:empty { visibility: hidden; }
 .check-spent .check-canvas { opacity: 0.35; filter: grayscale(0.6); pointer-events: none; }

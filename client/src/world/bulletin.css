@@ -6,6 +6,6 @@
 .news-item:first-child { padding-top: 2px; }
 .news-item:last-child { border-bottom: 0; }
 .news-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.news-title { margin: 0; color: var(--brass-hi); font-family: var(--serif); font-size: 17px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.news-title { margin: 0; color: var(--ink-hi); font-family: var(--display); font-size: 17px; font-weight: 700; }
 .news-where { font-size: 13px; font-style: italic; color: var(--ink-3); }
 .news-body { margin: 5px 0 0; font-size: 15px; line-height: 1.45; color: var(--ink-2); }

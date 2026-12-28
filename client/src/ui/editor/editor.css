@@ -14,21 +14,20 @@
 .ed-view-btn:active { transform: scale(0.94); }
 .ed-view-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .ed-view-sep { width: 1px; height: 20px; margin: 0 4px; background: var(--line); }
-.ed-view-hint { display: flex; align-items: center; gap: 6px; margin: 0 8px; font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); }
+.ed-view-hint { display: flex; align-items: center; gap: 6px; margin: 0 8px; font-size: 14px; color: var(--ink-2); }
 .ed-view-hint .kc { min-width: 20px; height: 19px; }
 
 .editor-panel { position: relative; flex: none; display: flex; flex-direction: column; width: 420px; background: rgba(var(--sheet-rgb), 0.97); border-left: 1px solid var(--line); box-shadow: -24px 0 60px rgba(0, 0, 0, 0.45); animation: ed-panel-in 0.35s var(--ease); }
-.editor-panel::before { content: ''; position: absolute; left: -1px; top: 32px; bottom: 32px; width: 1px; background: linear-gradient(rgba(var(--brass-hi-rgb), 0), rgba(var(--brass-hi-rgb), 0.6), rgba(var(--brass-hi-rgb), 0)); }
 .editor-panel .sheet-head { padding-bottom: 14px; border-bottom: 0; }
 @keyframes ed-panel-in { from { opacity: 0; transform: translateX(24px); } }
 body.calm .editor-panel { animation-name: front-in; }
 
 /* The steps: three tabs in a well. Guided, the ones behind you wear a check. */
 .ed-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0 18px 4px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--well); }
-.ed-step { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; height: 38px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; color: var(--ink-3); font: 600 13px/1 var(--ui); letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; transition: background-color 0.18s, color 0.18s, box-shadow 0.18s; }
+.ed-step { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; height: 38px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; color: var(--ink-3); font: 600 13px/1 var(--ui); cursor: pointer; transition: background-color 0.18s, color 0.18s, box-shadow 0.18s; }
 .ed-step:hover { color: var(--ink); }
 .ed-step:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.ed-step.on { background: rgba(var(--brass-rgb), 0.18); color: var(--brass-hi); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.ed-step.on { background: rgba(var(--accent-rgb), 0.18); color: var(--accent-hi); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .ed-step-num { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border: 1px solid currentColor; border-radius: 50%; font-size: 11px; letter-spacing: 0; }
 .ed-step-num .ico { display: none; width: 13px; height: 13px; stroke-width: 2.6; }
 .ed-step.done { color: var(--ink-2); }
@@ -43,13 +42,13 @@ body.calm .editor-panel { animation-name: front-in; }
 .ed-part { animation: ed-part-in 0.32s var(--ease) both; }
 @keyframes ed-part-in { from { opacity: 0; transform: translateY(6px); } }
 body.calm .ed-part { animation-name: front-in; }
-.ed-section-title { display: flex; align-items: center; gap: 12px; margin: 16px 0 0; font: 600 12px/1 var(--ui); letter-spacing: 0.18em; text-transform: uppercase; color: var(--brass-hi); }
+.ed-section-title { display: flex; align-items: center; gap: 12px; margin: 16px 0 0; font: 600 12px/1 var(--ui); color: var(--accent-hi); }
 .ed-section-title::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 .ed-section:first-child .ed-section-title { margin-top: 8px; }
-.ed-field { padding: 12px 0 14px; border-bottom: 1px solid rgba(var(--brass-rgb), 0.09); }
+.ed-field { padding: 12px 0 14px; border-bottom: 1px solid rgba(var(--accent-rgb), 0.09); }
 .ed-field:last-child, .ed-section > .ed-field:last-of-type { border-bottom: 0; }
 .ed-field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-.ed-label { font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2); }
+.ed-label { font-size: 14px; font-weight: 600; color: var(--ink-2); }
 .ed-value { font-size: 15px; color: var(--ink); }
 .ed-step-note { margin: 8px 0 4px; font-size: 15px; line-height: 1.45; color: var(--ink-3); }
 
@@ -57,7 +56,7 @@ body.calm .ed-part { animation-name: front-in; }
 .ed-seg { display: flex; flex-wrap: wrap; gap: 6px; border: 0; border-radius: 0; overflow: visible; }
 .ed-seg .seg-btn, .ed-seg .seg-btn:first-child { flex: 1 1 0; min-width: 64px; height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: rgba(var(--lift-rgb), 0.02); color: var(--ink-2); }
 .ed-seg .seg-btn:hover { border-color: var(--line-strong); color: var(--ink); }
-.ed-seg .seg-btn[aria-checked='true'] { border-color: var(--brass-hi); background: rgba(var(--brass-rgb), 0.18); color: var(--brass-hi); box-shadow: inset 0 0 0 1px var(--brass-hi); }
+.ed-seg .seg-btn[aria-checked='true'] { border-color: var(--accent-hi); background: rgba(var(--accent-rgb), 0.18); color: var(--accent-hi); box-shadow: inset 0 0 0 1px var(--accent-hi); }
 .ed-seg .seg-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* Swatches: a ring and a check on the chosen one (the check light or dark against its colour). */
@@ -65,7 +64,7 @@ body.calm .ed-part { animation-name: front-in; }
 .sw { position: relative; display: grid; place-items: center; width: 34px; height: 34px; padding: 3px; border: 2px solid transparent; border-radius: 50%; background: none; cursor: pointer; transition: border-color 0.15s; }
 .sw i { display: block; width: 100%; height: 100%; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 -3px 6px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(var(--ink-rgb), 0.14); }
 .sw:hover { border-color: var(--line-strong); }
-.sw[aria-checked='true'] { border-color: var(--brass-hi); }
+.sw[aria-checked='true'] { border-color: var(--accent-hi); }
 .sw:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 /* the check is drawn on the swatch's own colour, so it keeps its own white and near-black */
 .sw .sw-check { position: absolute; inset: 0; width: 16px; height: 16px; margin: auto; color: #fff; stroke-width: 2.8; opacity: 0; transform: scale(0.6); transition: opacity 0.15s, transform 0.2s var(--ease); pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45)); }
@@ -75,22 +74,22 @@ body.calm .ed-part { animation-name: front-in; }
 /* Height and Build: the track fills from 100% (marked) to the thumb; the value in words beside it. */
 .ed-shape { display: grid; gap: 10px; }
 .ed-slider { --thumb: 18px; display: grid; grid-template-columns: 62px minmax(0, 1fr) 112px; align-items: center; gap: 12px; }
-.ed-slider-name { font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2); }
+.ed-slider-name { font-size: 14px; font-weight: 600; color: var(--ink-2); }
 .ed-slider-value { font-size: 14px; color: var(--ink); text-align: right; white-space: nowrap; }
 .ed-slider input { width: 100%; height: 30px; margin: 0; border-radius: 4px; background: linear-gradient(var(--line-strong), var(--line-strong)) calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--mid) - 1px) 50% / 2px 14px no-repeat; cursor: pointer; -webkit-appearance: none; appearance: none; }
 .ed-slider input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.ed-slider input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, transparent calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--from)), var(--brass) 0, var(--brass) calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--to)), transparent 0), rgba(var(--lift-rgb), 0.14); }
-.ed-slider input::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, transparent calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--from)), var(--brass) 0, var(--brass) calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--to)), transparent 0), rgba(var(--lift-rgb), 0.14); }
-.ed-slider input::-webkit-slider-thumb { width: var(--thumb); height: var(--thumb); margin-top: calc(2px - var(--thumb) / 2); border: 2px solid var(--sheet-solid); border-radius: 50%; background: var(--brass-hi); box-shadow: 0 0 0 1px var(--brass), 0 2px 6px rgba(0, 0, 0, 0.35); -webkit-appearance: none; appearance: none; }
-.ed-slider input::-moz-range-thumb { width: var(--thumb); height: var(--thumb); border: 2px solid var(--sheet-solid); border-radius: 50%; background: var(--brass-hi); box-shadow: 0 0 0 1px var(--brass), 0 2px 6px rgba(0, 0, 0, 0.35); box-sizing: border-box; }
+.ed-slider input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, transparent calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--from)), var(--accent) 0, var(--accent) calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--to)), transparent 0), rgba(var(--lift-rgb), 0.14); }
+.ed-slider input::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, transparent calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--from)), var(--accent) 0, var(--accent) calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--to)), transparent 0), rgba(var(--lift-rgb), 0.14); }
+.ed-slider input::-webkit-slider-thumb { width: var(--thumb); height: var(--thumb); margin-top: calc(2px - var(--thumb) / 2); border: 2px solid var(--sheet-solid); border-radius: 50%; background: var(--accent-hi); box-shadow: 0 0 0 1px var(--accent), 0 2px 6px rgba(0, 0, 0, 0.35); -webkit-appearance: none; appearance: none; }
+.ed-slider input::-moz-range-thumb { width: var(--thumb); height: var(--thumb); border: 2px solid var(--sheet-solid); border-radius: 50%; background: var(--accent-hi); box-shadow: 0 0 0 1px var(--accent), 0 2px 6px rgba(0, 0, 0, 0.35); box-sizing: border-box; }
 
 .ed-foot { display: grid; gap: 10px; padding: 14px 24px 18px; border-top: 1px solid var(--line); }
 .ed-state { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 22px; }
 .ed-status { margin: 0; font-size: 15px; color: var(--ink-3); }
-.ed-undo { padding: 2px 0; border: 0; background: none; color: var(--brass-hi); font: 600 13px/1 var(--ui); letter-spacing: 0.12em; text-transform: uppercase; text-decoration: underline; text-decoration-color: rgba(var(--brass-hi-rgb), 0.4); text-underline-offset: 3px; cursor: pointer; }
+.ed-undo { padding: 2px 0; border: 0; background: none; color: var(--accent-hi); font: 600 13px/1 var(--ui); text-decoration: underline; text-decoration-color: rgba(var(--accent-hi-rgb), 0.4); text-underline-offset: 3px; cursor: pointer; }
 .ed-undo:hover { text-decoration-color: currentColor; }
 .ed-undo:focus-visible { border-radius: 3px; outline: 2px solid var(--focus); outline-offset: 2px; }
-.ed-status.warn { color: var(--brass-hi); }
+.ed-status.warn { color: var(--accent-hi); }
 .ed-status.err { color: var(--lose); }
 /* the look's own buttons on the left (Reset, Surprise me), the way out on the right */
 .ed-buttons { display: flex; align-items: center; gap: 8px; }

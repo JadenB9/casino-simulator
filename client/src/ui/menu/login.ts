@@ -3,8 +3,8 @@
 // Both rules are checked as you type with the same functions the server uses, and whatever the
 // server says back is shown under the field it is about.
 //
-// A returning player's name is remembered (api.lastName): "Continue as" is the gold button and
-// the password field waits for them; typing another name hands the gold to Enter.
+// A returning player's name is remembered (api.lastName): "Continue as" is the green button and
+// the password field waits for them; typing another name hands the green to Enter.
 
 import './menu.css';
 import './login.css';

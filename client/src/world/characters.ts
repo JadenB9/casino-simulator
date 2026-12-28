@@ -56,20 +56,19 @@ export interface Template extends Built {
 }
 
 /**
- * v8: one locomotion clip as measured on its model: the ground a whole cycle (two steps) covers
- * with the feet planted, the clip's length, and where in it (0-1) the right foot is furthest ahead
- * of the left (the walk and the run are played in step from there).
+ * One locomotion clip on its model: the ground a whole cycle (two steps) covers with the feet
+ * planted, the clip's length, where in it (0-1) the right foot is furthest ahead of the left (the
+ * clips are played in step from there), and the paces it plays alone at (GAITS).
  */
 interface Stride {
   length: number;
   dur: number;
   at: number;
+  alone: readonly [from: number, to: number];
 }
 
-interface Gait {
-  walk: Stride;
-  run: Stride;
-}
+/** The model's walks and runs, slowest first. */
+type Gait = Stride[];
 
 const NAME_Y = 2.08;
 const LABEL_RANGE = 20;
@@ -81,13 +80,17 @@ const TAG_FAR_SCALE = 0.84;
 const TAG_STEPS = 12;
 
 /**
- * v8 gait: cadences in cycles a second (a cycle is two steps). Up to EASY_HZ's pace the walk comes
- * in over the idle at that cadence; alone it quickens to BRISK_HZ, crosses into the run by JOG_HZ,
- * and the run quickens up to SPRINT_HZ (any faster and the legs would blur: the feet slide instead).
+ * The walks and runs, slowest first, and how far from the pace each was recorded at (as a factor)
+ * it is played alone; between two of them they blend. Your own walk (player.ts WALK) is the brisk
+ * one's pace, and your run is nearly all sprint: neither sits half way between two clips.
  */
-const EASY_HZ = 0.75;
-const BRISK_HZ = 1.1;
-const JOG_HZ = 1.25;
+const GAITS: readonly [clip: string, alone: readonly [from: number, to: number]][] = [
+  ['Walk', [0.8, 1.12]],
+  ['Brisk', [0.9, 1.2]],
+  ['Run', [0.9, 1.15]],
+  ['Sprint', [0.82, 1.2]],
+];
+/** The quickest the legs go, in cycles (two steps) a second: any faster and they'd blur. */
 const SPRINT_HZ = 2.1;
 /** v8: radians of lean per (rad/s of turn × m/s of speed), and the most a body leans. */
 const LEAN = 0.012;
@@ -750,7 +753,7 @@ export class Person implements Character {
     const s = riding ? 0 : this.speed;
     this.nextIdle();
     const gait = this.template?.gait;
-    if (gait && this.actions[1] && this.actions[2]) this.stride(dt, s, gait, 1 - sat);
+    if (gait) this.stride(dt, s, gait, 1 - sat);
     else this.blend(dt, Math.min(2, s), 1 - sat);
     this.seat?.setEffectiveWeight(sat);
     this.mixer.update(dt);
@@ -806,7 +809,7 @@ export class Person implements Character {
   private blend(dt: number, s: number, up: number): void {
     const target = s <= 1 ? [1 - s, s, 0] : [0, 2 - s, s - 1];
     const k = 1 - Math.exp(-dt * 9);
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < Math.min(3, this.actions.length); i++) {
       this.weights[i] = this.weights[i]! + (target[i]! - this.weights[i]!) * k;
       this.actions[i]?.setEffectiveWeight(this.weights[i]! * up);
     }
@@ -815,49 +818,48 @@ export class Person implements Character {
   }
 
   /**
-   * v8: walking and running with the feet planted. The ground speed asked for (eased, so starts and
-   * stops cross-fade) picks the blend and the cadence: up to an easy pace the walk comes in over the
-   * idle at its own cadence (its stride grows with its weight), then it quickens alone, then crosses
-   * into the run, the two played in step (the same foot forward at the same moment), and last the
-   * run quickens. At every speed the cadence is the one at which the blend's stride covers the
-   * ground the body does, so a foot on the floor stays where it was put down.
+   * Walking and running with the feet planted. Each clip is played alone about the pace it was
+   * recorded at, quickening a little with the speed, and between two of them they're blended and
+   * played in step (the same foot forward at the same moment). At every speed the cadence is the
+   * one at which the blend's stride covers the ground the body does, so a foot on the floor stays
+   * where it was put down. Under a walk, the walk comes in over the idle at its slowest.
    */
   private stride(dt: number, s: number, gait: Gait, up: number): void {
     this.ground += (speedOf(s) - this.ground) * (1 - Math.exp(-dt * 9));
     const v = this.ground;
     // (the steps grow with the model: its build widens it, the root's scale sizes it all)
     const k = this.root.scale.z * (this.look.build ?? 1);
-    const sw = gait.walk.length * k;
-    const sr = gait.run.length * k;
-    let walk = 0;
-    let run = 0;
-    let hz = EASY_HZ;
-    if (v < sw * EASY_HZ) {
+    const pace = (g: Stride) => (g.length * k) / g.dur;
+    const walk = gait[0]!;
+    const slowest = walk.alone[0] / walk.dur;
+    let i = 0;
+    let mix = 0;
+    let on = 1;
+    let hz = slowest;
+    if (v < pace(walk) * walk.alone[0]) {
       // (a blend with the idle shortens the steps more than its weight would say: the walk comes
       // in sooner, so the feet still keep up)
-      walk = Math.sqrt(v / (sw * EASY_HZ));
-    } else if (v < sw * BRISK_HZ) {
-      walk = 1;
-      hz = v / sw;
-    } else if (v < sr * JOG_HZ) {
-      run = smooth((v - sw * BRISK_HZ) / (sr * JOG_HZ - sw * BRISK_HZ));
-      walk = 1 - run;
-      hz = v / (sw + (sr - sw) * run);
+      on = Math.sqrt(v / (pace(walk) * walk.alone[0]));
     } else {
-      run = 1;
-      hz = Math.min(SPRINT_HZ, v / sr);
+      while (i < gait.length - 1 && v >= pace(gait[i + 1]!) * gait[i + 1]!.alone[0]) i++;
+      const now = gait[i]!;
+      const next = gait[i + 1];
+      const a = pace(now) * now.alone[1];
+      if (next && v > a) mix = smooth((v - a) / (pace(next) * next.alone[0] - a));
+      hz = Math.min(SPRINT_HZ, v / (k * (now.length + ((next?.length ?? 0) - now.length) * mix)));
     }
-    this.weights[0] = 1 - walk - run;
-    this.weights[1] = walk;
-    this.weights[2] = run;
-    for (let i = 0; i < 3; i++) this.actions[i]!.setEffectiveWeight(this.weights[i]! * up);
     this.gaitPhase = (this.gaitPhase + hz * dt) % 1;
-    // both clips are posed at the phase by hand (the mixer only blends them)
-    const w = this.actions[1]!;
-    const r = this.actions[2]!;
-    w.timeScale = r.timeScale = 0;
-    w.time = fract(this.gaitPhase + gait.walk.at) * gait.walk.dur;
-    r.time = fract(this.gaitPhase + gait.run.at) * gait.run.dur;
+    this.weights[0] = 1 - on;
+    this.actions[0]!.setEffectiveWeight((1 - on) * up);
+    // the clips are posed at the phase by hand (the mixer only blends them)
+    gait.forEach((g, n) => {
+      const w = n === i ? on * (1 - mix) : n === i + 1 ? mix : 0;
+      this.weights[n + 1] = w;
+      const act = this.actions[n + 1]!;
+      act.setEffectiveWeight(w * up);
+      act.timeScale = 0;
+      act.time = fract(this.gaitPhase + g.at) * g.dur;
+    });
   }
 
   /**
@@ -1550,11 +1552,11 @@ export class Person implements Character {
       a.play().setEffectiveWeight(0);
       return a;
     };
-    this.actions = ['Idle', 'Walk', 'Run'].map(play);
+    this.actions = ['Idle', ...GAITS.map(([n]) => n).filter((n) => tpl.clips.some((c) => c.name === n))].map(play);
     this.idles = [this.actions[0]!, play('Idle2'), play('Idle3')];
     this.idleAt = 0;
     this.seat = play('Sit');
-    this.weights = [1, 0, 0];
+    this.weights = this.actions.map((_, i) => (i ? 0 : 1));
     // (idle alone: every action starts at full weight until update() eases them)
     this.actions.forEach((a, i) => a.setEffectiveWeight(this.weights[i]!));
     this.spare.clear();
@@ -2113,23 +2115,21 @@ export function still(mesh: THREE.SkinnedMesh, src: THREE.BufferGeometry, frameO
 const FOOT_DOWN = 0.03;
 
 /**
- * The walk's and the run's strides, measured on the model itself (the clips' pace differs from one
- * body to the other): each clip is stepped through, and while a foot is down (near the floor) it
- * slides back under the body as fast as the body goes, so how far it slides in the steps it's down
- * gives the clip's speed, and over the whole cycle its stride. Where the right foot is furthest
- * ahead of the left is noted too, so the two clips can be played in step. Null if the model has no
- * feet or no clips to measure.
+ * The walks' and runs' strides. A clip says how far the body went while it was recorded (the rig's
+ * files carry it, scripts/people/mesh.mjs); one that doesn't is measured on the model itself: it is
+ * stepped through, and while a foot is down (near the floor) it slides back under the body as fast
+ * as the body goes, so how far it slides in the steps it's down gives the clip's speed, and over
+ * the whole cycle its stride. Where the right foot is furthest ahead of the left is noted too, so
+ * the clips can be played in step. Null if the model has no feet, or no walk or run to measure.
  */
 export function measureGait(root: THREE.Object3D, clips: THREE.AnimationClip[]): Gait | null {
   const footR = root.getObjectByName('FootR') ?? root.getObjectByName('Foot.R');
   const footL = root.getObjectByName('FootL') ?? root.getObjectByName('Foot.L');
-  const walk = clips.find((c) => c.name === 'Walk');
-  const run = clips.find((c) => c.name === 'Run');
-  if (!footR || !footL || !walk || !run) return null;
+  if (!footR || !footL || !['Walk', 'Run'].every((n) => clips.some((c) => c.name === n))) return null;
   const mixer = new THREE.AnimationMixer(root);
   const v = new THREE.Vector3();
   const N = 48;
-  const one = (clip: THREE.AnimationClip): Stride | null => {
+  const one = (clip: THREE.AnimationClip, alone: Stride['alone']): Stride | null => {
     const action = mixer.clipAction(clip);
     action.play();
     const z = [new Float32Array(N), new Float32Array(N)];
@@ -2171,13 +2171,19 @@ export function measureGait(root: THREE.Object3D, clips: THREE.AnimationClip[]):
       }
     }
     // (in the air between strides the body keeps the pace it had)
-    const length = down ? (slid / down) * N : 0;
-    return length > 0.2 ? { length, dur: clip.duration, at } : null;
+    const length = Number(clip.userData.stride) || (down ? (slid / down) * N : 0);
+    return length > 0.2 ? { length, dur: clip.duration, at, alone } : null;
   };
   try {
-    const w = one(walk);
-    const r = one(run);
-    return w && r ? { walk: w, run: r } : null;
+    const gait: Gait = [];
+    for (const [name, alone] of GAITS) {
+      const clip = clips.find((c) => c.name === name);
+      if (!clip) continue;
+      const g = one(clip, alone);
+      if (!g) return null;
+      gait.push(g);
+    }
+    return gait;
   } finally {
     mixer.stopAllAction();
     mixer.uncacheRoot(root);

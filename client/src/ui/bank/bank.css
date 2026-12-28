@@ -1,5 +1,5 @@
 /* The bank: accounts down a rail on the left with what's in each, the chosen one on the right.
-   Dense like a private bank's app: figures in tabular numerals, hairline rules, one brass accent
+   Dense like a private bank's app: figures in tabular numerals, hairline rules, one blue accent
    for where you are. The cashier's rule keeps its sign-over-the-window setting on Checking. */
 
 .bank-sheet { width: min(900px, 100%); }
@@ -8,16 +8,16 @@
 .bank-wrap { display: grid; grid-template-columns: 190px minmax(0, 1fr); width: 100%; min-height: min(580px, calc(100vh - 140px)); }
 
 .bank-rail { display: flex; flex-direction: column; padding: 14px 0; border-right: 1px solid var(--line); background: rgba(var(--lift-rgb), 0.012); }
-.bank-rail-head { padding: 10px 18px 6px; font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-3); }
-.bank-rail-head:not(:first-child) { margin-top: 10px; border-top: 1px solid rgba(var(--brass-rgb), 0.12); padding-top: 16px; }
+.bank-rail-head { padding: 10px 18px 6px; font-size: 13px; color: var(--ink-3); }
+.bank-rail-head:not(:first-child) { margin-top: 10px; border-top: 1px solid rgba(var(--accent-rgb), 0.12); padding-top: 16px; }
 .bank-rail-item { position: relative; display: grid; gap: 1px; width: 100%; padding: 8px 18px 9px; border: 0; background: transparent; color: var(--ink-2); text-align: left; cursor: pointer; font: inherit; transition: background 0.12s, color 0.12s; }
-.bank-rail-item:hover { background: rgba(var(--brass-rgb), 0.06); color: var(--ink); }
-.bank-rail-item.on { background: rgba(var(--brass-rgb), 0.11); color: var(--ink); }
-.bank-rail-item.on::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2px; background: var(--brass-hi); }
+.bank-rail-item:hover { background: rgba(var(--accent-rgb), 0.06); color: var(--ink); }
+.bank-rail-item.on { background: rgba(var(--accent-rgb), 0.11); color: var(--ink); }
+.bank-rail-item.on::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2px; background: var(--accent-hi); }
 .bank-rail-item:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.bank-rail-label { font-size: 16px; font-weight: 600; letter-spacing: 0.03em; }
+.bank-rail-label { font-size: 16px; font-weight: 600; }
 .bank-rail-amount { font-size: 14px; color: var(--ink-3); }
-.bank-rail-item.on .bank-rail-amount { color: var(--brass-hi); }
+.bank-rail-item.on .bank-rail-amount { color: var(--accent-hi); }
 .bank-rail-item.has-news .bank-rail-label::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 8px; border-radius: 50%; background: var(--win); vertical-align: 2px; }
 
 .bank-main { min-width: 0; padding: 18px 24px 22px; overflow: auto; overscroll-behavior: contain; }
@@ -26,9 +26,9 @@
 .bank-pane { display: grid; gap: 12px; align-content: start; animation: bank-pane-in 0.24s var(--ease); }
 @keyframes bank-pane-in { from { opacity: 0; transform: translateY(4px); } }
 .bank-pane > .stats { margin: 0; }
-.bank-sub { margin-top: 4px; font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-3); }
+.bank-sub { margin-top: 4px; font-size: 13px; color: var(--ink-3); }
 .bank-sub-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.bank-count-line { letter-spacing: 0.04em; text-transform: none; font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.bank-count-line { text-transform: none; font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .bank-head { display: grid; gap: 2px; }
 .bank-big { font-size: 34px; line-height: 1.05; font-weight: 600; letter-spacing: 0.01em; color: var(--ink); }
 .bank-headline { margin: 2px 0 0; font-size: 15px; line-height: 1.4; color: var(--ink-2); }
@@ -38,17 +38,17 @@
 
 .bank-field { display: grid; gap: 4px; max-width: 380px; }
 .bank-input-box { display: flex; align-items: center; height: 40px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--field); transition: border-color 0.15s, box-shadow 0.15s; }
-.bank-input-box:focus-within { border-color: var(--brass-hi); box-shadow: 0 0 0 3px rgba(var(--brass-rgb), 0.16); }
+.bank-input-box:focus-within { border-color: var(--accent-hi); box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.16); }
 .bank-input-box.bad { border-color: var(--lose); }
 .bank-input-box.bad:focus-within { box-shadow: 0 0 0 3px rgba(var(--lose-rgb), 0.16); }
 .bank-dollar { color: var(--ink-3); margin-right: 4px; font-size: 18px; }
-.bank-input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 18px; caret-color: var(--brass-hi); }
+.bank-input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 18px; caret-color: var(--accent-hi); }
 .bank-input::placeholder { color: var(--ink-3); }
 .bank-count { flex: none; margin-left: 8px; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .bank-hint { min-height: 0; font-size: 13.5px; line-height: 1.35; color: var(--lose); }
 .bank-hint:empty { display: none; }
 .bank-fills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -4px; }
-.bank-fill { display: inline-flex; gap: 8px; height: 26px; align-items: center; padding: 0 10px; border: 1px solid var(--line); border-radius: 13px; background: transparent; color: var(--ink-3); font: inherit; font-size: 13px; letter-spacing: 0.03em; cursor: pointer; transition: border-color 0.15s, color 0.15s; }
+.bank-fill { display: inline-flex; gap: 8px; height: 26px; align-items: center; padding: 0 10px; border: 1px solid var(--line); border-radius: 13px; background: transparent; color: var(--ink-3); font: inherit; font-size: 13px; cursor: pointer; transition: border-color 0.15s, color 0.15s; }
 .bank-fill .money { color: var(--ink-2); }
 .bank-fill:hover:not(:disabled) { border-color: var(--line-strong); color: var(--ink-2); }
 .bank-fill:disabled { opacity: 0.45; cursor: default; }
@@ -63,7 +63,7 @@
 .bank-rows { display: grid; gap: 3px; }
 .bank-rows:not(:has(.bank-row:not([hidden]))) { display: none; }
 .bank-row { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 10px; font-size: 14.5px; }
-.bank-row-label { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--brass); padding-top: 2px; }
+.bank-row-label { font-size: 13px; color: var(--accent); padding-top: 2px; }
 .bank-row-text { color: var(--ink); }
 .bank-row.bad .bank-row-text { color: var(--ink-3); }
 .bank-terms { margin: 0; line-height: 1.45; }
@@ -72,24 +72,24 @@
 /* the three terms as cards: how long, and the rate, never wrapping into odd rows */
 .bank-terms-seg { justify-self: stretch; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 480px; }
 .bank-terms-seg .seg-btn { display: grid; justify-items: center; align-content: center; gap: 1px; height: 52px; padding: 0 6px; }
-.bank-term-len { font-size: 13.5px; letter-spacing: 0.08em; }
-.bank-term-rate { font-size: 17px; letter-spacing: 0.02em; text-transform: none; color: var(--ink); }
-.bank-terms-seg .seg-btn[aria-checked='true'] .bank-term-rate { color: var(--brass-hi); }
+.bank-term-len { font-size: 13.5px; }
+.bank-term-rate { font-size: 17px; text-transform: none; color: var(--ink); }
+.bank-terms-seg .seg-btn[aria-checked='true'] .bank-term-rate { color: var(--accent-hi); }
 .bank-small { height: 28px; padding: 0 10px; font-size: 13px; }
 
-.bank-tiers { display: grid; border-top: 1px solid rgba(var(--brass-rgb), 0.12); }
-.bank-tier { display: flex; justify-content: space-between; gap: 16px; padding: 6px 8px; border-bottom: 1px solid rgba(var(--brass-rgb), 0.12); font-size: 15px; color: var(--ink-2); }
-.bank-tier.here { background: rgba(var(--brass-rgb), 0.09); color: var(--ink); box-shadow: inset 2px 0 0 var(--brass-hi); }
+.bank-tiers { display: grid; border-top: 1px solid rgba(var(--accent-rgb), 0.12); }
+.bank-tier { display: flex; justify-content: space-between; gap: 16px; padding: 6px 8px; border-bottom: 1px solid rgba(var(--accent-rgb), 0.12); font-size: 15px; color: var(--ink-2); }
+.bank-tier.here { background: rgba(var(--accent-rgb), 0.09); color: var(--ink); box-shadow: inset 2px 0 0 var(--accent-hi); }
 
 .bank-deposits { display: grid; gap: 8px; }
 .bank-deposit { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: rgba(var(--lift-rgb), 0.015); transition: border-color 0.2s; }
-.bank-deposit.due { border-color: var(--brass-hi); background: rgba(var(--brass-rgb), 0.08); }
+.bank-deposit.due { border-color: var(--accent-hi); background: rgba(var(--accent-rgb), 0.08); }
 .bank-deposit.closed { opacity: 0.55; }
 .bank-deposit-head { display: flex; align-items: baseline; gap: 14px; font-size: 16px; }
-.bank-deposit-term { flex: 1; font-weight: 600; letter-spacing: 0.03em; color: var(--ink); }
+.bank-deposit-term { flex: 1; font-weight: 600; color: var(--ink); }
 .bank-deposit-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.bank-bar { height: 3px; border-radius: 2px; background: rgba(var(--brass-rgb), 0.16); overflow: hidden; }
-.bank-bar i { display: block; height: 100%; background: var(--brass); transform-origin: left center; transform: scaleX(0); transition: transform 0.9s linear; }
+.bank-bar { height: 3px; border-radius: 2px; background: rgba(var(--accent-rgb), 0.16); overflow: hidden; }
+.bank-bar i { display: block; height: 100%; background: var(--accent); transform-origin: left center; transform: scaleX(0); transition: transform 0.9s linear; }
 .bank-when { margin: 0; font-size: 13px; }
 .bank-empty { display: grid; gap: 2px; padding: 14px 16px; border: 1px dashed var(--line-strong); border-radius: 6px; }
 .bank-empty p { margin: 0; font-size: 15px; color: var(--ink-2); }
@@ -102,7 +102,7 @@
 .bank-chart { position: relative; height: 200px; border: 1px solid var(--line); border-radius: 6px; background: var(--well); }
 .bank-chart-canvas { position: absolute; inset: 0; display: block; touch-action: none; cursor: crosshair; border-radius: 6px; }
 .bank-chart-canvas:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.bank-chart-change { position: absolute; top: 7px; left: 10px; font-size: 13px; letter-spacing: 0.03em; color: var(--ink-2); pointer-events: none; }
+.bank-chart-change { position: absolute; top: 7px; left: 10px; font-size: 13px; color: var(--ink-2); pointer-events: none; }
 .bank-chart-change.win { color: var(--win); }
 .bank-chart-change.lose { color: var(--lose); }
 .bank-chart-tip { position: absolute; top: 4px; left: 0; width: 210px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 3px; background: rgba(var(--sheet-rgb), 0.96); color: var(--ink); font-size: 13px; text-align: center; white-space: nowrap; pointer-events: none; }
@@ -119,10 +119,10 @@
 .bank-filter { justify-self: start; max-width: 100%; overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
 .bank-filter .seg-btn { flex: none; height: 32px; padding: 0 12px; font-size: 13px; }
 .bank-statement { display: grid; font-size: 14px; }
-.bank-line { display: grid; grid-template-columns: 74px minmax(0, 1fr) 84px 96px 100px; gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid rgba(var(--brass-rgb), 0.12); color: var(--ink-2); }
-.bank-line-head { position: sticky; top: -18px; z-index: 1; padding-top: 4px; background: rgba(var(--sheet-rgb), 0.98); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-3); border-bottom-color: var(--line); }
+.bank-line { display: grid; grid-template-columns: 74px minmax(0, 1fr) 84px 96px 100px; gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid rgba(var(--accent-rgb), 0.12); color: var(--ink-2); }
+.bank-line-head { position: sticky; top: -18px; z-index: 1; padding-top: 4px; background: rgba(var(--sheet-rgb), 0.98); font-size: 13px; color: var(--ink-3); border-bottom-color: var(--line); }
 .bank-line-head span:nth-child(n + 4), .bank-line-amt, .bank-line-bal { text-align: right; }
-.bank-day { padding: 12px 0 4px; font-size: 12px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--brass); border-bottom: 1px solid var(--line); }
+.bank-day { padding: 12px 0 4px; font-size: 13px; font-weight: 600; color: var(--accent); border-bottom: 1px solid var(--line); }
 .bank-line-date { color: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; }
 .bank-line-text { color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
 .bank-line-acct { color: var(--ink-3); font-size: 13px; }
@@ -135,17 +135,17 @@
 /* The cashier's window, on Checking. */
 .bank-stats { margin-bottom: 4px; }
 .bank-jumps { display: flex; flex-wrap: wrap; gap: 6px; }
-.bank-jump { height: 30px; padding: 0 12px; font-size: 13px; letter-spacing: 0.05em; }
+.bank-jump { height: 30px; padding: 0 12px; font-size: 13px; }
 .bank-cage { display: grid; gap: 12px; }
-.bank-cage.offered { padding: 14px 16px; border: 1px solid var(--line-strong); border-radius: 6px; background: rgba(var(--brass-rgb), 0.06); }
-.bank-rule { margin: 4px 0 0; font-family: var(--serif); font-size: 17px; font-weight: 500; line-height: 1.5; letter-spacing: 0.03em; color: var(--ink); }
+.bank-cage.offered { padding: 14px 16px; border: 1px solid var(--line-strong); border-radius: 6px; background: rgba(var(--accent-rgb), 0.06); }
+.bank-rule { margin: 4px 0 0; font-family: var(--display); font-size: 17px; font-weight: 500; line-height: 1.5; color: var(--ink); }
 .bank-rule span { display: block; }
 .bank-where { display: grid; }
 .bank-where:empty { display: none; }
-.bank-table { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; border-bottom: 1px solid rgba(var(--brass-rgb), 0.12); font-size: 15px; color: var(--ink-2); }
-.bank-table:first-child { border-top: 1px solid rgba(var(--brass-rgb), 0.12); }
+.bank-table { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; border-bottom: 1px solid rgba(var(--accent-rgb), 0.12); font-size: 15px; color: var(--ink-2); }
+.bank-table:first-child { border-top: 1px solid rgba(var(--accent-rgb), 0.12); }
 .bank-status { margin: 0; padding: 10px 14px; border-left: 2px solid var(--line-strong); background: rgba(var(--lift-rgb), 0.025); font-size: 16px; line-height: 1.4; color: var(--ink-2); }
-.bank-status.ok { border-left-color: var(--brass-hi); color: var(--ink); }
+.bank-status.ok { border-left-color: var(--accent-hi); color: var(--ink); }
 .bank-status.err { border-left-color: var(--lose); color: var(--lose); }
 .bank-take { min-width: 220px; }
 .bank-stat-sub { margin-top: 1px; font-size: 12.5px; color: var(--ink-3); white-space: nowrap; }

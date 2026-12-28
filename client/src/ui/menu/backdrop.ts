@@ -18,11 +18,11 @@ function mulberry32(seed: number): () => number {
 
 type RGB = [number, number, number];
 
-const WARM: RGB[] = [
-  [255, 206, 138],
-  [241, 213, 154],
-  [255, 236, 206],
-  [255, 180, 96],
+const LAMPS: RGB[] = [
+  [255, 214, 150],
+  [150, 190, 255],
+  [255, 240, 220],
+  [120, 150, 255],
 ];
 // Slot-bank LEDs: a few cool and red points among the warm ones.
 const LED: RGB[] = [
@@ -54,13 +54,13 @@ function paint(canvas: HTMLCanvasElement): void {
   const s = Math.min(w, h);
 
   g.globalCompositeOperation = 'source-over';
-  g.fillStyle = '#0b0807';
+  g.fillStyle = '#0a101c';
   g.fillRect(0, 0, w, h);
 
   // carpet catching the light, and a lit table's felt low on the right
   const floor = g.createRadialGradient(w * 0.66, h * 1.05, 0, w * 0.66, h * 1.05, w * 0.7);
-  floor.addColorStop(0, 'rgba(92,26,32,0.55)');
-  floor.addColorStop(1, 'rgba(92,26,32,0)');
+  floor.addColorStop(0, 'rgba(46,40,110,0.55)');
+  floor.addColorStop(1, 'rgba(46,40,110,0)');
   g.fillStyle = floor;
   g.fillRect(0, 0, w, h);
 
@@ -78,22 +78,22 @@ function paint(canvas: HTMLCanvasElement): void {
     const r = s * (0.05 - 0.035 * t) * (0.7 + rnd() * 0.6);
     glow(g, x, y, r, LED[Math.floor(rnd() * LED.length)]!, 0.09 + rnd() * 0.1);
   }
-  // out-of-focus lights everywhere else, most of them warm, fewer on the left where the text is
+  // out-of-focus lights everywhere else, fewer on the left where the text is
   for (let i = 0; i < 80; i++) {
     const x = w * Math.pow(rnd(), 0.6);
     const y = h * (0.05 + rnd() * 0.7);
     const r = s * (0.012 + rnd() * rnd() * 0.07);
     const warm = rnd() < 0.82;
-    const c = warm ? WARM[Math.floor(rnd() * WARM.length)]! : LED[Math.floor(rnd() * LED.length)]!;
+    const c = warm ? LAMPS[Math.floor(rnd() * LAMPS.length)]! : LED[Math.floor(rnd() * LED.length)]!;
     glow(g, x, y, r, c, (0.05 + rnd() * 0.16) * (0.35 + 0.65 * (x / w)));
   }
 
   g.globalCompositeOperation = 'source-over';
   // darker on the left, where the title and menu sit
   const side = g.createLinearGradient(0, 0, w, 0);
-  side.addColorStop(0, 'rgba(8,6,5,0.94)');
-  side.addColorStop(0.38, 'rgba(8,6,5,0.62)');
-  side.addColorStop(0.72, 'rgba(8,6,5,0)');
+  side.addColorStop(0, 'rgba(9,14,25,0.94)');
+  side.addColorStop(0.38, 'rgba(9,14,25,0.62)');
+  side.addColorStop(0.72, 'rgba(9,14,25,0)');
   g.fillStyle = side;
   g.fillRect(0, 0, w, h);
   const vig = g.createRadialGradient(w * 0.6, h * 0.5, s * 0.3, w * 0.6, h * 0.5, Math.hypot(w, h) * 0.62);

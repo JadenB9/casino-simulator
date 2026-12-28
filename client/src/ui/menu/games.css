@@ -1,0 +1,38 @@
+/* The main menu's game wall (games.ts): photographs of the floor's games, each with its name and
+   what it pays back. Two rows beside the card, or a strip in it. */
+
+.game-wall { display: grid; gap: 10px; min-width: 0; }
+.game-wall-head { margin: 0; font-size: 16px; font-weight: 700; color: var(--ink-hi); }
+.game-tiles { display: grid; gap: 12px; }
+
+.game-tile { position: relative; display: block; min-width: 0; aspect-ratio: 360 / 460; padding: 0; overflow: hidden; border: 0; border-radius: 14px; background: linear-gradient(160deg, #24365a, #131c2e); box-shadow: 0 6px 18px rgba(3, 6, 14, 0.4); color: #fff; cursor: pointer; transition: transform 0.22s var(--ease), box-shadow 0.22s var(--ease); }
+.game-pic { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.35s var(--ease), transform 0.5s var(--ease); }
+.game-tile.ready .game-pic { opacity: 1; }
+.game-tile::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(rgba(6, 10, 20, 0) 52%, rgba(6, 10, 20, 0.86) 92%); box-shadow: inset 0 0 0 1px rgba(200, 220, 255, 0.12); pointer-events: none; }
+.game-name { position: absolute; left: 12px; right: 10px; bottom: 11px; z-index: 1; overflow: hidden; font-size: 19px; font-weight: 800; line-height: 1.1; text-align: left; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6); }
+.game-rtp { position: absolute; left: 9px; top: 9px; z-index: 1; padding: 3px 8px; border-radius: 999px; background: rgba(8, 13, 24, 0.78); font-size: 12.5px; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.game-tile:hover, .game-tile:focus-visible { transform: translateY(-5px); box-shadow: 0 0 0 3px rgb(var(--cta-rgb)), 0 14px 32px rgba(3, 6, 14, 0.55); outline: none; }
+.game-tile:hover .game-pic, .game-tile:focus-visible .game-pic { transform: scale(1.06); }
+.game-tile:active { transform: translateY(-2px); }
+body.calm .game-tile, body.calm .game-tile .game-pic { transform: none; transition-property: opacity, box-shadow; }
+
+/* beside the card, low on the right, the room still passing over it */
+.game-wall.beside { position: absolute; z-index: 1; left: calc(clamp(16px, 6vw, 112px) + 448px + 36px); right: clamp(20px, 4vw, 84px); bottom: 64px; max-width: 980px; margin-left: auto; }
+.game-wall.beside .game-wall-head { font-size: 19px; color: #fff; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7); }
+.game-wall.beside .game-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* (never so tall that the second row leaves the top of a short, wide screen) */
+.game-wall.beside .game-tile { max-height: calc((100vh - 200px) / 2); width: 100%; aspect-ratio: auto; height: clamp(170px, calc(((min(100vw, 1700px) - 620px) / 4) * 1.24), 300px); }
+
+/* in the card: a strip that slides sideways, its ends off the card's edges */
+.game-wall:not(.beside) .game-tiles { grid-auto-flow: column; grid-auto-columns: 108px; gap: 9px; margin: 0 -28px; padding: 3px 28px 6px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-left: 28px; scrollbar-width: none; }
+.game-wall:not(.beside) .game-tiles::-webkit-scrollbar { display: none; }
+.game-wall:not(.beside) .game-tile { scroll-snap-align: start; border-radius: 11px; }
+.game-wall:not(.beside) .game-name { left: 9px; right: 6px; bottom: 8px; font-size: 14.5px; }
+.game-wall:not(.beside) .game-rtp { left: 6px; top: 6px; padding: 2px 6px; font-size: 11px; }
+@media (max-width: 560px) {
+  .game-wall:not(.beside) .game-tiles { margin: 0 -20px; padding-inline: 20px; scroll-padding-left: 20px; }
+}
+/* a phone on its side, or a low window: the choices need the room */
+@media (max-height: 599px) {
+  .game-wall:not(.beside) { display: none; }
+}

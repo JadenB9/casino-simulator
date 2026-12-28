@@ -1,5 +1,5 @@
 /* Baccarat table UI: the scoreboard (top left), the meters (bottom right), and the labels pinned
-   to the felt. Built on the theme's glass panels and brass hairlines. Red is Banker, blue
+   to the felt. Built on the theme's glass panels and faint lines. Red is Banker, blue
    is Player, green is Tie, everywhere. */
 
 :root {
@@ -11,7 +11,7 @@
 /* scoreboard */
 .bc-board { position: fixed; top: var(--below-hud); left: 16px; padding: 8px 10px 7px; display: grid; gap: 6px; z-index: 5; }
 .bc-board-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
-.bc-board-shoe { font-family: var(--serif); font-size: 14px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--brass-hi); white-space: nowrap; }
+.bc-board-shoe { font-family: var(--display); font-size: 14px; font-weight: 700; color: var(--ink-hi); white-space: nowrap; }
 .bc-board-counts { display: flex; gap: 10px; align-items: center; font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bc-count { display: inline-flex; align-items: center; gap: 4px; color: var(--ink); }
 .bc-count b { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font-size: 11px; color: #fff; }
@@ -27,7 +27,7 @@
 .bc-big { width: 224px; height: 84px; }
 .bc-board-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 20px; }
 .bc-board-note { font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.bc-board-badge { font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--on-gold); background: var(--brass-hi); border-radius: 3px; padding: 1px 7px; }
+.bc-board-badge { font-size: 13px; font-weight: 600; color: #fff; background: var(--accent); border-radius: 5px; padding: 1px 7px; }
 
 @media (max-width: 1199px) {
   .bc-bead { width: 96px; height: 72px; }
@@ -47,7 +47,7 @@
 .bc-meter b.up { color: var(--win); }
 .bc-meter b.down { color: var(--lose); }
 .bc-squeeze { height: 28px; font-size: 13px; padding: 0 9px; margin-top: 2px; }
-.bc-squeeze[aria-pressed='true'] { border-color: var(--brass-hi); color: var(--brass-hi); background: rgba(var(--brass-hi-rgb), 0.08); }
+.bc-squeeze[aria-pressed='true'] { border-color: var(--accent-hi); color: var(--accent-hi); background: rgba(var(--accent-hi-rgb), 0.08); }
 /* the $25K chip is over this table's maximum */
 
 /* (a column beside the tray only where the tray, eight chips wide, leaves the corner free) */
@@ -58,31 +58,31 @@
 
 /* hover tip over a betting spot */
 .bc-tip { position: fixed; z-index: 20; max-width: 250px; padding: 7px 10px; display: grid; gap: 2px; font-size: 14px; color: var(--ink-2); pointer-events: none; }
-.bc-tip b { font-family: var(--serif); font-size: 14px; letter-spacing: 0.06em; color: var(--brass-hi); }
+.bc-tip b { font-family: var(--display); font-size: 14px; color: var(--ink-hi); font-weight: 700; }
 .bc-tip-meta { font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 
 /* pinned to the felt */
-.bc-total { display: inline-flex; align-items: baseline; gap: 8px; padding: 3px 13px 4px; border-radius: 999px; background: rgba(var(--glass-rgb), 0.84); border: 1px solid var(--line-strong); font-family: var(--serif); font-size: 13px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; transition: opacity 0.3s, border-color 0.3s; }
+.bc-total { display: inline-flex; align-items: baseline; gap: 8px; padding: 3px 13px 4px; border-radius: 999px; background: rgba(var(--glass-rgb), 0.84); border: 1px solid var(--line-strong); font-family: var(--display); font-size: 14px; font-weight: 700; color: var(--ink-2); white-space: nowrap; transition: opacity 0.3s, border-color 0.3s; }
 .bc-total span::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
 .bc-total-player span::before { background: var(--bc-player); }
 .bc-total-banker span::before { background: var(--bc-banker); }
 .bc-total-num { font-family: var(--ui); font-size: 25px; line-height: 1; color: var(--ink); }
-.bc-total.win { border-color: var(--brass-hi); box-shadow: 0 0 0 1px rgba(var(--brass-hi-rgb), 0.4), 0 0 18px rgba(var(--brass-hi-rgb), 0.25); }
-.bc-total.win .bc-total-num { color: var(--brass-hi); }
+.bc-total.win { border-color: var(--accent-hi); box-shadow: 0 0 0 1px rgba(var(--accent-hi-rgb), 0.4), 0 0 18px rgba(var(--accent-hi-rgb), 0.25); }
+.bc-total.win .bc-total-num { color: var(--accent-hi); }
 .bc-total.tie { border-color: var(--bc-tie); }
 .bc-total.lose { color: var(--ink-3); }
 .bc-total.lose .bc-total-num { color: var(--ink-3); }
-.bc-comm { padding: 1px 5px; border-radius: 3px; border: 1px solid var(--brass); background: rgba(var(--glass-rgb), 0.92); color: var(--brass-hi); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; animation: pill-in 0.3s var(--ease); }
+.bc-comm { padding: 1px 5px; border-radius: 3px; border: 1px solid var(--accent); background: rgba(var(--glass-rgb), 0.92); color: var(--accent-hi); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; animation: pill-in 0.3s var(--ease); }
 .pill.bc-other { font-size: 13px; padding: 1px 8px; }
 .bc-timer { position: relative; }
 .bc-timer svg { width: 44px; height: 44px; display: block; }
 .bc-timer-num { position: absolute; inset: 0; display: grid; place-items: center; font-size: 18px; color: var(--ink); font-variant-numeric: tabular-nums; }
 .bc-timer.late .left { stroke: var(--lose); }
 .bc-seat { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 3px; border-radius: 999px; background: var(--glass); border: 1px solid var(--line); font-size: 13px; color: var(--ink-2); white-space: nowrap; }
-.bc-seat b { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: rgba(234, 203, 139, 0.16); color: var(--brass-hi); font-size: 12px; }
-.bc-seat.me { border-color: var(--brass-hi); color: var(--ink); }
+.bc-seat b { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: rgba(234, 203, 139, 0.16); color: var(--accent-hi); font-size: 12px; }
+.bc-seat.me { border-color: var(--accent-hi); color: var(--ink); }
 .bc-seat.away { opacity: 0.5; }
-.bc-ready { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--win); }
+.bc-ready { font-size: 12.5px; color: var(--win); }
 
 /* Phones and tablets upright: the meters above the raised tray. */
 @media (max-aspect-ratio: 1/1) {

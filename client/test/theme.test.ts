@@ -77,9 +77,9 @@ describe('what is on screen', () => {
 
   it('the bar colour catches up with the mark as soon as the module runs', async () => {
     const light = await load({ attr: 'light' });
-    expect(light.metas.map((m) => m.content)).toEqual(['#ece4d4', '#ece4d4']);
+    expect(light.metas.map((m) => m.content)).toEqual(['#e4eaf3', '#e4eaf3']);
     const dark = await load();
-    expect(dark.metas.map((m) => m.content)).toEqual(['#0b0908', '#0b0908']);
+    expect(dark.metas.map((m) => m.content)).toEqual(['#0b111c', '#0b111c']);
   });
 });
 
@@ -89,11 +89,11 @@ describe('choosing', () => {
     mod.setTheme('light');
     expect(storage.getItem('theme')).toBe('light');
     expect(root.getAttribute('data-theme')).toBe('light');
-    expect(metas[0]!.content).toBe('#ece4d4');
+    expect(metas[0]!.content).toBe('#e4eaf3');
     mod.setTheme('dark');
     expect(storage.getItem('theme')).toBe('dark');
     expect(root.getAttribute('data-theme')).toBeNull();
-    expect(metas[0]!.content).toBe('#0b0908');
+    expect(metas[0]!.content).toBe('#0b111c');
   });
 
   it('toggle goes to the other one and says which', async () => {

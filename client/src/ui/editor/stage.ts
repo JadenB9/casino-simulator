@@ -1,4 +1,4 @@
-// The editor's dressing room: a leather podium with a brass edge in a pool of warm light, a dim
+// The editor's dressing room: a leather podium with a brass edge in a pool of light, a dim
 // room behind with the casino's lights far off and out of focus, a soft halo behind the figure to
 // lift it off the dark, and a contact shadow under its feet (the renderer draws no shadow maps).
 // Three lights in the photographer's way: a warm key high on the right, a cool rim from behind on
@@ -45,11 +45,11 @@ export function dressingRoom(at: THREE.Vector3): DressingRoom {
   // the floor: the key light's pool on dark carpet
   const floorTex = canvasTexture(512, 512, (g) => {
     const r = g.createRadialGradient(256, 262, 0, 256, 256, 256);
-    r.addColorStop(0, '#4a3324');
-    r.addColorStop(0.14, '#33231a');
-    r.addColorStop(0.42, '#160f0b');
-    r.addColorStop(0.75, '#0a0706');
-    r.addColorStop(1, '#060404');
+    r.addColorStop(0, '#33456b');
+    r.addColorStop(0.14, '#232f4c');
+    r.addColorStop(0.42, '#101726');
+    r.addColorStop(0.75, '#090d17');
+    r.addColorStop(1, '#05080f');
     g.fillStyle = r;
     g.fillRect(0, 0, 512, 512);
   });
@@ -57,14 +57,14 @@ export function dressingRoom(at: THREE.Vector3): DressingRoom {
   floor.rotation.x = -Math.PI / 2;
   group.add(floor);
 
-  // the room: dark walls, a warm glow along the horizon, the casino's lights far off in two depths
+  // the room: dark walls, a blue glow along the horizon, the casino's lights far off in two depths
   const wallTex = canvasTexture(1024, 512, (g) => {
     const v = g.createLinearGradient(0, 0, 0, 512);
-    v.addColorStop(0, '#030202');
-    v.addColorStop(0.38, '#110c09');
-    v.addColorStop(0.5, '#21170f');
-    v.addColorStop(0.6, '#0e0a08');
-    v.addColorStop(1, '#040303');
+    v.addColorStop(0, '#04060c');
+    v.addColorStop(0.38, '#0b1120');
+    v.addColorStop(0.5, '#1a2542');
+    v.addColorStop(0.6, '#0b101d');
+    v.addColorStop(1, '#04060c');
     g.fillStyle = v;
     g.fillRect(0, 0, 1024, 512);
     g.globalCompositeOperation = 'lighter';
@@ -76,8 +76,8 @@ export function dressingRoom(at: THREE.Vector3): DressingRoom {
       const x = rnd() * 1024;
       const y = near ? 150 + rnd() * 170 : 206 + rnd() * 74;
       const rad = near ? 18 + rnd() * 26 : 3 + rnd() * 12;
-      const warm = rnd() < 0.78;
-      const col = warm ? (rnd() < 0.5 ? '255,200,130' : '255,222,170') : rnd() < 0.5 ? '255,110,95' : '110,210,200';
+      const cool = rnd() < 0.7;
+      const col = cool ? (rnd() < 0.5 ? '96,150,255' : '150,120,255') : rnd() < 0.5 ? '60,225,140' : '255,205,110';
       const a = near ? 0.03 + rnd() * 0.05 : 0.05 + rnd() * 0.15;
       const gr = g.createRadialGradient(x, y, 0, x, y, rad);
       gr.addColorStop(0, `rgba(${col},${a})`);
@@ -107,21 +107,21 @@ export function dressingRoom(at: THREE.Vector3): DressingRoom {
   });
   const halo = new THREE.Mesh(
     new THREE.PlaneGeometry(3.2, 2.6),
-    new THREE.MeshBasicMaterial({ map: haloTex, color: new THREE.Color('#ffc480').multiplyScalar(0.075), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+    new THREE.MeshBasicMaterial({ map: haloTex, color: new THREE.Color('#7fa8ff').multiplyScalar(0.075), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
   );
   halo.position.set(0, 1.3, -1.7);
   group.add(halo);
 
-  const leather = new THREE.MeshStandardMaterial({ color: '#1d140e', roughness: 0.5 });
+  const leather = new THREE.MeshStandardMaterial({ color: '#151b2a', roughness: 0.5 });
   const podium = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.64, PODIUM_TOP, 64), leather);
   podium.position.y = PODIUM_TOP / 2;
   // the top catches the key light: a sheen toward the front right
   const topTex = canvasTexture(256, 256, (g) => {
-    g.fillStyle = '#2a1c14';
+    g.fillStyle = '#1b2338';
     g.fillRect(0, 0, 256, 256);
     const r = g.createRadialGradient(150, 160, 0, 128, 128, 128);
-    r.addColorStop(0, 'rgba(120,84,56,0.55)');
-    r.addColorStop(1, 'rgba(120,84,56,0)');
+    r.addColorStop(0, 'rgba(92,120,180,0.55)');
+    r.addColorStop(1, 'rgba(92,120,180,0)');
     g.fillStyle = r;
     g.fillRect(0, 0, 256, 256);
   });

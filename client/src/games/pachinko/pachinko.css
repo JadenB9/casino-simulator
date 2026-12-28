@@ -7,9 +7,9 @@
 .pa-group { display: grid; gap: 4px; }
 .pa-bet { display: flex; align-items: center; gap: 6px; }
 .pa-bet .pa-step { width: 34px; padding: 0; font-size: 20px; }
-.pa-bet-value { min-width: 84px; text-align: center; font-size: 22px; font-weight: 600; color: var(--brass-hi); font-variant-numeric: tabular-nums; }
+.pa-bet-value { min-width: 84px; text-align: center; font-size: 22px; font-weight: 600; color: var(--accent-hi); font-variant-numeric: tabular-nums; }
 .pa-bet .max-btn { height: 36px; }
-.pa-note { font-size: 12px; color: var(--ink-3); letter-spacing: 0.04em; }
+.pa-note { font-size: 12px; color: var(--ink-3); }
 .pa-power { grid-template-columns: auto 40px; align-items: center; column-gap: 8px; }
 .pa-power .label { grid-column: 1 / -1; }
 .pa-dial { width: 150px; accent-color: #ff5d98; cursor: pointer; }
@@ -24,7 +24,7 @@
 .pa-deck .pa-pays-btn { display: none; }
 
 .pa-side { position: fixed; top: var(--below-party); right: 16px; width: 228px; padding: 12px 14px; display: grid; gap: 10px; }
-.pa-side-title { font-family: var(--serif); font-size: 17px; letter-spacing: 0.1em; color: var(--brass-hi); text-transform: uppercase; }
+.pa-side-title { font-family: var(--display); font-size: 17px; color: var(--ink-hi); font-weight: 700; }
 .pa-pays, .pa-data { display: grid; gap: 3px; }
 .pa-data { border-top: 1px solid var(--line); padding-top: 8px; }
 .pa-pay { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--ink-2); }
@@ -32,7 +32,7 @@
 .pa-deck ~ .tip-line { bottom: 104px; }
 
 /* a pay, over its pocket: the machine's own light, rising a little and gone (calm: it fades in place) */
-.pa-paytag { position: absolute; transform: translate(-50%, -100%); padding: 1px 7px; border-radius: 999px; background: rgba(36, 8, 26, 0.86); border: 1px solid rgba(255, 143, 184, 0.75); color: #ffe3ef; font: 700 15px var(--ui); letter-spacing: 0.04em; white-space: nowrap; pointer-events: none; animation: pa-paytag 0.9s var(--ease) both; }
+.pa-paytag { position: absolute; transform: translate(-50%, -100%); padding: 1px 7px; border-radius: 999px; background: rgba(36, 8, 26, 0.86); border: 1px solid rgba(255, 143, 184, 0.75); color: #ffe3ef; font: 700 15px var(--ui); white-space: nowrap; pointer-events: none; animation: pa-paytag 0.9s var(--ease) both; }
 .pa-paytag.start { border-color: rgba(255, 215, 90, 0.85); color: #fff3c4; }
 @keyframes pa-paytag { 0% { opacity: 0; translate: 0 6px; } 18% { opacity: 1; translate: 0 0; } 70% { opacity: 1; } 100% { opacity: 0; translate: 0 -14px; } }
 @keyframes pa-paytag-calm { 0%, 100% { opacity: 0; } 20%, 70% { opacity: 1; } }

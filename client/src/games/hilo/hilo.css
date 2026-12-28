@@ -14,7 +14,7 @@
 /* K and A at either end */
 .hl-edge { display: grid; justify-items: center; gap: 8px; padding: 18px 10px; border-radius: 10px; background: rgba(15, 30, 41, 0.6); border: 1px solid #1f3442; }
 .hl-edge-letter { font-family: Georgia, 'Times New Roman', serif; font-size: 44px; font-weight: 700; line-height: 1; color: var(--os-ink); }
-.hl-edge-text { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--os-ink-3); text-align: center; }
+.hl-edge-text { font-size: 13px; font-weight: 700; color: var(--os-ink-3); text-align: center; }
 .hl-edge.k .hl-edge-letter { color: #1fd65f; }
 .hl-edge.a .hl-edge-letter { color: #ff5a5f; }
 

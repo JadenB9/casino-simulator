@@ -13,10 +13,10 @@ type Range = '1d' | '7d' | '30d';
 function palette(root: HTMLElement): { line: string; brass: string; ink: string; sheet: string; onGold: string } {
   const css = getComputedStyle(root);
   const get = (name: string, or: string) => css.getPropertyValue(name).trim() || or;
-  return { line: get('--brass', '#d8b06a'), brass: get('--brass-rgb', '226, 190, 118'), ink: get('--ink-rgb', '244, 239, 228'), sheet: get('--sheet-rgb', '17, 14, 11'), onGold: get('--on-gold', '#1d140a') };
+  return { line: get('--accent', '#3d8bff'), brass: get('--accent-rgb', '61, 139, 255'), ink: get('--ink-rgb', '233, 238, 247'), sheet: get('--sheet-rgb', '20, 29, 45'), onGold: get('--on-cta', '#03240f') };
 }
-const FONT = '12px "Barlow Condensed", "Arial Narrow", sans-serif';
-const BOLD = '600 12px "Barlow Condensed", "Arial Narrow", sans-serif';
+const FONT = '11px Rubik, system-ui, sans-serif';
+const BOLD = '600 11px Rubik, system-ui, sans-serif';
 /** Room on the right for the price labels. */
 const LABELS = 66;
 const RANGE_WORDS: Record<Range, string> = { '1d': 'today', '7d': 'over 7 days', '30d': 'over 30 days' };
