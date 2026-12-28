@@ -3,9 +3,10 @@
 Everything in this game that wasn't written for it, with its licence. Code is MIT (see LICENSE).
 Anything not listed here (chips, tables, the roulette wheel, slot machines, felt layouts, the
 carpet, neon signs, the LED sign over the pit and its 5x7 dot font, the day's meter, the
-pachinko machines, the boutique's pieces and rides, the statues, the cars, the fountain, the
-street, the jail and the skyline, and the furniture, palms, bottles and lamps bar the pieces named
-below) is drawn or modelled in code in this repo; the furniture's own shapes are scripts/furniture/.
+pachinko machines, the boutique's pieces and rides, the statues, the cars, the fountain, the jail,
+and the street, the city, the furniture, palms, bottles and lamps bar the pieces and pictures named
+below) is drawn or modelled in code in this repo; the furniture's own shapes are scripts/furniture/,
+the street's scripts/street/.
 
 | What | Where | By | Licence | Source |
 |---|---|---|---|---|
@@ -49,6 +50,29 @@ below) is drawn or modelled in code in this repo; the furniture's own shapes are
 | Furniture: old tyre (model, in furniture-*.glb, and its pictures) | `assets/textures/furniture/tyre-*.webp` | MP (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/old_tyre |
 | Furniture: bench vice (model, in furniture-*.glb, and its pictures) | `assets/textures/furniture/vice-c.webp` | Yann Kervran, Antanas Kep (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/bench_vice_01 |
 | Furniture: ceramic vase (model, in furniture-*.glb, and its pictures) | `assets/textures/furniture/vase-c.webp` | James Ray Cock (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/antique_ceramic_vase_01 |
+| Street: road | `assets/textures/street/asphalt-*.webp` | Dimitrios Savva (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/asphalt_pit_lane |
+| Street: worn, cracked road | `assets/textures/street/cracked-*.webp` | Rob Tuytel (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/asphalt_02 |
+| Street: sidewalk | `assets/textures/street/sidewalk-*.webp` | Charlotte Baglioni (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/concrete_pavement |
+| Street: plaza paving | `assets/textures/street/pavers-*.webp` | Jan Martens (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/pavement_06 |
+| Street: red brick | `assets/textures/street/brick-*.webp` | Rob Tuytel (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/red_brick |
+| Street: pale brick | `assets/textures/street/pale-brick-*.webp` | Rob Tuytel (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/white_sandstone_bricks_03 |
+| Street: stone cladding | `assets/textures/street/stone-*.webp` | Dimitrios Savva (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/rectangular_paving |
+| Street: stucco, sills and cornices | `assets/textures/street/plaster-*.webp` | Amal Kumar (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/painted_plaster_wall |
+| Street: concrete | `assets/textures/street/concrete-*.webp` | Dario Barresi, Charlotte Baglioni (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/concrete_wall_008 |
+| Street: kerbs and planters | `assets/textures/street/granite-*.webp` | Charlotte Baglioni (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/granite_tile_03 |
+| Street: roof deck | `assets/textures/street/deck-*.webp` | Dimitrios Savva (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/wood_floor_deck |
+| Street: rolling shutters | `assets/textures/street/shutter-*.webp` | Dario Barresi, Rico Cilliers, Charlotte Baglioni (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/painted_metal_shutter |
+| Street: the trees' bark | `assets/textures/street/bark-*.webp` | Rob Tuytel (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/bark_brown_02 |
+| Street: fire escape (model, in street-*.glb) | `assets/models/street-*.glb` | Juniix (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/modular_fire_escape |
+| Street: air conditioner (model, in street-*.glb) | `assets/textures/street/aircon-*.webp` | Monsta3D (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/exterior_aircon_unit |
+| Street: hydrant (model, in street-*.glb) | `assets/textures/street/hydrant-*.webp` | Gonçalo Felício (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/fire_hydrant |
+| Street: bench (model, in street-*.glb) | `assets/textures/street/timber-*.webp` | Stuart Attenborrow (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/modular_street_seating |
+| Street: plaza lamp (model, in street-*.glb) | `assets/models/street-*.glb` | Josh Dean (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/street_lamp_01 |
+| Street: utility box (model, in street-*.glb) | `assets/textures/street/util-a-*.webp` | James Ray Cock (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/utility_box_01 |
+| Street: wide utility box (model, in street-*.glb) | `assets/textures/street/util-b-*.webp` | James Ray Cock (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/utility_box_02 |
+| Street: manhole cover (model, in street-*.glb) | `assets/textures/street/manhole-*.webp` | Raunox (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/water_manhole_cover |
+| Street: cafe table and chair (model, in street-*.glb) | `assets/textures/street/cafe-*.webp` | James Ray Cock (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/outdoor_table_chair_set_01 |
+| Street: the trees' and hedges' leaves | `assets/textures/street/leaf-*.webp` | Rico Cilliers (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/shrub_04 |
 
 The staff's uniforms, badges and bow ties, the hats, chains and special clothes are made in code on
 the people above (scripts/people/, client/src/world/wearables.ts); they add no files.
