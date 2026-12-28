@@ -527,6 +527,7 @@ velvet, wood, brass, glass, leaves...); furniture.ts, props.ts and Hold'em draw 
 `piece(name)` hands out a piece's parts to anything else. Vertex colours carry the ambient
 occlusion baked into each piece, and its tint.
 
+- `node scripts/assets-street.mjs <staging>` does the same for the street and the roof (city/README.md);
 - `node scripts/assets-furniture.mjs <staging>` builds both packs and `textures/furniture/`;
   `node scripts/furniture/fetch.mjs <staging>` fills the staging folder first (Poly Haven, CC0;
   sources.mjs is the list, and the credits come from it). The shapes are code in

@@ -230,6 +230,6 @@ The cards, sounds, props and textures are CC0, the fonts SIL OFL, and the people
 capture are from Microsoft Rocketbox (MIT); every one is
 listed with its source in [docs/CREDITS.md](docs/CREDITS.md). Everything else (the tables, the
 wheel, the slot and pachinko machines, the felts, the carpet, the boutique's pieces, the cars, the
-street and the skyline) is drawn in code here, and the rest of the sounds are synthesized.
+city's buildings) is drawn in code here, and the rest of the sounds are synthesized.
 
 Code is MIT licensed; see [LICENSE](LICENSE).
