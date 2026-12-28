@@ -3,7 +3,7 @@
 // Every piece is fitted to the outfit model it goes on, once per model, from that model's rest
 // pose: where the neck, collarbones and chest are for a chain, the mouth for a grill, the left
 // wrist for a watch, the eyes for shades, the crown of the head for a hat. A piece is built in the
-// character's frame (metres, y up, facing +z), then carried into the skeleton's bind space and
+// character's frame (metres, y up, facing +z), which is the pose the models are bound in, and
 // skinned rigidly to one bone, so it moves with the body as it idles, walks and waves.
 //
 // A character's pieces are merged by material into skinned meshes on its own skeleton: metal,
@@ -14,8 +14,10 @@
 // instead of the scene's bright studio: that contrast is what makes gold read as gold.
 //
 // Special clothes add no meshes. They dress the character in the outfit model they are cut from
-// (dressed()) and swap its body material for one of their own (gold lamé, satin lapels, velvet,
-// fur, diamonds), which picks the cloth out by each vertex's Look slot and rest position.
+// (dressed()) and patch its body's material (people/materials.ts) with a cloth of their own (gold
+// lamé, satin lapels, velvet, fur, diamonds), which picks the cloth out by the mask that says which
+// texel is which part of the outfit, and by where it is on the body at rest. A hat tucks the hair
+// under it, and a grill parts the lips over it, by patches on the head's.
 //
 // A bar order is held in the right hand, and drunk or eaten there: consumables/ builds it on the
 // wrist and plays the carrying, sipping and eating poses on the character's own mixer. What it
@@ -29,6 +31,8 @@ import { serverNow } from '../net/clock.ts';
 import { HeldOrder } from './consumables/index.ts';
 import type { HandView } from './consumables/pose.ts';
 import { calmScale } from '../app/comfort.ts';
+import { KIND } from './people/pieces.ts';
+import type { Patch, Shader } from './people/materials.ts';
 
 type V3 = THREE.Vector3;
 const V = (x = 0, y = 0, z = 0): V3 => new THREE.Vector3(x, y, z);
@@ -72,6 +76,7 @@ let tickedFrame = -1;
 /** Give a material the dim casino to reflect (now, or once it has been built). */
 export function reflect(m: THREE.MeshStandardMaterial): void {
   reflective.add(m);
+  m.addEventListener('dispose', () => reflective.delete(m));
   if (env) {
     m.envMap = env;
     m.needsUpdate = true;
@@ -90,7 +95,7 @@ export function beforeDraw(renderer: THREE.WebGLRenderer): void {
     const now = performance.now() / 1000;
     glintT += Math.min(0.1, Math.max(0, now - glintAt)) * calmScale(1 / 3);
     glintAt = now;
-    for (const u of timeUniforms) u.value = glintT;
+    glintTime.value = glintT;
   }
   if (envStarted) return;
   envStarted = true;
@@ -103,7 +108,8 @@ export function beforeDraw(renderer: THREE.WebGLRenderer): void {
   });
 }
 
-const timeUniforms: { value: number }[] = [];
+/** The glint clock, in every material with stones on it. */
+const glintTime = { value: 0 };
 let glintT = 0;
 let glintAt = 0;
 
@@ -183,72 +189,6 @@ function casinoEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
   return out;
 }
 
-// --- the body's own shading (v8) ------------------------------------------------------------------
-//
-// One material draws every character's body (characters.ts), and each vertex says what it is made
-// of in its `surface` attribute (roughness, metalness, sheen, skin): skin with a soft sheen, hair
-// glossier, cloth matte, a shoe's leather, the wet of an eye, a badge's brass. Cloth and hair
-// catch the room's light along their edges, a soft sheen that keeps a figure from melting into
-// the dark carpet behind it; on skin the light wraps a little past the edge of its shadow, and
-// comes through warm there, the way it does through skin. Special clothes and a hat's tuck build
-// on it (both call bodyShading too).
-
-/** What a vertex without a `surface` attribute is taken to be: matte cloth. */
-const PLAIN_SURFACE = [0.8, 0, 0.35, 0];
-/** How far the light wraps round skin (a share of a quarter turn), and the colour it comes through. */
-const SKIN_WRAP = 0.45;
-const SKIN_GLSL = 'vec3(0.85, 0.38, 0.26)';
-/** How bright the sheen at a figure's edges is, at the most, against the room's light on it. */
-const SHEEN = 1.25;
-
-/** A body's direct light: the diffuse part wrapped round skin (the specular keeps the true edge). */
-function wrapped(chunk: string, diffuse: string): string {
-  const line = `reflectedLight.directDiffuse += irradiance * BRDF_Lambert( ${diffuse} )`;
-  if (!chunk.includes(line)) return chunk;
-  return chunk.replace(
-    line,
-    `float bodyD = dot( geometryNormal, directLight.direction );
-	float bodyW = vBodySurface.w * ${SKIN_WRAP.toFixed(2)};
-	vec3 bodyLight = irradiance + directLight.color * max( 0.0, saturate( ( bodyD + bodyW ) / ( 1.0 + bodyW ) ) - saturate( bodyD ) ) * ${SKIN_GLSL};
-	reflectedLight.directDiffuse += bodyLight * BRDF_Lambert( ${diffuse} )`,
-  );
-}
-
-/**
- * The body's shading in a material's shaders (physical: MeshStandard or MeshPhysical; else
- * Lambert, Low quality's). Call it after any other replacements of the same includes, so what it
- * sets (roughness, metalness) comes first and theirs can build on it.
- */
-export function bodyShading(s: { vertexShader: string; fragmentShader: string }, physical: boolean): void {
-  s.vertexShader = s.vertexShader
-    .replace('#include <common>', '#include <common>\nattribute vec4 surface;\nvarying vec4 vBodySurface;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBodySurface = surface;');
-  const pars = physical ? THREE.ShaderChunk.lights_physical_pars_fragment : THREE.ShaderChunk.lights_lambert_pars_fragment;
-  const diffuse = physical ? 'material.diffuseContribution' : 'material.diffuseColor';
-  let f = s.fragmentShader
-    .replace('#include <common>', '#include <common>\nvarying vec4 vBodySurface;')
-    .replace(physical ? '#include <lights_physical_pars_fragment>' : '#include <lights_lambert_pars_fragment>', wrapped(pars, diffuse))
-    .replace(
-      '#include <lights_fragment_end>',
-      `#include <lights_fragment_end>
-	reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert( ${diffuse} ) * vBodySurface.z * ${SHEEN.toFixed(2)} * pow( 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ), 3.0 );`,
-    );
-  if (physical) {
-    f = f
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vBodySurface.x;')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vBodySurface.y;');
-  }
-  s.fragmentShader = f;
-}
-
-/** Give a body material the shading above (and a sensible surface where a mesh has none). */
-export function shadeBody<M extends THREE.Material>(m: M, physical: boolean, key: string): M {
-  (m as unknown as { defaultAttributeValues: Record<string, number[]> }).defaultAttributeValues = { surface: PLAIN_SURFACE };
-  m.onBeforeCompile = (s) => bodyShading(s, physical);
-  m.customProgramCacheKey = () => key;
-  return m;
-}
-
 // --- shared materials --------------------------------------------------------------------------
 
 const NOISE_GLSL = /* glsl */ `
@@ -301,10 +241,8 @@ function gem(): THREE.MeshStandardMaterial {
   if (gemMat) return gemMat;
   const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.9, 0.94, 1.0), metalness: 1, roughness: 0.05, envMapIntensity: 1.5, emissive: new THREE.Color(0.2, 0.22, 0.26) });
   m.name = 'gem';
-  const time = { value: 0 };
-  timeUniforms.push(time);
   m.onBeforeCompile = (s) => {
-    s.uniforms.uTime = time;
+    s.uniforms.uTime = glintTime;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 facet;\nvarying vec3 vFacet;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFacet = facet;');
@@ -340,40 +278,37 @@ export function glass(): THREE.MeshStandardMaterial {
 export interface TemplateLike {
   root: THREE.Object3D;
   geometry: THREE.BufferGeometry;
-  slot: Uint8Array;
+  /** What each vertex is made of (people/pieces.ts KIND). */
+  kind: Uint8Array;
   clips?: THREE.AnimationClip[];
+  mouth: V3;
 }
 
-const SLOT = { skin: 0, hair: 2, hairShade: 3, brows: 4, top: 5, bottom: 6, shoes: 7, fixed: 255 } as const;
-
-/** One outfit model measured at rest, in the character's frame. */
+/** One outfit model measured at rest, in the character's frame (the pose its mesh is stored in). */
 interface Fit {
   id: number;
   female: boolean;
   names: string[];
-  /** Character frame to the bind space of a vertex riding bone i. */
-  toBind: THREE.Matrix4[];
   /** Rest position of each bone. */
   at: V3[];
   /** Mid-line x and the neck's axis z; the neck's base height. */
   cx: number;
   zc: number;
   neckY: number;
-  /** Rest positions (xyz...) of the vertices a piece has to clear. */
-  torso: Float32Array;
-  headSkin: Float32Array;
+  /** The triangles (nine numbers each) a chain has to clear: chest, shoulders, collar and neck, without the hair. */
+  trunk: Float32Array;
+  /** The skull: skin and painted hair, not the locks that stand off it. */
+  skull: Float32Array;
+  /** The highest the hair reaches. */
+  hairTop: number;
+  /** The left forearm and wrist, each point with 1 if it is bare skin. */
   forearmL: Float32Array;
-  /** The neck (with a hood's collar, where there is one): half-widths to the side, back and front. */
+  /** The neck (with a collar, where there is one): half-widths to the side, back and front. */
   neck: { side: number; back: number; front: number };
-  /** The shoulders, collar and chest without the bare neck: what a chain rests on. */
-  shoulders: Float32Array;
-  /** Where the eyes are (centres); the mouth's height and the face's front there. */
+  /** The fronts of the eyes; how far out the head is beside them, where a temple runs; the lips' middle. */
   eyes: [V3, V3];
-  mouthY: number;
-  /** Per-vertex rest position and normal, and the Look slot, for special clothes. */
-  rest: THREE.BufferAttribute;
-  restN: THREE.BufferAttribute;
-  slot: THREE.BufferAttribute;
+  temple: number;
+  mouth: V3;
   /** The carrying pose (turns per bone, added on top of the animation) and where a held order sits, at rest. */
   carry: { turns: Map<string, THREE.Quaternion>; grip: THREE.Matrix4 } | null;
 }
@@ -384,6 +319,9 @@ let fitSeq = 0;
 function boneIndex(fit: Fit, name: string): number {
   return fit.names.indexOf(name.replace(/\./g, ''));
 }
+
+/** From an eye's middle to the front of it (m). */
+const EYE_R = 0.0125;
 
 function fitFor(tpl: TemplateLike, female: boolean): Fit | null {
   const known = fits.get(tpl.geometry);
@@ -397,113 +335,81 @@ function fitFor(tpl: TemplateLike, female: boolean): Fit | null {
   tpl.root.updateMatrixWorld(true);
   const bones = body.skeleton.bones;
   const names = bones.map((b) => b.name.replace(/\./g, ''));
-  const toBind = bones.map((b, i) => new THREE.Matrix4().multiplyMatrices(b.matrixWorld, body.skeleton.boneInverses[i]!).multiply(body.bindMatrix).invert());
   const at = bones.map((b) => b.getWorldPosition(V()));
-  const idx = (n: string) => names.indexOf(n);
+  const spot = (n: string) => at[names.indexOf(n)] ?? V();
 
-  const geo = body.geometry;
-  const n = geo.getAttribute('position').count;
+  const geo = tpl.geometry;
+  const rest = geo.getAttribute('position').array as Float32Array;
+  const n = tpl.kind.length;
   const si = geo.getAttribute('skinIndex');
   const sw = geo.getAttribute('skinWeight');
-  const normals = geo.getAttribute('normal');
-  const rest = new Float32Array(n * 3);
-  const restN = new Float32Array(n * 3);
-  const main = new Int16Array(n);
-  const v = V();
-  // A vertex's normal at rest turns with the bone that carries most of it.
-  const turnOf = bones.map((b, i) =>
-    new THREE.Matrix3().getNormalMatrix(
-      new THREE.Matrix4().multiplyMatrices(body.matrixWorld, body.bindMatrixInverse).multiply(b.matrixWorld).multiply(body.skeleton.boneInverses[i]!).multiply(body.bindMatrix),
-    ),
-  );
+  const main: string[] = [];
   for (let i = 0; i < n; i++) {
-    body.getVertexPosition(i, v).applyMatrix4(body.matrixWorld);
-    v.toArray(rest, i * 3);
     let best = 0;
-    let bw = -1;
-    for (let c = 0; c < 4; c++) {
-      const w = sw.getComponent(i, c);
-      if (w > bw) {
-        bw = w;
-        best = c;
-      }
-    }
-    main[i] = si.getComponent(i, best);
-    v.fromBufferAttribute(normals, i).applyMatrix3(turnOf[main[i]!]!).normalize();
-    v.toArray(restN, i * 3);
+    for (let c = 1; c < 4; c++) if (sw.getComponent(i, c) > sw.getComponent(i, best)) best = c;
+    main.push(names[si.getComponent(i, best)] ?? '');
   }
-  const pick = (test: (bone: string, slot: number, i: number) => boolean): Float32Array => {
+  const pick = (test: (bone: string, kind: number, i: number) => boolean): Float32Array => {
     const out: number[] = [];
-    for (let i = 0; i < n; i++) if (test(names[main[i]!] ?? '', tpl.slot[i]!, i)) out.push(rest[i * 3]!, rest[i * 3 + 1]!, rest[i * 3 + 2]!);
+    for (let i = 0; i < n; i++) if (test(main[i]!, tpl.kind[i]!, i)) out.push(rest[i * 3]!, rest[i * 3 + 1]!, rest[i * 3 + 2]!);
     return Float32Array.from(out);
   };
-  const neck = at[idx('Neck')] ?? V(0, 1.48, 0.08);
-  const head = at[idx('Head')] ?? V(0, 1.55, 0.09);
-  const cx = neck.x;
-  const zc = neck.z;
-  const headSkin = pick((b, s) => b === 'Head' && s === SLOT.skin);
+  const neck = spot('Neck');
+  const skull = pick((b, k) => /^(Head|Lid[LR])$/.test(b) && (k === KIND.skin || k === KIND.hair));
+  const hair = pick((_, k) => k === KIND.hair || k === KIND.locks);
+  let hairTop = -Infinity;
+  for (let i = 1; i < hair.length; i += 3) hairTop = Math.max(hairTop, hair[i]!);
 
-  // Eyes: the dark little pieces at the front of the face, one cluster each side of the mid-line.
-  // Some models draw them in the brows' material; there the cluster is the brows' and the eye
-  // is a finger below it.
-  const eyeSide = (side: number, slot: number): V3 | null => {
-    const sum = V();
-    let k = 0;
-    for (let i = 0; i < n; i++) {
-      if (names[main[i]!] !== 'Head' || tpl.slot[i] !== slot) continue;
-      const x = rest[i * 3]! - cx;
-      const y = rest[i * 3 + 1]!;
-      const z = rest[i * 3 + 2]!;
-      if (Math.sign(x) !== side || Math.abs(x) > 0.075 || Math.abs(x) < 0.012 || z < head.z + 0.08 || y < head.y + 0.05 || y > head.y + 0.14) continue;
-      sum.add(V(rest[i * 3]!, y, z));
-      k++;
-    }
-    return k >= 4 ? sum.divideScalar(k) : null;
-  };
-  const eye = (side: number): V3 =>
-    eyeSide(side, SLOT.fixed) ?? eyeSide(side, SLOT.brows)?.add(V(0, -0.014, -0.004)) ?? V(cx + side * 0.042, head.y + 0.1, head.z + 0.125);
-  const eyeL = eye(1);
-  const eyeR = eye(-1);
-  const eyeY = Math.min(eyeL.y, eyeR.y);
-  // The mouth: these faces have a nose and a mouth line under it (a man's a little lower); the
-  // tip of the nose is the furthest-forward point between the eyes and the chin.
-  let nose = V(cx, eyeY - 0.055, head.z + 0.13);
-  for (let i = 0; i < headSkin.length; i += 3) {
-    const y = headSkin[i + 1]!;
-    if (Math.abs(headSkin[i]! - cx) < 0.015 && y < eyeY - 0.02 && y > head.y && headSkin[i + 2]! > nose.z) nose = V(headSkin[i]!, y, headSkin[i + 2]!);
+  // the triangles of the trunk, off the full mesh
+  const TRUNK = /^(Chest|Neck|Torso|Abdomen|Shoulder[LR]|UpperArm[LR])$/;
+  const index = geo.getIndex()!;
+  const trunk: number[] = [];
+  for (let t = 0; t < index.count; t += 3) {
+    const v = [index.getX(t), index.getX(t + 1), index.getX(t + 2)];
+    if (v.some((i) => !TRUNK.test(main[i]!) || tpl.kind[i] === KIND.hair || tpl.kind[i] === KIND.locks)) continue;
+    for (const i of v) trunk.push(rest[i * 3]!, rest[i * 3 + 1]!, rest[i * 3 + 2]!);
   }
-  const mouthY = nose.y - (female ? 0.015 : 0.031);
-
-  // the neck's reach from its axis (a hood's collar counts: a chain goes over it)
-  const neckPts = pick((b) => b === 'Neck');
-  const neckR = { side: 0.045, back: 0.045, front: 0.045 };
-  for (let i = 0; i < neckPts.length; i += 3) {
-    neckR.side = Math.max(neckR.side, Math.abs(neckPts[i]! - cx));
-    neckR.back = Math.max(neckR.back, zc - neckPts[i + 2]!);
-    neckR.front = Math.max(neckR.front, neckPts[i + 2]! - zc);
+  const eyes: [V3, V3] = [spot('EyeL').clone().add(V(0, 0, EYE_R)), spot('EyeR').clone().add(V(0, 0, EYE_R))];
+  // the head's side by the eyes, ahead of the ears
+  let temple = 0.06;
+  for (let i = 0; i < skull.length; i += 3) {
+    const y = skull[i + 1]! - eyes[0].y;
+    const z = eyes[0].z - skull[i + 2]!;
+    if (y > -0.012 && y < 0.022 && z > 0.02 && z < 0.07) temple = Math.max(temple, Math.abs(skull[i]!));
   }
 
   const fit: Fit = {
     id: ++fitSeq,
     female,
     names,
-    toBind,
     at,
-    cx,
-    zc,
+    cx: 0,
+    zc: neck.z,
     neckY: neck.y,
-    torso: pick((b) => /^(Chest|Neck|Torso|Abdomen|ShoulderL|ShoulderR)$/.test(b)),
-    neck: neckR,
-    shoulders: pick((b, s) => /^(Chest|Torso|Abdomen|ShoulderL|ShoulderR)$/.test(b) || (b === 'Neck' && s !== SLOT.skin)),
-    headSkin,
-    forearmL: pick((b) => b === 'LowerArmL' || b === 'WristL'),
-    eyes: [eyeL, eyeR],
-    mouthY,
-    rest: new THREE.BufferAttribute(rest, 3),
-    restN: new THREE.BufferAttribute(restN, 3),
-    slot: new THREE.BufferAttribute(Float32Array.from(tpl.slot), 1),
+    trunk: Float32Array.from(trunk),
+    skull,
+    hairTop,
+    forearmL: Float32Array.from({ length: 0 }),
+    neck: { side: 0.05, back: 0.05, front: 0.05 },
+    eyes,
+    temple,
+    mouth: tpl.mouth.clone(),
     carry: null,
   };
+  const fore: number[] = [];
+  for (let i = 0; i < n; i++) if (main[i] === 'LowerArmL' || main[i] === 'WristL') fore.push(rest[i * 3]!, rest[i * 3 + 1]!, rest[i * 3 + 2]!, tpl.kind[i] === KIND.skin ? 1 : 0);
+  fit.forearmL = Float32Array.from(fore);
+  // the neck's reach from its axis a little over its base (a collar counts: a chain goes over it)
+  for (const up of [0.02, 0.035, 0.05]) {
+    const o = V(0, neck.y + up, neck.z);
+    const reach = (x: number, z: number) => support(fit.trunk, o, V(x, 0, z), 0);
+    const side = Math.min(reach(1, 0), reach(-1, 0));
+    if (side < 0.09) fit.neck.side = Math.max(fit.neck.side, side);
+    const back = reach(0, -1);
+    if (back < 0.11) fit.neck.back = Math.max(fit.neck.back, back);
+    const front = reach(0, 1);
+    if (front < 0.11) fit.neck.front = Math.max(fit.neck.front, front);
+  }
   fit.carry = carryPose(tpl, body, fit);
   fits.set(tpl.geometry, fit);
   return fit;
@@ -526,6 +432,8 @@ function carryPose(tpl: TemplateLike, body: THREE.SkinnedMesh, fit: Fit): Fit['c
   const thumb = find('Thumb3.R');
   const middle = find('Middle4.R');
   if (!upper || !lower || !wrist || !thumb || !middle) return null;
+  /** A finger's tip: past its last joint, along the bone. */
+  const tipOf = (b: THREE.Object3D) => b.localToWorld(V(0, 0.022, 0));
   const saved = bones.map((b) => b.quaternion.clone());
   const restWrist = wrist.matrixWorld.clone();
   const root = tpl.root;
@@ -585,19 +493,19 @@ function carryPose(tpl: TemplateLike, body: THREE.SkinnedMesh, fit: Fit): Fit['c
   // curl the fingers round it: each finger joint turns whichever way brings the tips in
   for (const f of ['Index', 'Middle', 'Ring', 'Pinky']) {
     for (const [j, amount] of [
-      [1, 0.55],
-      [2, 0.75],
-      [3, 0.5],
+      [2, 0.55],
+      [3, 0.75],
+      [4, 0.5],
     ] as const) {
       const b = find(`${f}${j}.R`);
       const tip = find(`${f}4.R`);
       if (!b || !tip) continue;
       let pick: THREE.Quaternion | null = null;
-      let dist = at(tip).distanceTo(glassAt);
+      let dist = tipOf(tip).distanceTo(glassAt);
       for (const axis of [V(1, 0, 0), V(-1, 0, 0), V(0, 0, 1), V(0, 0, -1)]) {
         turns.set(b, new THREE.Quaternion().setFromAxisAngle(axis, amount));
         apply();
-        const d = at(tip).distanceTo(glassAt);
+        const d = tipOf(tip).distanceTo(glassAt);
         if (d < dist - 0.004) {
           dist = d;
           pick = turns.get(b)!.clone();
@@ -621,36 +529,50 @@ function carryPose(tpl: TemplateLike, body: THREE.SkinnedMesh, fit: Fit): Fit['c
 }
 
 /**
- * How far along `d` from `o` the surface is: the furthest of the points within `radius` of the
- * ray, measured along it. -Infinity when the ray misses everything.
+ * How far along `d` from `o` the surface is: the last of the triangles the ray meets, or any of
+ * four beside it `radius` off. -Infinity when they miss everything.
  */
-function support(points: Float32Array, o: V3, d: V3, radius: number): number {
+function support(tris: Float32Array, o: V3, d: V3, radius: number): number {
   let best = -Infinity;
-  const r2 = radius * radius;
-  for (let i = 0; i < points.length; i += 3) {
-    const px = points[i]! - o.x;
-    const py = points[i + 1]! - o.y;
-    const pz = points[i + 2]! - o.z;
-    const s = px * d.x + py * d.y + pz * d.z;
-    if (s <= 0 || s <= best) continue;
-    const q = px * px + py * py + pz * pz - s * s;
-    if (q < r2) best = s;
-  }
+  const a = Math.abs(d.y) < 0.9 ? V(0, 1, 0) : V(1, 0, 0);
+  const side = a.clone().cross(d).normalize().multiplyScalar(radius);
+  const up = d.clone().cross(side).normalize().multiplyScalar(radius);
+  const from = radius > 0 ? [o, o.clone().add(side), o.clone().sub(side), o.clone().add(up), o.clone().sub(up)] : [o];
+  for (const p of from) best = Math.max(best, last(tris, p, d));
   return best;
 }
 
-/**
- * The highest of the points within `radius` (horizontally) of (x, z) and no lower than `floor`;
- * -Infinity if none.
- */
-function top(points: Float32Array, x: number, z: number, radius: number, floor = -Infinity): number {
+/** The last of the triangles a ray meets (how far along it), or -Infinity. */
+function last(t: Float32Array, o: V3, d: V3): number {
   let best = -Infinity;
-  const r2 = radius * radius;
-  for (let i = 0; i < points.length; i += 3) {
-    const dx = points[i]! - x;
-    const dz = points[i + 2]! - z;
-    const y = points[i + 1]!;
-    if (dx * dx + dz * dz < r2 && y > best && y >= floor) best = y;
+  for (let i = 0; i < t.length; i += 9) {
+    // (Möller and Trumbore's test)
+    const ax = t[i]!;
+    const ay = t[i + 1]!;
+    const az = t[i + 2]!;
+    const ux = t[i + 3]! - ax;
+    const uy = t[i + 4]! - ay;
+    const uz = t[i + 5]! - az;
+    const vx = t[i + 6]! - ax;
+    const vy = t[i + 7]! - ay;
+    const vz = t[i + 8]! - az;
+    const px = d.y * vz - d.z * vy;
+    const py = d.z * vx - d.x * vz;
+    const pz = d.x * vy - d.y * vx;
+    const det = ux * px + uy * py + uz * pz;
+    if (Math.abs(det) < 1e-12) continue;
+    const sx = o.x - ax;
+    const sy = o.y - ay;
+    const sz = o.z - az;
+    const u = (sx * px + sy * py + sz * pz) / det;
+    if (u < 0 || u > 1) continue;
+    const qx = sy * uz - sz * uy;
+    const qy = sz * ux - sx * uz;
+    const qz = sx * uy - sy * ux;
+    const v = (d.x * qx + d.y * qy + d.z * qz) / det;
+    if (v < 0 || u + v > 1) continue;
+    const s = (vx * qx + vy * qy + vz * qz) / det;
+    if (s > 0 && s > best) best = s;
   }
   return best;
 }
@@ -670,16 +592,11 @@ class Bucket {
   private idx: number[] = [];
   private n = 0;
 
-  constructor(
-    private readonly fit: Fit,
-    private readonly facets: boolean,
-  ) {}
+  constructor(private readonly facets: boolean) {}
 
   /** Add `geo` placed by `m` in the character frame, riding bone `bone`. */
   add(geo: THREE.BufferGeometry, m: THREE.Matrix4, paint: Paint | null, bone: number): void {
-    const toBind = this.fit.toBind[bone] ?? this.fit.toBind[0]!;
     const nmA = _nA.getNormalMatrix(m);
-    const nmB = _nB.getNormalMatrix(toBind);
     const P = geo.getAttribute('position');
     const N = geo.getAttribute('normal');
     const count = P.count;
@@ -691,9 +608,8 @@ class Bucket {
         this.col.push(f.c[0], f.c[1], f.c[2]);
         this.pbr.push(f.m, f.r);
       }
-      _p.applyMatrix4(toBind);
       this.pos.push(_p.x, _p.y, _p.z);
-      _q.fromBufferAttribute(N, k).applyMatrix3(nmA).applyMatrix3(nmB).normalize();
+      _q.fromBufferAttribute(N, k).applyMatrix3(nmA).normalize();
       this.nor.push(_q.x, _q.y, _q.z);
       this.skin.push(bone, 0, 0, 0);
     }
@@ -731,7 +647,6 @@ class Bucket {
 const _p = V();
 const _q = V();
 const _nA = new THREE.Matrix3();
-const _nB = new THREE.Matrix3();
 
 interface Out {
   metal: Bucket;
@@ -798,17 +713,15 @@ function chainPath(fit: Fit, drop: number, thick: number): Path {
   const K = 96;
   // (v7.1: far enough off the skin that the chest moving under it, walking and breathing, never
   // comes through the chain: it used to lie 2 mm off and disappear into the body)
-  const clear = thick / 2 + 0.009;
-  const gap = 0.022 + thick / 2;
+  const clear = thick / 2 + 0.005;
+  const gap = 0.012 + thick / 2;
   const ring = (th: number): V3 => {
     const s = Math.sin(th);
     const c = Math.cos(th);
     const x = fit.cx + s * (fit.neck.side + gap);
     const z = fit.zc + c * ((c >= 0 ? fit.neck.front : fit.neck.back) + gap);
-    // Only what's up at the shoulders: on a sleeveless top the bare shoulder is skin (left out), and
-    // the nearest cloth straight below that point is the waist, where the chain went down to.
-    const h = top(fit.shoulders, x, z, 0.014, fit.neckY - SHOULDER_DROP);
-    return V(x, (Number.isFinite(h) ? h : fit.neckY) + clear, z);
+    const h = support(fit.trunk, V(x, fit.neckY - SHOULDER_DROP, z), V(0, 1, 0), 0.004);
+    return V(x, (Number.isFinite(h) ? fit.neckY - SHOULDER_DROP + h : fit.neckY) + clear, z);
   };
   // from this far round (either way) the chain lies on the shoulders; nearer the front it drapes
   const TH0 = 1.15;
@@ -828,7 +741,7 @@ function chainPath(fit: Fit, drop: number, thick: number): Path {
     const e = t * t * (3 - 2 * t);
     const y = THREE.MathUtils.lerp(sideY[th >= 0 ? 0 : 1]!, low, Math.pow(e, 0.85));
     const o = V(fit.cx, y, fit.zc);
-    let r = support(fit.torso, o, d, 0.014);
+    let r = support(fit.trunk, o, d, 0.006);
     if (!Number.isFinite(r)) r = 0.1;
     // at the top of the drape it can't come in closer to the neck than the ring does
     r = Math.max(r, (fit.neck.side + gap) * (1 - e));
@@ -1063,7 +976,7 @@ function buildPendant(fit: Fit, kind: NonNullable<ChainSpec['pendant']>, path: P
     // a flat charm hanging from the bail, its back against the chest
     const hang = (drop: number, thick: number): THREE.Matrix4 => {
       const c = bail.clone().addScaledVector(down, drop);
-      const s = support(fit.torso, c.clone().addScaledVector(face, -0.08), face, 0.02);
+      const s = support(fit.trunk, c.clone().addScaledVector(face, -0.08), face, 0.012);
       if (Number.isFinite(s)) c.addScaledVector(face, -0.08).addScaledVector(face, s + thick / 2 + 0.001);
       return frame(c, face.clone().cross(V(0, 1, 0)).negate(), V(0, 1, 0), face);
     };
@@ -1075,7 +988,7 @@ function buildPendant(fit: Fit, kind: NonNullable<ChainSpec['pendant']>, path: P
   if (kind === 'ace') {
     const r = 0.022;
     const c = bail.clone().addScaledVector(down, r + 0.006);
-    const s = support(fit.torso, c.clone().addScaledVector(face, -0.08), face, 0.02);
+    const s = support(fit.trunk, c.clone().addScaledVector(face, -0.08), face, 0.012);
     if (Number.isFinite(s)) c.copy(c.clone().addScaledVector(face, -0.08).addScaledVector(face, s + 0.004));
     const m = frame(c, face.clone().cross(V(0, 1, 0)).negate(), V(0, 1, 0), face);
     // the medallion: a thick disc with a raised rim, the spade in black enamel, diamonds round it
@@ -1103,7 +1016,7 @@ function buildPendant(fit: Fit, kind: NonNullable<ChainSpec['pendant']>, path: P
     [0.0122, -0.5, -0.12],
   ] as const) {
     const c = bail.clone().addScaledVector(down, size * 0.9 + 0.004).addScaledVector(face.clone().cross(V(0, 1, 0)).negate(), dx);
-    const s = support(fit.torso, c.clone().addScaledVector(face, -0.08), face, 0.02);
+    const s = support(fit.trunk, c.clone().addScaledVector(face, -0.08), face, 0.012);
     if (Number.isFinite(s)) c.copy(c.clone().addScaledVector(face, -0.08).addScaledVector(face, s + size / 2 + 0.001));
     const m = frame(c, face.clone().cross(V(0, 1, 0)).negate(), V(0, 1, 0), face).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(tilt, spin, 0.2 * spin)));
     out.gem.add(new RoundedBoxGeometry(size, size, size, 2, size * 0.16), m, null, chest);
@@ -1333,28 +1246,44 @@ const GRILLS: Record<string, GrillSpec> = {
   'diamond-set': { metal: 'white', rows: 2, top: 8, iced: true },
 };
 
-/** Teeth across the front of the mouth, on an even arc round the face, just proud of it. */
+/** How far the lower lip comes down over a grill (m), for the metal to show. */
+const PARTED = 0.0075;
+
+/** Teeth on the arc of the jaw just behind the lips, which part to show them (parted()), and the dark of the mouth behind. */
 function buildGrill(fit: Fit, spec: GrillSpec, out: Out, headBone: number): void {
-  const tw = fit.female ? 0.0054 : 0.0062;
-  const rows: [number, number, number][] = [[fit.mouthY + 0.0048, spec.top, fit.female ? 0.0082 : 0.0092]];
-  if (spec.rows === 2) rows.push([fit.mouthY - 0.0046, spec.top, fit.female ? 0.0068 : 0.0076]);
+  const tw = fit.female ? 0.0056 : 0.0062;
+  const { y: my, z: mz } = fit.mouth;
+  const rows: [number, number, number][] = [[my - 0.0008, spec.top, 0.0098]];
+  if (spec.rows === 2) rows.push([my - PARTED - 0.0022, spec.top, 0.0082]);
   const metal = METALS[spec.metal];
+  const k = 15;
   for (const [y, count, th] of rows) {
-    // the front of the face at this height, in the middle; the arc curves back from there
-    const s = support(fit.headSkin, V(fit.cx, y, fit.zc), V(0, 0, 1), 0.012);
-    const z0 = (Number.isFinite(s) ? fit.zc + s : fit.zc + 0.12) + 0.0026;
-    const k = 7.5;
+    const z0 = mz - 0.0075 - (y < my - 0.004 ? 0.0016 : 0);
     for (let i = 0; i < count; i++) {
-      const dx = (i - (count - 1) / 2) * tw * 1.05;
+      const dx = (i - (count - 1) / 2) * tw * 1.02;
       const slope = -2 * k * dx;
       const n = V(-slope, 0, 1).normalize();
       const m = surfaceFrame(V(fit.cx + dx, y, z0 - k * dx * dx), V(1, 0, slope), n);
-      const tooth = new RoundedBoxGeometry(tw * 0.95, th, 0.0036, 4, 0.0017);
+      const tooth = new RoundedBoxGeometry(tw * 0.97, th, 0.0036, 4, 0.0017);
       out.metal.add(tooth, m, metal, headBone);
       if (spec.iced) out.gem.add(new RoundedBoxGeometry(tw * 0.74, th * 0.76, 0.001, 1, 0.0003), m.clone().multiply(translate(0, 0, 0.0017)), null, headBone);
     }
   }
+  const dark = new THREE.SphereGeometry(1, 20, 12).scale(0.025, 0.013, 0.012);
+  out.metal.add(dark, translate(fit.cx, my - PARTED / 2, mz - 0.0245), fin(0.012, 0.004, 0.004, 0, 0.7), headBone);
 }
+
+/** The lips parted over a grill. */
+const parted: Patch = {
+  key: 'parted',
+  patch(s) {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n#ifndef PERSON_KIND\n#define PERSON_KIND\nattribute vec4 kind;\n#endif').replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+{ float open = kind.y / 255.0; transformed.y -= open * ${PARTED}; transformed.z -= open * 0.0015; }`,
+    );
+  },
+};
 
 // --- watches -------------------------------------------------------------------------------------
 
@@ -1381,16 +1310,25 @@ function buildWatch(fit: Fit, spec: WatchSpec, out: Out): void {
   const elbow = fit.at[fore]!;
   const wrist = fit.at[wristI]!;
   const axis = wrist.clone().sub(elbow).normalize();
-  const c = wrist.clone().addScaledVector(axis, -0.016);
-  // the arm's radius there, from the forearm's own vertices
+  // where a sleeve ends: a watch is worn just past the cuff, on the wrist
+  let cuff = -Infinity;
+  const p = V();
+  for (let i = 0; i < fit.forearmL.length; i += 4) {
+    const along = p.set(fit.forearmL[i]!, fit.forearmL[i + 1]!, fit.forearmL[i + 2]!).sub(wrist).dot(axis);
+    if (!fit.forearmL[i + 3]) cuff = Math.max(cuff, along);
+  }
+  const place = THREE.MathUtils.clamp(cuff + 0.011, -0.014, 0.014);
+  const c = wrist.clone().addScaledVector(axis, place);
+  // the arm's radius there, from the forearm's own skin
   let r = 0;
-  for (let i = 0; i < fit.forearmL.length; i += 3) {
-    const p = V(fit.forearmL[i]!, fit.forearmL[i + 1]!, fit.forearmL[i + 2]!).sub(c);
+  for (let i = 0; i < fit.forearmL.length; i += 4) {
+    if (!fit.forearmL[i + 3]) continue;
+    p.set(fit.forearmL[i]!, fit.forearmL[i + 1]!, fit.forearmL[i + 2]!).sub(c);
     const along = p.dot(axis);
     if (Math.abs(along) > 0.012) continue;
     r = Math.max(r, p.addScaledVector(axis, -along).length());
   }
-  if (r === 0) r = 0.028;
+  r = r === 0 ? 0.03 : Math.min(r, 0.036);
   // the back of the wrist: outward from the body, a little forward
   const outward = c.clone().sub(V(fit.cx, c.y, fit.zc)).setY(0).normalize().add(V(0, 0, 0.35)).normalize();
   outward.addScaledVector(axis, -outward.dot(axis)).normalize();
@@ -1446,7 +1384,7 @@ function buildShades(fit: Fit, out: Out, headBone: number): void {
   const half = Math.max(0.03, Math.abs(eyeL.x - eyeR.x) / 2);
   const w = half * 1.38;
   const h = w * 0.8;
-  const zFace = Math.max(eyeL.z, eyeR.z) + 0.012;
+  const zFace = Math.max(eyeL.z, eyeR.z) + 0.014;
   for (const side of [1, -1]) {
     const eye = side > 0 ? eyeL : eyeR;
     const o = V(eye.x + side * 0.004, eye.y - 0.004, zFace);
@@ -1472,8 +1410,8 @@ function buildShades(fit: Fit, out: Out, headBone: number): void {
     out.metal.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rim, true), 64, 0.0009, 5, true), m, GOLD, headBone);
     // temple: from the outer top corner back along the side of the head
     const hinge = new THREE.Vector3(side * 0.5 * w, 0.36 * h, 0).applyMatrix4(m);
-    const headSide = fit.cx + side * (half + 0.064);
-    const ear = V(headSide, hinge.y - 0.004, fit.zc + 0.02);
+    const headSide = fit.cx + side * (fit.temple + 0.003);
+    const ear = V(headSide, hinge.y - 0.004, eyeL.z - 0.095);
     const temple = new THREE.CatmullRomCurve3([hinge, V(headSide - side * 0.004, hinge.y, hinge.z - 0.03), ear, ear.clone().add(V(0, -0.018, -0.02))]);
     out.metal.add(new THREE.TubeGeometry(temple, 16, 0.0011, 5, false), new THREE.Matrix4(), GOLD, headBone);
   }
@@ -1573,7 +1511,7 @@ function buildFrames(fit: Fit, spec: FrameSpec, out: Out, headBone: number): voi
   const half = Math.max(0.03, Math.abs(eyeL.x - eyeR.x) / 2);
   const w = half * (spec.lens === 'round' ? 1.3 : 1.4);
   const h = w * (spec.lens === 'round' ? 1 : spec.lens === 'shield' ? 0.66 : 0.74);
-  const zFace = Math.max(eyeL.z, eyeR.z) + (spec.rim === 'none' ? 0.012 : 0.0135);
+  const zFace = Math.max(eyeL.z, eyeR.z) + (spec.rim === 'none' ? 0.014 : 0.0155);
   const rimPaint: Paint = spec.rim === 'tortoise' ? TORTOISE : spec.rim === 'gold' ? GOLD : WHITE_GOLD;
   const rimR = spec.rim === 'tortoise' ? 0.0021 : spec.rim === 'gold' ? 0.002 : 0.0011;
   const inner: V3[] = [];
@@ -1628,8 +1566,8 @@ function buildFrames(fit: Fit, spec: FrameSpec, out: Out, headBone: number): voi
   // temples, back over the ears
   hinges.forEach((hinge, i) => {
     const side = i === 0 ? 1 : -1;
-    const headSide = fit.cx + side * (half + 0.064);
-    const ear = V(headSide, hinge.y - 0.004, fit.zc + 0.02);
+    const headSide = fit.cx + side * (fit.temple + 0.003);
+    const ear = V(headSide, hinge.y - 0.004, eyeL.z - 0.095);
     const temple = new THREE.CatmullRomCurve3([hinge, V(headSide - side * 0.004, hinge.y, hinge.z - 0.03), ear, ear.clone().add(V(0, -0.018, -0.02))]);
     const r = spec.rim === 'none' ? 0.0011 : rimR * 0.85;
     out.metal.add(new THREE.TubeGeometry(temple, 20, r, 6, false), new THREE.Matrix4(), rimPaint, headBone);
@@ -1650,44 +1588,34 @@ function buildFrames(fit: Fit, spec: FrameSpec, out: Out, headBone: number): voi
 // --- hats ----------------------------------------------------------------------------------------
 
 /**
- * Where a hat sits on the skull, not the hair (a crest or a fringe gives): the height where the
- * skull, from its crown down, is as wide as a band `band` across less the hair under it; and the
- * skull's middle there.
+ * Where a hat sits on the skull, not the hair (a crest or a fringe gives): its band goes round the
+ * head a few fingers over the eyes. The middle of the skull there, and how much a hat `band` across
+ * is sized to go round it.
  */
-function hatSeat(fit: Fit, band: number): { x0: number; z0: number; seat: number } {
-  let x0 = 0;
-  let z0 = 0;
-  let k = 0;
-  let top = -Infinity;
-  for (let i = 0; i < fit.headSkin.length; i += 3) {
-    x0 += fit.headSkin[i]!;
-    z0 += fit.headSkin[i + 2]!;
-    top = Math.max(top, fit.headSkin[i + 1]!);
-    k++;
+function hatSeat(fit: Fit, band: number): { x0: number; z0: number; seat: number; size: V3 } {
+  const seat = fit.eyes[0].y + HAT_UP;
+  let x = 0;
+  let front = -Infinity;
+  let back = Infinity;
+  for (let i = 0; i < fit.skull.length; i += 3) {
+    if (Math.abs(fit.skull[i + 1]! - seat) > 0.014) continue;
+    x = Math.max(x, Math.abs(fit.skull[i]! - fit.cx));
+    front = Math.max(front, fit.skull[i + 2]!);
+    back = Math.min(back, fit.skull[i + 2]!);
   }
-  x0 /= k;
-  z0 /= k;
-  let y = top;
-  for (; y > top - 0.2; y -= 0.004) {
-    let r = 0;
-    for (let i = 0; i < fit.headSkin.length; i += 3) {
-      if (Math.abs(fit.headSkin[i + 1]! - y) > 0.005) continue;
-      r = Math.max(r, Math.hypot(fit.headSkin[i]! - x0, (fit.headSkin[i + 2]! - z0) * 0.88));
-    }
-    if (r >= band - 0.018) break;
-  }
-  return { x0, z0, seat: y + 0.012 };
+  const sx = (x + 0.009) / band;
+  const sz = ((front - back) / 2 + 0.011) / band;
+  return { x0: fit.cx, z0: (front + back) / 2, seat, size: V(sx, (sx + sz) / 2, sz) };
 }
+
+/** How far over the eyes a hat's band sits (m). */
+const HAT_UP = 0.066;
 
 function buildHat(fit: Fit, straw: boolean, out: Out, headBone: number): void {
   const band = fit.female ? 0.104 : 0.1;
-  const { x0, z0, seat } = hatSeat(fit, band);
   const felt = straw ? STRAW : FELT;
   // tipped a touch forward and to one side, the way a hat is worn
-  const m = new THREE.Matrix4()
-    .makeTranslation(x0, seat, z0)
-    .multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.09, 0, -0.06)))
-    .multiply(new THREE.Matrix4().makeScale(0.93, 1, 1.07));
+  const m = hatFrame(hatSeat(fit, band), 0, 0.09, -0.06);
   const crown = [
     [band + 0.002, -0.004],
     [band + 0.003, 0.03],
@@ -1768,19 +1696,18 @@ const GOLD22 = fin(1.0, 0.7, 0.28, 1, 0.2);
 const RUBY = fin(0.36, 0.004, 0.02, 0.25, 0.04);
 const VELVET_RED = fin(0.16, 0.006, 0.014, 0, 0.95);
 
-/** A hat's frame on the head: set on the skull, tipped a little forward and to one side. */
-function hatFrame(x0: number, seat: number, z0: number, tip: number, cant: number): THREE.Matrix4 {
+/** A hat's frame on the head: set on the skull (`lower` by so much), tipped a little forward and to one side, sized to go round it. */
+function hatFrame(at: ReturnType<typeof hatSeat>, lower: number, tip: number, cant: number): THREE.Matrix4 {
   return new THREE.Matrix4()
-    .makeTranslation(x0, seat, z0)
+    .makeTranslation(at.x0, at.seat - lower, at.z0)
     .multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(tip, 0, cant)))
-    .multiply(new THREE.Matrix4().makeScale(0.93, 1, 1.07));
+    .multiply(new THREE.Matrix4().makeScale(at.size.x, at.size.y, at.size.z));
 }
 
 /** Black silk plush, a tall crown flaring a little to its flat top, a satin band, the brim rolled up at the sides. */
 function buildTopHat(fit: Fit, out: Out, headBone: number): void {
   const band = fit.female ? 0.102 : 0.098;
-  const { x0, z0, seat } = hatSeat(fit, band);
-  const m = hatFrame(x0, seat, z0, 0.05, -0.04);
+  const m = hatFrame(hatSeat(fit, band), 0, 0.05, -0.04);
   const H = 0.16;
   out.metal.add(
     lathe(
@@ -1815,8 +1742,7 @@ function buildTopHat(fit: Fit, out: Out, headBone: number): void {
 /** Silverbelly felt with a cattleman crease: a long dent down the crown, a dent each side, a wide brim curled up at the sides. */
 function buildCowboyHat(fit: Fit, out: Out, headBone: number): void {
   const band = fit.female ? 0.104 : 0.1;
-  const { x0, z0, seat } = hatSeat(fit, band);
-  const m = hatFrame(x0, seat, z0, 0.1, -0.05);
+  const m = hatFrame(hatSeat(fit, band), 0, 0.1, -0.05);
   const crown = lathe(
     [
       [band + 0.002, -0.004],
@@ -1859,8 +1785,7 @@ function buildCowboyHat(fit: Fit, out: Out, headBone: number): void {
 /** Solid 22k gold: a band beaded top and bottom, eight points each tipped with a ball, rubies round it, red velvet inside. */
 function buildCrown(fit: Fit, out: Out, headBone: number): void {
   const R = fit.female ? 0.098 : 0.094;
-  const { x0, z0, seat } = hatSeat(fit, R + 0.004);
-  const m = hatFrame(x0, seat - 0.004, z0, 0.03, -0.03);
+  const m = hatFrame(hatSeat(fit, R + 0.004), 0.004, 0.03, -0.03);
   const H = 0.038;
   // the band: a thick ring, flaring very slightly to the top
   out.metal.add(
@@ -1930,8 +1855,7 @@ const ERMINE: Paint = (p) => (vnoise(p.x * 300, p.y * 180, p.z * 300) > 0.78 ? f
  */
 function buildImperialCrown(fit: Fit, out: Out, headBone: number): void {
   const R = fit.female ? 0.098 : 0.094;
-  const { x0, z0, seat } = hatSeat(fit, R + 0.004);
-  const m = hatFrame(x0, seat - 0.006, z0, 0.03, -0.02);
+  const m = hatFrame(hatSeat(fit, R + 0.004), 0.006, 0.03, -0.02);
   const H = 0.034;
   out.metal.add(new THREE.TorusGeometry(R + 0.006, 0.0085, 10, 64).rotateX(Math.PI / 2).scale(1, 1.2, 1), m.clone().multiply(translate(0, 0.004, 0)), ERMINE, headBone);
   out.metal.add(lathe([[R - 0.002, 0.008], [R + 0.004, 0.008], [R + 0.005, H], [R - 0.001, H], [R - 0.002, 0.008]], 64), m, PLATINUM, headBone);
@@ -1999,15 +1923,13 @@ function heldView(fit: Fit, tpl: TemplateLike): HandView | null {
   const wrist = boneIndex(fit, 'Wrist.R');
   const head = boneIndex(fit, 'Head');
   if (fit.carry && body && wrist >= 0 && head >= 0) {
-    const b = body as THREE.SkinnedMesh;
-    // a bone as it stood when the model was measured, the frame the pieces are placed from
-    const restInv = (i: number) => b.skeleton.boneInverses[i]!.clone().multiply(b.bindMatrix).multiply(fit.toBind[i]!);
-    const faceZ = Math.max(fit.eyes[0].z, fit.eyes[1].z) + 0.006;
+    // a bone as it stands at rest, the frame the pieces are placed from
+    const restInv = (i: number) => (body as unknown as THREE.SkinnedMesh).skeleton.boneInverses[i]!.clone();
     view = {
       id: fit.id,
       carry: fit.carry.turns,
       grip: restInv(wrist).multiply(fit.carry.grip),
-      mouth: V(fit.cx, fit.mouthY, faceZ).applyMatrix4(restInv(head)),
+      mouth: fit.mouth.clone().applyMatrix4(restInv(head)),
     };
   }
   views.set(fit, view);
@@ -2027,10 +1949,10 @@ interface Built {
 
 const built = new Map<string, Built>();
 
-function acquire(key: string, make: (out: Out) => void, fit: Fit): Built {
+function acquire(key: string, make: (out: Out) => void): Built {
   let b = built.get(key);
   if (!b) {
-    const out: Out = { metal: new Bucket(fit, false), gem: new Bucket(fit, true), glass: new Bucket(fit, false) };
+    const out: Out = { metal: new Bucket(false), gem: new Bucket(true), glass: new Bucket(false) };
     make(out);
     b = { metal: out.metal.build(), gem: out.gem.build(), glass: out.glass.build(), users: 0 };
     built.set(key, b);
@@ -2141,13 +2063,11 @@ export function dressed(look: Look): Look {
   return { ...look, outfit: c.outfit[look.body], top: c.top, bottom: c.bottom, shoes: c.shoes };
 }
 
-const clothesMats = new Map<string, THREE.MeshPhysicalMaterial>();
-
 const CLOTH_GLSL: Record<ClothesSpec['cloth'], { color?: string; pbr?: string; normal?: string; emissive?: string; sheen?: string }> = {
   // metallic lamé: the folds shimmer; two white stripes down the outside of the arms and legs
   lame: {
     color: `
-      float shin = (1.0 - step(0.5, abs(vSlot))) * step(0.12, vRest.y) * step(vRest.y, 0.62);
+      float shin = pSkin * step(0.12, vRest.y) * step(vRest.y, 0.62);
       cloth = max(cloth, shin);
       diffuseColor.rgb = mix(diffuseColor.rgb, uGold, shin);
       stripe = cloth * step(0.955, abs(vRestN.x)) * step(vRest.y, uNeckY - 0.1) * step(0.2, vRest.y) * (1.0 - step(abs(vRest.x - uCx), 0.16) * step(0.95, vRest.y));
@@ -2159,7 +2079,7 @@ const CLOTH_GLSL: Record<ClothesSpec['cloth'], { color?: string; pbr?: string; n
   tux: {
     color: `
       lap = top * lapel(vRest, vRestN);
-      float tie = step(254.5, vSlot) * step(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), 0.2) * step(0.9, vRest.y) * step(vRest.y, uNeckY) * step(0.2, vRestN.z);
+      float tie = pFixed * step(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), 0.2) * step(0.9, vRest.y) * step(vRest.y, uNeckY) * step(0.2, vRestN.z);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.006, 0.006, 0.007), max(lap, tie));`,
     pbr: `roughnessFactor = mix(roughnessFactor, 0.62, top); roughnessFactor = mix(roughnessFactor, 0.2, lap); roughnessFactor = mix(roughnessFactor, 0.5, bottom); roughnessFactor = mix(roughnessFactor, 0.16, shoes);`,
   },
@@ -2197,7 +2117,7 @@ const CLOTH_GLSL: Record<ClothesSpec['cloth'], { color?: string; pbr?: string; n
   leather: {
     color: `
       lap = top * lapel(vRest, vRestN);
-      float tee = step(254.5, vSlot) * step(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), 0.2) * step(0.9, vRest.y) * step(vRest.y, uNeckY) * step(0.2, vRestN.z);
+      float tee = pFixed * step(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), 0.2) * step(0.9, vRest.y) * step(vRest.y, uNeckY) * step(0.2, vRestN.z);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.77, 0.74), tee);
       float dxz = vRest.x - uCx;
       float edge = mix(uLapel.z, uLapel.w, clamp((vRest.y - uLapel.x) / (uLapel.y - uLapel.x), 0.0, 1.0));
@@ -2269,46 +2189,45 @@ const CLOTH_GLSL: Record<ClothesSpec['cloth'], { color?: string; pbr?: string; n
   },
 };
 
-/** A special clothes' body material for one outfit model (the lapels depend on the model), with the hair tucked under a hat. */
-function clothesMaterial(id: string, fit: Fit, hat: string | null, tuck: Tuck | null): THREE.MeshPhysicalMaterial | null {
+/** Special clothes' cloth over one outfit model (the lapels depend on the model). */
+function clothPatch(id: string, fit: Fit): Patch | null {
   const spec = CLOTHES[id];
   if (!spec) return null;
-  const key = `${id}|${fit.id}|${tuck ? hat : ''}`;
-  const known = clothesMats.get(key);
-  if (known) return known;
   const code = CLOTH_GLSL[spec.cloth];
-  const m = new THREE.MeshPhysicalMaterial({ vertexColors: true, metalness: 0, roughness: 0.8, envMapIntensity: 1.1 });
-  if (code.sheen) {
-    m.sheen = 1;
-    m.sheenColor = spec.cloth === 'fur' ? new THREE.Color(1.0, 0.94, 0.84) : spec.cloth === 'champion' ? new THREE.Color(0.32, 0.3, 0.28) : spec.cloth === 'emperor' ? new THREE.Color(0.75, 0.4, 0.95) : new THREE.Color(0.95, 0.35, 0.42);
-    m.sheenRoughness = spec.cloth === 'fur' ? 0.75 : spec.cloth === 'champion' ? 0.3 : 0.4;
-  }
-  m.name = `clothes:${id}`;
-  const time = { value: 0 };
-  timeUniforms.push(time);
   const O = OPENING[fit.female ? 'f' : 'm'];
   const cx = fit.cx;
   const neckY = fit.neckY;
   const wristI = boneIndex(fit, 'Wrist.L');
   const wrist = wristI >= 0 ? new THREE.Vector2(Math.abs(fit.at[wristI]!.x - cx), fit.at[wristI]!.y) : new THREE.Vector2(0.25, 0.85);
-  m.onBeforeCompile = (s) => {
-    s.uniforms.uWrist = { value: wrist };
-    // the dress the women's robe is cut from has no sleeves: nothing at the wrist is a cuff
-    s.uniforms.uSleeves = { value: spec.outfit[fit.female ? 'f' : 'm'] === 'dress' ? 0 : 1 };
-    s.uniforms.uTime = time;
-    s.uniforms.uCx = { value: cx };
-    s.uniforms.uGold = { value: new THREE.Color(spec.top) };
-    s.uniforms.uNeckY = { value: neckY };
-    s.uniforms.uLapel = { value: new THREE.Vector4(neckY - O.button, neckY - O.collar, O.v0, O.v1) };
-    s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float wSlot;\nattribute vec3 wRest;\nattribute vec3 wRestN;\nvarying float vSlot;\nvarying vec3 vRest;\nvarying vec3 vRestN;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSlot = wSlot;\nvRest = wRest;\nvRestN = wRestN;');
-    if (tuck) tuckShader(s, tuck, false);
-    s.fragmentShader = s.fragmentShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-varying float vSlot; varying vec3 vRest; varying vec3 vRestN;
+  return {
+    // (uniforms differ from one model to another, never the code)
+    key: `cloth-${spec.cloth}`,
+    physical: !!code.sheen,
+    standard: true,
+    rest: true,
+    setup(mat) {
+      const m = mat as THREE.MeshPhysicalMaterial;
+      m.envMapIntensity = 1.1;
+      if (code.sheen) {
+        m.sheen = 1;
+        m.sheenColor = spec.cloth === 'fur' ? new THREE.Color(1.0, 0.94, 0.84) : spec.cloth === 'champion' ? new THREE.Color(0.32, 0.3, 0.28) : spec.cloth === 'emperor' ? new THREE.Color(0.75, 0.4, 0.95) : new THREE.Color(0.95, 0.35, 0.42);
+        m.sheenRoughness = spec.cloth === 'fur' ? 0.75 : spec.cloth === 'champion' ? 0.3 : 0.4;
+      }
+      reflect(m);
+    },
+    patch(s) {
+      s.uniforms.uWrist = { value: wrist };
+      // the dress the women's robe is cut from has no sleeves: nothing at the wrist is a cuff
+      s.uniforms.uSleeves = { value: spec.outfit[fit.female ? 'f' : 'm'] === 'dress' ? 0 : 1 };
+      s.uniforms.uTime = glintTime;
+      s.uniforms.uCx = { value: cx };
+      s.uniforms.uGold = { value: new THREE.Color(spec.top) };
+      s.uniforms.uNeckY = { value: neckY };
+      s.uniforms.uLapel = { value: new THREE.Vector4(neckY - O.button, neckY - O.collar, O.v0, O.v1) };
+      s.fragmentShader = s.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
 uniform float uTime; uniform float uCx; uniform float uNeckY; uniform vec4 uLapel; uniform vec3 uGold; uniform vec2 uWrist; uniform float uSleeves;
 ${NOISE_GLSL}
 // The jacket's lapels: a band beside the front opening from the button up to the collar, wider
@@ -2323,39 +2242,31 @@ float lapel(vec3 p, vec3 n) {
   float collar = step(uLapel.y - 0.015, p.y) * step(n.z, 0.6) * step(dx, 0.085);
   return max(front * band, collar);
 }`,
-      )
-      .replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
-float top = 1.0 - step(0.5, abs(vSlot - 5.0));
-float bottom = 1.0 - step(0.5, abs(vSlot - 6.0));
-float shoes = 1.0 - step(0.5, abs(vSlot - 7.0));
+        )
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+float top = pTop;
+float bottom = pBottom;
+float shoes = pShoes;
 float cloth = max(top, bottom);
 float stripe = 0.0; float lap = 0.0; float stud = 0.0;
 ${code.color ?? ''}`,
-      )
-      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${code.pbr ?? ''}`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${code.normal ?? ''}`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${code.emissive ?? ''}`)
-      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${code.sheen ? `#ifdef USE_SHEEN\n${code.sheen}\n#endif` : ''}`);
-    // v8: the skin, hair and eyes under the clothes as every body has them (after the clothes' own
-    // finish, so theirs builds on it)
-    bodyShading(s, true);
+        )
+        .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${code.pbr ?? ''}`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${code.normal ?? ''}`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${code.emissive ?? ''}`)
+        .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${code.sheen ? `#ifdef USE_SHEEN\n${code.sheen}\n#endif` : ''}`);
+    },
   };
-  (m as unknown as { defaultAttributeValues: Record<string, number[]> }).defaultAttributeValues = { surface: PLAIN_SURFACE };
-  const cacheKey = `wear-clothes-${spec.cloth}-${fit.id}${tuck ? '-tuck' : ''}`;
-  m.customProgramCacheKey = () => cacheKey;
-  reflect(m);
-  clothesMats.set(key, m);
-  return m;
 }
 
 // --- hair under a hat -----------------------------------------------------------------------------
 //
 // A hat sits on the skull, and some hair stands far above it (a quiff, a punk's crest). Under a
 // hat that hair is tucked in, in the vertex shader: every hair vertex above the hat's seat is
-// pressed down into the crown's height and drawn in to the band, carried from the character's
-// frame into the head bone's bind space (hair rides the head), so it still moves with the body.
+// pressed down into the crown's height and drawn in to the band, before the skinning, so it still
+// moves with the body.
 
 /** Each hat's band (per body) and how much height its crown gives the hair; a crown sits a little lower. */
 const HAT_ROOM: Record<string, { band: (female: boolean) => number; crown: number; lower?: number }> = {
@@ -2374,11 +2285,8 @@ interface Tuck {
   k: number;
   c: THREE.Vector2;
   r: THREE.Vector2;
-  /** The character frame to the head bone's bind space (rotation and scale only). */
-  toHead: THREE.Matrix3;
 }
 
-const HAIR = [2, 3];
 const tucks = new Map<string, Tuck | null>();
 
 /** The tuck for a hat on a model, or null when the hat is unknown or no hair reaches its seat. */
@@ -2387,24 +2295,18 @@ function hairTuck(fit: Fit, hat: string): Tuck | null {
   if (tucks.has(key)) return tucks.get(key)!;
   const room = HAT_ROOM[hat];
   let tuck: Tuck | null = null;
-  const head = boneIndex(fit, 'Head');
-  if (room && head >= 0) {
+  if (room) {
     const band = room.band(fit.female);
-    const { x0, z0, seat } = hatSeat(fit, band);
+    const { x0, z0, seat, size } = hatSeat(fit, band);
     // a little under the seat: a hat tips forward, its front sits lower
-    const from = seat - (room.lower ?? 0) - 0.012;
-    const rest = fit.rest.array as Float32Array;
-    const slot = fit.slot.array as Float32Array;
-    let top = -Infinity;
-    for (let i = 0; i < slot.length; i++) if (HAIR.includes(slot[i]!)) top = Math.max(top, rest[i * 3 + 1]!);
-    if (top > from) {
-      const r = band - 0.01;
+    const from = seat - (room.lower ?? 0) - 0.006;
+    if (fit.hairTop > from) {
+      const r = band - 0.008;
       tuck = {
         from,
-        k: Math.min(1, Math.max(0.05, room.crown * 0.85 - 0.012) / (top - from)),
+        k: Math.min(1, Math.max(0.05, room.crown * size.y * 0.85 - 0.012) / (fit.hairTop - from)),
         c: new THREE.Vector2(x0, z0),
-        r: new THREE.Vector2(r * 0.93, r * 1.07),
-        toHead: new THREE.Matrix3().setFromMatrix4(fit.toBind[head]!),
+        r: new THREE.Vector2(r * size.x, r * size.z),
       };
     }
   }
@@ -2412,49 +2314,27 @@ function hairTuck(fit: Fit, hat: string): Tuck | null {
   return tuck;
 }
 
-/** The tuck in a material's vertex shader (after its own attributes, if it declares them). */
-function tuckShader(s: { uniforms: Record<string, THREE.IUniform>; vertexShader: string }, t: Tuck, declare: boolean): void {
-  s.uniforms.uTuck = { value: new THREE.Vector4(t.from, t.k, 0, 0) };
-  s.uniforms.uTuckC = { value: t.c };
-  s.uniforms.uTuckR = { value: t.r };
-  s.uniforms.uTuckM = { value: t.toHead };
-  s.vertexShader = s.vertexShader
-    .replace('#include <common>', `#include <common>\n${declare ? 'attribute float wSlot;\nattribute vec3 wRest;\n' : ''}uniform vec4 uTuck; uniform vec2 uTuckC; uniform vec2 uTuckR; uniform mat3 uTuckM;`)
-    .replace(
-      '#include <begin_vertex>',
-      `#include <begin_vertex>
-if ((abs(wSlot - 2.0) < 0.5 || abs(wSlot - 3.0) < 0.5) && wRest.y > uTuck.x) {
-  vec3 q = wRest;
-  q.y = uTuck.x + (wRest.y - uTuck.x) * uTuck.y;
-  float l = length((q.xz - uTuckC) / uTuckR);
-  if (l > 1.0) q.xz = uTuckC + (q.xz - uTuckC) / l;
-  transformed += uTuckM * (q - wRest);
+/** The hair tucked under a hat, in the head's vertex shader. */
+function tuckPatch(t: Tuck): Patch {
+  return {
+    key: 'tuck',
+    patch(s: Shader) {
+      s.uniforms.uTuck = { value: new THREE.Vector2(t.from, t.k) };
+      s.uniforms.uTuckC = { value: t.c };
+      s.uniforms.uTuckR = { value: t.r };
+      s.vertexShader = s.vertexShader
+        .replace('#include <common>', `#include <common>\n#ifndef PERSON_KIND\n#define PERSON_KIND\nattribute vec4 kind;\n#endif\nuniform vec2 uTuck; uniform vec2 uTuckC; uniform vec2 uTuckR;`)
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+if ((abs(kind.x - ${KIND.hair}.0) < 0.5 || abs(kind.x - ${KIND.locks}.0) < 0.5) && position.y > uTuck.x) {
+  transformed.y = uTuck.x + (position.y - uTuck.x) * uTuck.y;
+  float l = length((transformed.xz - uTuckC) / uTuckR);
+  if (l > 1.0) transformed.xz = uTuckC + (transformed.xz - uTuckC) / l;
 }`,
-    );
-}
-
-const tuckMats = new Map<string, THREE.Material>();
-
-/** A plain body material (the characters', a mannequin's gloss) with the hair tucked under a hat. */
-function tuckMaterial(base: THREE.Material, fit: Fit, hat: string, tuck: Tuck): THREE.Material {
-  const key = `${base.uuid}|${fit.id}|${hat}`;
-  let m = tuckMats.get(key);
-  if (m) return m;
-  m = base.clone();
-  m.name = `${base.name}:tuck`;
-  // (the base's own shading, the body's (v8), with the tuck on top: a clone doesn't keep either)
-  const own = base.onBeforeCompile.bind(base);
-  const ownKey = base.customProgramCacheKey();
-  m.onBeforeCompile = (s, r) => {
-    tuckShader(s, tuck, true);
-    own(s, r);
+        );
+    },
   };
-  const dflt = (base as unknown as { defaultAttributeValues?: Record<string, number[]> }).defaultAttributeValues;
-  if (dflt) (m as unknown as { defaultAttributeValues: Record<string, number[]> }).defaultAttributeValues = dflt;
-  const cacheKey = `wear-tuck-${base.type}-${fit.id}-${hat}-${ownKey}`;
-  m.customProgramCacheKey = () => cacheKey;
-  tuckMats.set(key, m);
-  return m;
 }
 
 // --- one character's wearables -----------------------------------------------------------------------
@@ -2469,16 +2349,29 @@ interface Attached {
 /** What one character wears, kept in step with its look (see characters.ts). */
 export class Wearables {
   private model: THREE.Object3D | null = null;
-  private fit: Fit | null = null;
   private set: Attached | null = null;
   /** A bar order in the hand (consumables/held.ts). */
   private hand: HeldOrder | null = null;
-  private plain: THREE.Material | null = null;
-  /** Special clothes' material, and the hat the hair is tucked under (either makes the body's own material). */
-  private suit: THREE.Material | null = null;
-  private tucked: { fit: Fit; hat: string; tuck: Tuck } | null = null;
-  private own: THREE.Material | null = null;
   private timer = 0;
+
+  /**
+   * What the look puts on the person's own materials (people/materials.ts): special clothes' cloth
+   * on the body's; the hair tucked under a hat and the lips parted over a grill on the head's.
+   */
+  cut(look: Look, tpl: TemplateLike): { body: Patch[]; head: Patch[] } {
+    const out = { body: [] as Patch[], head: [] as Patch[] };
+    const hat = itemOfKind(look.hat, 'hat') ? look.hat! : null;
+    const grill = itemOfKind(look.grill, 'grill');
+    if (!look.clothes && !hat && !grill) return out;
+    const fit = fitFor(tpl, look.body === 'f');
+    if (!fit) return out;
+    const cloth = look.clothes ? clothPatch(look.clothes, fit) : null;
+    if (cloth) out.body.push({ ...cloth, key: `${cloth.key}` });
+    const tuck = hat ? hairTuck(fit, hat) : null;
+    if (tuck) out.head.push(tuckPatch(tuck));
+    if (grill) out.head.push(parted);
+    return out;
+  }
 
   /**
    * Put on what `look` wears. Called whenever the look is painted onto a shown model, with that
@@ -2495,31 +2388,8 @@ export class Wearables {
       this.hand = null;
       this.model = model;
     }
-    this.fit = fit;
-
-    // special clothes: their own body material, reading each vertex's slot and rest position; a
-    // hat tucks the hair in (in whichever material the body wears)
-    if (body.material !== this.own) this.plain = body.material as THREE.Material;
-    const hat = itemOfKind(look.hat, 'hat') ? look.hat! : null;
-    const tuck = hat ? hairTuck(fit, hat) : null;
-    this.tucked = tuck ? { fit, hat: hat!, tuck } : null;
-    const suit = look.clothes ? clothesMaterial(look.clothes, fit, hat, tuck) : null;
-    this.suit = suit;
-    const own = suit ?? (this.tucked && this.plain ? tuckMaterial(this.plain, fit, this.tucked.hat, tuck!) : null);
-    if (own) {
-      const g = body.geometry;
-      if (g.getAttribute('wRest') !== fit.rest) {
-        g.setAttribute('wRest', fit.rest);
-        g.setAttribute('wRestN', fit.restN);
-        g.setAttribute('wSlot', fit.slot);
-      }
-      body.material = own;
-      // the diamonds' glint keeps time even when nothing else is worn
-      if (suit) body.onBeforeRender = beforeDraw;
-    } else if (this.plain) {
-      body.material = this.plain;
-    }
-    this.own = own;
+    // the diamonds' glint keeps time even when nothing else is worn
+    if (look.clothes) body.onBeforeRender = beforeDraw;
 
     // jewellery, watch, shades, hat
     const { big, small } = pieces(look);
@@ -2542,14 +2412,6 @@ export class Wearables {
     if (held) this.timer = window.setTimeout(() => this.putDown(), Math.min(2 ** 31 - 1, held.until - now + 50));
   }
 
-  /** The body material to use now: the special clothes' own, or the plain one given (hair tucked under a hat). */
-  body(m: THREE.Material): THREE.Material {
-    this.plain = m;
-    const t = this.tucked;
-    this.own = this.suit ?? (t ? tuckMaterial(m, t.fit, t.hat, t.tuck) : null);
-    return this.own ?? m;
-  }
-
   dispose(): void {
     clearTimeout(this.timer);
     this.drop(this.set);
@@ -2568,7 +2430,7 @@ export class Wearables {
   private attachSet(fit: Fit, body: THREE.SkinnedMesh, big: string[], small: string[], key: string): Attached {
     const nearKey = `${key}|near`;
     const farKey = `${fit.id}|far|${big.join(',')}`;
-    const near = acquire(nearKey, (out) => buildPieces(fit, [...big, ...small], out), fit);
+    const near = acquire(nearKey, (out) => buildPieces(fit, [...big, ...small], out));
     const chain = big.find((id) => CHAINS[id]);
     const far = acquire(
       farKey,
@@ -2576,7 +2438,6 @@ export class Wearables {
         if (chain) buildFarChain(fit, chain, out);
         buildPieces(fit, big.filter((id) => !CHAINS[id]), out);
       },
-      fit,
     );
     const lod = new THREE.LOD();
     lod.name = 'wearables';
@@ -2603,6 +2464,7 @@ export class Wearables {
       // skinned bounds don't follow the animation; these ride a small character, never cull alone
       m.frustumCulled = false;
       m.onBeforeRender = beforeDraw;
+      m.castShadow = true;
       into.add(m);
     }
   }
