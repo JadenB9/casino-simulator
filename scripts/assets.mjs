@@ -91,7 +91,7 @@ const worldCredits = join(out, 'assets/models/credits.json');
 if (existsSync(worldCredits)) {
   for (const c of JSON.parse(readFileSync(worldCredits, 'utf8'))) {
     const file = join('assets/models', c.file).replace(/\\/g, '/');
-    const what = basename(c.file).replace(/\.(glb|webp)$/, '').replace(/^char-([mf])-/, (_, b) => `Character (${b === 'm' ? 'men' : 'women'}): `).replace(/-/g, ' ');
+    const what = c.what ?? basename(c.file).replace(/\.(glb|webp)$/, '').replace(/^char-([mf])-/, (_, b) => `Character (${b === 'm' ? 'men' : 'women'}): `).replace(/-/g, ' ');
     credits.push({ what, file, author: c.author, license: c.license, url: c.url });
   }
 }

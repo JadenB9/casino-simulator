@@ -5,7 +5,7 @@
 import { join } from 'node:path';
 import { NodeIO } from '@gltf-transform/core';
 import { MeshoptSimplifier } from 'meshoptimizer';
-import { Piece, Soup, lerp } from './kit.mjs';
+import { Piece, Soup, lathe, lerp } from './kit.mjs';
 
 const cache = new Map();
 
@@ -171,12 +171,19 @@ export async function plant(name, { id, which, mat, tris, y0, y1, r, from = 0.02
       s,
       ([x, y, z]) => {
         const h = (y - y0) * k;
-        // what hangs under the soil's edge is lifted onto it
-        return [(x - stem[0]) * kx, h < from ? from + (h - from) * 0.15 : h, (z - stem[1]) * kx];
+        const [px, pz] = [(x - stem[0]) * kx, (z - stem[1]) * kx];
+        // a leaf that hangs below the soil is lifted to lie over the planter's rim
+        return [px, h < from ? from + (h - from) * (Math.hypot(px, pz) > 0.16 ? 0.02 : 0.15) : h, pz];
       },
       () => [kx, k, kx],
     ),
   );
+  // what it grows from, sunk in the planter's soil, wearing the bit of leaf at the plant's own foot
+  let foot = 0;
+  for (let i = 1; i < s.count; i++) if (Math.hypot(s.p[i * 3] - stem[0], s.p[i * 3 + 1] - y0, s.p[i * 3 + 2] - stem[1]) < Math.hypot(s.p[foot * 3] - stem[0], s.p[foot * 3 + 1] - y0, s.p[foot * 3 + 2] - stem[1])) foot = i;
+  const crown = lathe([[0.012, -0.1], [0.022, -0.03], [0.02, 0.012], [0, 0.02]], d ? 9 : 5);
+  crown.t = crown.t.map((_, i) => s.t[foot * 2 + (i % 2)]);
+  out.add(mat, crown);
   return out.shade({ reach: 0.5, rays: d ? 48 : 32, least: 0.3, floor: true });
 }
 
@@ -204,7 +211,10 @@ export async function chandelier(name, { d, stage }) {
     to.t.push(...s.t.slice(i * 2, i * 2 + 6));
   }
   out.add('chandelier', hang(body)).add('chandelier-lit', hang(lit));
-  out.add('bulb', hang(await found(stage, 'Chandelier_02', { mat: /bulb$/, tris: d ? 420 : 90 })));
+  // the bulbs drawn in a hair, so a socket's rim never lies on the glass in it (zfight.ts)
+  const bulbs = await found(stage, 'Chandelier_02', { mat: /bulb$/, tris: d ? 420 : 90 });
+  bulbs.p = bulbs.p.map((v, i) => v - bulbs.n[i] * 0.0008);
+  out.add('bulb', hang(bulbs));
   return out.shade({ reach: 0.2, rays: d ? 40 : 24, least: 0.45, floor: false, skip: ['chandelier-lit', 'bulb'] });
 }
 

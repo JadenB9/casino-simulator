@@ -56,95 +56,11 @@
   "url": "https://poly.pizza/m/djXoqejw6w"
  },
  {
-  "file": "palm.glb",
-  "from": "polypizza-props/PalmTree__Quaternius__A6cKJYFsIb.glb",
-  "author": "Quaternius",
-  "license": "CC0 1.0",
-  "url": "https://poly.pizza/m/A6cKJYFsIb"
- },
- {
-  "file": "plant-a.glb",
-  "from": "quaternius-polypizza/house-interior/Houseplant__IBLX2Jz90O.glb",
-  "author": "Quaternius",
-  "license": "CC0 1.0",
-  "url": "https://poly.pizza/m/IBLX2Jz90O"
- },
- {
-  "file": "plant-b.glb",
-  "from": "polypizza-props/Houseplant__Quaternius__bfLOqIV5uP.glb",
-  "author": "Quaternius",
-  "license": "CC0 1.0",
-  "url": "https://poly.pizza/m/bfLOqIV5uP"
- },
- {
-  "file": "stool.glb",
-  "from": "quaternius-polypizza/house-interior/Stool__TvaOenUAni.glb",
-  "author": "Quaternius",
-  "license": "CC0 1.0",
-  "url": "https://poly.pizza/m/TvaOenUAni"
- },
- {
-  "file": "couch.glb",
-  "from": "quaternius-polypizza/house-interior/CouchLarge__6MoOyPtetL.glb",
-  "author": "Quaternius",
-  "license": "CC0 1.0",
-  "url": "https://poly.pizza/m/6MoOyPtetL"
- },
- {
-  "file": "lamp-floor.glb",
-  "from": "quaternius-polypizza/house-interior/LightFloor__sRBBvofo58.glb",
-  "author": "Quaternius",
-  "license": "CC0 1.0",
-  "url": "https://poly.pizza/m/sRBBvofo58"
- },
- {
   "file": "door.glb",
   "from": "quaternius-polypizza/house-interior/DoorDouble__blrNJIEdns.glb",
   "author": "Quaternius",
   "license": "CC0 1.0",
   "url": "https://poly.pizza/m/blrNJIEdns"
- },
- {
-  "file": "chandelier-low.glb",
-  "from": "polypizza-props/LightChandelier__Quaternius__q3k8I8YYX9.glb",
-  "author": "Quaternius",
-  "license": "CC0 1.0",
-  "url": "https://poly.pizza/m/q3k8I8YYX9"
- },
- {
-  "file": "bottle-tall.glb",
-  "from": "polypizza-props/Bottle__Quaternius__FAHsHFXfTf.glb",
-  "author": "Quaternius",
-  "license": "CC0 1.0",
-  "url": "https://poly.pizza/m/FAHsHFXfTf"
- },
- {
-  "file": "bottle-red.glb",
-  "from": "kenney-food-kit/Models/GLB format/wine-red.glb",
-  "author": "Kenney",
-  "license": "CC0 1.0",
-  "url": "https://kenney.nl/assets/food-kit"
- },
- {
-  "file": "bottle-white.glb",
-  "from": "kenney-food-kit/Models/GLB format/wine-white.glb",
-  "author": "Kenney",
-  "license": "CC0 1.0",
-  "url": "https://kenney.nl/assets/food-kit"
- },
- {
-  "file": "glass-cocktail.glb",
-  "from": "kenney-food-kit/Models/GLB format/cocktail.glb",
-  "author": "Kenney",
-  "license": "CC0 1.0",
-  "url": "https://kenney.nl/assets/food-kit"
- },
- {
-  "file": "chandelier-high.glb",
-  "from": "polyhaven-models/Chandelier_02/Chandelier_02_1k.gltf",
-  "author": "Poly Haven",
-  "license": "CC0 1.0",
-  "url": "https://polyhaven.com/a/Chandelier_02"
  },
  {
   "file": "../textures/marble-tiles.webp",
@@ -187,5 +103,133 @@
   "author": "ambientCG",
   "license": "CC0 1.0",
   "url": "https://ambientcg.com/view?id=Carpet013"
+ },
+ {
+  "file": "../textures/furniture/leather-*.webp",
+  "from": "ph-textures/leather_red_02",
+  "author": "Rob Tuytel (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/leather_red_02",
+  "what": "Furniture: leather"
+ },
+ {
+  "file": "../textures/furniture/velvet-*.webp",
+  "from": "ph-textures/velour_velvet",
+  "author": "colormass, Rico Cilliers (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/velour_velvet",
+  "what": "Furniture: velvet"
+ },
+ {
+  "file": "../textures/furniture/wood-*.webp",
+  "from": "ph-textures/dark_wood",
+  "author": "Dario Barresi, Dimitrios Savva, Rico Cilliers (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/dark_wood",
+  "what": "Furniture: polished wood"
+ },
+ {
+  "file": "../textures/furniture/bark-*.webp",
+  "from": "ph-textures/palm_bark",
+  "author": "Charlotte Baglioni (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/palm_bark",
+  "what": "Furniture: palm bark"
+ },
+ {
+  "file": "../textures/furniture/timber-*.webp",
+  "from": "ph-textures/rough_wood",
+  "author": "Rob Tuytel (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/rough_wood",
+  "what": "Furniture: rough timber"
+ },
+ {
+  "file": "../textures/furniture/rust-*.webp",
+  "from": "ph-textures/rusty_metal_04",
+  "author": "Amal Kumar (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/rusty_metal_04",
+  "what": "Furniture: rust"
+ },
+ {
+  "file": "../textures/furniture/soil-*.webp",
+  "from": "ph-textures/dirt",
+  "author": "Charlotte Baglioni (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/dirt",
+  "what": "Furniture: soil"
+ },
+ {
+  "file": "../textures/furniture/shade-c.webp",
+  "from": "ph-textures/rough_linen",
+  "author": "colormass, Rico Cilliers (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/rough_linen",
+  "what": "Furniture: lamp shade linen"
+ },
+ {
+  "file": "../textures/furniture/sofa-*.webp",
+  "from": "ph-models/sofa_02",
+  "author": "Kirill Sannikov (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/sofa_02",
+  "what": "Furniture: sofa and club chair (model, in furniture-*.glb, and its pictures)"
+ },
+ {
+  "file": "../textures/furniture/leaf-a-*.webp",
+  "from": "ph-models/potted_plant_02",
+  "author": "Rico Cilliers (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/potted_plant_02",
+  "what": "Furniture: broad-leaved plant (model, in furniture-*.glb, and its pictures)"
+ },
+ {
+  "file": "../textures/furniture/leaf-b-*.webp",
+  "from": "ph-models/anthurium_botany_01",
+  "author": "Rob Tuytel, Rico Cilliers (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/anthurium_botany_01",
+  "what": "Furniture: anthurium (model, in furniture-*.glb, and its pictures)"
+ },
+ {
+  "file": "../textures/furniture/chandelier-*.webp",
+  "from": "ph-models/Chandelier_02",
+  "author": "Kirill Sannikov (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/Chandelier_02",
+  "what": "Furniture: chandelier (model, in furniture-*.glb, and its pictures)"
+ },
+ {
+  "file": "../textures/furniture/barrel-*.webp",
+  "from": "ph-models/Barrel_01",
+  "author": "Jorge Camacho (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/Barrel_01",
+  "what": "Furniture: oil drum (model, in furniture-*.glb, and its pictures)"
+ },
+ {
+  "file": "../textures/furniture/tyre-*.webp",
+  "from": "ph-models/old_tyre",
+  "author": "MP (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/old_tyre",
+  "what": "Furniture: old tyre (model, in furniture-*.glb, and its pictures)"
+ },
+ {
+  "file": "../textures/furniture/vice-c.webp",
+  "from": "ph-models/bench_vice_01",
+  "author": "Yann Kervran, Antanas Kep (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/bench_vice_01",
+  "what": "Furniture: bench vice (model, in furniture-*.glb, and its pictures)"
+ },
+ {
+  "file": "../textures/furniture/vase-c.webp",
+  "from": "ph-models/antique_ceramic_vase_01",
+  "author": "James Ray Cock (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/antique_ceramic_vase_01",
+  "what": "Furniture: ceramic vase (model, in furniture-*.glb, and its pictures)"
  }
 ]

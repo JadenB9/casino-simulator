@@ -86,11 +86,11 @@ export interface LifePoints {
  * world4.mjs checks them against the real geometry with a ray straight down at every seat).
  */
 export const SEAT_TOPS = {
-  /** A bar stool: stool.glb is scaled to STOOL.h and its top is the cushion. */
+  /** A bar stool: its top is the cushion. */
   barStool: BAR_STOOL.h,
-  /** The lounge couch's cushion (couch.glb at COUCH.w long). */
+  /** The lounge sofa's cushion. */
   sofa: FURNITURE.sofa.top!,
-  /** An online desk's gaming chair (games/online/pc.ts). */
+  /** An online desk's gaming chair (furniture-spec.ts BUILT_IN). */
   desk: PC_SEAT_TOP,
 } as const;
 

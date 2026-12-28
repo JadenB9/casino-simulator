@@ -78,6 +78,8 @@ interface Finish {
   glow?: [string, number];
   /** Coloured glass, full: dark where it's seen edge on, and this much light coming through its middle. */
   through?: number;
+  /** Paper on glass: drawn pulled a little toward the eye, so the two never fight across a room. */
+  decal?: boolean;
   double?: boolean;
   /** Leaves and nets: holes where the picture's alpha is under a half. */
   cut?: boolean;
@@ -123,7 +125,7 @@ const FINISHES: Record<string, Finish> = {
   bottle: { color: '#ffffff', rough: 0.07, through: 0.3 },
   cap: { color: '#ffffff', rough: 0.35 },
   'bottle-clear': { color: '#ffffff', rough: 0.04, clear: 0.34 },
-  label: { surface: 'label', color: '#ffffff', rough: 0.7 },
+  label: { surface: 'label', color: '#ffffff', rough: 0.7, decal: true },
   'glass-clear': { color: '#ffffff', rough: 0.03, clear: 0.2, double: true },
   drink: { color: '#ffffff', rough: 0.08 },
   // the yard
@@ -177,6 +179,7 @@ export function pieceMaterial(name: string, q: Quality): THREE.Material {
     vertexColors: true,
     side: f.double ? THREE.DoubleSide : THREE.FrontSide,
     alphaTest: f.cut ? 0.5 : 0,
+    ...(f.decal ? { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 } : {}),
     ...(f.clear !== undefined ? { transparent: true, opacity: f.clear, depthWrite: false } : {}),
     ...(f.glow ? { emissive: new THREE.Color(f.glow[0]), emissiveIntensity: f.glow[1], emissiveMap: s?.e ? map(s.e, true, s.tile) : null } : {}),
   };

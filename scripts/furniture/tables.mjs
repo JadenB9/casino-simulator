@@ -228,7 +228,7 @@ export function displayCase(name, spec, { d }) {
   out.add('velvet-red', box(w - 0.05, 0.02, deep - 0.05, 0.006).at({ y: y0 + 0.01 }));
   // the glass and its brass edges, a line of light along the back
   out.add('@glass', unitBox(box(w - 0.03, 0.165, deep - 0.03, 0).at({ y: y0 + 0.0835 })));
-  out.add('@case-light', unitBox(box(w - 0.1, 0.008, 0.014, 0).at({ y: h - 0.026, z: -deep / 2 + 0.045 })));
+  out.add('@case-light', unitBox(box(w - 0.1, 0.008, 0.014, 0).at({ y: h - 0.034, z: -deep / 2 + 0.045 })));
   const [ex, ez, yt] = [w / 2 - 0.014, deep / 2 - 0.014, h - 0.012];
   const edge = (a, b) => sweep([a, b], () => roundRect(0.013, 0.013, 0.002, 1), { crease: 50, up: Math.abs(a[1] - b[1]) > 0.01 ? [0, 0, 1] : [0, 1, 0] });
   for (const e of [-1, 1]) {

@@ -244,7 +244,8 @@ export function plankBench(name, spec, { d }) {
   const out = new Piece(name);
   const { board } = yard(out, 9);
   const { w, d: deep, top: t } = spec;
-  for (let k = 0; k < 2; k++) board(w - 0.004, 0.045, deep / 2 - 0.006, { y: t - 0.0225, z: (k - 0.5) * (deep / 2) }, 0.001);
+  // three planks: the middle one where people sit
+  for (let k = -1; k <= 1; k++) board(w - 0.004, 0.045, deep / 3 - 0.006, { y: t - 0.0225, z: k * (deep / 3) }, 0.001);
   for (const x of [-0.62, 0.62]) {
     out.add('timber', box(0.36, t - 0.08, deep - 0.09, 0).at({ x, y: (t - 0.07) / 2 }), 0.1);
     const rows = 3;
@@ -258,7 +259,7 @@ export function plankBench(name, spec, { d }) {
     }
     for (const e of [-1, 1]) for (const f of [-1, 1]) board(0.05, t - 0.05, 0.016, { x: x + e * 0.176, y: (t - 0.048) / 2, z: f * (deep / 2 - 0.018) }, 0.001);
   }
-  if (d) out.add('steel', nails([-1, 1].flatMap((e) => [-1, 1].flatMap((f) => [-0.15, 0.15].map((o) => [e * 0.62 + o, t - 0.0002, f * (deep / 4)]))), [0, 1, 0]));
+  if (d) out.add('steel', nails([-1, 1].flatMap((e) => [-1, 0, 1].flatMap((f) => [-0.15, 0.15].map((o) => [e * 0.62 + o, t - 0.0002, f * (deep / 3)]))), [0, 1, 0]));
   return done(out, d);
 }
 

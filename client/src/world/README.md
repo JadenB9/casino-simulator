@@ -166,8 +166,11 @@ Every table game shows its seats: a chair or stool at each `seats()` position (f
 Six and the slots, chairs at Let It Ride and Pai Gow, narrow stacking chairs at bingo's long
 tables, a parlour stool with a low back at each pachinko machine; craps is played standing at its
 rail). The salon's tables get plush chairs.
-Hold'em's chairs, the Yard Wheel's stools and the desks' gaming chairs are the modules' own. The
-seat tops sit a fifth of a metre under each table's rail, inside what npcs' downward ray counts
+The seats that go with a machine (video poker's stool, the gaming chair at each online desk, its
+trim in that game's colour) are `BUILT_IN` in furniture-spec.ts: drawn with the rest of the
+furniture but standing inside the machine's own footprint, so they have no solid of their own.
+Hold'em's chairs and the Yard Wheel's stools are the modules' own (Hold'em takes the pack's
+`poker-chair` through `piece()`, pieces.ts). The seat tops sit a fifth of a metre under each table's rail, inside what npcs' downward ray counts
 (0.3-0.95 m), so other players sit on them. The chair you're sitting in is left out while you play.
 
 ### How to add a station
@@ -339,9 +342,10 @@ bar over the bartender's Order, a computer over its own desk chair).
   rows, the poker room, the salon), and the hemisphere takes that room's colours.
 - Static architecture is merged per material (batch.ts), kept per room: one BatchedMesh per
   material, one instance per room, so hiding a room costs nothing and showing six costs one draw
-  call per material; procedural furniture (furniture.ts) is instanced per kind and part; the floor's glowing strips and discs (LED
-  underglow, the cove, downlights, shelf lights) are one vertex-coloured mesh (`GlowMerge`); props
-  are instanced; all signs are one atlas mesh.
+  call per material; the furniture (furniture.ts) and the props (props.ts) are instanced, one mesh
+  per kind and material, holding only the pieces in rooms that can be seen; the floor's glowing strips
+  and discs (LED underglow, the cove, downlights, shelf lights) are one vertex-coloured mesh
+  (`GlowMerge`); all signs are one atlas mesh.
 - Stations swap to baked stand-ins past 11 m (machines past 8 m): small textured parts and reel
   strips bake to their texture's average colour, and every part keeps its metalness and roughness
   per vertex (the stand-in material reads them from a `pbr` attribute), so chrome and brass stay
@@ -373,7 +377,8 @@ bar over the bartender's Order, a computer over its own desk chair).
   point cloud, one draw call).
 - High (v8): the wood has a lacquered clear coat and the leather a soft waxed one, the velvet and
   upholstery a sheen along their edges (MeshPhysicalMaterial); Low keeps them Lambert.
-- Low: no bloom, pixel ratio 1, Lambert/Basic materials, no spots, Quaternius chandeliers.
+- Low: no bloom, pixel ratio 1, Lambert/Basic materials, no spots, and the furniture's
+  light pack (a third of High's triangles or less, colour maps only).
 - The canvas itself isn't multisampled (the app and the dev floor make the engine with
   `antialias: false`): on High the bloom draws the scene into its own 4x target, and a
   multisampled canvas would only cost memory and make each pixel-ratio step stall. The pixel ratio
@@ -482,6 +487,28 @@ staging folder. Characters are the CC0 Quaternius Ultimate Modular Men/Women (ne
 women's suit): Idle/Walk/Run only, one skinned mesh per outfit, `--compress quantize`.
 `outfits.json` maps each outfit's mesh/material pairs to the Look's slots; the dev floor's
 `&lineup=1` shows every outfit in debug colours to check it.
+
+### The furniture pack
+Everything that stands in the rooms (chairs, stools, sofas, tables, lamps, palms and plants, the
+bar's bottles and glasses, chandeliers, planters, cases, stands, the yard's crates and drums) comes
+from two files: `furniture-high.glb` and `furniture-low.glb`, one node per piece, one primitive per
+material. pieces.ts loads the one for the quality in use and dresses it (`FINISHES`: leather,
+velvet, wood, brass, glass, leaves...); furniture.ts, props.ts and Hold'em draw from it, and
+`piece(name)` hands out a piece's parts to anything else. Vertex colours carry the ambient
+occlusion baked into each piece, and its tint.
+
+- `node scripts/assets-furniture.mjs <staging>` builds both packs and `textures/furniture/`;
+  `node scripts/furniture/fetch.mjs <staging>` fills the staging folder first (Poly Haven, CC0;
+  sources.mjs is the list, and the credits come from it). The shapes are code in
+  `scripts/furniture/`: kit.mjs (lathes, sweeps, lofted cushions, piping, tacks, the occlusion),
+  then seats, tables, bar, green (the palm), yard, and found.mjs for the few found models.
+  pieces.mjs lists every piece at the size furniture-spec.ts gives it, so a footprint or a seat
+  height is still changed in one place: change it there and rebuild.
+- Two faces of a piece nearer than 2 mm fight across a room: `world6.mjs zfight` finds them.
+  `world4.mjs layout seats` checks every piece against its solid and every seat's top.
+- `/casino/src/world/dev-props.html` shows the pieces on their own under a studio light
+  (`?show=chair,stool&quality=low`); `--only=chair` builds just those to a preview pack, which the
+  page shows with `&pack=preview` (delete it afterwards: it isn't shipped).
 
 ## Dev floor
 `/casino/src/world/dev-floor.html` (or `/casino/?dev=floor` once main.ts routes it): walk with

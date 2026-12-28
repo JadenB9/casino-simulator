@@ -22,7 +22,7 @@ export interface FurnitureSpec {
   seatKind?: SeatKind;
 }
 
-/** Bar stools (stool.glb, scaled to 0.8 m: its cushion is its top). */
+/** Bar stools (their leather's crown is their top). */
 export const BAR_STOOL = { r: 0.21, h: 0.8 };
 
 /** Three bar stools round a high-top, a third of a turn apart, this far from its middle. */
@@ -30,7 +30,7 @@ const HIGHTOP_STOOLS = [0, (2 * Math.PI) / 3, (4 * Math.PI) / 3];
 const HIGHTOP_R = 0.62;
 
 export const FURNITURE: Record<FurnitureKind, FurnitureSpec> = {
-  // couch.glb at 2.2 m: back at -z, cushion 0.375 m up, three places
+  // a deep leather sofa: back at -z, cushion 0.375 m up, three places
   sofa: { w: 2.2, d: 0.8, h: 0.85, seats: [-0.62, 0, 0.62].map((x) => ({ x, z: 0.1, yaw: 0 })), top: 0.375, seatKind: 'sofa' },
   // a leather club chair
   armchair: { w: 0.86, d: 0.84, h: 0.8, seats: [{ x: 0, z: 0.08, yaw: 0 }], top: 0.44, seatKind: 'chair' },

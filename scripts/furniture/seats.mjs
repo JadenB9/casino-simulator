@@ -88,12 +88,14 @@ function backPad({ w, h, thick, d, tuft = null, arch = 0, round = 0.07, bend, fr
 /** A square leg from the seat to the floor, tapering, with a brass shoe on its foot. */
 function squareLeg(path, w0, w1, d, shoe = 0.05) {
   const n = pick(d, 1, 1);
-  const wood = sweep(path, (t) => roundRect(lerp(w0, w1, t), lerp(w0, w1, t), 0.0045, n), { up: [0, 0, 1], crease: 50 });
   const foot = path[path.length - 1];
   const prev = path[path.length - 2];
   const k = shoe / Math.hypot(...prev.map((v, i) => v - foot[i]));
+  // (the leg stops a centimetre up inside its shoe)
+  const wood = sweep([...path.slice(0, -1), foot.map((v, i) => lerp(v, prev[i], shoe ? k * 0.2 : 0))], (t) => roundRect(lerp(w0, w1, t), lerp(w0, w1, t), 0.0045, n), { up: [0, 0, 1], crease: 50 });
   const top = foot.map((v, i) => lerp(v, prev[i], k));
-  const w = w1 + 0.0035;
+  // (2.7 mm proud of the leg: nearer than 2 and the two fight across a room, zfight.ts)
+  const w = w1 + 0.0055;
   const cap = shoe ? sweep([[top[0], top[1], top[2]], [foot[0], 0.0035, foot[2]]], () => roundRect(w, w, 0.004, n), { up: [0, 0, 1], crease: 50 }) : null;
   return { wood, cap };
 }
@@ -346,7 +348,7 @@ export function barStool(name, spec, { d }) {
       return [p[0] + a, y, p[2] + c];
     });
     out.add('wood', leg.shiftUv(x * 0.31, z * 0.17));
-    if (d) out.add('brass', lathe([[0.0165, 0], [0.0185, 0.002], [0.0185, 0.026], [0.0165, 0.029]], 9).at({ x: at(x, z, 0.01)[0], z: at(x, z, 0.01)[2] }));
+    if (d) out.add('brass', lathe([[0.0165, 0], [0.0196, 0.002], [0.0196, 0.026], [0.0165, 0.029]], 9).at({ x: at(x, z, 0.01)[0], z: at(x, z, 0.01)[2] }));
   }
   const fr = Math.hypot(...[0, 2].map((k) => at(1, 1, 0.215)[k]));
   out.add('brass', tube(circle(fr + 0.004, pick(d, 32, 12)).map(([x, z]) => [x, 0.215, z]), 0.0092, pick(d, 7, 4), { closed: true }));
