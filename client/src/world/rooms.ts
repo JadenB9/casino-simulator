@@ -513,7 +513,7 @@ export const ROOMS: RoomSpec[] = [
     z0: -31,
     x1: 31,
     z1: -19,
-    style: { floor: 'carpet-poker', floorUv: 2.4, wall: 'wall-navy', wainscot: 'wainscot', rail: 'brass', ceiling: 3.6, ceilingMat: 'ceiling', kind: 'tray', downlights: 0, cove: 'warm', ambient: { sky: '#ffd8b0', ground: '#101830', k: 1.2 } },
+    style: { floor: 'carpet-poker', floorUv: 2.4, wall: 'wall-navy', wainscot: 'wainscot', rail: 'brass', ceiling: 3.6, ceilingMat: 'ceiling', kind: 'tray', downlights: 2.8, cove: 'warm', ambient: { sky: '#ffd8b0', ground: '#101830', k: 1.2 } },
     stations: [
       { kind: 'station', id: 'he-1', game: 'holdem', x: -5.2, z: -2.4, yaw: 0 },
       { kind: 'station', id: 'he-2', game: 'holdem', x: 5.2, z: -2.4, yaw: 0 },

@@ -311,11 +311,6 @@ export class Mats {
     );
 
     // --- cloth and leather
-    set('upholstery', (q) =>
-      hi(q)
-        ? phys({ map: t.velvet ?? null, color: t.velvet ? '#8a4a50' : '#4a1018', roughness: 0.78, sheen: 1, sheenRoughness: 0.42, sheenColor: '#b0606a' })
-        : lambert({ map: t.velvet ?? null, color: t.velvet ? '#8a4a50' : '#4a1018' }),
-    );
     set('velvet', (q) =>
       hi(q)
         ? phys({ map: t.velvet ?? null, color: t.velvet ? '#a8484f' : '#7a1020', roughness: 0.82, sheen: 1, sheenRoughness: 0.4, sheenColor: '#c0606c' })

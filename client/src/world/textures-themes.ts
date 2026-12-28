@@ -207,22 +207,6 @@ export function drawSlats(size: number, seed: number): HTMLCanvasElement {
   return c;
 }
 
-/** Drop-ceiling tiles: pale, pitted, a grey grid between them (one tile per repeat). */
-export function drawCeilingTile(size: number, seed: number): HTMLCanvasElement {
-  const [c, ctx] = canvas(size);
-  const rand = rng(seed);
-  ctx.fillStyle = '#d8d2c6';
-  ctx.fillRect(0, 0, size, size);
-  for (let i = 0; i < size * 3; i++) {
-    ctx.fillStyle = `rgba(90,80,70,${0.1 + rand() * 0.2})`;
-    ctx.fillRect(rand() * size, rand() * size, 1 + rand() * 2, 1 + rand() * 2);
-  }
-  ctx.strokeStyle = '#8c8880';
-  ctx.lineWidth = size * 0.03;
-  ctx.strokeRect(0, 0, size, size);
-  return c;
-}
-
 /**
  * The moon gate's painting: mountains in ink washes over gold leaf, a pine on a rock, mist between
  * the ridges and a red seal in a corner. Drawn square; the gate shows the circle inside it.

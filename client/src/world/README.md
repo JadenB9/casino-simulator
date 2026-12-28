@@ -338,8 +338,6 @@ bar over the bartender's Order, a computer over its own desk chair).
   building (across the pachinko parlour's twelve machines, and into the slots hall from the online
   lounge's door) are under 200 draw calls on High. Pachinko machines are machines to the far
   stand-ins (8 m) and to the bloom (the 'parlour' zone), and bingo's hall is one station ('hall').
-- The light rig follows you (lighting.ts): three spots light the room you're in (the pit's two
-  rows, the poker room, the salon), and the hemisphere takes that room's colours.
 - Static architecture is merged per material (batch.ts), kept per room: one BatchedMesh per
   material, one instance per room, so hiding a room costs nothing and showing six costs one draw
   call per material; the furniture (furniture.ts) and the props (props.ts) are instanced, one mesh
@@ -354,17 +352,9 @@ bar over the bartender's Order, a computer over its own desk chair).
   stand-ins, nearest first, a little hysteresis): the pit's busiest poses stay near 220 calls on
   High. `world3.mjs lod` compares every station's stand-in with its model (and poker felts must
   read green); `world3.mjs calls` sweeps the busiest poses with the big-win sign and meter up.
-- Fixed lights: hemisphere + directional always; four spots on High (two pit rows, poker, and a
-  focus spot that follows the table you're at). Warm pools on the carpet (under tables, banks and
-  lamps, and a small scallop under each downlight over the aisles) are additive decals.
-- High: glow only from light sources. The pit's spots are set so the brightest lit surface (white
-  printing, a white chip in a rack) peaks near 1.5, and the floor's bloom threshold sits above
-  that (1.65, soft knee): neon, LED strips, the cove, bulbs, lamp shades, the machines' lamps and
-  specular glints on chrome all run past 2 and glow; cards, printing and chips never do. The high
-  pass keeps only the light past the threshold, so a sign gives most of its light to its halo and
-  the halo is tight (radius 0.2). Seated at a table the threshold is 4.2 (nothing on the table
-  glows); at a machine 2.2 (its own lamps do, a little). `world.glow(on)` turns it off and on for
-  the checks: `world3.mjs read` draws every table and machine, seated and from 6-10 m, idle and
+- The light is baked, and the glow is only from light sources: see The light below. Seated, the
+  bloom's threshold rises so that nothing on the table glows. `world.glow(on)` turns it off and on
+  for the checks: `world3.mjs read` draws every table and machine, seated and from 6-10 m, idle and
   with a celebration's light, with the glow on and off and compares the cards' and the layout's
   own pixels (and the cards' contrast on Low). MSAA, pixel ratio up to 2 with step-down at
   p90 > 17 ms. Engine3D's renderer has no HalfFloat output buffer, so `renderer.setEffects()`
@@ -372,17 +362,47 @@ bar over the bartender's Order, a computer over its own desk chair).
   instead, and switches to `setEffects([bloom])` automatically if the renderer is ever created
   with `outputBufferType: HalfFloatType`. `renderer.info.autoReset` is off while the world lives;
   `update()` resets it once per frame.
-- High: the marble, lacquer and wood reflect the casino itself (a PMREM capture from inside the
-  doors, taken once at load); the metals keep the studio environment. The chandeliers glint (one
-  point cloud, one draw call).
 - High (v8): the wood has a lacquered clear coat and the leather a soft waxed one, the velvet and
   upholstery a sheen along their edges (MeshPhysicalMaterial); Low keeps them Lambert.
-- Low: no bloom, pixel ratio 1, Lambert/Basic materials, no spots, and the furniture's
+- Low: no bloom, pixel ratio 1, Lambert/Basic materials, the same baked light, and the furniture's
   light pack (a third of High's triangles or less, colour maps only).
 - The canvas itself isn't multisampled (the app and the dev floor make the engine with
   `antialias: false`): on High the bloom draws the scene into its own 4x target, and a
   multisampled canvas would only cost memory and make each pixel-ratio step stall. The pixel ratio
   steps back up only after eight fast seconds and never within 30 s of stepping down.
+
+### The light
+The casino's light is worked out ahead of time, by following it round the real floor, and shipped
+as two files. Nothing is lit by a flat ambient colour any more: a ceiling is lit by what its room's
+lamps and carpet throw back at it, a wall by the lamp that grazes it.
+
+- **Lamps** (light/fixtures.ts): every downlight, wall washer, spot over a table, chandelier, floor
+  lamp and bulb on a string, as a real lamp with a beam, a colour and a size. What glows on the
+  floor (signs, LED strips, panels, screens) lights it too.
+- **The bake** (light/bake.ts, `npm run bake`): a path tracer on the graphics card, over the floor's
+  own models. It writes `public/assets/light/surface.webp` (the light on every floor, wall and
+  ceiling) and `light.bin` (the light at every point of the air, with its direction: tables,
+  chairs, people and cards are lit from it), and the version in light/version.ts. Run it again
+  after anything big on the floor moves or changes colour, with `npm run dev` up: about two
+  minutes at 512 passes. `look.mjs` with `BAKE=96` tries a change without writing anything.
+- **Reading it** (render/gi.ts): three's own light chunks are extended once at start-up, so every
+  lit material reads the bake at its own place, on both qualities, with nothing to set on a mesh.
+  The other zones, the dressing rooms and the showroom keep the lamps they bring.
+- **Reflections** (light/reflections.ts, High): each room captured once from its middle at load;
+  marble, brass and lacquer mirror the room they stand in, corrected for where they stand in it.
+- **The camera**: AgX tone mapping at `EXPOSURE` (render/engine3d.ts), then a print step
+  (bloom.ts `PRINT`) for contrast and colour. Each `BloomLook` can carry its own exposure and
+  print: sitting down at a table stops the camera down for the lamp over it, less in a dim room
+  (lighting.ts `tableStop`).
+- **The table's lamp** (table-light.ts and render/softshadow.ts, High): the one live light on the
+  floor. Seated at a table, a spot over it casts the shadows of the cards, chips, dice, the
+  dealer's hands and the table itself, soft in proportion to how far off the cloth they are. Only
+  the seated table and the people round it are drawn into its map.
+- **Contact shading** (ao.ts, High): ambient occlusion over the finished frame, for what moves and
+  what is too small for the bake. The Contact shading option turns off both this and the table
+  lamp's shadows.
+- **Surfaces** (materials.ts, scripts/textures/build.py): scanned stone, wood, concrete, metal and
+  leather; carpets drawn as their patterns and woven tuft by tuft; damask on silk.
 
 ### Contact shadows (v8)
 Nothing on the floor floats: everything that stands on it sits in a soft shadow of its own shape,

@@ -30,7 +30,7 @@ const ROOMS: Record<string, { color: string; down: number; spot: number; wash: n
   slots: { color: '#ffe6d2', down: 0.8, spot: 0.5, wash: 0.8 },
   bar: { color: '#ffdfba', down: 0.95, spot: 1.1, wash: 1.2 },
   lounge: { color: '#ffdcb4', down: 1, spot: 1.2, wash: 1.1 },
-  poker: { color: '#ffeed8', down: 1.1, spot: 1.1, wash: 1.1 },
+  poker: { color: '#ffeed8', down: 0.6, spot: 1.1, wash: 1.6 },
   salon: { color: '#fff0de', down: 0.8, spot: 0.85, wash: 0.8 },
   online: { color: '#dbe2ff', down: 1, spot: 2.2, wash: 1 },
   yard: { color: '#ffdcb6', down: 1.2, spot: 2.4, wash: 0.8 },
@@ -75,7 +75,7 @@ export function fixtures(plan: FloorPlan, chandeliers: Chandelier[], downlights:
     for (const k of [-0.6, 0, 0.6]) {
       const x = l.x + Math.cos(l.yaw) * k;
       const z = l.z - Math.sin(l.yaw) * k;
-      out.push({ at: [x, y, z], aim: [x, 0, z], angle: 1.12, soft: 0.9, candela: 3.2 * (y - 0.8) ** 2, color: R.color, size: 0.1 });
+      out.push({ at: [x, y, z], aim: [x, 0, z], angle: 1.12, soft: 0.9, candela: 4.4 * (y - 0.8) ** 2, color: R.color, size: 0.1 });
     }
   }
   // the yard's strings of bulbs, a lamp for every metre and a half of cord
@@ -86,7 +86,7 @@ export function fixtures(plan: FloorPlan, chandeliers: Chandelier[], downlights:
       const t = (i + 0.5) / n;
       const x = f.x0 + (f.x1 - f.x0) * t;
       const z = f.z0 + (f.z1 - f.z0) * t;
-      out.push({ at: [x, f.y - 0.35, z], aim: [x, 0, z], angle: 4, soft: 0, candela: 5, color: '#ffd8a4', size: 0.05 });
+      out.push({ at: [x, f.y - 0.35, z], aim: [x, 0, z], angle: 4, soft: 0, candela: 9, color: '#ffd8a4', size: 0.05 });
     }
   }
   for (const c of chandeliers) {

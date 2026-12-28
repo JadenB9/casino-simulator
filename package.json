@@ -21,6 +21,7 @@
     "privacy": "node scripts/privacy.mjs",
     "check": "npm run typecheck && npm test && npm run privacy",
     "size": "node scripts/size.mjs",
+    "bake": "node scripts/bake-light.mjs",
     "postinstall": "npm run types"
   },
   "dependencies": {

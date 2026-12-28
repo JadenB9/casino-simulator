@@ -145,7 +145,6 @@ export function pokerMaterials(quality: Quality, seams: RailSeams): PokerMateria
   const key = `${quality}|${seams.inner.toFixed(4)}|${seams.outer.toFixed(4)}`;
   const have = made.get(key);
   if (have) return have;
-  const high = quality === 'high';
   const m: PokerMaterials = {
     walnut: wood('#432712'),
     leather: leather('#ffffff', { map: railLeather(seams), roughness: 0.55, sheenColor: '#2b2826', clearcoat: 0.12 }),
