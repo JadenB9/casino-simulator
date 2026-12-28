@@ -3,6 +3,43 @@
 What changed in each numbered release of the casino. Older releases are described by their
 merge commits in the site repo.
 
+## 1.6 (2026-12-28)
+
+The same casino, the same games and the same odds, made to look real.
+
+### Light
+- Every room is lit by its own lamps. The light is worked out ahead of time by following it from
+  each downlight, chandelier, sign and LED strip round the room, so ceilings take the colour of the
+  carpet, walls are grazed by the lamps above them, and it's darker under a table than beside it.
+  It is the same on High and Low, and on a phone.
+- On High, marble, brass and lacquer mirror the room they stand in.
+- The picture is developed as film is: lamps roll off to white instead of clipping, and colours stay
+  true in the dark.
+- Sit at a table and the lamp over it casts real shadows: of the chips, the cards, the dealer's
+  hands. They are sharp where things touch the cloth and soft further off.
+
+### Tables
+- Cards are sheets that bend: they slide in low from the shoe with a little bow, and curl over
+  their edge when they're turned.
+- Chips are moulded clay with their edge spots, dropping onto the pile one by one; the racks hold
+  rolls of real chips.
+- Dice fall, bounce, tumble and settle as solid things do, and still land on what the server drew.
+- Felt has a nap, rails are hide, and the wood is walnut.
+
+### People
+- Everyone is a lifelike person: the dealers, the bartender, waiters, guards, valets, celebrities,
+  other players and you. They walk and gesture from motion capture. Your saved look (body, outfit,
+  colours, hair) carries over.
+
+### Rooms
+- Floors, walls and ceilings are real materials: marble, herringbone oak, worn concrete, rusted
+  sheet, damask on silk, and carpets woven tuft by tuft.
+- Every chair, stool, sofa, table, lamp, plant, bottle and chandelier is modelled anew.
+- The shop signs across the street read the right way round.
+
+### Settings
+- Contact shading (High) turns the table lamp's shadows and the soft shade between things on or off.
+
 ## 1.5.1 (2026-12-27)
 
 - The login screen says that this is play money and for adults, with a link to the terms.

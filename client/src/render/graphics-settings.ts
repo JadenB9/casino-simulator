@@ -107,7 +107,7 @@ export function graphicsRows(opts: GraphicsSettingsOptions = {}): HTMLElement[] 
     const glow = onOff('Glow', prefs.glow, (on) => setGraphicsPref('glow', on));
     rows.push(row('Glow', glow.root, el('p', 'set-note', 'The halo round neon, bulbs and lamps. Off is a little faster.')));
     const shade = onOff('Contact shading', prefs.shade, (on) => setGraphicsPref('shade', on));
-    rows.push(row('Contact shading', shade.root, el('p', 'set-note', 'Soft shade where things meet: chips on felt, feet on carpet. Off is a little faster.')));
+    rows.push(row('Contact shading', shade.root, el('p', 'set-note', 'Shadows under the table lamp, and soft shade where things meet: chips on felt, feet on carpet. Off is a little faster.')));
   } else {
     const smooth = onOff('Smooth edges', prefs.smooth, (on) => setGraphicsPref('smooth', on));
     rows.push(row('Smooth edges', smooth.root, el('p', 'set-note', 'Softens the jagged edges of tables and walls, at a small cost.')));
