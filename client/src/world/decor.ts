@@ -2,8 +2,8 @@
 // end caps, topper), the bar (counter, foot rail, back bar with lit shelves and a mirror, pendant
 // lamps), the cashier's cage and the vault behind it, the boutique's counter and its lit shelves,
 // the pit podium, the lounge's fireplace and coffee tables, the lamps over the poker tables, the
-// yard's string of bulbs, and the planters. Loose props (stools, couches, bottles, plants) are
-// placed here but drawn by props.ts, and the procedural furniture by furniture.ts; sign faces are
+// yard's string of bulbs. Loose props (stools, couches, coffee tables, bottles, plants and their
+// planters) are placed here but drawn by props.ts, and the rest of the furniture by furniture.ts; sign faces are
 // collected here and drawn by signs.ts. Where things stand and how big they are comes from the
 // floor plan (layout.ts), which checks that none of them pass through each other; what blocks
 // walking is the plan's too (collide.ts).
@@ -20,7 +20,11 @@ import { CATALOG } from '../../../shared/src/games/catalog.ts';
 import type { SignSpec } from './signs.ts';
 import { buildThemes } from './decor-themes.ts';
 
-export type PropKind = 'stool' | 'couch' | 'palm' | 'plant-a' | 'plant-b' | 'lamp-floor' | 'bottle-tall' | 'bottle-red' | 'bottle-white' | 'glass-cocktail' | 'door' | 'chandelier';
+export type PropKind =
+  | 'stool' | 'couch' | 'coffee' | 'lamp-floor' | 'chandelier'
+  | 'palm' | 'plant-a' | 'plant-b' | 'planter' | 'planter-palm'
+  | 'bottle-tall' | 'bottle-red' | 'bottle-white' | 'bottle-whisky' | 'bottle-cognac' | 'bottle-gin' | 'bottle-liqueur' | 'bottle-rum'
+  | 'glass-cocktail' | 'glass-rocks' | 'glass-wine';
 
 export interface PropPlace {
   kind: PropKind;
@@ -28,7 +32,7 @@ export interface PropPlace {
   y: number;
   z: number;
   ry: number;
-  /** Target size in metres (height, or length for couches and doors). */
+  /** Target size in metres (height; length for couches and coffee tables, radius for planters). */
   size: number;
   /** The room it stands in (hidden with it). */
   room: string;
@@ -188,16 +192,30 @@ export function buildDecor(plan: FloorPlan, stations: WorldStation[], b: Batch, 
       b.box(wood, (x0 + x1) / 2, 0.48, zc, x1 - x0, 0.96, len, 1.2);
       b.box(marble, (x0 + x1) / 2 - 0.02, 0.98, zc, x1 - x0 + 0.04, 0.04, len + 0.04, 1.4);
       b.add(new THREE.PlaneGeometry(len, 1.8), m.get('mirror'), { x: x1 - 0.012, y: 1.95, z: zc, ry: -Math.PI / 2 });
-      const kinds: PropKind[] = ['bottle-red', 'bottle-white', 'bottle-tall', 'bottle-red', 'bottle-tall', 'bottle-white'];
-      let k = 0;
-      for (const y of [1.34, 1.78, 2.22]) {
+      // three shelves of bottles as a bar keeps them: a run of one kind, then the next, spirits at the
+      // bottom where the hand goes first, wine along the top; now and then a gap where one's in use
+      const stock: [PropKind, number, number][][] = [
+        [['bottle-whisky', 0.24, 0.1], ['bottle-gin', 0.25, 0.108], ['bottle-rum', 0.275, 0.105], ['bottle-cognac', 0.22, 0.145], ['bottle-tall', 0.34, 0.096]],
+        [['bottle-liqueur', 0.31, 0.095], ['bottle-tall', 0.33, 0.096], ['bottle-cognac', 0.215, 0.145], ['bottle-whisky', 0.235, 0.1], ['bottle-gin', 0.245, 0.108]],
+        [['bottle-red', 0.3, 0.095], ['bottle-white', 0.3, 0.1], ['bottle-liqueur', 0.31, 0.095], ['bottle-red', 0.3, 0.095], ['bottle-rum', 0.27, 0.105]],
+      ];
+      let seed = 41;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      [1.34, 1.78, 2.22].forEach((y, shelf) => {
         b.box(chrome, x1 - 0.2, y, zc, 0.34, 0.018, len);
         glow.box(GLOW.shelf, x1 - 0.36, y - 0.016, zc, 0.012, 0.01, len);
-        for (let z = bar.z0 + 0.35; z < bar.z1 - 0.35; z += 0.16) {
-          const kind = kinds[k++ % kinds.length]!;
-          out.props.push({ kind, x: x1 - 0.2 + ((k * 7) % 3) * 0.04 - 0.04, y: y + 0.01, z, ry: (k * 1.3) % 6.28, size: kind === 'bottle-tall' ? 0.34 : 0.3, room });
+        let run = shelf * 2;
+        let z = bar.z0 + 0.32;
+        while (z < bar.z1 - 0.32) {
+          const [kind, size, step] = stock[shelf]![run++ % stock[shelf]!.length]!;
+          for (let n = 3 + Math.floor(rnd() * 3); n > 0 && z < bar.z1 - 0.32; n--, z += step) {
+            if (rnd() < 0.06) continue;
+            // labels to the room, each turned a little as it was put back
+            out.props.push({ kind, x: x1 - 0.23 + (rnd() - 0.5) * 0.02, y: y + 0.0095, z: z + (rnd() - 0.5) * 0.008, ry: -Math.PI / 2 + (rnd() - 0.5) * 0.5, size, room });
+          }
+          z += 0.02;
         }
-      }
+      });
       b.box(wood, (x0 + x1) / 2, (2.95 + top) / 2, zc, x1 - x0 + 0.1, top - 2.95, len + 0.1, 1.2);
       b.box(brass, x0 - 0.02, 2.93, zc, 0.04, 0.04, len + 0.1);
       out.signs.push({ kind: 'neon', text: 'BAR', sub: 'COCKTAILS · WINE · SPIRITS', color: '#3fe0d0', font: 'Limelight', at: [x0 - 0.06, Math.min(3.17, top - 0.28), zc], ry: -Math.PI / 2, w: 3.0, h: 0.46 });
@@ -206,7 +224,8 @@ export function buildDecor(plan: FloorPlan, stations: WorldStation[], b: Batch, 
     const vpAt = new Set(plan.vpMode === 'bartop' ? vps.map((s) => s.anchor.position.z) : []);
     for (const z of bar.stools) {
       out.props.push({ kind: 'stool', x: bar.stoolX, y: 0, z, ry: Math.PI / 2, size: STOOL.h, room });
-      if (!vpAt.has(z) && Math.round(z * 10) % 3 !== 0) out.props.push({ kind: 'glass-cocktail', x: bar.front + 0.12, y: BAR_TOP, z: z + 0.12, ry: z, size: 0.17, room });
+      const drink = ([['glass-cocktail', 0.17], ['glass-rocks', 0.09], ['glass-wine', 0.2]] as const)[Math.abs(Math.round(z * 7)) % 3]!;
+      if (!vpAt.has(z) && Math.round(z * 10) % 3 !== 0) out.props.push({ kind: drink[0], x: bar.front + 0.12, y: BAR_TOP, z: z + 0.12, ry: z, size: drink[1], room });
     }
     // drum pendants over the counter
     const shade = new THREE.CylinderGeometry(0.19, 0.21, 0.26, 24, 1, true);
@@ -327,31 +346,22 @@ export function buildDecor(plan: FloorPlan, stations: WorldStation[], b: Batch, 
   }
 
   // --- planters, palms and plants --------------------------------------------------------------
-  const soil = m.get('soil');
-  const planter = (x: number, z: number, r: number, h: number) => {
-    b.add(new THREE.CylinderGeometry(r, r * 0.82, h, 24), lacquer, { x, y: h / 2, z });
-    b.add(new THREE.TorusGeometry(r, 0.02, 6, 28), brass, new THREE.Matrix4().makeRotationX(Math.PI / 2).premultiply(new THREE.Matrix4().makeTranslation(x, h, z)));
-    // earth to the brim, the trunk (or the plant's own pot) standing in it
-    b.add(new THREE.CircleGeometry(r - 0.012, 24), soil, new THREE.Matrix4().makeRotationX(-Math.PI / 2).premultiply(new THREE.Matrix4().makeTranslation(x, h + 0.004, z)), 0.6);
-  };
   for (const p of plan.palms) {
     into(p.room);
-    planter(p.x, p.z, planterRadius('palm', p.size), PALM_PLANTER.h);
+    out.props.push({ kind: 'planter-palm', x: p.x, y: 0, z: p.z, ry: p.z, size: planterRadius('palm', p.size), room: p.room });
     out.props.push({ kind: 'palm', x: p.x, y: PALM_PLANTER.seat, z: p.z, ry: p.x, size: p.size, room: p.room });
   }
   for (const p of plan.plants) {
     into(p.room);
-    planter(p.x, p.z, planterRadius(p.kind, p.size), PLANTER.h);
+    out.props.push({ kind: 'planter', x: p.x, y: 0, z: p.z, ry: p.x, size: planterRadius(p.kind, p.size), room: p.room });
     out.props.push({ kind: p.kind, x: p.x, y: PLANTER.seat, z: p.z, ry: p.x + p.z, size: p.size, room: p.room });
   }
 
   // --- the lounges: couch groups round marble coffee tables, and the fireplace ---------------------
   for (const { x: cx, z: cz, room } of plan.loungeGroups) {
-    into(room);
     out.props.push({ kind: 'couch', x: cx, y: 0, z: cz - 1.25, ry: 0, size: COUCH.w, room });
     out.props.push({ kind: 'couch', x: cx, y: 0, z: cz + 1.25, ry: Math.PI, size: COUCH.w, room });
-    b.box(marble, cx, COFFEE_TABLE.h - 0.02, cz, COFFEE_TABLE.w, 0.04, COFFEE_TABLE.d, 1.4);
-    for (const [dx, dz] of [[-0.55, -0.27], [0.55, -0.27], [-0.55, 0.27], [0.55, 0.27]] as const) b.box(brass, cx + dx, 0.2, cz + dz, 0.03, 0.4, 0.03);
+    out.props.push({ kind: 'coffee', x: cx, y: 0, z: cz, ry: 0, size: COFFEE_TABLE.w, room });
     for (const s of [-1, 1]) out.props.push({ kind: 'lamp-floor', x: cx - s * LOUNGE_LAMP_X, y: 0, z: cz + s * 1.25, ry: 0, size: FLOOR_LAMP.h, room });
     out.pools.push({ x: cx, z: cz, r: 2.4, room });
   }
@@ -437,7 +447,7 @@ export function buildDecor(plan: FloorPlan, stations: WorldStation[], b: Batch, 
     out.pools.push({ x: (f.x0 + f.x1) / 2, z: (f.z0 + f.z1) / 2, r: 3.2, room: f.room });
   }
 
-  // --- the loose furniture drawn from GLBs, and the pools of light by it -----------------------
+  // --- the loose furniture, and the pools of light by it -----------------------
   for (const f of plan.furniture) {
     if (f.kind === 'sofa') out.props.push({ kind: 'couch', x: f.x, y: 0, z: f.z, ry: f.yaw, size: COUCH.w, room: f.room });
     if (f.kind === 'lamp') out.props.push({ kind: 'lamp-floor', x: f.x, y: 0, z: f.z, ry: f.yaw, size: FLOOR_LAMP.h, room: f.room });

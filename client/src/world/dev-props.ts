@@ -30,6 +30,12 @@ const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 
 floor.receiveShadow = true;
 scene.add(floor);
 
+/** Stand-ins for the floor's own materials (materials.ts), which need the floor's textures. */
+const floorMat = (name: string): THREE.Material =>
+  name === 'glass'
+    ? new THREE.MeshStandardMaterial({ color: '#cfe0e4', transparent: true, opacity: 0.18, roughness: 0.05 })
+    : new THREE.MeshBasicMaterial({ color: name === 'fire' ? '#ff9a3a' : name === 'case-light' ? '#fff2dc' : '#3a6a8a' });
+
 const pieces = await loadPieces(quality, 16, q.get('pack') === 'preview' ? `furniture-${quality}.preview.glb` : undefined);
 const show = q.get('show')?.split(',') ?? [...pieces.keys()];
 const turn = (Number(q.get('turn') ?? 0) * Math.PI) / 180;
@@ -44,7 +50,7 @@ show.forEach((name, i) => {
   if (!parts) return console.warn(`no piece "${name}"`);
   const g = new THREE.Group();
   for (const p of parts) {
-    const mesh = new THREE.Mesh(p.geo, pieceMaterial(p.mat, quality));
+    const mesh = new THREE.Mesh(p.geo, p.mat.startsWith('@') ? floorMat(p.mat.slice(1)) : pieceMaterial(p.mat, quality));
     mesh.applyMatrix4(p.matrix);
     mesh.castShadow = mesh.receiveShadow = true;
     g.add(mesh);

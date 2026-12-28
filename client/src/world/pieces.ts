@@ -33,6 +33,8 @@ interface Surface {
   c?: string;
   n?: string;
   r?: string;
+  /** Where it gives light of its own (a lamp's shade). */
+  e?: string;
   /** How strongly its normal map reads. */
   bump?: number;
 }
@@ -41,6 +43,22 @@ const SURFACES = {
   leather: { tile: 0.5, c: 'leather-c', n: 'leather-n', r: 'leather-r', bump: 1 },
   velvet: { tile: 0.3, c: 'velvet-c', n: 'velvet-n', bump: 0.8 },
   wood: { tile: 1.1, c: 'wood-c', n: 'wood-n', r: 'wood-r', bump: 0.5 },
+  // the floor's own black marble, the same file
+  marble: { tile: 1.4, c: '../marble-black' },
+  bark: { tile: 0.4, c: 'bark-c', n: 'bark-n', bump: 1 },
+  sofa: { tile: 0, c: 'sofa-c', n: 'sofa-n', r: 'sofa-r', bump: 1 },
+  timber: { tile: 0.55, c: 'timber-c', n: 'timber-n', bump: 1 },
+  rust: { tile: 1.2, c: 'rust-c', n: 'rust-n', bump: 1 },
+  soil: { tile: 0.7, c: 'soil-c', n: 'soil-n', bump: 1.5 },
+  shade: { tile: 0, c: 'shade-c', e: 'shade-c' },
+  label: { tile: 0, c: 'label-c' },
+  flame: { tile: 0, c: 'flame-c', e: 'flame-c' },
+  barrel: { tile: 0, c: 'barrel-c', n: 'barrel-n', bump: 1 },
+  tyre: { tile: 0, c: 'tyre-c', n: 'tyre-n', bump: 1 },
+  vice: { tile: 0, c: 'vice-c' },
+  vase: { tile: 0, c: 'vase-c' },
+  'leaf-a': { tile: 0, c: 'leaf-a-c', n: 'leaf-a-n', bump: 1 },
+  'leaf-b': { tile: 0, c: 'leaf-b-c', n: 'leaf-b-n', bump: 1 },
 } satisfies Record<string, Surface>;
 
 type SurfaceName = keyof typeof SURFACES;
@@ -73,6 +91,37 @@ const FINISHES: Record<string, Finish> = {
   'velvet-green': { surface: 'velvet', color: '#0c4a30', rough: 0.9, sheen: ['#2c7a58', 0.5] },
   'velvet-red': { surface: 'velvet', color: '#6f0d1a', rough: 0.9, sheen: ['#93303c', 0.5] },
   wood: { surface: 'wood', color: '#8a6656', rough: 0.9, coat: [0.4, 0.2] },
+  bark: { surface: 'bark', color: '#ffffff', rough: 0.9 },
+  sofa: { surface: 'sofa', color: '#ffffff', rough: 0.95 },
+  // the leaves are the plants' own green, taken down for a room with no sun in it
+  'leaf-a': { surface: 'leaf-a', color: '#b9c9ae', rough: 0.42, double: true },
+  'leaf-b': { surface: 'leaf-b', color: '#e6f0dc', rough: 0.4, double: true },
+  frond: { color: '#ffffff', rough: 0.45, double: true },
+  // planters, plinths and cabinets
+  glaze: { color: '#15120f', rough: 0.32, coat: [0.6, 0.12] },
+  soil: { surface: 'soil', color: '#ffffff', rough: 1 },
+  marble: { surface: 'marble', color: '#9a9a9a', rough: 0.14 },
+  lacquer: { color: '#110e0d', rough: 0.2, coat: [0.7, 0.08] },
+  'lacquer-red': { color: '#6a0f14', rough: 0.3, coat: [0.8, 0.1] },
+  enamel: { color: '#ddd8cd', rough: 0.35, coat: [0.5, 0.15] },
+  jade: { color: '#5d957c', rough: 0.25, coat: [0.6, 0.1] },
+  vase: { surface: 'vase', color: '#ffffff', rough: 0.3, coat: [0.8, 0.08] },
+  page: { color: '#e9e2d0', rough: 0.9 },
+  shade: { surface: 'shade', color: '#ffffff', rough: 0.95, glow: ['#ffffff', 0.62], double: false },
+  // the bar: wine and spirits in their glass, the see-through ones, their labels
+  bottle: { color: '#ffffff', rough: 0.07 },
+  'bottle-clear': { color: '#ffffff', rough: 0.04, clear: 0.34 },
+  label: { surface: 'label', color: '#ffffff', rough: 0.7 },
+  'glass-clear': { color: '#ffffff', rough: 0.03, clear: 0.2, double: true },
+  drink: { color: '#ffffff', rough: 0.08 },
+  // the yard
+  timber: { surface: 'timber', color: '#d8c2a4', rough: 0.85 },
+  rust: { surface: 'rust', color: '#ffffff', rough: 0.75, metal: 0.3 },
+  steel: { color: '#6a6d72', metal: 0.75, rough: 0.45, low: '#45474c' },
+  barrel: { surface: 'barrel', color: '#ffffff', rough: 0.55, metal: 0.25 },
+  tyre: { surface: 'tyre', color: '#ffffff', rough: 0.85 },
+  vice: { surface: 'vice', color: '#ffffff', rough: 0.5, metal: 0.5 },
+  flame: { surface: 'flame', color: '#000000', glow: ['#ffffff', 2.2], double: true, cut: true },
   brass: { color: '#d0a558', metal: 1, rough: 0.28, low: '#a07c38' },
   chrome: { color: '#d6d8dc', metal: 1, rough: 0.14, low: '#94969c' },
 };
@@ -117,7 +166,7 @@ export function pieceMaterial(name: string, q: Quality): THREE.Material {
     side: f.double ? THREE.DoubleSide : THREE.FrontSide,
     alphaTest: f.cut ? 0.5 : 0,
     ...(f.clear !== undefined ? { transparent: true, opacity: f.clear, depthWrite: false } : {}),
-    ...(f.glow ? { emissive: new THREE.Color(f.glow[0]), emissiveIntensity: f.glow[1] } : {}),
+    ...(f.glow ? { emissive: new THREE.Color(f.glow[0]), emissiveIntensity: f.glow[1], emissiveMap: s?.e ? map(s.e, true, s.tile) : null } : {}),
   };
   if (!high) m = new THREE.MeshLambertMaterial(base);
   else {
@@ -148,7 +197,6 @@ export function pieceMaterial(name: string, q: Quality): THREE.Material {
  */
 export function pieceMat(mats: Mats, name: string): string {
   if (name.startsWith('@')) return name.slice(1);
-  if (!FINISHES[name]) return name;
   mats.define1(`furniture:${name}`, (q) => pieceMaterial(name, q));
   return `furniture:${name}`;
 }

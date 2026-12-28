@@ -1,6 +1,7 @@
-// Loose props from GLB files (palms, plants, stools, couches, bottles, glasses, lamps, doors,
-// chandeliers), scaled to a real size and drawn instanced: one draw call per mesh part of each
-// prop, however many stand on the floor. Chandeliers are the Quaternius piece on Low and a Poly
+// Loose props (palms, plants and their planters, bar stools, couches, coffee tables, bottles,
+// glasses, lamps, chandeliers), scaled to a real size and drawn instanced: one draw call per part
+// of each prop, however many stand on the floor. All but the chandeliers are pieces of the
+// furniture packs (pieces.ts). Chandeliers are the Quaternius piece on Low and a Poly
 // Haven hero chandelier on High (loaded only when High is on), where their crystal and brass
 // catch the light now and then: brief glints, all of them one point cloud and one draw call.
 
@@ -11,49 +12,34 @@ import type { PropKind, PropPlace } from './decor.ts';
 import type { Chandelier } from './room.ts';
 import { hdr } from './materials.ts';
 import { MODEL_BASE } from './characters.ts';
+import { BAR_STOOL, FURNITURE } from './furniture-spec.ts';
+import { PALM_PLANTER, PLANTER } from './layout.ts';
+import { loadPieces, piece, pieceMaterial } from './pieces.ts';
 import { modelBytes } from '../render/model-bytes.ts';
 import { calmUniform } from '../app/comfort.ts';
 
-/**
- * Each prop's file and what its size measures. `foot`: stood on the middle of its foot (a palm's
- * trunk, a plant's own pot) rather than the middle of its whole spread: a palm's fronds reach
- * further one way than the other, and centred on them its trunk came out at the planter's edge.
- * `upright`: tipped about its foot so its trunk stands straight up out of the pot (the palm's
- * leans a few degrees).
- */
-const FILES: Record<Exclude<PropKind, 'chandelier'>, { file: string; fit: 'height' | 'length'; foot?: boolean; upright?: boolean }> = {
-  stool: { file: 'stool.glb', fit: 'height' },
-  couch: { file: 'couch.glb', fit: 'length' },
-  palm: { file: 'palm.glb', fit: 'height', foot: true, upright: true },
-  'plant-a': { file: 'plant-a.glb', fit: 'height', foot: true },
-  'plant-b': { file: 'plant-b.glb', fit: 'height', foot: true },
-  'lamp-floor': { file: 'lamp-floor.glb', fit: 'height' },
-  'bottle-tall': { file: 'bottle-tall.glb', fit: 'height' },
-  'bottle-red': { file: 'bottle-red.glb', fit: 'height' },
-  'bottle-white': { file: 'bottle-white.glb', fit: 'height' },
-  'glass-cocktail': { file: 'glass-cocktail.glb', fit: 'height' },
-  door: { file: 'door.glb', fit: 'height' },
-};
-
-/**
- * Parts drawn right on another part's surface (a bottle's label on its glass): pushed out this
- * much across their long axis, so the two never share a plane and flicker.
- */
-const PROUD: Record<string, number> = { LightBrown: 1.02 };
-
-/**
- * Models whose colours are toned down under the floor's warm light: the palm's atlas is a toy's
- * lime and tan, multiplied here toward a real potted palm's deeper green and bark.
- */
-const TINT: Record<string, string> = { 'palm.glb': '#b4c09a' };
-
-/**
- * A model's part lit from inside: the floor lamp's shade is plain white in the model, and in a dim
- * lounge an unlit white drum reads as grey plastic; lit, it's warm cloth with the bulb behind it
- * (under the bloom's threshold, so it doesn't haze).
- */
-const LIT: Record<string, Record<string, () => THREE.Material>> = {
-  'lamp-floor.glb': { White: () => new THREE.MeshLambertMaterial({ color: '#f2e0c4', emissive: '#c08a48', side: THREE.DoubleSide }) },
+/** Each prop's piece in the furniture packs (pieces.ts), and the size it's built at: what `size` measures. */
+const PIECES: Record<Exclude<PropKind, 'chandelier'>, { piece: string; built: number }> = {
+  stool: { piece: 'bar-stool', built: BAR_STOOL.h },
+  couch: { piece: 'sofa', built: FURNITURE.sofa.w },
+  coffee: { piece: 'coffee', built: FURNITURE.coffee.w },
+  palm: { piece: 'palm', built: 1 },
+  'plant-a': { piece: 'plant-a', built: 1 },
+  'plant-b': { piece: 'plant-b', built: 1 },
+  planter: { piece: 'planter', built: PLANTER.r },
+  'planter-palm': { piece: 'planter-palm', built: PALM_PLANTER.r },
+  'lamp-floor': { piece: 'lamp-floor', built: FURNITURE.lamp.h },
+  'bottle-tall': { piece: 'bottle-tall', built: 0.34 },
+  'bottle-red': { piece: 'bottle-red', built: 0.3 },
+  'bottle-white': { piece: 'bottle-white', built: 0.3 },
+  'bottle-whisky': { piece: 'bottle-whisky', built: 0.236 },
+  'bottle-cognac': { piece: 'bottle-cognac', built: 0.216 },
+  'bottle-gin': { piece: 'bottle-gin', built: 0.248 },
+  'bottle-liqueur': { piece: 'bottle-liqueur', built: 0.312 },
+  'bottle-rum': { piece: 'bottle-rum', built: 0.275 },
+  'glass-cocktail': { piece: 'glass-cocktail', built: 0.17 },
+  'glass-rocks': { piece: 'glass-rocks', built: 0.09 },
+  'glass-wine': { piece: 'glass-wine', built: 0.195 },
 };
 
 /** Materials that should glow: lamp shades and bulbs. */
@@ -97,37 +83,45 @@ export class Props {
   async build(places: PropPlace[], chandeliers: Chandelier[]): Promise<void> {
     const byKind = new Map<PropKind, PropPlace[]>();
     for (const p of places) byKind.set(p.kind, [...(byKind.get(p.kind) ?? []), p]);
-    await Promise.all(
-      [...byKind].map(async ([kind, list]) => {
-        if (kind === 'chandelier') return;
-        const spec = FILES[kind];
-        try {
-          const { parts, size, min, foot } = await this.load(spec.file);
-          // stand the model on its base, centred on the spot (by its foot, or its bounds), and
-          // tipped upright about its foot (then measured again, stood up)
-          const cx = spec.foot ? foot.x : min.x + size.x / 2;
-          const cz = spec.foot ? foot.y : min.z + size.z / 2;
-          let local = new THREE.Matrix4().makeTranslation(-cx, -min.y, -cz);
-          let height = size.y;
-          if (spec.upright) {
-            local = upright(parts, foot, min.y, size.y).multiply(local);
-            const [y0, y1] = heightOf(parts, local);
-            local.premultiply(new THREE.Matrix4().makeTranslation(0, -y0, 0));
-            height = y1 - y0;
-          }
-          const len = spec.fit === 'height' ? height : Math.max(size.x, size.z);
-          const mats = list.map((p) => {
-            const s = p.size / len;
-            return new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y, p.z), new THREE.Quaternion().setFromAxisAngle(_up, p.ry), new THREE.Vector3(s, s, s)).multiply(local);
-          });
-          this.group.add(this.instance(kind, parts, mats, list.map((p) => p.room)));
-        } catch (err) {
-          console.warn(`prop ${kind} failed to load`, err);
-        }
-      }),
-    );
+    this.places = byKind;
+    await this.pieces();
     this.chandelierSpots = chandeliers;
     await this.chandeliers(this.quality);
+  }
+
+  private places = new Map<PropKind, PropPlace[]>();
+  /** The pieces' meshes, by kind (made again when the quality changes). */
+  private readonly drawn = new Map<PropKind, { group: THREE.Group; set: Set }>();
+
+  /** Every piece where it stands, at this quality's shapes. */
+  private async pieces(): Promise<void> {
+    const q = this.quality;
+    try {
+      await loadPieces(q);
+    } catch (err) {
+      console.warn('props failed to load', err);
+    }
+    // (another change of quality came while this one loaded)
+    if (q !== this.quality) return;
+    for (const { group, set } of this.drawn.values()) {
+      group.removeFromParent();
+      for (const m of set.meshes) m.dispose();
+      this.sets.splice(this.sets.indexOf(set), 1);
+    }
+    this.drawn.clear();
+    for (const [kind, list] of this.places) {
+      if (kind === 'chandelier') continue;
+      const spec = PIECES[kind];
+      const parts = piece(spec.piece, q)?.map((p) => ({ geometry: p.geo, material: pieceMaterial(p.mat, q), matrix: p.matrix }));
+      if (!parts) continue;
+      const at = list.map((p) => {
+        const s = p.size / spec.built;
+        return new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y, p.z), new THREE.Quaternion().setFromAxisAngle(_up, p.ry), new THREE.Vector3(s, s, s));
+      });
+      const group = this.instance(kind, parts, at, list.map((p) => p.room), false);
+      this.drawn.set(kind, { group, set: this.sets[this.sets.length - 1]! });
+      this.group.add(group);
+    }
   }
 
   private chandelierSpots: Chandelier[] = [];
@@ -228,21 +222,19 @@ export class Props {
   async setQuality(q: Quality): Promise<void> {
     if (q === this.quality) return;
     this.quality = q;
-    this.group.traverse((o) => {
-      const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      mesh.material = this.materialFor(mesh.userData.source as THREE.Material, q);
-    });
-    await this.chandeliers(q);
+    await Promise.all([this.pieces(), this.chandeliers(q)]);
   }
 
-  private instance(name: string, parts: Part[], at: THREE.Matrix4[], rooms: string[]): THREE.Group {
+  private instance(name: string, parts: Part[], at: THREE.Matrix4[], rooms: string[], loose = true): THREE.Group {
     const g = new THREE.Group();
     g.name = `prop:${name}`;
     const meshes: THREE.InstancedMesh[] = [];
     for (const part of parts) {
-      const mesh = new THREE.InstancedMesh(part.geometry, this.materialFor(part.material, this.quality), at.length);
+      const mesh = new THREE.InstancedMesh(part.geometry, loose ? this.materialFor(part.material, this.quality) : part.material, at.length);
       mesh.userData.source = part.material;
+      // glass throws no shadow worth its draw
+      mesh.castShadow = !part.material.transparent;
+      mesh.receiveShadow = true;
       g.add(mesh);
       meshes.push(mesh);
     }
@@ -275,9 +267,9 @@ export class Props {
     });
   }
 
-  private cache = new Map<string, Promise<{ parts: Part[]; size: THREE.Vector3; min: THREE.Vector3; foot: THREE.Vector2 }>>();
+  private cache = new Map<string, Promise<{ parts: Part[]; size: THREE.Vector3; min: THREE.Vector3 }>>();
 
-  private load(file: string): Promise<{ parts: Part[]; size: THREE.Vector3; min: THREE.Vector3; foot: THREE.Vector2 }> {
+  private load(file: string): Promise<{ parts: Part[]; size: THREE.Vector3; min: THREE.Vector3 }> {
     let p = this.cache.get(file);
     if (!p) {
       p = modelBytes(MODEL_BASE + file).then((bytes) => this.loader.parseAsync(bytes, MODEL_BASE)).then((gltf) => {
@@ -288,20 +280,15 @@ export class Props {
           if (!mesh.isMesh) return;
           const src = mesh.material as THREE.MeshStandardMaterial;
           const glow = GLOWS[src.name];
-          // a bulb sits in its cup and a label on its glass: drawn pulled toward the eye as well, so
-          // where their edges still touch the part under them it never shows through
-          const decal = glow || (PROUD[src.name] && file.startsWith('bottle'));
-          const tint = TINT[file];
-          const lit = LIT[file]?.[src.name];
-          const material = lit ? lit() : glow ? new THREE.MeshBasicMaterial({ color: glow, map: src.map }) : decal || tint ? src.clone() : src;
-          if (tint) (material as THREE.MeshStandardMaterial).color.multiply(new THREE.Color(tint));
-          if (decal) Object.assign(material, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
+          const material = glow ? new THREE.MeshBasicMaterial({ color: glow, map: src.map }) : src;
+          // a bulb sits in its cup: drawn pulled toward the eye, so where their edges touch the cup
+          // never shows through
+          if (glow) Object.assign(material, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
           material.name = src.name;
-          parts.push({ geometry: PROUD[src.name] && file.startsWith('bottle') ? proud(mesh.geometry, PROUD[src.name]!) : mesh.geometry, material, matrix: mesh.matrixWorld.clone() });
+          parts.push({ geometry: mesh.geometry, material, matrix: mesh.matrixWorld.clone() });
         });
         const box = new THREE.Box3().setFromObject(gltf.scene);
-        const size = box.getSize(new THREE.Vector3());
-        return { parts, size, min: box.min.clone(), foot: footOf(parts, box.min.y, size.y) };
+        return { parts, size: box.getSize(new THREE.Vector3()), min: box.min.clone() };
       });
       this.cache.set(file, p);
     }
@@ -315,7 +302,7 @@ export class Props {
     if (q === 'high') {
       let m = this.standard.get(src);
       if (!m) {
-        // GLB props come in shiny; cloth, plants and wood want a matte finish
+        // the model comes in shiny; its brass and cloth want a softer finish
         const c = std.clone();
         c.metalness = Math.min(c.metalness, 0.2);
         c.roughness = Math.max(c.roughness, 0.55);
@@ -335,102 +322,6 @@ export class Props {
 }
 
 const _up = new THREE.Vector3(0, 1, 0);
-
-/**
- * The middle of a model's foot (x, z): the bounds of everything in the lowest 3% of its height.
- * layout.ts's LEAVES are measured from the same point.
- */
-export function footOf(parts: readonly { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4 }[], y0: number, h: number): THREE.Vector2 {
-  const v = new THREE.Vector3();
-  let x0 = Infinity;
-  let x1 = -Infinity;
-  let z0 = Infinity;
-  let z1 = -Infinity;
-  for (const p of parts) {
-    const pos = p.geometry.getAttribute('position');
-    for (let i = 0; i < pos.count; i++) {
-      v.fromBufferAttribute(pos, i).applyMatrix4(p.matrix);
-      if (v.y > y0 + h * 0.03) continue;
-      x0 = Math.min(x0, v.x);
-      x1 = Math.max(x1, v.x);
-      z0 = Math.min(z0, v.z);
-      z1 = Math.max(z1, v.z);
-    }
-  }
-  return x0 <= x1 ? new THREE.Vector2((x0 + x1) / 2, (z0 + z1) / 2) : new THREE.Vector2();
-}
-
-/**
- * The turn about a model's foot (its foot at the origin) that stands its trunk up straight: the
- * trunk followed up from the foot in slices to 60% of the height, and the line from the foot to
- * the last slice's middle turned to vertical.
- */
-export function upright(parts: readonly { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4 }[], foot: THREE.Vector2, y0: number, h: number): THREE.Matrix4 {
-  const pts: THREE.Vector3[] = [];
-  for (const p of parts) {
-    const pos = p.geometry.getAttribute('position');
-    for (let i = 0; i < pos.count; i++) pts.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(p.matrix));
-  }
-  // the foot's reach, then each slice's middle near the last one's
-  let r = 0;
-  for (const v of pts) if (v.y <= y0 + h * 0.03) r = Math.max(r, Math.hypot(v.x - foot.x, v.z - foot.y));
-  let cx = foot.x;
-  let cz = foot.y;
-  let top = 0;
-  for (let t = 0.05; t <= 0.6 + 1e-9; t += 0.05) {
-    const ys = y0 + t * h;
-    let x0 = Infinity;
-    let x1 = -Infinity;
-    let z0 = Infinity;
-    let z1 = -Infinity;
-    for (const v of pts) {
-      if (Math.abs(v.y - ys) > h * 0.025 || Math.hypot(v.x - cx, v.z - cz) > r * 1.6) continue;
-      x0 = Math.min(x0, v.x);
-      x1 = Math.max(x1, v.x);
-      z0 = Math.min(z0, v.z);
-      z1 = Math.max(z1, v.z);
-    }
-    if (x0 > x1) continue;
-    cx = (x0 + x1) / 2;
-    cz = (z0 + z1) / 2;
-    top = t * h;
-  }
-  if (top <= 0) return new THREE.Matrix4();
-  const lean = new THREE.Vector3(cx - foot.x, top, cz - foot.y).normalize();
-  return new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(lean, _up));
-}
-
-/** The lowest and highest point of a model's parts placed by `m`. */
-function heightOf(parts: readonly { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4 }[], m: THREE.Matrix4): [number, number] {
-  const v = new THREE.Vector3();
-  const w = new THREE.Matrix4();
-  let y0 = Infinity;
-  let y1 = -Infinity;
-  for (const p of parts) {
-    w.multiplyMatrices(m, p.matrix);
-    const pos = p.geometry.getAttribute('position');
-    for (let i = 0; i < pos.count; i++) {
-      v.fromBufferAttribute(pos, i).applyMatrix4(w);
-      y0 = Math.min(y0, v.y);
-      y1 = Math.max(y1, v.y);
-    }
-  }
-  return [y0, y1];
-}
-
-/** A copy of a part scaled by k about its middle across its two short axes (its long one kept). */
-function proud(g: THREE.BufferGeometry, k: number): THREE.BufferGeometry {
-  const out = g.clone();
-  out.computeBoundingBox();
-  const box = out.boundingBox!;
-  const size = box.getSize(new THREE.Vector3());
-  const c = box.getCenter(new THREE.Vector3());
-  const long = size.x >= size.y && size.x >= size.z ? 'x' : size.y >= size.z ? 'y' : 'z';
-  const s = new THREE.Vector3(k, k, k);
-  s[long] = 1;
-  out.translate(-c.x, -c.y, -c.z).scale(s.x, s.y, s.z).translate(c.x, c.y, c.z);
-  return out;
-}
 
 const GLINT_VERTEX = /* glsl */ `
 uniform float uTime;
