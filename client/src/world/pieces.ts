@@ -51,6 +51,7 @@ const SURFACES = {
   rust: { tile: 1.2, c: 'rust-c', n: 'rust-n', bump: 1 },
   soil: { tile: 0.7, c: 'soil-c', n: 'soil-n', bump: 1.5 },
   shade: { tile: 0, c: 'shade-c', e: 'shade-c' },
+  chandelier: { tile: 0, c: 'chandelier-c', n: 'chandelier-n', r: 'chandelier-r', e: 'chandelier-c', bump: 1 },
   label: { tile: 0, c: 'label-c' },
   flame: { tile: 0, c: 'flame-c', e: 'flame-c' },
   barrel: { tile: 0, c: 'barrel-c', n: 'barrel-n', bump: 1 },
@@ -75,6 +76,8 @@ interface Finish {
   sheen?: [string, number];
   /** Light of its own. */
   glow?: [string, number];
+  /** Coloured glass, full: dark where it's seen edge on, and this much light coming through its middle. */
+  through?: number;
   double?: boolean;
   /** Leaves and nets: holes where the picture's alpha is under a half. */
   cut?: boolean;
@@ -99,7 +102,7 @@ const FINISHES: Record<string, Finish> = {
   frond: { color: '#ffffff', rough: 0.45, double: true },
   // planters, plinths and cabinets
   glaze: { color: '#15120f', rough: 0.32, coat: [0.6, 0.12] },
-  soil: { surface: 'soil', color: '#ffffff', rough: 1 },
+  soil: { surface: 'soil', color: '#8d857c', rough: 1 },
   marble: { surface: 'marble', color: '#9a9a9a', rough: 0.14 },
   lacquer: { color: '#110e0d', rough: 0.2, coat: [0.7, 0.08] },
   'lacquer-red': { color: '#6a0f14', rough: 0.3, coat: [0.8, 0.1] },
@@ -108,8 +111,17 @@ const FINISHES: Record<string, Finish> = {
   vase: { surface: 'vase', color: '#ffffff', rough: 0.3, coat: [0.8, 0.08] },
   page: { color: '#e9e2d0', rough: 0.9 },
   shade: { surface: 'shade', color: '#ffffff', rough: 0.95, glow: ['#ffffff', 0.62], double: false },
+  // the chandelier's brass; its linen and its bowl with the lamps behind them; bulbs and frosted glass
+  chandelier: { surface: 'chandelier', color: '#f0d2a6', metal: 0.6, rough: 0.6, low: '#c79f63' },
+  'chandelier-lit': { surface: 'chandelier', color: '#8a7a66', rough: 0.9, glow: ['#ffb468', 0.7] },
+  bulb: { color: '#000000', glow: ['#ffdcae', 3.2] },
+  'bulb-soft': { color: '#000000', glow: ['#ffc98a', 1.25] },
+  // the gaming chair's bands (its desk's colour, an instance at a time) and its moulded parts
+  trim: { surface: 'leather', color: '#c9c9c9', rough: 0.95 },
+  plastic: { color: '#17181b', rough: 0.5 },
   // the bar: wine and spirits in their glass, the see-through ones, their labels
-  bottle: { color: '#ffffff', rough: 0.07 },
+  bottle: { color: '#ffffff', rough: 0.07, through: 0.3 },
+  cap: { color: '#ffffff', rough: 0.35 },
   'bottle-clear': { color: '#ffffff', rough: 0.04, clear: 0.34 },
   label: { surface: 'label', color: '#ffffff', rough: 0.7 },
   'glass-clear': { color: '#ffffff', rough: 0.03, clear: 0.2, double: true },
@@ -185,6 +197,19 @@ export function pieceMaterial(name: string, q: Quality): THREE.Material {
         ...(f.sheen ? { sheen: 1, sheenColor: new THREE.Color(f.sheen[0]), sheenRoughness: f.sheen[1] } : {}),
       });
     } else m = new THREE.MeshStandardMaterial(std);
+    if (f.through !== undefined) {
+      const through = f.through.toFixed(2);
+      m.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <emissivemap_fragment>',
+          `#include <emissivemap_fragment>
+          float facing = abs(dot(normalize(vViewPosition), normal));
+          diffuseColor.rgb *= mix(0.1, 1.0, facing * facing);
+          totalEmissiveRadiance += diffuseColor.rgb * facing * facing * ${through};`,
+        );
+      };
+      m.customProgramCacheKey = () => `through-${through}`;
+    }
   }
   m.name = `furniture:${name}`;
   made.set(key, m);

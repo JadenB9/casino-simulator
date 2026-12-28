@@ -4,14 +4,14 @@
 
 import { BAR_STOOL, FURNITURE } from '../../client/src/world/furniture-spec.ts';
 import { BOTTLES, GLASSES } from './bar.mjs';
-import { clubChair, plant, sofa } from './found.mjs';
+import { chandelier, clubChair, plant, sofa } from './found.mjs';
 import { palm } from './green.mjs';
-import { banquette, barStool, bench, parlourStool, plushChair, stackingChair, swivelStool, tableChair, tubChair } from './seats.mjs';
-import { boardStand, coffeeTable, displayCase, floorLamp, hightop, mannequinPlinth, planter, podium, sideTable, sideboard, vending } from './tables.mjs';
+import { banquette, barStool, bench, gamingChair, parlourStool, plushChair, stackingChair, swivelStool, tableChair, tubChair } from './seats.mjs';
+import { barPendant, boardStand, coffeeTable, displayCase, floorLamp, hightop, mannequinPlinth, planter, podium, sideTable, sideboard, vending } from './tables.mjs';
 import { barrel, crate, drumFire, pallets, plankBench, scrap, workbench } from './yard.mjs';
 
 /** Materials whose UVs are a picture's own (0..1), not metres: the found models and the atlases. */
-export const isPicture = (mat) => /^(@|sofa|barrel|tyre|vice|vase|label|leaf|shade|flame)/.test(mat);
+export const isPicture = (mat) => /^(@|sofa|barrel|tyre|vice|vase|label|leaf|shade|flame|chandelier)/.test(mat);
 
 export const PIECES = {
   chair: (d, _s, n) => tableChair(n, { top: 0.58, d, leather: 'leather-red' }),
@@ -22,6 +22,7 @@ export const PIECES = {
   folding: (d, _s, n) => stackingChair(n, { top: 0.48, d }),
   'parlour-stool': (d, _s, n) => parlourStool(n, { top: 0.6, d }),
   'bar-stool': (d, _s, n) => barStool(n, BAR_STOOL, { d }),
+  'gaming-chair': (d, _s, n) => gamingChair(n, { top: 0.515, d }),
   tub: (d, _s, n) => tubChair(n, FURNITURE.tub, { d }),
   bench: (d, _s, n) => bench(n, FURNITURE.bench, { d }),
   banquette: (d, _s, n) => banquette(n, FURNITURE.banquette, { d }),
@@ -35,12 +36,16 @@ export const PIECES = {
   side: (d, _s, n) => sideTable(n, FURNITURE.side, { d }),
   coffee: (d, _s, n) => coffeeTable(n, FURNITURE.coffee, { d }),
   'lamp-floor': (d, _s, n) => floorLamp(n, FURNITURE.lamp.h, { d }),
+  chandelier: (d, stage, n) => chandelier(n, { d, stage }),
+  pendant: (d, _s, n) => barPendant(n, { d }),
   // the plan's two planters (layout.ts PLANTER, PALM_PLANTER)
   planter: (d, _s, n) => planter(n, 0.32, 0.46, { d }),
   'planter-palm': (d, _s, n) => planter(n, 0.5, 0.62, { d }),
   case: (d, _s, n) => displayCase(n, FURNITURE.case, { d }),
   mannequin: (d, _s, n) => mannequinPlinth(n, { d }),
   podium: (d, _s, n) => podium(n, FURNITURE.podium, { d }),
+  // the pit's own (layout.ts PODIUM)
+  'podium-pit': (d, _s, n) => podium(n, { w: 1.4, d: 0.64 }, { d }),
   directory: (d, _s, n) => boardStand(n, FURNITURE.directory, { d }),
   vending: (d, _s, n) => vending(n, FURNITURE.vending, { d }),
   cabinet: (d, stage, n) => sideboard(n, FURNITURE.cabinet, { d, stage }),

@@ -1,5 +1,5 @@
 // The furniture that stands where the plan puts it: the chairs and stools at every table seat, the
-// lounges' club and tub chairs, benches, the pit's round banquette, the bar's high-tops, side
+// lounges' club and tub chairs, the online desks' gaming chairs, benches, the pit's round banquette, the bar's high-tops, side
 // tables, the boutique's display cases and mannequin plinths, the yard's crates, barrels, pallets,
 // scrap and workbench, and the host stands. The shapes are the furniture packs' (pieces.ts, built
 // by scripts/assets-furniture.mjs to furniture-spec.ts's sizes, the same numbers the floor plan
@@ -10,22 +10,24 @@
 
 import * as THREE from 'three';
 import type { Mats } from './materials.ts';
-import type { ChairKind } from './furniture-spec.ts';
+import { BUILT_IN, type ChairKind } from './furniture-spec.ts';
 import type { FloorPlan } from './layout.ts';
 import type { FurnitureKind } from './rooms.ts';
 import { piece, pieceMat, type PiecePart } from './pieces.ts';
 import type { Quality } from '../render/engine3d.ts';
 
-type Kind = ChairKind | FurnitureKind;
+type Kind = ChairKind | FurnitureKind | 'gaming-chair';
 
 /** The seat height each chair kind's geometry is built for; instances are scaled to their own. */
-const BUILT_TOP: Record<ChairKind, number> = { chair: 0.58, plush: 0.55, stool: 0.62, 'velvet-stool': 0.62, folding: 0.48, 'parlour-stool': 0.6 };
+const BUILT_TOP: Record<ChairKind | 'gaming-chair', number> = { chair: 0.58, plush: 0.55, stool: 0.62, 'velvet-stool': 0.62, folding: 0.48, 'parlour-stool': 0.6, 'gaming-chair': 0.515 };
 
 interface Inst {
   matrix: THREE.Matrix4;
   room: string;
   /** For a table's chair: which, so the one you sit in can be hidden. */
   key?: string;
+  /** The colour of its bands (the gaming chairs' `trim`). */
+  trim?: THREE.Color;
 }
 
 export class Furniture {
@@ -44,6 +46,12 @@ export class Furniture {
     for (const c of plan.chairs) {
       // a chair faces its table; its geometry faces +z, the sitter's way
       push(c.kind, { matrix: place(c.x, c.z, c.yaw, c.top / BUILT_TOP[c.kind]), room: c.room, key: `${c.station}:${c.slot}` });
+    }
+    for (const s of plan.stations) {
+      const seat = BUILT_IN[s.game];
+      if (!seat) continue;
+      const [x, z] = [s.x + Math.sin(s.yaw) * seat.z, s.z + Math.cos(s.yaw) * seat.z];
+      push(seat.kind, { matrix: place(x, z, s.yaw + seat.turn, seat.top / BUILT_TOP[seat.kind]), room: s.room, trim: seat.trim ? new THREE.Color(seat.trim).lerp(DARK, 0.35) : undefined });
     }
     for (const f of plan.furniture) {
       if (LOOSE.has(f.kind)) continue;
@@ -117,13 +125,17 @@ export class Furniture {
       for (const inst of list) {
         if (this.visible && !this.visible.has(inst.room)) continue;
         if (inst.key && this.hidden.has(inst.key)) continue;
-        meshes.forEach((m, i) => m.setMatrixAt(n, at.multiplyMatrices(inst.matrix, parts[i]!.matrix)));
+        meshes.forEach((m, i) => {
+          m.setMatrixAt(n, at.multiplyMatrices(inst.matrix, parts[i]!.matrix));
+          if (inst.trim && parts[i]!.mat === 'trim') m.setColorAt(n, inst.trim);
+        });
         n++;
       }
       for (const m of meshes) {
         m.count = n;
         m.visible = n > 0;
         m.instanceMatrix.needsUpdate = true;
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
         m.computeBoundingSphere();
       }
     }
@@ -131,6 +143,8 @@ export class Furniture {
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
+/** What a desk's colour is taken toward for its chair: leather is dyed, not lit. */
+const DARK = new THREE.Color('#101014');
 
 /** Kinds the plan places that props.ts draws (decor.ts hands them over). */
 const LOOSE = new Set<FurnitureKind>(['sofa', 'lamp', 'palm']);

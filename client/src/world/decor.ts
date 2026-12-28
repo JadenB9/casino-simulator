@@ -21,7 +21,7 @@ import type { SignSpec } from './signs.ts';
 import { buildThemes } from './decor-themes.ts';
 
 export type PropKind =
-  | 'stool' | 'couch' | 'coffee' | 'lamp-floor' | 'chandelier'
+  | 'stool' | 'couch' | 'coffee' | 'lamp-floor' | 'chandelier' | 'pendant' | 'podium-pit'
   | 'palm' | 'plant-a' | 'plant-b' | 'planter' | 'planter-palm'
   | 'bottle-tall' | 'bottle-red' | 'bottle-white' | 'bottle-whisky' | 'bottle-cognac' | 'bottle-gin' | 'bottle-liqueur' | 'bottle-rum'
   | 'glass-cocktail' | 'glass-rocks' | 'glass-wine';
@@ -228,15 +228,11 @@ export function buildDecor(plan: FloorPlan, stations: WorldStation[], b: Batch, 
       if (!vpAt.has(z) && Math.round(z * 10) % 3 !== 0) out.props.push({ kind: drink[0], x: bar.front + 0.12, y: BAR_TOP, z: z + 0.12, ry: z, size: drink[1], room });
     }
     // drum pendants over the counter
-    const shade = new THREE.CylinderGeometry(0.19, 0.21, 0.26, 24, 1, true);
-    const diffuser = new THREE.CircleGeometry(0.19, 24);
     for (const z of bar.pendants) {
       const x = bar.front + bar.depth / 2 - 0.1;
       const top = ceilingAt(plan, x, z);
-      b.add(shade, m.get('shade'), { x, y: 2.28, z });
-      glow.add(diffuser, GLOW.soft, new THREE.Matrix4().makeRotationX(Math.PI / 2).premultiply(new THREE.Matrix4().makeTranslation(x, 2.16, z)));
+      out.props.push({ kind: 'pendant', x, y: 2.15, z, ry: z, size: 0.26, room });
       b.add(new THREE.CylinderGeometry(0.006, 0.006, top - 2.41, 6), chrome, { x, y: (top + 2.41) / 2, z });
-      b.add(new THREE.TorusGeometry(0.2, 0.012, 6, 24), brass, new THREE.Matrix4().makeRotationX(Math.PI / 2).premultiply(new THREE.Matrix4().makeTranslation(x, 2.41, z)));
       out.pools.push({ x: x - 0.5, z, r: 1.3, room });
     }
   }
@@ -336,10 +332,7 @@ export function buildDecor(plan: FloorPlan, stations: WorldStation[], b: Batch, 
   {
     into('pit');
     const { x: cx, z: cz } = plan.podium;
-    b.box(wood, cx, 0.52, cz, PODIUM.w - 0.1, 1.04, PODIUM.d - 0.08, 1.2);
-    b.box(marble, cx, 1.06, cz, PODIUM.w, 0.04, PODIUM.d, 1.4);
-    b.add(new THREE.CylinderGeometry(0.012, 0.012, 0.36, 8), brass, { x: cx + 0.45, y: 1.26, z: cz });
-    b.add(new THREE.CylinderGeometry(0.09, 0.11, 0.1, 16, 1, true), m.get('shade'), { x: cx + 0.45, y: 1.44, z: cz });
+    out.props.push({ kind: 'podium-pit', x: cx, y: 0, z: cz, ry: 0, size: PODIUM.w, room: 'pit' });
     for (const s of stations) {
       if (s.zone === 'pit' || s.zone === 'poker' || s.zone === 'feature' || s.zone === 'wheel' || s.zone === 'hall') out.pools.push({ x: s.anchor.position.x, z: s.anchor.position.z, r: Math.max(s.footprint.width, s.footprint.depth) * 0.6 + 0.4, room: s.room });
     }

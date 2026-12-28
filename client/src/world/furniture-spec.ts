@@ -131,3 +131,18 @@ export const SEATING: Partial<Record<GameId, { kind: ChairKind; top: number; hig
   bingo: { kind: 'folding', top: 0.48 },
   pachinko: { kind: 'parlour-stool', top: 0.6 },
 };
+
+/**
+ * The machines whose seat is part of the station (its footprint leaves room for it), drawn with the
+ * rest of the furniture all the same: which piece, how high, where in the station's own frame, and
+ * for the online lounge's gaming chairs the colour of their bands, their desk's own (games/online/pc.ts).
+ */
+export const BUILT_IN: Partial<Record<GameId, { kind: 'gaming-chair' | 'stool'; top: number; z: number; turn: number; trim?: string }>> = {
+  videopoker: { kind: 'stool', top: 0.7, z: 0.47, turn: Math.PI },
+  ...Object.fromEntries(
+    Object.entries({ cases: '#ff5a36', coinflip: '#f5b93b', crash: '#39a0ff', diamonds: '#2fd8f0', dice: '#2f9bff', hilo: '#8b5cff', keno: '#9b5cff', limbo: '#ffb020', mines: '#2ee6a6', plinko: '#ff3d7f', tower: '#ff8a1f', wheel: '#fde047' }).map(([game, trim]) => [
+      game,
+      { kind: 'gaming-chair', top: 0.515, z: 0.46, turn: Math.PI, trim },
+    ]),
+  ),
+};

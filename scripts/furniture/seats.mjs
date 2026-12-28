@@ -20,7 +20,7 @@ export function edged(n, ends) {
  * middle, its sides swelling a little and its corners drawn in, buttoned in front when asked.
  * `bend` curves it round the sitter afterwards.
  */
-function backPad({ w, h, thick, d, tuft = null, arch = 0, round = 0.07, bend, fronts = [16, 16], cord = 0.0042, plumpBack = 0.35 }) {
+function backPad({ w, h, thick, d, tuft = null, arch = 0, round = 0.07, bend, fronts = [16, 16], cord = 0.0042, cordSides = 6, plumpBack = 0.35, backs = [5, 5], fine = false }) {
   const ha = w / 2;
   const hb = h / 2;
   // a point on the edge of the unit square to the pad's rounded outline
@@ -69,15 +69,15 @@ function backPad({ w, h, thick, d, tuft = null, arch = 0, round = 0.07, bend, fr
     return [x * f, y];
   };
   const rim = [];
-  const steps = d ? [0, 0.045, 0.1, 0.17, 0.38, 0.62, 0.83, 0.9, 0.955] : [0, 0.12, 0.88];
+  const steps = d ? [0, 0.045, 0.1, 0.17, ...(fine ? [0.24, 0.31, 0.38, 0.46, 0.54, 0.62, 0.69, 0.76] : [0.38, 0.62]), 0.83, 0.9, 0.955] : [0, 0.12, ...(fine ? [0.3, 0.5, 0.7] : []), 0.88];
   for (const side of [(t) => [t, 0], (t) => [1, t], (t) => [1 - t, 1], (t) => [0, 1 - t]]) for (const k of steps) {
     const [x, y] = shape(...side(k));
     rim.push(bend([x, y, 0]));
   }
   return {
     front: grid(0, 0, front, { uv: uv(1), us: edged(pick(d, fronts[0], 4), ends), vs: edged(pick(d, fronts[1], 4), ends) }).sharp(60),
-    back: grid(0, 0, back, { uv: uv(-1), us: edged(pick(d, 5, 2), ends), vs: edged(pick(d, 5, 2), ends) }).sharp(60),
-    cord: tube(rim, cord, pick(d, 6, 4), { closed: true }),
+    back: grid(0, 0, back, { uv: uv(-1), us: edged(pick(d, backs[0], 2), ends), vs: edged(pick(d, backs[1], fine ? 4 : 2), ends) }).sharp(60),
+    cord: tube(rim, cord, pick(d, cordSides, 4), { closed: true }),
     rim,
     at: (x, y, z) => bend([x, y + h / 2, z]),
     /** How far its front stands out at a point (before the buttoning). */
@@ -408,6 +408,100 @@ export function parlourStool(name, { top: t, d }) {
     out.add('chrome', rod([Math.cos(a) * 0.03, 0.26, Math.sin(a) * 0.03], [Math.cos(a) * 0.127, 0.26, Math.sin(a) * 0.127], 0.0062, pick(d, 6, 4), { caps: false }));
   }
   return out.shade({ reach: 0.25, rays: pick(d, 72, 48) });
+}
+
+/**
+ * The online lounge's gaming chair: a racing seat in black leather, its sides raised round the
+ * sitter, bands in its desk's colour up both faces (`trim`, coloured an instance at a time), a
+ * pillow at the head and one at the small of the back, on a gas lift and a five-star foot.
+ */
+export function gamingChair(name, { top: t, d }) {
+  const out = new Piece(name);
+  // --- the seat: a flat middle between two raised bolsters, its front edge rolled down
+  const plan = rectPlan(0.5, 0.49, 0.075, pick(d, 3, 2), pick(d, 4, 2));
+  const side = (x) => smooth(0.135, 0.205, Math.abs(x));
+  const shape = ([x, y, z]) => {
+    const up = smooth(t - 0.07, t - 0.02, y);
+    const groove = d ? -0.008 * Math.exp(-(((Math.abs(x) - 0.14) / 0.007) ** 2)) : 0;
+    return [x * lerp(0.94, 1, smooth(-0.24, 0, z)), y + up * (0.034 * side(x) * lerp(1, 0.55, smooth(0.05, 0.24, z)) + groove - 0.03 * smooth(0.14, 0.245, z) ** 2), z + 0.012];
+  };
+  out.add('leather-black', loft(plan, d ? [[0.012, t - 0.115], [0, t - 0.1], [-0.003, t - 0.07], [0, t - 0.04], [0.01, t - 0.02], [0.03, t - 0.008]] : [[0.01, t - 0.115], [0, t - 0.04], [0.03, t - 0.008]], { crown: (k) => 0.008 * Math.min(1, k * 3), rings: pick(d, 6, 3), bottom: true }).map(shape));
+  // --- the back
+  const H = 0.8;
+  const lean = 0.13;
+  const bend = ([x, y, z]) => {
+    // drawn in at the waist, wide at the shoulders, narrow at the head
+    const v = y / H;
+    const wide = 1 - 0.1 * Math.exp(-(((v - 0.2) / 0.16) ** 2)) + 0.05 * Math.exp(-(((v - 0.62) / 0.14) ** 2)) - 0.4 * smooth(0.74, 1, v);
+    const x1 = x * wide;
+    // the wings come forward round the sitter, the spine follows theirs
+    const z1 = z + 1.15 * x1 * x1 * (0.6 + 0.8 * Math.exp(-(((v - 0.6) / 0.25) ** 2))) + 0.028 * Math.sin(v * Math.PI * 1.7 + 0.35) - 0.02;
+    return [x1, t + 0.005 + y * Math.cos(lean) + z1 * Math.sin(lean), -0.166 - y * Math.sin(lean) + z1 * Math.cos(lean)];
+  };
+  // seams between the middle and the wings, and across the middle
+  const seams = (x, y) => (d ? -0.009 * Math.exp(-(((Math.abs(x) - 0.112) / 0.006) ** 2)) - (Math.abs(x) < 0.112 ? 0.006 * [-0.2, -0.08, 0.04, 0.16].reduce((s, l) => s + Math.exp(-(((y - l) / 0.006) ** 2)), 0) : 0) : 0);
+  const pad = backPad({ w: 0.5, h: H, thick: 0.095, d, tuft: seams, round: 0.09, bend, fronts: [11, 13], backs: [3, 10], fine: true, cord: 0.0045, cordSides: 4, plumpBack: 0.4 });
+  out.add('leather-black', pad.front).add('leather-black', pad.back, 0.96).add('trim', pad.cord, 0.9);
+  // the bands: up each wing in front, and behind, where the room sees them, a pair that opens like a V
+  const band = (f, n) => grid(1, n, f, { uv: (u, v) => [u * 0.05, v * 0.6] }).sharp(70);
+  const n = pick(d, 12, 5);
+  for (const e of [-1, 1]) {
+    const lay = (x0, x1, y0, y1, face) => (u, v) => {
+      const y = lerp(y0, y1, v);
+      const x = e * lerp(x0(v), x1(v), face * e > 0 ? u : 1 - u);
+      const off = face > 0 ? pad.out(x, y - H / 2) + 0.0035 : -(pad.out(x, y - H / 2) / 0.6) * 0.4 - 0.0035;
+      return pad.at(x, y - H / 2, off);
+    };
+    out.add('trim', band(lay(() => 0.135, () => 0.18, 0.1, 0.62, 1), n));
+    out.add('trim', band(lay((v) => lerp(0.07, 0.135, v), (v) => lerp(0.115, 0.18, v), 0.07, 0.64, -1), n));
+  }
+  if (d) {
+    // the two holes for a belt, framed, under the head
+    for (const e of [-1, 1]) {
+      const eye = (z) => circle(1, 12).map(([a, b]) => pad.at(e * 0.082 + a * 0.034, 0.235 + b * 0.015, z));
+      out.add('plastic', tube(eye(pad.out(0.08, 0.235) + 0.002), 0.005, 4, { closed: true }));
+      out.add('plastic', tube(eye(-0.041), 0.005, 4, { closed: true }));
+      for (const [z, flip] of [[pad.out(0.08, 0.235) + 0.0022, 1], [-0.0415, -1]]) {
+        const ring = eye(z);
+        const mid = pad.at(e * 0.082, 0.235, z);
+        const s = new Soup();
+        for (let k = 0; k < 12; k++) flip > 0 ? s.tri(mid, ring[k], ring[(k + 1) % 12]) : s.tri(mid, ring[(k + 1) % 12], ring[k]);
+        out.add('plastic', s, 0.2);
+      }
+    }
+  }
+  // the pillows, strapped on: one at the head, one at the small of the back
+  const pillow = (w, h, thick, y0) => {
+    const p = backPad({ w, h, thick, d, round: h * 0.32, bend: ([x, y, z]) => pad.at(x, y + y0 - H / 2, z + 0.052 - 0.35 * x * x), fronts: [4, 3], backs: [1, 1], cord: 0.0036, cordSides: 4, plumpBack: 0.2 });
+    out.add('leather-black', p.front, 1.12).add('trim', p.cord, 0.9);
+    if (d) out.add('leather-black', p.back);
+  };
+  pillow(0.25, 0.13, 0.07, 0.635);
+  pillow(0.3, 0.17, 0.06, 0.07);
+  // --- the arms: a soft pad on a post from under the seat
+  for (const e of [-1, 1]) {
+    out.add('plastic', sweep([[e * 0.264, 0.6625, -0.115], [e * 0.264, 0.6625, -0.105], [e * 0.264, 0.6625, 0.125], [e * 0.264, 0.6625, 0.135]], (q) => roundRect(q % 1 ? 0.072 : 0.056, q % 1 ? 0.028 : 0.016, q % 1 ? 0.01 : 0.007, pick(d, 3, 1)), { crease: 70 }));
+    out.add('plastic', sweep(curve([[e * 0.1, t - 0.122, -0.01], [e * 0.215, t - 0.124, -0.01], [e * 0.268, t - 0.108, -0.01], [e * 0.274, t - 0.06, -0.01], [e * 0.272, 0.65, -0.01]], pick(d, 4, 1)), () => roundRect(0.05, 0.018, 0.005, 1), { up: [0, 0, 1], crease: 40 }));
+    if (d) out.add('plastic', box(0.03, 0.09, 0.062, 0.006).at({ x: e * 0.272, y: 0.585, z: -0.01 }));
+  }
+  // the recliner's round hinge at either side of the waist
+  for (const e of [-1, 1]) out.add('plastic', lathe([[0, 0.02], [0.03, 0.02], [0.04, 0.012], [0.042, 0]], pick(d, 16, 8)).at({ rz: (-e * Math.PI) / 2 }).at({ x: e * 0.226, y: t - 0.005, z: -0.19 }));
+  // --- under it: the plate and its lever, the lift, the foot
+  out.add('plastic', box(0.2, 0.034, 0.27, 0.008).at({ y: t - 0.13 }));
+  if (d) out.add('chrome', rod([0.08, t - 0.13, 0.04], [0.235, t - 0.136, 0.06], 0.0055, 6));
+  out.add('chrome', lathe([[0.014, 0.2], [0.014, t - 0.145]], pick(d, 12, 6)));
+  out.add('plastic', lathe(d ? [[0.03, 0.095], [0.03, 0.29], [0.026, 0.3], [0.015, 0.302]] : [[0.03, 0.09], [0.03, 0.3]], pick(d, 14, 7)));
+  out.add('plastic', lathe(d ? [[0.03, 0.062], [0.052, 0.068], [0.055, 0.1], [0.046, 0.12], [0.03, 0.126]] : [[0.05, 0.065], [0.055, 0.1], [0.03, 0.125]], pick(d, 16, 8)));
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * TAU + 0.3;
+    const at = (r, y) => [Math.sin(a) * r, y, Math.cos(a) * r];
+    out.add('plastic', sweep(curve([at(0.035, 0.1), at(0.12, 0.103), at(0.2, 0.09), at(0.272, 0.07)], pick(d, 3, 1)), (q) => roundRect(lerp(0.058, 0.032, q), lerp(0.034, 0.02, q), 0.007, 1), { crease: 40 }));
+    // a twin castor under its end
+    const wheel = lathe(d ? [[0, -0.0195], [0.0265, -0.017], [0.0275, -0.004], [0.022, 0], [0.0275, 0.004], [0.0265, 0.017], [0, 0.0195]] : [[0, -0.019], [0.0275, -0.014], [0.0275, 0.014], [0, 0.019]], pick(d, 10, 7)).at({ rz: Math.PI / 2 }).at({ ry: a + 0.9 * (k % 2 ? 1 : -1) });
+    out.add('plastic', wheel.at({ x: at(0.272, 0)[0], y: 0.0275, z: at(0.272, 0)[2] }), 0.8);
+    out.add('plastic', rod(at(0.272, 0.045), at(0.272, 0.075), 0.009, pick(d, 7, 4)));
+  }
+  return out.shade({ reach: 0.3, rays: pick(d, 72, 48) });
 }
 
 // --- benches ---------------------------------------------------------------------------------------

@@ -130,6 +130,31 @@ export function floorLamp(name, h, { d }) {
   return done(out, d);
 }
 
+/** The drum over the bar's counter: a linen shade in brass hoops, its light through the disc under it. Its foot at y = 0. */
+export function barPendant(name, { d }) {
+  const out = new Piece(name);
+  const seg = pick(d, 36, 14);
+  const h = 0.26;
+  const [r0, r1] = [0.205, 0.19];
+  const wall = (off, flip) => {
+    const s = new Soup();
+    s.crease = 80;
+    for (let i = 0; i < seg; i++) {
+      const at = (k, t) => [Math.sin((k / seg) * TAU) * (lerp(r0, r1, t) + off), t * h, Math.cos((k / seg) * TAU) * (lerp(r0, r1, t) + off)];
+      s.quad(at(i, 0), at(i + 1, 0), at(i + 1, 1), at(i, 1), [i / seg, 1], [(i + 1) / seg, 1], [(i + 1) / seg, 0], [i / seg, 0]);
+    }
+    return flip ? s.flip() : s;
+  };
+  out.add('shade', [wall(0, false), wall(-0.0025, true)]);
+  for (const [r, y] of [[r0, 0.004], [r1, h - 0.004]]) out.add('brass', tube(circle(r, seg).map(([x, z]) => [x, y, z]), 0.005, pick(d, 6, 4), { closed: true }));
+  // the frosted disc over the bulbs, a finger up inside the hoop
+  out.add('bulb-soft', lathe([[0, 0.012], [r0 - 0.004, 0.012]], seg).flip());
+  // its spider and the cap the rod comes down to
+  if (d) for (let k = 0; k < 3; k++) out.add('brass', rod([0, h - 0.012, 0], [Math.cos((k / 3) * TAU) * (r1 - 0.003), h - 0.006, Math.sin((k / 3) * TAU) * (r1 - 0.003)], 0.0028, 5, { caps: false }));
+  out.add('brass', lathe([[0.026, h - 0.022], [0.028, h - 0.016], [0.028, h + 0.004], [0.014, h + 0.012], [0.007, h + 0.03]], pick(d, 14, 8)));
+  return out.shade({ reach: 0.2, rays: pick(d, 32, 24), floor: false, skip: ['shade', 'bulb-soft'] });
+}
+
 /** A planter: glazed black, fluted round its belly, a brass band under its lip; earth in it. */
 export function planter(name, r, h, { d }) {
   const out = new Piece(name);
@@ -216,7 +241,7 @@ export function displayCase(name, spec, { d }) {
   for (let k = 0; k < nSpots; k++) {
     const x = -w / 2 + 0.2 + (k * (w - 0.4)) / (nSpots - 1);
     if (k % 2 === 0) {
-      if (d) out.add('velvet-red', loft(rectPlan(0.13, 0.05, 0.022, 3, 2), [[0.004, 0], [0, 0.006], [0.004, 0.05], [0.02, 0.085]], { crown: (t) => t * 0.012, rings: 2 }).at({ x, y, z: -0.09, rx: -0.12 }), 0.55);
+      if (d) out.add('velvet-red', loft(rectPlan(0.13, 0.05, 0.0245, 5, 2), [[0.004, 0], [0, 0.005], [0.002, 0.03], [0.007, 0.055], [0.0125, 0.075], [0.0175, 0.088], [0.0215, 0.094]], { crown: (t) => t * 0.002, rings: 1 }).at({ x, y, z: -0.09, rx: -0.12 }), 0.55);
       out.add('brass', tube(circle(0.05, pick(d, 24, 10)).map(([a, b]) => [x + a * 0.9, y + 0.052 + b * 0.62, -0.056 - (b < 0 ? 0 : b * 0.35)]), pick(d, 0.0042, 0.006), pick(d, 6, 4), { closed: true }));
       if (d) out.add('brass', box(0.034, 0.03, 0.008, 0.003).at({ x, y: y + 0.024, z: -0.052 }));
       for (let i = 0; i < 3; i++) out.add(i === 1 ? 'chrome' : 'brass', tube(circle(0.0115, pick(d, 12, 6)).map(([a, b]) => [x + (i - 1) * 0.045 + a, y + 0.013 + b, 0.12]), 0.0024, pick(d, 5, 3), { closed: true, up: [0, 0, 1] }));

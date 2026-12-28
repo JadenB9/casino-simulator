@@ -35,7 +35,7 @@ async function read(stage, id) {
               nr.set(d.map((v) => v / l), i * 3);
               t.set(T.getElement(i, []), i * 2);
             }
-            out.push({ name: node.getName(), p, n: nr, t, index: new Uint32Array(prim.getIndices().getArray()) });
+            out.push({ name: node.getName(), mat: prim.getMaterial()?.getName() ?? '', p, n: nr, t, index: new Uint32Array(prim.getIndices().getArray()) });
           }
         }
         return out;
@@ -49,9 +49,9 @@ async function read(stage, id) {
  * A model's nodes matching `which` as loose triangles, thinned to about `tris` of them (its
  * outline, creases and texture seams kept as far as that allows).
  */
-export async function found(stage, id, { which = /./, tris = Infinity, seams = 0.4 } = {}) {
+export async function found(stage, id, { which = /./, mat = /./, tris = Infinity, seams = 0.4 } = {}) {
   await MeshoptSimplifier.ready;
-  const parts = (await read(stage, id)).filter((x) => which.test(x.name));
+  const parts = (await read(stage, id)).filter((x) => which.test(x.name) && mat.test(x.mat));
   const total = parts.reduce((n, x) => n + x.index.length / 3, 0);
   const s = new Soup();
   s.n = [];
@@ -178,6 +178,34 @@ export async function plant(name, { id, which, mat, tris, y0, y1, r, from = 0.02
     ),
   );
   return out.shade({ reach: 0.5, rays: d ? 48 : 32, least: 0.3, floor: true });
+}
+
+/**
+ * The chandelier, a metre from its ceiling plate (y = 0) down to its drop: Chandelier_02 with its
+ * linen shades and its glass bowl taken out to a material of their own, lit from inside.
+ */
+export async function chandelier(name, { d, stage }) {
+  const out = new Piece(name);
+  const [y0, y1] = [0.0597, 0.9078];
+  const k = 1 / (y1 - y0);
+  const hang = (s) => stretch(s, ([x, y, z]) => [x * k, (y - y1) * k, z * k], () => [1, 1, 1]);
+  const s = await found(stage, 'Chandelier_02', { mat: /02$/, tris: d ? 8500 : 1500, seams: 0.25 });
+  const lit = new Soup();
+  const body = new Soup();
+  lit.n = [];
+  body.n = [];
+  for (let i = 0; i < s.count; i += 3) {
+    const u = (s.t[i * 2] + s.t[i * 2 + 2] + s.t[i * 2 + 4]) / 3;
+    const v = (s.t[i * 2 + 1] + s.t[i * 2 + 3] + s.t[i * 2 + 5]) / 3;
+    // where the shades' linen and the bowl lie in its picture
+    const to = (u > 0.671 && v < 0.63) || Math.hypot(u - 0.508, v - 0.754) < 0.2 ? lit : body;
+    to.p.push(...s.p.slice(i * 3, i * 3 + 9));
+    to.n.push(...s.n.slice(i * 3, i * 3 + 9));
+    to.t.push(...s.t.slice(i * 2, i * 2 + 6));
+  }
+  out.add('chandelier', hang(body)).add('chandelier-lit', hang(lit));
+  out.add('bulb', hang(await found(stage, 'Chandelier_02', { mat: /bulb$/, tris: d ? 420 : 90 })));
+  return out.shade({ reach: 0.2, rays: d ? 40 : 24, least: 0.45, floor: false, skip: ['chandelier-lit', 'bulb'] });
 }
 
 /** A found model set at the origin at its own size times `k`, for a piece that takes it in. */

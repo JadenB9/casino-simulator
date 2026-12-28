@@ -89,7 +89,8 @@ function round(name, d, { glass, clear = null, body, low, cap, capColor, fill = 
     const top = body[body.length - 1][1];
     out.add('bottle', shape.paint(([, y]) => a.map((v, i) => lerp(v, b[i], y > top * 0.72 ? 1 : 0.15))));
   }
-  out.add('bottle', lathe(cap, pick(d, 12, 6), { crease: 40 }).paint(() => linear(capColor)));
+  // (on Low the cap goes with the glass: a draw call less)
+  out.add(d ? 'cap' : 'bottle', lathe(cap, pick(d, 12, 6), { crease: 40 }).paint(() => linear(capColor)));
   if (tag) out.add('label', label(tag.k, tag.r + 0.0006, tag.y0, tag.y1, tag.round ?? 2.7, pick(d, 9, 4)));
   return out.shade({ reach: 0.06, rays: pick(d, 40, 24), least: 0.55, floor: true, skip: ['bottle-clear', 'drink'] });
 }
@@ -126,14 +127,14 @@ export const BOTTLES = {
     tag: { k: 5, r: 0.045, y0: 0.03, y1: 0.122, round: 2.2 },
   }),
   'bottle-cognac': (d, n) => round(n, d, {
-    glass: '#5a1f06',
+    glass: '#4c1e0a',
     body: [[0.036, 0], [0.052, 0.003], [0.061, 0.016], [0.0635, 0.036], [0.06, 0.062], [0.049, 0.088], [0.034, 0.108], [0.0225, 0.124], [0.017, 0.142], [0.0155, 0.176]],
     low: [[0.05, 0], [0.0635, 0.036], [0.034, 0.108], [0.0155, 0.176]],
     cap: [[0.0165, 0.168], [0.0175, 0.17], [0.0175, 0.182], [0.0215, 0.184], [0.024, 0.194], [0.0225, 0.206], [0.013, 0.214], [0, 0.216]], capColor: '#caa04a',
     tag: { k: 4, r: 0.0628, y0: 0.022, y1: 0.05, round: 1.15 },
   }),
   'bottle-liqueur': (d, n) => round(n, d, {
-    glass: '#7a2a06',
+    glass: '#5e2408',
     body: [[0.03, 0], [0.036, 0.003], [0.0375, 0.01], [0.036, 0.09], [0.0315, 0.15], [0.0255, 0.196], [0.018, 0.232], [0.0145, 0.256], [0.014, 0.28], [0.0165, 0.283], [0.0165, 0.291]],
     low: [[0.036, 0], [0.036, 0.09], [0.0255, 0.196], [0.0145, 0.28]],
     cap: cork(0.29, 0.015, 0.022, 0.003), capColor: '#8f1a14',
@@ -154,7 +155,7 @@ export const BOTTLES = {
     const pale = linear('#c07a34');
     out.add('bottle', loft(plan, d ? [[0.004, 0], [0, 0.005], [0, 0.142], [0.004, 0.153], [0.015, 0.163]] : [[0, 0], [0, 0.146], [0.015, 0.163]], { crown: (k) => k * 0.008, rings: 1, crease: 38 }).paint(([, y]) => amber.map((v, i) => lerp(v, pale[i], y > 0.14 ? 0.6 : 0.1))));
     out.add('bottle', lathe([[0.024, 0.164], [0.0185, 0.172], [0.0165, 0.18], [0.0165, 0.204]], pick(d, 12, 6), smoothSide).paint(() => pale));
-    out.add('bottle', lathe(cork(0.204, 0.0165, 0.032, 0.0035), pick(d, 12, 6)).paint(() => linear('#17120e')));
+    out.add(d ? 'cap' : 'bottle', lathe(cork(0.204, 0.0165, 0.032, 0.0035), pick(d, 12, 6)).paint(() => linear('#17120e')));
     const c = CELL(3);
     const [w, y0, y1, z] = [0.031, 0.022, 0.125, 0.0396];
     out.add('label', new Soup().quad([-w, y0, z], [w, y0, z], [w, y1, z], [-w, y1, z], [c.u + 0.002, c.v + c.h - 0.004], [c.u + c.w - 0.002, c.v + c.h - 0.004], [c.u + c.w - 0.002, c.v + 0.004], [c.u + 0.002, c.v + 0.004]));
