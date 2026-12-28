@@ -35,6 +35,14 @@ const FOCUS_SPOT = 11;
  * the dealer's right, high and a little behind the felt, where its glints fall toward you.
  */
 const TABLE_LAMP = 30;
+/**
+ * How brightly each room is lit on the whole (the bake's mean, scripts/bake-light.mjs prints it),
+ * against the pit's: in a dim room the lamp comes down and the camera opens up, so the cloth is as
+ * bright on the screen but the room behind it isn't lost in the dark.
+ */
+const LEVEL: Record<string, number> = { poker: 0.32, yard: 0.48, cardroom: 0.6, salon: 0.72, online: 0.3, lounge: 0.45 };
+/** How far the camera opens over the pit's stop at a table in `room`. */
+export const tableStop = (room: string): number => (LEVEL[room] ?? 1) ** -0.5;
 const LAMP_AT = new THREE.Vector3(-0.62, 3.05, -0.3);
 
 /** The rooms' spots, unless a room asks for its own colour. */
@@ -230,7 +238,7 @@ export class Lighting {
     }
     // Bright enough to lift the table out of the room, not so bright that gold felt printing and
     // brass pass the bloom threshold when the camera is a metre away.
-    const want = this.focusOn ? (this.table ? TABLE_LAMP : FOCUS_SPOT) : following ? FOLLOW_SPOT : 0;
+    const want = this.focusOn ? (this.table ? TABLE_LAMP / tableStop(this.room) : FOCUS_SPOT) : following ? FOLLOW_SPOT : 0;
     this.focus.intensity += (want - this.focus.intensity) * (1 - Math.exp(-dt * 4));
 
     // the room's spots: fade out, move to the new room, fade up

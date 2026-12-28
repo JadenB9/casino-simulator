@@ -23,7 +23,7 @@ import { buildStations, type WorldStation } from './stations.ts';
 import { buildDecor } from './decor.ts';
 import { tickWater } from './decor-themes.ts';
 import { buildSigns, floorSigns, loadSignFonts, signGain, signProblems } from './signs.ts';
-import { GlowMerge, Lighting, buildPools } from './lighting.ts';
+import { GlowMerge, Lighting, buildPools, tableStop } from './lighting.ts';
 import { fixtures, type Fixture } from './light/fixtures.ts';
 import { loadLight } from './light/load.ts';
 import { captureRooms } from './light/reflections.ts';
@@ -36,7 +36,7 @@ import { Player } from './player.ts';
 import { Interact, type SpotProvider } from './interact.ts';
 import { TouchControls } from './touch.ts';
 import { StationLod } from './lod.ts';
-import { Bloom, FLOOR_BLOOM, MACHINE_BLOOM, PixelRatio, STUDIO_BELOW, STUDIO_BLOOM, TABLE_BLOOM, type BloomLook } from './bloom.ts';
+import { Bloom, FLOOR_BLOOM, MACHINE_BLOOM, PixelRatio, STUDIO_BELOW, STUDIO_BLOOM, TABLE_BLOOM, UPRIGHT_BLOOM, type BloomLook } from './bloom.ts';
 import type { MouseSettings } from './mouse.ts';
 import { Emotes, OWN_BUBBLE_Y, BUBBLE_Y, type CharacterSource } from './emotes.ts';
 import { Staff, measureSeats, type StaffGesture } from './npcs.ts';
@@ -53,6 +53,17 @@ import { FxPlayer, type Hanger } from './fx/index.ts';
 import { marqueePlacement, type Marquee } from './marquee.ts';
 import type { FxEvent, Statue } from '../../../shared/src/items.ts';
 import './world.css';
+
+/** Games that stand up on the wall: played facing them, not over a cloth. */
+const UPRIGHT = new Set<GameId>(['bigsix', 'banditwheel']);
+
+const tableLooks = new Map<string, BloomLook>();
+/** The camera at a table in `room`: stopped down for the lamp, less where the room is dim. */
+function tableLook(room: string): BloomLook {
+  let l = tableLooks.get(room);
+  if (!l) tableLooks.set(room, (l = { ...TABLE_BLOOM, exposure: TABLE_BLOOM.exposure! * tableStop(room) }));
+  return l;
+}
 
 export type { WorldStation } from './stations.ts';
 
@@ -524,7 +535,7 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
       fx.update(dt, { here: visibility.room, visible: everything ? allRooms : home ? visibility.visible : NO_ROOMS }, interact.seated !== null);
       // at a table (not a machine) the focus spot is its lamp, and casts its shadows
       const sat = interact.seated;
-      const table = sat && home && sat.zone !== 'slots' && sat.zone !== 'parlour' && sat.game !== 'videopoker' ? sat.anchor : null;
+      const table = sat && home && sat.zone !== 'slots' && sat.zone !== 'parlour' && sat.zone !== 'online' && sat.game !== 'videopoker' && !UPRIGHT.has(sat.game) ? sat.anchor : null;
       lighting.sitAt(table);
       lighting.update(dt);
       tableLight.update(dt, table);
@@ -533,7 +544,9 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
       // there; at a machine its own lights do, a little.
       const seat = interact.seated;
       const studio = engine.camera.position.y < STUDIO_BELOW;
-      const want = studio ? STUDIO_BLOOM : !seat ? FLOOR_BLOOM : seat.zone === 'slots' || seat.zone === 'parlour' || seat.game === 'videopoker' ? MACHINE_BLOOM : TABLE_BLOOM;
+      const upright = seat !== null && (UPRIGHT.has(seat.game) || seat.zone === 'online');
+      const machine = seat !== null && (seat.zone === 'slots' || seat.zone === 'parlour' || seat.game === 'videopoker');
+      const want = studio ? STUDIO_BLOOM : !seat ? FLOOR_BLOOM : upright ? UPRIGHT_BLOOM : machine ? MACHINE_BLOOM : tableLook(visibility.room);
       if (want !== bloomLook) {
         bloomLook = want;
         bloom.setLook(want);

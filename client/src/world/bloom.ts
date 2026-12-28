@@ -70,6 +70,8 @@ export const FLOOR_BLOOM: BloomLook = { threshold: 2.5, knee: 0.6, strength: 0.3
  * reaches three or so, so nothing on the table glows at all; only the strongest light sources do.
  */
 export const TABLE_BLOOM: BloomLook = { threshold: 12, knee: 0.5, strength: 0.3, radius: 0.12, exposure: 0.5, print: [1.3, 1.22] };
+/** At a wheel that stands on the wall, or a computer: the room as it's lit, printed a little richer. */
+export const UPRIGHT_BLOOM: BloomLook = { threshold: 3.4, knee: 0.4, strength: 0.3, radius: 0.12, exposure: 1.1, print: [1.2, 1.1] };
 /** Seated at a machine: its bulbs, candle and glass are the point, and glow a little. */
 export const MACHINE_BLOOM: BloomLook = { threshold: 2.6, knee: 0.4, strength: 0.32, radius: 0.12, exposure: 1.5, print: [1.18, 1.12] };
 /**
