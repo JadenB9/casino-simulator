@@ -498,8 +498,14 @@ export function chipRoll(spec: ChipSpec, count: number, around = 28): THREE.Mesh
     const side = new THREE.MeshStandardMaterial({ map: t, color: CLAY, roughness: 0.52 });
     side.userData.shared = true;
     const end = chipMaterials(spec)[1]!;
-    mats = [side, end, end];
+    mats = [side, end];
     rollMats.set(key, mats);
   }
-  return new THREE.Mesh(new THREE.CylinderGeometry(CHIP_R, CHIP_R, count * CHIP_H, around), mats);
+  const geo = new THREE.CylinderGeometry(CHIP_R, CHIP_R, count * CHIP_H, around);
+  // (both ends in one draw)
+  const [round, a, b] = geo.groups as [THREE.GeometryGroup, THREE.GeometryGroup, THREE.GeometryGroup];
+  geo.clearGroups();
+  geo.addGroup(round.start, round.count, 0);
+  geo.addGroup(a.start, a.count + b.count, 1);
+  return new THREE.Mesh(geo, mats);
 }

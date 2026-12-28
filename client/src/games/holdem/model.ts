@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { CHIPS } from '../../../../shared/src/money.ts';
-import { CHIP_R, CHIP_H } from '../../table/chips.ts';
+import { CHIP_R, chipRoll } from '../../table/chips.ts';
 import { CARD_W, CARD_H } from '../../table/cards.ts';
 import type { Quality } from '../../render/engine3d.ts';
 import { oval, SL, RR, TOP_Y, TRIM, RAIL_IN, RAIL_W, RAIL_OUT, DEALER_GAP, CHAIR_R, chairSpots, nearestOnOval, feltGeometry, floorFelt } from './table.ts';
@@ -284,28 +284,14 @@ function dealerStation(mats: PokerMaterials): THREE.Group {
   const tray = new THREE.Mesh(new RoundedBoxGeometry(TRAY_W + 0.016, 0.022, TRAY_D + 0.014, 2, 0.005), mats.tray);
   tray.position.set(0, trayTop - 0.011, trayZ);
   g.add(tray);
-  const per = 22;
-  const chipGeo = new THREE.CylinderGeometry(CHIP_R, CHIP_R, CHIP_H * 0.94, 20);
-  chipGeo.rotateX(Math.PI / 2); // lying on edge, axis along z (toward the dealer)
-  const chips = new THREE.InstancedMesh(chipGeo, mats.chip, TRAY_ROLLS.length * per);
-  const m = new THREE.Matrix4();
-  const colour = new THREE.Color();
   const pitch = TRAY_W / TRAY_ROLLS.length;
   TRAY_ROLLS.forEach((value, k) => {
-    const spec = CHIPS.find((c) => c.value === value * 100) ?? CHIPS[0]!;
-    // left to right for the dealer, who looks toward +z: their left is +x
-    const x = TRAY_W / 2 - pitch * (k + 0.5);
-    for (let i = 0; i < per; i++) {
-      const z = trayZ - (per / 2 - 0.5 - i) * CHIP_H;
-      // sunk 12 mm into their channel
-      m.makeTranslation(x, trayTop - 0.012 + CHIP_R, z);
-      chips.setMatrixAt(k * per + i, m);
-      chips.setColorAt(k * per + i, colour.set(spec.body));
-    }
+    const roll = chipRoll(CHIPS.find((c) => c.value === value * 100) ?? CHIPS[0]!, 22);
+    roll.rotation.x = Math.PI / 2;
+    // left to right for the dealer, who looks toward +z: their left is +x; sunk 12 mm into its channel
+    roll.position.set(TRAY_W / 2 - pitch * (k + 0.5), trayTop - 0.012 + CHIP_R, trayZ);
+    g.add(roll);
   });
-  chips.computeBoundingSphere();
-  chips.name = 'holdem-tray-chips';
-  g.add(chips);
 
   // the deck, face down in a low walnut holder, on the dealer's left; the muck in a clear one on
   // their right. Merged by material: a handful of draw calls, not a dozen boxes.

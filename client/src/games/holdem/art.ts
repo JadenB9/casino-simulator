@@ -132,7 +132,6 @@ export interface PokerMaterials {
   brass: THREE.Material;
   recess: THREE.Material;
   tray: THREE.Material;
-  chip: THREE.Material;
   cardBack: THREE.Material;
   cardEdge: THREE.Material;
   acrylic: THREE.Material;
@@ -153,7 +152,6 @@ export function pokerMaterials(quality: Quality, seams: RailSeams): PokerMateria
     brass: new THREE.MeshStandardMaterial({ color: '#b8904a', metalness: 0.85, roughness: 0.3 }),
     recess: new THREE.MeshStandardMaterial({ color: '#0d0b0a', roughness: 0.85 }),
     tray: new THREE.MeshStandardMaterial({ color: '#141110', roughness: 0.32, metalness: 0.1 }),
-    chip: new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.02 }),
     cardBack: new THREE.MeshStandardMaterial({ map: cardBack(), roughness: 0.6 }),
     cardEdge: new THREE.MeshStandardMaterial({ color: '#ece6da', roughness: 0.8 }),
     acrylic: glass({ color: '#c9d3d8', opacity: 0.32 }),

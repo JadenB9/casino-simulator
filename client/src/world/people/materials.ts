@@ -42,12 +42,16 @@ const _grey = new THREE.Color();
 /** The Look's colours, written into `out`. */
 export function setTints(out: Tints, look: Look): Tints {
   out.skin.set(SKIN_TONES[look.skin] ?? SKIN_TONES[2]);
-  // (the tones were picked for flat colour: real skin in warm light needs less of its own orange)
+  // The tones were picked for flat colour. Real skin gives back at most half the light (the palest
+  // would burn out under a lamp), and the darkest a little more than its swatch, or a face is lost
+  // in a dim room.
   const grey = out.skin.r * 0.2126 + out.skin.g * 0.7152 + out.skin.b * 0.0722;
-  out.skin.lerp(_grey.setRGB(grey, grey, grey), 0.2);
-  // (and the darkest need a little more light to show the face in a dim room)
-  out.skin.multiplyScalar(1 + 0.45 * (1 - THREE.MathUtils.smoothstep(grey, 0.02, 0.12)));
+  out.skin.lerp(_grey.setRGB(grey, grey, grey), 0.08);
+  out.skin.multiplyScalar((1 + 0.45 * (1 - THREE.MathUtils.smoothstep(grey, 0.02, 0.12))) / (1 + 0.42 * grey * grey));
+  // (a head of hair is shade between strands: darker, and duller, than one lock of it)
   out.hair.set(look.hair);
+  const g = out.hair.r * 0.2126 + out.hair.g * 0.7152 + out.hair.b * 0.0722;
+  out.hair.lerp(_grey.setRGB(g, g, g), 0.18).multiplyScalar(0.72);
   out.top.set(look.top);
   out.bottom.set(look.bottom);
   out.shoes.set(look.shoes);
