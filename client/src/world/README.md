@@ -89,6 +89,16 @@ way the camera looks (walk along a counter and look at it with the mouse: the bo
 the way you walked). Big things offer their nearest point, not one spot in their middle: the
 boutique's counter, each teller window's stretch of the cage, the bar's front, a directory board.
 
+### People (people/, characters.ts)
+Everyone is a body and a head (`person-<body>.glb`, `person-head-<head>.glb`) on one skeleton per
+sex (`person-rig-m|f.glb`, with the mocap clips: three idles, walk, run, sit), each with a `-low`
+file for the Low quality. `cast.ts` says which pieces an outfit id means, players' and staff's
+(`uniformOutfit('vest', face)`, `withHead('suit', 'bald')`); neither special id is ever stored or
+sent. `pieces.ts` loads and merges the two into one skinned mesh of two groups (two draw calls).
+`materials.ts` tints: the images hold detail over an average of one half, a mask says what is
+skin, hair, top, bottom or shoes, and the Look's colours multiply it. `Patch`es add cloth, gloss or
+gold to those materials. `far.ts` draws people far off as instanced stand-ins, one mesh per piece.
+
 ### Wearables
 `wearables.ts` puts the boutique's pieces on any character the factory makes, from the look:
 chains fitted to each outfit's neck and chest, grills, watches, aviators and hats skinned to
@@ -501,12 +511,14 @@ renderer, the heap and the DOM hold.
   render/model-bytes.ts unpacks it: the site's CDN sends .glb files uncompressed.
 
 ## Assets
-`node scripts/assets-world.mjs [staging]` rebuilds `client/public/assets/models` (characters,
-props, `outfits.json`, `credits.json`) and `client/public/assets/textures` from the research
-staging folder. Characters are the CC0 Quaternius Ultimate Modular Men/Women (never the CC-BY
-women's suit): Idle/Walk/Run only, one skinned mesh per outfit, `--compress quantize`.
-`outfits.json` maps each outfit's mesh/material pairs to the Look's slots; the dev floor's
-`&lineup=1` shows every outfit in debug colours to check it.
+`node scripts/assets-world.mjs [staging]` rebuilds the props in `client/public/assets/models` and
+`client/public/assets/textures` from the research staging folder.
+
+`node scripts/assets-people.mjs <avatars> <animations> [pieces...]` rebuilds the people
+(`person-*.glb`) from Microsoft's Rocketbox avatars and mocap (MIT; the notice ships beside them as
+`LICENSE-rocketbox.txt`). `scripts/people/recipes.mjs` says which avatar each piece comes from and
+which parts of its texture are cloth, skin or hair; name pieces (`m-suit`, `head-f-punk`, `rig-m`,
+`credits`) to make only those. How the client puts them together is under People.
 
 ### The furniture pack
 Everything that stands in the rooms (chairs, stools, sofas, tables, lamps, palms and plants, the

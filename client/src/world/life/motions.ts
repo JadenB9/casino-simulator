@@ -29,7 +29,7 @@ const scale = (p: Turn, k: number): Turn => [p[0] * k, p[1] * k, p[2] * k];
  */
 export const TRAY_UPPER_L: Turn = mirror([-0.36, 0.05, -0.18]);
 export const TRAY_LOWER_L: Turn = mirror([-1.28, -0.34, 0]);
-export const TRAY_HAND_L: Turn = mirror([0.3, 0, 0.9]);
+export const TRAY_HAND_L: Turn = mirror([-0.42, 0, 1.5]);
 export const TRAY: Pose = { upperL: TRAY_UPPER_L, lowerL: TRAY_LOWER_L, handL: TRAY_HAND_L };
 
 // --- motions ------------------------------------------------------------------------------------

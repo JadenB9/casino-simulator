@@ -4,8 +4,10 @@
 // (scope.ts statueSpots, from the plan), and each one is solid: the walker and the camera go round.
 //
 // The figure is the player's own character, posed and skinned once on the CPU (Person.bake does
-// the body; the pieces they wear are baked the same way) into one still mesh, so a statue costs
-// four draw calls however detailed the outfit.
+// the figure; the pieces they wear are baked the same way) into one still mesh, so a statue costs
+// a handful of draw calls however detailed the outfit. The gold keeps the person's own relief
+// (people/materials.ts): the weave, the creases and the features are all there, only the colour is
+// one metal's.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -13,7 +15,8 @@ import type { Statue } from '../../../../shared/src/items.ts';
 import { STATUES } from '../../../../shared/src/items.ts';
 import type { Look } from '../../../../shared/src/look.ts';
 import type { Quality } from '../../render/engine3d.ts';
-import type { Characters, Person } from '../characters.ts';
+import { still, type Characters, type Person } from '../characters.ts';
+import { makeTints, personMaterial, type Patch } from '../people/materials.ts';
 import type { Collider, Post } from '../collision.ts';
 import type { FloorPlan } from '../layout.ts';
 import type { Mats } from '../materials.ts';
@@ -25,11 +28,19 @@ const SCALE = 1.12;
 /** The moment of the cheer the figure is frozen at: both fists up, feet on the ground. */
 const POSE_T = 0.95;
 
+/** A figure as cast: one mesh, its groups the body's, the head's and what they wear. */
+interface Figure {
+  geometry: THREE.BufferGeometry;
+  /** The body's gold and the head's, with the images' relief in them (the rest is the plain gold). */
+  gold: THREE.Material[];
+}
+
 interface Shown {
   key: string;
   group: THREE.Group;
   post: Post;
   own: THREE.BufferGeometry[];
+  gold: THREE.Material[];
   plaque: THREE.Material;
   texture: THREE.Texture;
 }
@@ -48,6 +59,7 @@ export class Statues {
   readonly spots: StatueSpot[];
   private shown: Shown[] = [];
   private run = 0;
+  private list: readonly Statue[] = [];
   private golds: Partial<Record<Quality, THREE.MeshStandardMaterial | THREE.MeshPhongMaterial>> = {};
   /** v8: the plinths' soft shadows on the marble (grounding.ts). */
   private readonly shadowTex = shadowTexture();
@@ -61,13 +73,17 @@ export class Statues {
   /** The lobby's statues, newest first (the floor's `statues` message). Resolves when they stand. */
   async set(list: readonly Statue[]): Promise<void> {
     const run = ++this.run;
+    this.list = list;
     const want = list.slice(0, Math.min(STATUES, this.spots.length));
-    const keys = want.map((s) => `${s.name}|${s.at}|${JSON.stringify(s.look)}`);
+    const keys = want.map((s) => `${s.name}|${s.at}|${this.deps.quality()}|${JSON.stringify(s.look)}`);
     if (keys.join('\n') === this.shown.map((s) => s.key).join('\n')) return;
     // cast every figure before anything changes, so the lobby never stands half empty
     const figures = await Promise.all(want.map((s) => this.cast(s.look).catch(() => null)));
     if (run !== this.run) {
-      for (const f of figures) f?.dispose();
+      for (const f of figures) {
+        f?.geometry.dispose();
+        for (const m of f?.gold ?? []) m.dispose();
+      }
       return;
     }
     this.clear();
@@ -82,12 +98,9 @@ export class Statues {
     return this.shown.map((s, i) => ({ name: s.key.split('|')[0]!, ...this.spots[i]! }));
   }
 
-  setQuality(q: Quality): void {
-    const m = this.material(q);
-    for (const s of this.shown) {
-      const fig = s.group.getObjectByName('statue-figure') as THREE.Mesh | undefined;
-      if (fig) fig.material = m;
-    }
+  /** Cast again from the other quality's models. */
+  setQuality(_q: Quality): void {
+    void this.set(this.list);
   }
 
   dispose(): void {
@@ -103,6 +116,7 @@ export class Statues {
     for (const s of this.shown) {
       s.group.removeFromParent();
       for (const g of s.own) g.dispose();
+      for (const m of s.gold) m.dispose();
       s.plaque.dispose();
       s.texture.dispose();
       const i = this.deps.collider.posts.indexOf(s.post);
@@ -137,7 +151,7 @@ export class Statues {
     return m;
   }
 
-  private build(s: Statue, spot: StatueSpot, figure: THREE.BufferGeometry | null, key: string): Shown {
+  private build(s: Statue, spot: StatueSpot, figure: Figure | null, key: string): Shown {
     const { mats } = this.deps;
     const g = new THREE.Group();
     g.name = `statue:${s.name}`;
@@ -175,20 +189,21 @@ export class Statues {
     const plateMesh = new THREE.Mesh(plate, [mats.get('brass'), mats.get('brass'), mats.get('brass'), mats.get('brass'), plaque, mats.get('brass')]);
     g.add(plateMesh);
     if (figure) {
-      const fig = new THREE.Mesh(figure, this.material(q));
+      const fig = new THREE.Mesh(figure.geometry, [...figure.gold, this.material(q)]);
       fig.name = 'statue-figure';
       fig.position.y = H;
       fig.scale.setScalar(SCALE);
-      own.push(figure);
+      fig.castShadow = true;
+      own.push(figure.geometry);
       g.add(fig);
     }
     this.group.add(g);
     const post = this.deps.collider.post(spot.x, spot.z, STATUE_POST, H + 2.2 * SCALE);
-    return { key, group: g, post, own, plaque, texture };
+    return { key, group: g, post, own, gold: figure?.gold ?? [], plaque, texture };
   }
 
   /** The figure in gold: the look posed in the cheer's V and baked into one still mesh. */
-  private async cast(look: Look): Promise<THREE.BufferGeometry | null> {
+  private async cast(look: Look): Promise<Figure | null> {
     const plain: Look = { ...look };
     delete plain.held;
     delete plain.ride;
@@ -199,23 +214,58 @@ export class Statues {
     try {
       p.gesture('cheer');
       p.update(POSE_T);
-      return bakeAll(p);
+      const tpl = p.model3d;
+      const geometry = bakeAll(p);
+      if (!tpl || !geometry) return null;
+      const q = tpl.quality;
+      const patch = gilded(q, this.deps.env());
+      return { geometry, gold: [personMaterial('body', tpl.body, q, makeTints(), [patch]), personMaterial('head', tpl.head, q, makeTints(), [patch])] };
     } finally {
       p.dispose();
     }
   }
 }
 
+/** Everything about a person turned to gold but the relief. */
+function gilded(q: Quality, env: THREE.Texture | null): Patch {
+  const high = q === 'high';
+  return {
+    key: `gilded-${q}`,
+    standard: true,
+    setup(m) {
+      if (!high || !env) return;
+      (m as THREE.MeshStandardMaterial).envMap = env;
+      (m as THREE.MeshStandardMaterial).envMapIntensity = 1.5;
+    },
+    patch(s) {
+      // (Low has no reflections to make metal of: a warm body colour and a hard highlight do it)
+      const c = new THREE.Color(high ? '#f2c060' : '#b98a34');
+      s.fragmentShader = s.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          // the features' own light and dark stay as a little tarnish in the hollows
+          `#include <color_fragment>
+	float tarnish = clamp( dot( pTexel.rgb, vec3( 0.6667 ) ), 0.0, 1.0 );
+	diffuseColor.rgb = vec3( ${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)} ) * mix( 0.55, 1.0, smoothstep( 0.0, 0.7, tarnish ) );
+	pSkin = 0.0; pHair = 0.0; pTop = 0.0; pBottom = 0.0; pShoes = 0.0; pFixed = 1.0;`,
+        )
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n\troughnessFactor = mix( 0.24, 0.4, roughnessFactor );`)
+        .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n\tmetalnessFactor = ${high ? '1.0' : '0.25'};`)
+        .replace('#include <emissivemap_fragment>', high ? '#include <emissivemap_fragment>' : '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += vec3( 0.024, 0.010, 0.001 );');
+    },
+  };
+}
+
 /**
- * Every skinned part of a character (the body and what it wears, the near level of any LOD) as it
- * is posed now, in the character's own frame: one mesh of positions and normals.
+ * Every skinned part of a character (the figure and what it wears, the near level of any LOD) as it
+ * is posed now, in the character's own frame: one mesh, in three groups (the body, the head, and
+ * all that is worn).
  */
 export function bakeAll(p: Person): THREE.BufferGeometry | null {
   const root = p.root;
   root.updateMatrixWorld(true);
-  const toRoot = new THREE.Matrix4().copy(root.matrixWorld).invert();
-  const parts: THREE.BufferGeometry[] = [];
-  const v = new THREE.Vector3();
+  const figure: THREE.BufferGeometry[] = [];
+  const worn: THREE.BufferGeometry[] = [];
   const visit = (o: THREE.Object3D) => {
     if ((o as THREE.LOD).isLOD) {
       const near = (o as THREE.LOD).levels[0]?.object;
@@ -224,27 +274,26 @@ export function bakeAll(p: Person): THREE.BufferGeometry | null {
     }
     const mesh = o as THREE.SkinnedMesh;
     if (mesh.isSkinnedMesh) {
-      const src = mesh.geometry;
-      const n = src.getAttribute('position').count;
-      const pos = new Float32Array(n * 3);
-      const m = new THREE.Matrix4().multiplyMatrices(toRoot, mesh.matrixWorld);
-      for (let i = 0; i < n; i++) mesh.getVertexPosition(i, v).applyMatrix4(m).toArray(pos, i * 3);
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      const index = src.getIndex();
-      if (index) g.setIndex(new THREE.BufferAttribute((index.array as Uint16Array | Uint32Array).slice(), 1));
-      g.computeVertexNormals();
-      parts.push(g);
+      const own = mesh.name === 'body' && !!p.model3d;
+      const g = still(mesh, own ? p.model3d!.geometry : mesh.geometry, root);
+      if (!g.getAttribute('uv')) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count * 2), 2));
+      (own ? figure : worn).push(g);
     }
     for (const c of o.children) visit(c);
   };
   visit(root);
+  const parts = [...figure, ...worn];
   if (parts.length === 0) return null;
-  // indexed and not: merge wants them all one way
-  const flat = parts.map((g) => (g.index ? g.toNonIndexed() : g));
-  const out = mergeGeometries(flat);
-  for (const g of [...parts, ...flat]) if (g !== out) g.dispose();
-  out?.computeBoundingSphere();
+  const groups = figure[0]?.groups.map((g) => ({ ...g })) ?? [];
+  for (const g of parts) g.clearGroups();
+  const out = mergeGeometries(parts);
+  for (const g of parts) g.dispose();
+  if (!out) return null;
+  const first = groups.reduce((n, g) => n + g.count, 0);
+  for (const g of groups) out.addGroup(g.start, g.count, g.materialIndex);
+  const rest = out.getIndex()!.count - first;
+  if (rest > 0) out.addGroup(first, rest, 2);
+  out.computeBoundingSphere();
   return out;
 }
 

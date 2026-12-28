@@ -1,59 +1,206 @@
 [
  {
-  "file": "char-m-suit.glb",
-  "from": "modular-men/BusinessMan.glb",
-  "author": "Quaternius",
-  "license": "CC0 1.0",
-  "url": "https://poly.pizza/m/JFrLIKqvCH"
+  "file": "person-rig-m.glb",
+  "from": "Animations: m_idle_neutral_01, m_idle_neutral_02, m_idle_look_around_03, m_walk_neutral, m_run_neutral, m_sit_table_idle_neutral_02",
+  "author": "Microsoft (Rocketbox)",
+  "license": "MIT",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
  {
-  "file": "char-m-casual.glb",
-  "from": "modular-men/CasualCharacter.glb",
-  "author": "Quaternius",
-  "license": "CC0 1.0",
-  "url": "https://poly.pizza/m/kZ3DmIoGip"
+  "file": "person-rig-f.glb",
+  "from": "Animations: f_idle_neutral_02, f_idle_neutral_03, f_idle_move_leg_01, f_walk_neutral_01, f_run_neutral_02, f_sit_table_idle_neutral_02",
+  "author": "Microsoft (Rocketbox)",
+  "license": "MIT",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
  {
-  "file": "char-m-hoodie.glb",
-  "from": "modular-men/HoodieCharacter.glb",
-  "author": "Quaternius",
-  "license": "CC0 1.0",
-  "url": "https://poly.pizza/m/gKLBoRsyKe"
+  "file": "person-m-suit.glb",
+  "from": "Business_Male_03",
+  "author": "Microsoft (Rocketbox)",
+  "license": "MIT",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
  {
-  "file": "char-m-punk.glb",
-  "from": "modular-men/Punk.glb",
-  "author": "Quaternius",
-  "license": "CC0 1.0",
-  "url": "https://poly.pizza/m/BTALZymknF"
+  "file": "person-m-casual.glb",
+  "from": "Male_Adult_08",
+  "author": "Microsoft (Rocketbox)",
+  "license": "MIT",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
  {
-  "file": "char-m-beach.glb",
-  "from": "modular-men/BeachCharacter.glb",
-  "author": "Quaternius",
-  "license": "CC0 1.0",
-  "url": "https://poly.pizza/m/DojKLcO34E"
+  "file": "person-m-hoodie.glb",
+  "from": "Male_Adult_20",
+  "author": "Microsoft (Rocketbox)",
+  "license": "MIT",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
  {
-  "file": "char-f-dress.glb",
-  "from": "modular-women/AnimatedWoman_nIItLV9nxS.glb",
-  "author": "Quaternius",
-  "license": "CC0 1.0",
-  "url": "https://poly.pizza/m/nIItLV9nxS"
+  "file": "person-m-punk.glb",
+  "from": "Male_Adult_12",
+  "author": "Microsoft (Rocketbox)",
+  "license": "MIT",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
  {
-  "file": "char-f-smart.glb",
-  "from": "modular-women/AnimatedWoman_qJ2gsTUBHL.glb",
-  "author": "Quaternius",
-  "license": "CC0 1.0",
-  "url": "https://poly.pizza/m/qJ2gsTUBHL"
+  "file": "person-m-beach.glb",
+  "from": "Sports_Male_04",
+  "author": "Microsoft (Rocketbox)",
+  "license": "MIT",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
  {
-  "file": "char-f-punk.glb",
-  "from": "modular-women/Punk.glb",
-  "author": "Quaternius",
-  "license": "CC0 1.0",
-  "url": "https://poly.pizza/m/djXoqejw6w"
+  "file": "person-m-vest.glb",
+  "from": "Business_Male_04",
+  "author": "Microsoft (Rocketbox)",
+  "license": "MIT",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ {
+  "file": "person-f-dress.glb",
+  "from": "Female_Party_02",
+  "author": "Microsoft (Rocketbox)",
+  "license": "MIT",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ {
+  "file": "person-f-smart.glb",
+  "from": "Business_Female_01",
+  "author": "Microsoft (Rocketbox)",
+  "license": "MIT",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ {
+  "file": "person-f-punk.glb",
+  "from": "Female_Adult_04",
+  "author": "Microsoft (Rocketbox)",
+  "license": "MIT",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ {
+  "file": "person-f-vest.glb",
+  "from": "Pilot_Female_01",
+  "author": "Microsoft (Rocketbox)",
+  "license": "MIT",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ {
+  "file": "person-head-m-suit.glb",
+  "from": "Business_Male_03",
+  "author": "Microsoft (Rocketbox)",
+  "license": "MIT",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ {
+  "file": "person-head-m-casual.glb",
+  "from": "Male_Adult_08",
+  "author": "Microsoft (Rocketbox)",
+  "license": "MIT",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ {
+  "file": "person-head-m-hoodie.glb",
+  "from": "Male_Adult_20",
+  "author": "Microsoft (Rocketbox)",
+  "license": "MIT",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ {
+  "file": "person-head-m-punk.glb",
+  "from": "Male_Adult_09",
+  "author": "Microsoft (Rocketbox)",
+  "license": "MIT",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ {
+  "file": "person-head-m-beach.glb",
+  "from": "Sports_Male_04",
+  "author": "Microsoft (Rocketbox)",
+  "license": "MIT",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ {
+  "file": "person-head-m-bald.glb",
+  "from": "Business_Male_04",
+  "author": "Microsoft (Rocketbox)",
+  "license": "MIT",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ {
+  "file": "person-head-m-fade.glb",
+  "from": "Business_Male_05",
+  "author": "Microsoft (Rocketbox)",
+  "license": "MIT",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ {
+  "file": "person-head-m-crop.glb",
+  "from": "Business_Male_02",
+  "author": "Microsoft (Rocketbox)",
+  "license": "MIT",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ {
+  "file": "person-head-m-wave.glb",
+  "from": "Business_Male_01",
+  "author": "Microsoft (Rocketbox)",
+  "license": "MIT",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ {
+  "file": "person-head-m-beard.glb",
+  "from": "Police_Male_07",
+  "author": "Microsoft (Rocketbox)",
+  "license": "MIT",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ {
+  "file": "person-head-f-dress.glb",
+  "from": "Female_Party_02",
+  "author": "Microsoft (Rocketbox)",
+  "license": "MIT",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ {
+  "file": "person-head-f-smart.glb",
+  "from": "Business_Female_01",
+  "author": "Microsoft (Rocketbox)",
+  "license": "MIT",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ {
+  "file": "person-head-f-punk.glb",
+  "from": "Female_Adult_04",
+  "author": "Microsoft (Rocketbox)",
+  "license": "MIT",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ {
+  "file": "person-head-f-tail.glb",
+  "from": "Business_Female_04",
+  "author": "Microsoft (Rocketbox)",
+  "license": "MIT",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ {
+  "file": "person-head-f-long.glb",
+  "from": "Female_Adult_15",
+  "author": "Microsoft (Rocketbox)",
+  "license": "MIT",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ {
+  "file": "person-head-f-updo.glb",
+  "from": "Female_Adult_11",
+  "author": "Microsoft (Rocketbox)",
+  "license": "MIT",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ {
+  "file": "person-head-f-bun.glb",
+  "from": "Pilot_Female_01",
+  "author": "Microsoft (Rocketbox)",
+  "license": "MIT",
+  "url": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
  {
   "file": "door.glb",
@@ -61,34 +208,6 @@
   "author": "Quaternius",
   "license": "CC0 1.0",
   "url": "https://poly.pizza/m/blrNJIEdns"
- },
- {
-  "file": "../textures/marble-tiles.webp",
-  "from": "polyhaven-textures/marble_01/marble_01_diff_1k.jpg",
-  "author": "Poly Haven",
-  "license": "CC0 1.0",
-  "url": "https://polyhaven.com/a/marble_01"
- },
- {
-  "file": "../textures/marble-black.webp",
-  "from": "ambientcg/Marble006/Marble006_1K-JPG_Color.jpg",
-  "author": "ambientCG",
-  "license": "CC0 1.0",
-  "url": "https://ambientcg.com/view?id=Marble006"
- },
- {
-  "file": "../textures/wood-dark.webp",
-  "from": "polyhaven-textures/dark_wood/dark_wood_diff_1k.jpg",
-  "author": "Poly Haven",
-  "license": "CC0 1.0",
-  "url": "https://polyhaven.com/a/dark_wood"
- },
- {
-  "file": "../textures/wood-panel.webp",
-  "from": "polyhaven-textures/dark_paneled_wood/dark_paneled_wood_diff_1k.jpg",
-  "author": "Poly Haven",
-  "license": "CC0 1.0",
-  "url": "https://polyhaven.com/a/dark_paneled_wood"
  },
  {
   "file": "../textures/velvet.webp",
@@ -103,6 +222,86 @@
   "author": "ambientCG",
   "license": "CC0 1.0",
   "url": "https://ambientcg.com/view?id=Carpet013"
+ },
+ {
+  "file": "../textures/marble-tiles*.webp",
+  "what": "Marble floor",
+  "from": "ambientcg/Marble014",
+  "author": "ambientCG",
+  "url": "https://ambientcg.com/view?id=Marble014",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "../textures/marble-black.webp",
+  "what": "Black marble (and the floor's insets)",
+  "from": "ambientcg/Marble006",
+  "author": "ambientCG",
+  "url": "https://ambientcg.com/view?id=Marble006",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "../textures/wood-*.webp",
+  "what": "Walnut: tables and wall panelling",
+  "from": "polyhaven-textures/black_walnut_veneer_02",
+  "author": "Jenelle van Heerden (Poly Haven)",
+  "url": "https://polyhaven.com/a/black_walnut_veneer_02",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "../textures/parquet*.webp",
+  "what": "Herringbone oak floor",
+  "from": "polyhaven-textures/herringbone_parquet",
+  "author": "Jenelle van Heerden, Sergej Majboroda (Poly Haven)",
+  "url": "https://polyhaven.com/a/herringbone_parquet",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "../textures/concrete*.webp",
+  "what": "Worn concrete floor",
+  "from": "polyhaven-textures/concrete_floor_worn_001",
+  "author": "Dimitrios Savva, Rico Cilliers (Poly Haven)",
+  "url": "https://polyhaven.com/a/concrete_floor_worn_001",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "../textures/rust*.webp",
+  "what": "Rusted corrugated sheet",
+  "from": "polyhaven-textures/rusty_corrugated_iron",
+  "author": "Charlotte Baglioni (Poly Haven)",
+  "url": "https://polyhaven.com/a/rusty_corrugated_iron",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "../textures/planks*.webp",
+  "what": "Rough planks",
+  "from": "polyhaven-textures/old_planks_02",
+  "author": "Rob Tuytel (Poly Haven)",
+  "url": "https://polyhaven.com/a/old_planks_02",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "../textures/plaster-normal.webp",
+  "what": "Ceiling plaster",
+  "from": "polyhaven-textures/ceiling_interior",
+  "author": "Dimitrios Savva (Poly Haven)",
+  "url": "https://polyhaven.com/a/ceiling_interior",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "../textures/leather-normal.webp",
+  "what": "Leather grain",
+  "from": "ambientcg/Leather030",
+  "author": "ambientCG",
+  "url": "https://ambientcg.com/view?id=Leather030",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "../textures/ceiling-tile*.webp",
+  "what": "Office ceiling tile",
+  "from": "ambientcg/OfficeCeiling001",
+  "author": "ambientCG",
+  "url": "https://ambientcg.com/view?id=OfficeCeiling001",
+  "license": "CC0 1.0"
  },
  {
   "file": "../textures/furniture/leather-*.webp",

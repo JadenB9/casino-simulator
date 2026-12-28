@@ -14,6 +14,7 @@
 
 import * as THREE from 'three';
 import { SKIN_TONES, type Body, type Look } from '../../../../shared/src/look.ts';
+import { StandIns } from '../people/far.ts';
 import { uniformOutfit, type Characters, type Person, type UniformId } from '../characters.ts';
 import type { Collider, Post } from '../collision.ts';
 import { turnToward } from '../npcs.ts';
@@ -56,10 +57,11 @@ export function rng(seed: number): () => number {
  * The crew's looks and heights, one each, none alike: skin tones and heights walk their lists at
  * different strides from a start of their own (not the dealers'), hair and body vary on top.
  */
-export function crewLooks(roles: CrewRole[], seed = 4242): { look: Look; scale: number }[] {
+export function crewLooks(roles: CrewRole[], seed = 4242): { look: Look; scale: number; face: number }[] {
   const r = rng(seed);
   const skinStart = Math.floor(r() * SKIN_TONES.length);
   const heightStart = Math.floor(r() * HEIGHTS.length);
+  const faces: Record<Body, number> = { f: 2, m: 3 };
   return roles.map((role, i) => {
     const body: Body = r() < 0.5 ? 'f' : 'm';
     const skin = (skinStart + i * 3) % SKIN_TONES.length;
@@ -68,7 +70,8 @@ export function crewLooks(roles: CrewRole[], seed = 4242): { look: Look; scale: 
     const d = DRESS[role];
     const look: Look = { v: 1, body, outfit: uniformOutfit(d.uniform), skin, hair, top: d.top, bottom: d.bottom, shoes: '#0c0c0e' };
     const scale = HEIGHTS[(heightStart + i) % HEIGHTS.length]! * (body === 'f' ? 0.975 : 1);
-    return { look, scale };
+    // (the faces in turn, from a start of their own too)
+    return { look, scale, face: faces[body]++ };
   });
 }
 
@@ -92,8 +95,6 @@ export interface Member {
   /** internal */
   act: { m: Motion; t: number } | null;
   col: Post | null;
-  far: FarGroup | null;
-  farShown: boolean;
   gazeWho: THREE.Object3D | null;
   gazeUntil: number;
   gaze: THREE.Vector3;
@@ -102,17 +103,11 @@ export interface Member {
   swaying: boolean;
 }
 
-interface FarGroup {
-  mesh: THREE.InstancedMesh;
-  members: Member[];
-  dirty: boolean;
-}
-
 export class Crew {
   readonly group = new THREE.Group();
   readonly members: Member[] = [];
   private blobs: THREE.InstancedMesh | null = null;
-  private readonly far: FarGroup[] = [];
+  private readonly far: StandIns;
   private readonly frustum = new THREE.Frustum();
   private readonly viewProj = new THREE.Matrix4();
   private readonly sphere = new THREE.Sphere(new THREE.Vector3(), 1.1);
@@ -122,7 +117,7 @@ export class Crew {
   private readonly pool: THREE.Vector3[] = [];
   private readonly rand = rng(733);
   private clock = 0;
-  private readonly looks: { look: Look; scale: number }[];
+  private readonly looks: ReturnType<typeof crewLooks>;
 
   /** `roles` in the order members will be added (their looks are dealt out up front). */
   constructor(
@@ -131,15 +126,16 @@ export class Crew {
     roles: CrewRole[],
   ) {
     this.group.name = 'floor-life';
+    this.far = new StandIns(characters, this.group, 'crew-far');
     this.looks = crewLooks(roles);
   }
 
   /** A new member, standing at (x, z) facing `yaw`. */
   add(role: CrewRole, x: number, z: number, yaw: number): Member {
     const i = this.members.length;
-    const { look, scale } = this.looks[i] ?? crewLooks([role], 9000 + i)[0]!;
+    const { look, scale, face } = this.looks[i] ?? crewLooks([role], 9000 + i)[0]!;
     const d = DRESS[role];
-    const ch = this.characters.create({ ...look, top: d.top, bottom: d.bottom, outfit: uniformOutfit(d.uniform) }, '', { blob: false, staff: true });
+    const ch = this.characters.create({ ...look, top: d.top, bottom: d.bottom, outfit: uniformOutfit(d.uniform, face) }, '', { blob: false, staff: true });
     ch.root.scale.setScalar(scale);
     ch.root.visible = false;
     ch.root.position.set(x, 0, z);
@@ -162,8 +158,6 @@ export class Crew {
       shown: false,
       act: null,
       col: this.col ? this.col.post(x, z, POST_R, POST_TOP, { cam: false }) : null,
-      far: null,
-      farShown: false,
       gazeWho: null,
       gazeUntil: 0,
       gaze: new THREE.Vector3(),
@@ -193,7 +187,9 @@ export class Crew {
     this.blobs.frustumCulled = false;
     this.blobs.count = 0;
     this.group.add(this.blobs);
-    this.buildFar();
+    // the cage's tellers and the boutique's keeper stand in corners behind bars and counters: from
+    // across the floor they simply aren't drawn
+    this.far.build(this.members.filter((m) => m.role !== 'banker' && m.role !== 'shopkeeper').map((m) => m.ch));
   }
 
   /** Play a motion over whatever they're doing (a new one replaces one still playing). */
@@ -244,10 +240,7 @@ export class Crew {
       const seen = !rooms || !room || (rooms.has(room) && (!sees || sees(room, _box)));
       const show = seen && near && this.frustum.intersectsSphere(this.sphere);
       const farShow = seen && !show && !near;
-      if (m.far && (farShow !== m.farShown || (farShow && moved))) {
-        m.farShown = farShow;
-        m.far.dirty = true;
-      }
+      this.far.show(m.ch, farShow, moved);
       if (show !== m.shown) {
         m.shown = show;
         root.visible = show;
@@ -278,11 +271,7 @@ export class Crew {
       this.blobs.count = blobs;
       this.blobs.instanceMatrix.needsUpdate = true;
     }
-    const mat = this.characters.material();
-    for (const g of this.far) {
-      if (g.mesh.material !== mat) g.mesh.material = mat;
-      if (g.dirty) this.placeFar(g);
-    }
+    this.far.update();
   }
 
   dispose(): void {
@@ -294,10 +283,7 @@ export class Crew {
       }
     }
     this.blobs?.dispose();
-    for (const g of this.far) {
-      g.mesh.geometry.dispose();
-      g.mesh.dispose();
-    }
+    this.far.dispose();
     this.group.removeFromParent();
   }
 
@@ -344,56 +330,6 @@ export class Crew {
       this.people.push(head.set(r.position.x, r.position.y + 1.55 * r.scale.y, r.position.z));
       this.peopleWho.push(r);
     }
-  }
-
-  /** One baked copy per uniform and colour, posed at rest, shared by everyone wearing it. */
-  private buildFar(): void {
-    const groups = new Map<string, Member[]>();
-    for (const m of this.members) {
-      // the cage's tellers and the boutique's keeper stand in corners behind bars and counters:
-      // from across the floor they simply aren't drawn (a still copy each would cost a draw call)
-      if (m.role === 'banker' || m.role === 'shopkeeper') continue;
-      const l = m.ch.currentLook;
-      const key = `${l.body}|${l.outfit}|${l.top}`;
-      groups.set(key, [...(groups.get(key) ?? []), m]);
-    }
-    for (const members of groups.values()) {
-      const first = members[0]!;
-      const root = first.ch.root;
-      const saved = { p: root.position.clone(), r: root.rotation.y, s: root.scale.x, v: root.visible };
-      root.position.set(0, 0, 0);
-      root.rotation.y = 0;
-      root.scale.setScalar(1);
-      first.ch.update(0);
-      const geo = first.ch.bake();
-      root.position.copy(saved.p);
-      root.rotation.y = saved.r;
-      root.scale.setScalar(saved.s);
-      root.visible = saved.v;
-      if (!geo) continue;
-      const mesh = new THREE.InstancedMesh(geo, this.characters.material(), members.length);
-      mesh.name = 'crew-far';
-      mesh.count = 0;
-      mesh.visible = false;
-      this.group.add(mesh);
-      const g: FarGroup = { mesh, members, dirty: true };
-      for (const m of members) m.far = g;
-      this.far.push(g);
-    }
-  }
-
-  private placeFar(g: FarGroup): void {
-    g.dirty = false;
-    let n = 0;
-    for (const m of g.members) {
-      if (!m.farShown) continue;
-      m.ch.root.updateMatrix();
-      g.mesh.setMatrixAt(n++, m.ch.root.matrix);
-    }
-    g.mesh.count = n;
-    g.mesh.visible = n > 0;
-    g.mesh.instanceMatrix.needsUpdate = true;
-    if (n > 0) g.mesh.computeBoundingSphere();
   }
 }
 

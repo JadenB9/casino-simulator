@@ -1,107 +1,58 @@
-// Characters: the Quaternius modular men and women, dressed from a Look.
+// Characters: real people (Microsoft's Rocketbox avatars), dressed from a Look.
 //
-// Each outfit file is one skinned mesh with a primitive per original material (see
-// scripts/assets-world.mjs). On load those primitives are joined into one geometry and every
-// vertex remembers which Look slot it belongs to (outfits.json). A character is then a clone of
-// the skeleton plus its own colour attribute, drawn with one shared vertex-coloured material:
-// one draw call per character, and recolouring one player can never touch another (nothing
-// shared is ever mutated, the per-instance colours live in that character's own buffer).
+// Everyone is a body and a head on one skeleton per sex, joined into one skinned mesh with two
+// materials (people/pieces.ts): what an outfit id is made of is in people/cast.ts, how the Look's
+// colours go onto the real cloth, skin and hair in people/materials.ts. A character is a clone of
+// the skeleton that shares everything else but its own two materials, whose uniforms are its
+// colours, so recolouring one player can never touch another. Further off the same mesh draws a
+// third of the triangles.
 //
-// Motion blends Idle, Walk and Run by weight (setMotion 0 = idle, 1 = walk, 2 = run) and the name
-// floats over the head as a CSS2D label. Emotes are acted out on top of that (gesture): after the
-// mixer has posed the body, each arm is solved to where the emote wants its hand (reach: the
-// wrist at a point or the arm along given directions, the elbow bending about its own hinge, the
-// palm turned by the forearm and the wrist, fingers closed into a fist), in the character's own
+// Motion is mocap: Idle, Walk and Run blended by weight (setMotion 0 = idle, 1 = walk, 2 = run),
+// two more idles taken in turn with the first (looking round, a shift of weight), and a sitting
+// one. The feet are targets of their own, animated apart from the legs; every frame the legs are
+// solved to them, so a blend of two clips, a tipped hip or a crouch leaves the shoes on the floor.
+// The name floats over the head as a CSS2D label. Emotes are acted out on top of that (gesture):
+// after the mixer has posed the body, each arm is solved to where the emote wants its hand (reach:
+// the wrist at a point or the arm along given directions, the elbow bending about its own hinge,
+// the palm turned by the forearm and the wrist, fingers closed into a fist), in the character's own
 // frame and in arm lengths, so a clap's palms meet on either body, standing or seated.
 //
 // The same hand posing gives the floor's staff their life (world/npcs.ts: a head that turns to
-// look at someone, slow weight shifts, a dealer's arm motions) and seats a player on a chair
-// (sit). Staff wear uniforms: outfits made from the players' models, see the end of this file.
+// look at someone, a dealer's arm motions) and seats a player on a chair (sit). Up close the eyes
+// follow what the head turns to, and everyone blinks.
 
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { skipWhileHidden } from '../render/matrices.ts';
-import { modelBytes } from '../render/model-bytes.ts';
-import { DEFAULT_LOOK, OUTFITS, SKIN_TONES, type Body, type Look } from '../../../shared/src/look.ts';
+import { DEFAULT_LOOK, OUTFITS, type Body, type Look } from '../../../shared/src/look.ts';
 import type { Quality } from '../render/engine3d.ts';
 import { MOTION_MAX, speedOf, type BodyPart, type Character, type CharacterFactory } from './contract.ts';
 import type { EmoteId } from '../../../shared/src/protocol.ts';
-import { Wearables, dressed, shadeBody } from './wearables.ts';
+import { Wearables, dressed } from './wearables.ts';
+import { castOf, keepFace } from './people/cast.ts';
+import { Pieces, type Built } from './people/pieces.ts';
+import { makeTints, personMaterial, setTints, type Patch, type PersonMaterial } from './people/materials.ts';
 import { DOWN, PIVOT, gestureOf, mirror, movesLegs, smooth, dances, type BoneKey, type Foot, type Hand, type HandMix, type Pose, type PropId, type StaffGesture, type LawGesture, type Turn, type Vec } from './gestures.ts';
 import { disposeProp, propMesh } from './emote-props.ts';
 import { Ride, kneeFor, rideSpec, stanceYaw, type RideSpec } from './rides.ts';
 
 export { CLAP_RATE, CLAP_S, CLAP_TIMES, gestureSeconds, type StaffGesture, type LawGesture } from './gestures.ts';
 
-export const MODEL_BASE = `${import.meta.env.BASE_URL}assets/models/`;
+export { MODEL_BASE } from './people/pieces.ts';
+export { uniformOutfit, withHead, type UniformId } from './people/cast.ts';
 
-type Slot = 'skin' | 'skinShade' | 'hair' | 'hairShade' | 'brows' | 'top' | 'bottom' | 'shoes';
-const SLOTS: Slot[] = ['skin', 'skinShade', 'hair', 'hairShade', 'brows', 'top', 'bottom', 'shoes'];
-/** The template's buffers every character of an outfit draws with; only the colours are its own. */
-const SHARED_ATTRIBUTES = ['position', 'normal', 'skinIndex', 'skinWeight', 'surface'] as const;
-const FIXED = 255;
-
-/**
- * v8: what each vertex is made of, for how it takes the light: a `surface` attribute (roughness,
- * metalness, sheen, skin) the body's material reads per vertex (wearables.ts bodyShading), so skin,
- * hair, cloth, leather, metal and the wet of an eye all differ while a character stays one mesh.
- */
-const KIND = { skin: 0, hair: 1, brows: 2, eye: 3, cloth: 4, shoes: 5, metal: 6, silk: 7 } as const;
-/** Per kind: roughness, metalness, how much a soft sheen lights its edges, and how much light wraps round it as it does round skin. */
-const SURFACES: readonly (readonly [number, number, number, number])[] = [
-  [0.55, 0, 0.28, 1],
-  [0.56, 0, 0.5, 0],
-  [0.85, 0, 0.1, 0],
-  [0.12, 0, 0, 0],
-  [0.86, 0, 0.62, 0],
-  [0.4, 0, 0.18, 0],
-  [0.3, 1, 0, 0],
-  [0.32, 0, 0.5, 0],
-];
-
-/** A vertex's kind from the Look slot it takes its colour from and the model's own material and part. */
-function kindOf(slot: Slot | null, material: string, part: string): number {
-  if (slot === 'skin' || slot === 'skinShade') return KIND.skin;
-  if (slot === 'hair' || slot === 'hairShade') return KIND.hair;
-  if (slot === 'brows') return KIND.brows;
-  if (slot === 'shoes') return KIND.shoes;
-  if (slot) return KIND.cloth;
-  if (material === 'Eye') return KIND.eye;
-  if (material === 'Earrings' || material === 'Gold') return KIND.metal;
-  if (material === 'Tie') return KIND.silk;
-  // two of the women's faces draw their eyes in plain brown or black
-  if ((material === 'Brown' || material === 'Black') && part.endsWith('_Head')) return KIND.eye;
-  return KIND.cloth;
-}
-
-interface OutfitEntry {
-  file: string;
-  parts: Record<string, Slot>;
-  prims: { part: string; material: string; slot: Slot | null }[];
-}
-
-interface Manifest {
-  version: 1;
-  clips: string[];
-  m: Record<string, OutfitEntry>;
-  f: Record<string, OutfitEntry>;
-}
-
-/** One loaded outfit: the skeleton and joined mesh to clone, per-vertex slots and authored colours. */
-interface Template {
-  root: THREE.Object3D;
-  geometry: THREE.BufferGeometry;
-  slot: Uint8Array;
-  base: Float32Array;
-  /** v8: what each vertex is made of (SKIN, HAIR, ... above). */
-  kind: Uint8Array;
-  clips: THREE.AnimationClip[];
-  height: number;
+/** One loaded outfit: the skeleton and joined mesh to clone (people/pieces.ts), and what's measured on it. */
+export interface Template extends Built {
+  quality: Quality;
   /** v8: how far the walk and the run carry the body (measureGait), for feet that don't slide. */
   gait: Gait | null;
+  /** Where the middle of the hips is as the sitting clip starts (its own frame). */
+  sitHip: THREE.Vector3;
+  /** The thigh's and the shin's lengths, at rest. */
+  leg: [number, number];
+  /** How high the eyes are, at rest. */
+  eyeY: number;
 }
 
 /**
@@ -152,46 +103,24 @@ function fract(x: number): number {
 }
 
 export class Characters implements CharacterFactory {
-  private manifest: Promise<Manifest>;
   private templates = new Map<string, Promise<Template>>();
   private loaded = new Map<string, Template>();
-  private loader = new GLTFLoader();
-  /**
-   * Each model file's bytes, fetched once: the staff's uniforms are cut from the suit and smart
-   * outfits, so those files are built into two templates each (a build rearranges its own parse).
-   */
-  private files = new Map<string, Promise<ArrayBuffer>>();
-  private mats: Partial<Record<Quality, THREE.Material>> = {};
+  private readonly pieces = new Pieces();
   private readonly live = new Set<Person>();
   readonly blobGeometry = new THREE.PlaneGeometry(0.95, 0.95).rotateX(-Math.PI / 2);
 
   constructor(
     private quality: Quality,
     readonly blob: THREE.Material,
-  ) {
-    this.manifest = fetch(`${MODEL_BASE}outfits.json`).then((r) => {
-      if (!r.ok) throw new Error(`outfits.json: ${r.status}`);
-      return r.json() as Promise<Manifest>;
-    });
-  }
+  ) {}
 
-  /** The shared material for every character at the current quality. */
-  material(): THREE.Material {
-    let m = this.mats[this.quality];
-    if (!m) {
-      const high = this.quality === 'high';
-      m = high ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0 }) : new THREE.MeshLambertMaterial({ vertexColors: true });
-      m.name = 'character';
-      // v8: skin, hair, cloth and the rest each take the light their own way (wearables.ts)
-      shadeBody(m, high, `body-${this.quality}`);
-      this.mats[this.quality] = m;
-    }
-    return m;
+  get level(): Quality {
+    return this.quality;
   }
 
   /** Resolves when the model for `look` is ready to show (create() never waits). */
   async load(look: Look): Promise<void> {
-    await this.template(look.body, dressed(look).outfit);
+    await this.template(look.body, clad(look).outfit);
   }
 
   create(look: Look, name: string, opts: PersonOptions = {}): Person {
@@ -208,7 +137,7 @@ export class Characters implements CharacterFactory {
   setQuality(q: Quality): void {
     if (q === this.quality) return;
     this.quality = q;
-    for (const p of this.live) p.useMaterial(this.material());
+    for (const p of this.live) p.remodel();
   }
 
   /**
@@ -217,6 +146,7 @@ export class Characters implements CharacterFactory {
    */
   updateLabels(camera: THREE.Camera): void {
     const cam = camera.getWorldPosition(_v);
+    (this.eye ??= new THREE.Vector3()).copy(cam);
     const near = this.near;
     let n = 0;
     for (const p of this.live) {
@@ -236,6 +166,9 @@ export class Characters implements CharacterFactory {
       if (on) p.tagDistance(Math.sqrt(d));
     }
   }
+
+  /** Where the floor is seen from (updateLabels): who is near enough for all their triangles. Null in a room of their own (the look editor). */
+  eye: THREE.Vector3 | null = null;
 
   /** Room for updateLabels' sort, kept from frame to frame. */
   private readonly near: { d: number; p: Person }[] = [];
@@ -303,95 +236,50 @@ export class Characters implements CharacterFactory {
 
   /** The template for an outfit, loaded once; null while it loads. */
   ready(body: string, outfit: string): Template | null {
-    return this.loaded.get(`${body}/${outfit}`) ?? null;
+    return this.loaded.get(this.keyOf(body, outfit)) ?? null;
   }
 
   template(body: string, outfit: string): Promise<Template> {
-    const key = `${body}/${outfit}`;
+    const key = this.keyOf(body, outfit);
     let t = this.templates.get(key);
     if (!t) {
-      t = this.build(body, outfit).then((tpl) => {
+      t = this.build(body === 'f' ? 'f' : 'm', outfit).then((tpl) => {
         this.loaded.set(key, tpl);
         return tpl;
       });
+      // (a file that didn't come is asked for again next time)
+      t.catch(() => this.templates.delete(key));
       this.templates.set(key, t);
     }
     return t;
   }
 
-  private async build(body: string, outfit: string): Promise<Template> {
-    const man = await this.manifest;
-    const uniform = uniformFor(outfit);
-    const entry = (body === 'f' ? man.f : man.m)[uniform ? uniform.base[body === 'f' ? 'f' : 'm'] : outfit] ?? man.m.suit!;
-    let bytes = this.files.get(entry.file);
-    if (!bytes) {
-      bytes = modelBytes(MODEL_BASE + entry.file);
-      this.files.set(entry.file, bytes);
-      bytes.catch(() => this.files.delete(entry.file));
-    }
-    const gltf = await this.loader.parseAsync(await bytes, MODEL_BASE);
-    const parts: THREE.SkinnedMesh[] = [];
-    gltf.scene.traverse((o) => {
-      if ((o as THREE.SkinnedMesh).isSkinnedMesh) parts.push(o as THREE.SkinnedMesh);
-    });
-    if (parts.length === 0) throw new Error(`${entry.file}: no skinned mesh`);
-    // join the primitives (same skeleton, same node) and note each vertex's slot and colour
-    const geos: THREE.BufferGeometry[] = [];
-    const slots: number[] = [];
-    const base: number[] = [];
-    const kinds: number[] = [];
-    /** Per vertex, which part and original material it came from (for uniforms). */
-    const from: { part: string; material: string }[] = [];
-    parts.forEach((mesh, i) => {
-      const g = mesh.geometry.clone();
-      for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'skinIndex', 'skinWeight'].includes(name)) g.deleteAttribute(name);
-      const n = g.getAttribute('position').count;
-      const mat = mesh.material as THREE.MeshStandardMaterial;
-      const prim = entry.prims[i];
-      const slot = prim && prim.material === mat.name ? prim.slot : (entry.parts[`*/${mat.name}`] ?? null);
-      const s = slot ? SLOTS.indexOf(slot) : FIXED;
-      const c = mat.color ?? new THREE.Color(1, 1, 1);
-      const src = { part: prim?.part ?? '', material: mat.name };
-      const kind = kindOf(slot, mat.name, src.part);
-      for (let k = 0; k < n; k++) {
-        slots.push(s);
-        base.push(c.r, c.g, c.b);
-        kinds.push(kind);
-        if (uniform) from.push(src);
-      }
-      geos.push(g);
-    });
-    const merged = mergeGeometries(geos, false);
-    if (!merged) throw new Error(`${entry.file}: parts don't merge`);
-    const first = parts[0]!;
-    const joined = new THREE.SkinnedMesh(merged, this.material());
-    joined.name = 'body';
-    joined.position.copy(first.position);
-    joined.quaternion.copy(first.quaternion);
-    joined.scale.copy(first.scale);
-    first.parent!.add(joined);
-    joined.bind(first.skeleton, first.bindMatrix);
-    for (const p of parts) p.removeFromParent();
-    merged.computeBoundingSphere();
-    const box = new THREE.Box3().setFromObject(gltf.scene);
-    const tpl: Template = {
-      root: gltf.scene,
-      geometry: merged,
-      slot: Uint8Array.from(slots),
-      base: Float32Array.from(base),
-      kind: Uint8Array.from(kinds),
-      clips: gltf.animations,
-      height: box.max.y - box.min.y,
-      gait: null,
-    };
-    const cut = uniform ? tailor(tpl, joined, uniform, from, body === 'f' ? 'f' : 'm') : tpl;
-    // v8: smooth shading, and the walk's and the run's strides
-    const soft = soften(cut);
-    joined.geometry = soft.geometry;
-    if (soft.geometry !== cut.geometry) cut.geometry.dispose();
-    soft.gait = measureGait(soft.root, soft.clips);
-    return soft;
+  /** What an outfit is made of names its template: two ids for the same pieces share one. */
+  private keyOf(body: string, outfit: string): string {
+    const c = castOf(body === 'f' ? 'f' : 'm', outfit);
+    return `${this.quality}/${c.body}/${c.head}${c.badge ? '/badge' : ''}`;
   }
+
+  private async build(body: Body, outfit: string): Promise<Template> {
+    const quality = this.quality;
+    const built = await this.pieces.build(body, castOf(body, outfit), quality);
+    const at = (name: string) => built.root.getObjectByName(name)!.getWorldPosition(new THREE.Vector3());
+    const knee = at('LowerLegR');
+    return {
+      ...built,
+      quality,
+      gait: measureGait(built.root, built.clips),
+      sitHip: hipsIn(built.root, built.clips.find((c) => c.name === 'Sit')),
+      leg: [at('UpperLegR').distanceTo(knee), knee.distanceTo(at('FootR'))],
+      eyeY: at('EyeL').y,
+    };
+  }
+}
+
+/** The look as it is drawn: special clothes put on, the player's own face kept over them. */
+function clad(look: Look): Look {
+  const d = dressed(look);
+  return d === look ? look : { ...d, outfit: keepFace(look.body, d.outfit, look.outfit) };
 }
 
 export interface PersonOptions {
@@ -403,7 +291,6 @@ export interface PersonOptions {
 
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
-const _c = new THREE.Color();
 
 export class Person implements Character {
   readonly root = new THREE.Group();
@@ -411,9 +298,19 @@ export class Person implements Character {
   readonly staff: boolean;
   private model: THREE.Object3D | null = null;
   private mesh: THREE.SkinnedMesh | null = null;
-  private colors: THREE.BufferAttribute | null = null;
+  /** This character's own colours, and the two materials (body, head) that wear them. */
+  private readonly tints = makeTints();
+  private mats: PersonMaterial[] = [];
+  private matKey = '';
+  /** A form's finish over everything (the boutique's mannequins). */
+  private finish: { body: Patch; head: Patch } | null = null;
   private mixer: THREE.AnimationMixer | null = null;
   private actions: THREE.AnimationAction[] = [];
+  /** The idles, taken in turn (the one playing is actions[0]), and the sitting clip. */
+  private idles: THREE.AnimationAction[] = [];
+  private idleAt = 0;
+  private idleRand = Math.random();
+  private seat: THREE.AnimationAction | null = null;
   private weights = [1, 0, 0];
   private speed = 0;
   private look: Look;
@@ -460,9 +357,18 @@ export class Person implements Character {
   /** Where the head looks (world space), and the eased yaw/pitch it has got to. */
   private gaze: THREE.Vector3 | null = null;
   private readonly aim = { yaw: 0, pitch: 0 };
-  /** Weight shifts: on with a seed so neighbours don't move in step; the clock that drives them. */
-  private swaySeed: number | null = null;
-  private swayT = 0;
+  /** Where it would like to look, before the head has eased there: the eyes go first. */
+  private readonly want = { yaw: 0, pitch: 0 };
+  /** The eyes' clock, when they next dart and the lids next close, and where they have darted. */
+  private eyeT = 0;
+  private eyeNext = 0;
+  private blinkAt = 1 + Math.random() * 4;
+  private readonly dart: [number, number] = [0, 0];
+  private face: Partial<Record<'eyeR' | 'eyeL' | 'lidR' | 'lidL', THREE.Object3D>> = {};
+  /** Something has put the feet and legs where they go this frame (plant, a ride): nothing left to tie. */
+  private legsDone = false;
+  /** The middle of the hips standing (the character's frame). */
+  private readonly hipStand = new THREE.Vector3();
   /** Seat top above the feet while sitting, and how far the model is lowered for it. */
   private seatTop: number | null = null;
   /**
@@ -472,11 +378,11 @@ export class Person implements Character {
   private sitK = 0;
   private sitAt = 0.45;
   private sitEase = false;
+  /** Sat on a seat of the floor's own, no table before it: the hands rest on the thighs. */
+  private lap = false;
   /** v7.4: crouched (wanted), and how far down it is now (0-1, eased). */
   private crouchOn = false;
   private crouchK = 0;
-  private seated = 0;
-  private legs: { hip: number; thigh: number; knee: number; thighTip: number; shinTip: number } | null = null;
   /** Idle clip speed and phase (staff breathe out of step with each other). */
   private pace: { rate: number; phase: number } | null = null;
   /** The shadow under the feet (none for staff), and the root height the caller last gave us. */
@@ -535,7 +441,7 @@ export class Person implements Character {
   }
 
   setLook(look: Look): void {
-    this.look = look = dressed(look);
+    this.look = look = clad(look);
     this.mountRide(look.ride);
     this.shape();
     const key = `${look.body}/${look.outfit}`;
@@ -617,8 +523,16 @@ export class Person implements Character {
     this.tag.visible = on && this.named;
   }
 
-  useMaterial(m: THREE.Material): void {
-    if (this.mesh) this.mesh.material = this.wear.body(m);
+  /** The quality changed: the other set of files, on the same character. */
+  remodel(): void {
+    this.shownKey = '';
+    this.setLook(this.look);
+  }
+
+  /** A finish over the whole figure (the boutique's forms, people/materials.ts), or null for a person's own. */
+  setFinish(f: { body: Patch; head: Patch } | null): void {
+    this.finish = f;
+    if (this.template) this.dressUp(this.template);
   }
 
   /** The Look this character is drawn from. */
@@ -754,20 +668,24 @@ export class Person implements Character {
     else this.gaze = null;
   }
 
-  /** Slow weight shifts from foot to foot, out of step with anyone given another seed; null stops. */
+  /** Which idles are taken when, out of step with anyone given another seed (null: moving, nothing to choose). */
   sway(seed: number | null): void {
-    this.swaySeed = seed;
+    if (seed !== null) this.idleRand = fract(seed * 0.7391);
   }
 
   /**
    * Sit on a seat whose top is `seatTop` above the feet (the root's own units: metres unless the
    * root is scaled): hips and knees bend until the shins hang onto the floor, the character drops
    * onto the seat (its name tag and bubbles with it) and the forearms come forward onto the
-   * table's rail. Null stands up again.
+   * table's rail, or the hands to the lap on a seat got onto by itself (`ease`). Null stands up
+   * again.
    */
   sit(seatTop: number | null, ease = false): void {
     this.seatTop = seatTop;
-    if (seatTop !== null) this.sitAt = seatTop;
+    if (seatTop !== null) {
+      this.sitAt = seatTop;
+      this.lap = ease;
+    }
     this.sitEase = ease;
   }
 
@@ -778,30 +696,22 @@ export class Person implements Character {
 
 
   /**
-   * A still copy of the character as posed now, in its root's frame: skinned on the CPU, in its
-   * own colours, for a far-away stand-in (world/npcs.ts). Null until its model has loaded.
+   * A still copy of the character as posed now, in its root's frame: skinned on the CPU, for a
+   * far-away stand-in (people/far.ts) or a statue. It has the character's own two groups (body,
+   * head) and images' coordinates; `lod` 1 is the lighter mesh. Null until its model has loaded.
    */
-  bake(): THREE.BufferGeometry | null {
+  bake(lod: 0 | 1 = 1): THREE.BufferGeometry | null {
     const mesh = this.mesh;
-    const index = mesh?.geometry.getIndex();
-    if (!mesh || !this.colors || !index) return null;
-    // updateMatrixWorld, not updateWorldMatrix: only the former refreshes the skinned mesh's
-    // bindMatrixInverse, which getVertexPosition works through
+    const tpl = this.template;
+    if (!mesh || !tpl) return null;
     this.root.updateWorldMatrix(true, false);
     this.root.updateMatrixWorld(true);
-    const toRoot = new THREE.Matrix4().copy(this.root.matrixWorld).invert().multiply(mesh.matrixWorld);
-    const n = mesh.geometry.getAttribute('position').count;
-    const pos = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) mesh.getVertexPosition(i, _v).applyMatrix4(toRoot).toArray(pos, i * 3);
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('color', new THREE.BufferAttribute((this.colors.array as Uint16Array).slice(), 3, true));
-    const surface = mesh.geometry.getAttribute('surface') as THREE.BufferAttribute | undefined;
-    if (surface) g.setAttribute('surface', new THREE.BufferAttribute((surface.array as Uint8Array).slice(), 4, true));
-    g.setIndex(new THREE.BufferAttribute((index.array as Uint16Array | Uint32Array).slice(), 1));
-    g.computeVertexNormals();
-    g.computeBoundingSphere();
-    return g;
+    return still(mesh, lod ? tpl.far : tpl.geometry, this.root);
+  }
+
+  /** The images this character's two materials read (a statue is cast with their relief). */
+  get model3d(): Template | null {
+    return this.template;
   }
 
   /** The idle clip's speed (1 = as made) and where in it to start (0-1), so a crowd breathes out of step. */
@@ -831,23 +741,28 @@ export class Person implements Character {
       this.model.quaternion.copy(this.modelQ);
     }
     const riding = this.rideOn(dt);
+    const sitting = this.seatTop !== null;
+    this.sitK = riding ? 0 : fresh || !(dt > 0) || !this.sitEase ? (sitting ? 1 : 0) : stepToward(this.sitK, sitting ? 1 : 0, dt / SIT_S);
+    // (a throne is sat on too, with nothing to ease)
+    const sat = riding && this.ride?.spec.stance === 'seat' ? 1 : smooth(this.sitK);
     // idle -> walk -> run, eased so starts and stops cross-fade (a rider stands still on it): with
     // the feet planted where the model's strides are known, else by weight alone
     const s = riding ? 0 : this.speed;
+    this.nextIdle();
     const gait = this.template?.gait;
-    if (gait && this.actions[1] && this.actions[2]) this.stride(dt, s, gait);
-    else this.blend(dt, Math.min(2, s));
+    if (gait && this.actions[1] && this.actions[2]) this.stride(dt, s, gait, 1 - sat);
+    else this.blend(dt, Math.min(2, s), 1 - sat);
+    this.seat?.setEffectiveWeight(sat);
     this.mixer.update(dt);
     // then the hand posing, each layer on top of the last: legs, body, head, arms
     this.root.updateWorldMatrix(true, false);
     this.root.getWorldQuaternion(_rootQ).invert();
-    _rootInv.copy(this.root.matrixWorld).invert();
+    _frame.copy(this.root.matrixWorld);
+    _rootInv.copy(_frame).invert();
     let drop = 0;
-    const sitting = this.seatTop !== null;
-    this.sitK = riding ? 0 : fresh || !(dt > 0) || !this.sitEase ? (sitting ? 1 : 0) : stepToward(this.sitK, sitting ? 1 : 0, dt / SIT_S);
-    if (this.sitK > 0) drop = this.sitPose(smooth(this.sitK));
+    this.legsDone = false;
+    if (this.sitK > 0) drop = this.sitPose(sat);
     else if (riding) this.model!.position.y = this.modelAt.y + this.ridePose();
-    else if (this.swaySeed !== null) this.swayPose(dt);
     this.lean(dt, this.sitK === 0 && !riding && this.crouchK === 0);
     if (this.crouchOn || this.crouchK > 0) {
       this.crouchK += ((this.crouchOn ? 1 : 0) - this.crouchK) * (1 - Math.exp(-dt * 9));
@@ -857,19 +772,43 @@ export class Person implements Character {
     this.lookPose(dt);
     if (this.gun.kind || this.gun.k > 0) this.gunPose(dt);
     const whole = this.act ? this.perform(dt, riding) : null;
+    if (!this.legsDone) this.tieLegs();
+    this.detail(dt);
     if (whole) this.carry(whole);
     if (this.prop) this.holdProp();
     if (this.gun.mesh) this.placeGun();
     this.settle(drop);
   }
 
-  /** Idle, walk and run by weight alone, eased (a model whose strides weren't measured). */
-  private blend(dt: number, s: number): void {
+  /**
+   * The idles in turn: each starts and ends standing the same way, so when one runs out another
+   * takes over without a seam, the first more often than the rest. With something in the hand only
+   * the first plays (what holds it is posed on top of that one).
+   */
+  private nextIdle(): void {
+    const now = this.actions[0];
+    if (!now || this.idles.length < 2) return;
+    const wrapped = now.time < this.idleAt;
+    this.idleAt = now.time;
+    if (!wrapped) return;
+    this.idleRand = (this.idleRand * 9301.7 + 0.2113) % 1;
+    const i = this.look.held || this.idleRand < 0.45 ? 0 : 1 + (Math.floor(this.idleRand * 997) % (this.idles.length - 1));
+    const next = this.idles[i]!;
+    if (next === now) return;
+    now.setEffectiveWeight(0);
+    next.time = now.time;
+    next.timeScale = now.timeScale;
+    this.idleAt = next.time;
+    this.actions[0] = next;
+  }
+
+  /** Idle, walk and run by weight alone, eased (a model whose strides weren't measured); `up` how far from sat down. */
+  private blend(dt: number, s: number, up: number): void {
     const target = s <= 1 ? [1 - s, s, 0] : [0, 2 - s, s - 1];
     const k = 1 - Math.exp(-dt * 9);
     for (let i = 0; i < 3; i++) {
       this.weights[i] = this.weights[i]! + (target[i]! - this.weights[i]!) * k;
-      this.actions[i]?.setEffectiveWeight(this.weights[i]!);
+      this.actions[i]?.setEffectiveWeight(this.weights[i]! * up);
     }
     const walk = this.actions[1];
     if (walk) walk.timeScale = 0.85 + 0.3 * Math.min(1, s);
@@ -883,7 +822,7 @@ export class Person implements Character {
    * run quickens. At every speed the cadence is the one at which the blend's stride covers the
    * ground the body does, so a foot on the floor stays where it was put down.
    */
-  private stride(dt: number, s: number, gait: Gait): void {
+  private stride(dt: number, s: number, gait: Gait, up: number): void {
     this.ground += (speedOf(s) - this.ground) * (1 - Math.exp(-dt * 9));
     const v = this.ground;
     // (the steps grow with the model: its build widens it, the root's scale sizes it all)
@@ -911,7 +850,7 @@ export class Person implements Character {
     this.weights[0] = 1 - walk - run;
     this.weights[1] = walk;
     this.weights[2] = run;
-    for (let i = 0; i < 3; i++) this.actions[i]!.setEffectiveWeight(this.weights[i]!);
+    for (let i = 0; i < 3; i++) this.actions[i]!.setEffectiveWeight(this.weights[i]! * up);
     this.gaitPhase = (this.gaitPhase + hz * dt) % 1;
     // both clips are posed at the phase by hand (the mixer only blends them)
     const w = this.actions[1]!;
@@ -1094,21 +1033,50 @@ export class Person implements Character {
       this.moved.set(bone, p.copy(bone.position));
     }
     bone.parent.updateWorldMatrix(true, false);
-    bone.position.copy(bone.parent.worldToLocal(this.root.localToWorld(_pt.copy(to))));
+    bone.position.copy(bone.parent.worldToLocal(_pt.copy(to).applyMatrix4(_frame)));
     bone.updateMatrixWorld(true);
   }
 
-  /** Each leg's thigh and shin (knee to the foot's joint) as the mixer has them now. */
+  /** Each leg's thigh and shin (knee to the foot's joint), at this character's size. */
   private legLengths(): Record<'R' | 'L', [number, number]> | null {
-    const r = this.legsIK.R;
-    const l = this.legsIK.L;
-    if (!r || !l) return null;
-    const len = (g: Leg): [number, number] => {
-      const h = local(g.thigh, _sh);
-      const k = local(g.shin, _el);
-      return [h.distanceTo(k), k.distanceTo(local(g.foot, _wr))];
-    };
-    return { R: len(r), L: len(l) };
+    const tpl = this.template;
+    if (!tpl || !this.legsIK.R || !this.legsIK.L || !this.model) return null;
+    const s = this.model.scale.y;
+    const len: [number, number] = [tpl.leg[0] * s, tpl.leg[1] * s];
+    return { R: len, L: len };
+  }
+
+  /**
+   * The legs onto the feet, where nothing else has put them there: the thigh and the shin turned so
+   * that they meet the ankle where the clips (or a blend of them, or a turn of the hips) left it,
+   * the knee bending the way it was. A foot further off than the leg is long comes up to it.
+   */
+  private tieLegs(): void {
+    const lens = this.legLengths();
+    if (!lens) return;
+    for (const side of ['R', 'L'] as const) {
+      const leg = this.legsIK[side]!;
+      const [a, b] = lens[side];
+      const H = local(leg.thigh, _sh);
+      const K0 = local(leg.shin, _el);
+      const F = local(leg.foot, _wr);
+      const u = _u.subVectors(F, H);
+      const far = u.length();
+      const d = THREE.MathUtils.clamp(far, Math.abs(a - b) + 1e-4, (a + b) * 0.9995);
+      u.normalize();
+      const cos = THREE.MathUtils.clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1);
+      // the way the knee points now; a leg gone straight bends ahead, over the toes
+      const out = _hint.subVectors(K0, H);
+      out.addScaledVector(u, -out.dot(u));
+      const ahead = _fn.set(0, 1, 0).applyQuaternion(spin(leg.foot, _qa));
+      ahead.addScaledVector(u, -ahead.dot(u)).normalize();
+      out.addScaledVector(ahead, 0.02).normalize();
+      const K = _e1.copy(H).addScaledVector(u, a * cos).addScaledVector(out, a * Math.sqrt(1 - cos * cos));
+      this.rotate(leg.thigh, _qa.setFromUnitVectors(_d0.subVectors(K0, H).normalize(), _d1.subVectors(K, H).normalize()));
+      const end = _t.copy(H).addScaledVector(u, d);
+      this.point(leg.shin, _d0.subVectors(end, local(leg.shin, _el)).normalize());
+      if (Math.abs(far - d) > 1e-4) this.shift(leg.foot, end);
+    }
   }
 
   /**
@@ -1119,6 +1087,7 @@ export class Person implements Character {
    * onto its ball for a raised heel.
    */
   private plant(pose: Pose, k: number, lens: Record<'R' | 'L', [number, number]>): void {
+    this.legsDone = true;
     for (const [side, m] of [['R', 1], ['L', -1]] as const) {
       const leg = this.legsIK[side]!;
       const f: Foot = (side === 'R' ? pose.footR : pose.footL) ?? { at: [-0.1, 0, 0.05], toe: 0.14 };
@@ -1384,6 +1353,8 @@ export class Person implements Character {
     const toRoot = rootQ.clone().invert();
     const chest = this.bones.chest;
     if (chest) this.chestRest.copy(chest.getWorldQuaternion(new THREE.Quaternion()).premultiply(toRoot));
+    const hips = [find('UpperLeg.R'), find('UpperLeg.L')];
+    if (hips[0] && hips[1]) this.root.worldToLocal(hips[0].getWorldPosition(this.hipStand).add(hips[1].getWorldPosition(_v)).multiplyScalar(0.5));
     const x = new THREE.Vector3(1, 0, 0).applyQuaternion(rootQ);
     for (const side of ['R', 'L'] as const) {
       const thigh = find(`UpperLeg.${side}`);
@@ -1406,12 +1377,14 @@ export class Person implements Character {
       const p = this.root.worldToLocal(_v.copy(this.gaze));
       const flat = Math.hypot(p.x, p.z);
       yaw = Math.atan2(p.x, p.z);
-      pitch = Math.atan2(EYE_Y - p.y, flat);
+      pitch = Math.atan2((this.template?.eyeY ?? EYE_Y) * (this.model?.scale.y ?? 1) - p.y, flat);
       // nobody turns their head right round: past this, look ahead again
       if (Math.abs(yaw) > LOOK_GIVE_UP || flat < 0.2) yaw = pitch = 0;
       yaw = THREE.MathUtils.clamp(yaw, -LOOK_YAW, LOOK_YAW);
       pitch = THREE.MathUtils.clamp(pitch, -0.3, 0.6);
     }
+    this.want.yaw = yaw;
+    this.want.pitch = pitch;
     const k = 1 - Math.exp(-dt * 3.2);
     this.aim.yaw += (yaw - this.aim.yaw) * k;
     this.aim.pitch += (pitch - this.aim.pitch) * k;
@@ -1421,25 +1394,40 @@ export class Person implements Character {
   }
 
   /**
-   * Weight from one foot to the other every few seconds, resting on each: the hips tip (the
-   * standing leg's side up) while the thighs keep the legs upright, the free knee eases forward
-   * and the spine leans back over the feet.
+   * What only shows up close: the lighter mesh further off, the eyes turned on what the head turns
+   * toward (and never quite still), and a blink every few seconds.
    */
-  private swayPose(dt: number): void {
-    this.swayT += dt;
-    const t = this.swayT + this.swaySeed! * 7.3;
-    const w = Math.sin((t * Math.PI * 2) / (8.5 + (this.swaySeed! % 1) * 3));
-    const s = Math.sign(w) * Math.sqrt(Math.abs(w));
-    const tip = 0.05 * s;
-    this.turn('hips', [0, 0.035 * s, tip]);
-    this.turn('thighR', [0, 0, -tip]);
-    this.turn('thighL', [0, 0, -tip]);
-    const free = Math.abs(s);
-    const [thigh, shin] = s > 0 ? (['thighR', 'shinR'] as const) : (['thighL', 'shinL'] as const);
-    this.turn(thigh, [-0.07 * free, 0, 0]);
-    this.turn(shin, [0.14 * free, 0, 0]);
-    this.turn('torso', [0, -0.02 * s, -0.8 * tip]);
-    this.turn('chest', [0.012 * Math.sin(t * 0.61), 0.03 * Math.sin(t * 0.37), 0]);
+  private detail(dt: number): void {
+    const mesh = this.mesh;
+    const tpl = this.template;
+    if (!mesh || !tpl) return;
+    const eye = this.factory.eye;
+    const d = eye ? this.root.getWorldPosition(_v).distanceTo(eye) : 0;
+    const near = d < (mesh.geometry === tpl.geometry ? LOD_M + 0.7 : LOD_M);
+    mesh.geometry = near ? tpl.geometry : tpl.far;
+    mesh.castShadow = d < SHADOW_M;
+    if (!near || this.finish) return;
+    this.eyeT += dt;
+    if (this.eyeT > this.eyeNext) {
+      this.eyeNext = this.eyeT + 0.5 + Math.random() * 2.2;
+      const wide = this.gaze ? 0.02 : 0.09;
+      this.dart[0] = (Math.random() - 0.5) * wide * 2;
+      this.dart[1] = (Math.random() - 0.5) * wide;
+    }
+    if (this.eyeT > this.blinkAt + BLINK_S) this.blinkAt = this.eyeT + 1.6 + Math.random() * 4.4;
+    const { eyeR, eyeL, lidR, lidL } = this.face;
+    if (!eyeR || !eyeL) return;
+    // (the head has turned part of the way to what it looks at: the eyes go the rest)
+    const yaw = THREE.MathUtils.clamp((this.want.yaw - this.aim.yaw) * 0.8 + this.aim.yaw * 0.12, -0.42, 0.42) + this.dart[0];
+    const pitch = THREE.MathUtils.clamp((this.want.pitch - this.aim.pitch) * 0.8 + this.aim.pitch * 0.12, -0.25, 0.3) + this.dart[1];
+    eyeR.quaternion.setFromEuler(_euler.set(pitch, yaw, 0, 'YXZ'));
+    eyeL.quaternion.copy(eyeR.quaternion);
+    // the lids ride with the eyes a little, and close for a blink
+    const b = (this.eyeT - this.blinkAt) / BLINK_S;
+    const shut = b > 0 && b < 1 ? Math.min(1, Math.sin(b * Math.PI) * 1.35) : 0;
+    const lid = Math.max(0, pitch) * 0.6 * (1 - shut) + LID_SHUT * shut;
+    if (lidR) lidR.quaternion.setFromEuler(_euler.set(lid, 0, 0));
+    if (lidL) lidL.quaternion.setFromEuler(_euler.set(lid, 0, 0));
   }
 
   /**
@@ -1457,53 +1445,42 @@ export class Person implements Character {
 
   /**
    * The sitting pose (see sit()), `k` of the way into it (v8: eased as you sit and get up); returns
-   * how far the character drops (root units).
+   * how far the character drops (root units). The sitting clip has the body, arms and head; here
+   * the hips go over the seat, whatever its height, and the feet onto the floor under the knees (a
+   * high stool leaves them hanging at its rail).
    */
   private sitPose(k = 1): number {
-    const legs = (this.legs ??= this.measureLegs());
-    if (!legs) return 0;
-    // The hip joint rides a hand's width above the seat. The thighs tip forward (from wherever
-    // the idle pose holds them) until the shins, hanging from the knees, reach the floor; a high
-    // stool leaves them bent at the limit with the feet on its rail.
+    const tpl = this.template;
+    const lens = this.legLengths();
+    const body = this.bones.body;
+    const { thighR, thighL } = this.bones;
+    if (!tpl || !lens || !body || !thighR || !thighL) return 0;
+    const m = this.model!;
+    const [a, b] = lens.R;
+    const stand = this.hipStand;
+    // (the clip's own small shifts of weight stay in: only where it sits is moved)
+    const lift = _v.set(-tpl.sitHip.x * m.scale.x, stand.y - tpl.sitHip.y * m.scale.y, stand.z - tpl.sitHip.z * m.scale.z);
+    this.shift(body, local(body, _w).addScaledVector(lift, k));
     const hipY = this.sitAt + HIP_OVER_SEAT;
-    const tip = Math.acos(THREE.MathUtils.clamp((hipY - legs.knee) / legs.thigh, Math.cos(SIT_BEND_MAX), Math.cos(SIT_BEND_MIN)));
-    const thigh: Turn = [-(tip - legs.thighTip), 0, 0];
-    const shin: Turn = [tip - legs.thighTip + legs.shinTip + 0.08, 0, 0];
-    this.turn('thighR', thigh, k);
-    this.turn('shinR', shin, k);
-    this.turn('thighL', thigh, k);
-    this.turn('shinL', shin, k);
-    this.turn('torso', [0.1, 0, 0], k);
-    // elbows down by the sides at rail height, forearms forward and a little in, resting on it
-    this.turn('upperR', SIT_UPPER, k);
-    this.turn('upperL', mirror(SIT_UPPER), k);
-    this.turn('lowerR', SIT_LOWER, k);
-    this.turn('lowerL', mirror(SIT_LOWER), k);
-    return (legs.hip - hipY) * k;
-  }
-
-  /**
-   * The standing legs in the root's frame, for sitting: hip height, thigh length, knee height, and
-   * how far forward the idle pose already tips the thigh and the shin (radians from straight down).
-   */
-  private measureLegs(): { hip: number; thigh: number; knee: number; thighTip: number; shinTip: number } | null {
-    const hipBone = this.bones.thighR;
-    const kneeBone = this.bones.shinR;
-    const foot = this.model?.getObjectByName('FootR') ?? this.model?.getObjectByName('Foot.R');
-    if (!this.model || !hipBone || !kneeBone || !foot) return null;
-    this.model.updateWorldMatrix(true, true);
-    // (in the model's own frame, so neither a hop nor the root lowered onto a seat counts)
-    const lift = this.model.position.y - this.modelAt.y;
-    const hip = this.root.worldToLocal(hipBone.getWorldPosition(new THREE.Vector3()));
-    const knee = this.root.worldToLocal(kneeBone.getWorldPosition(new THREE.Vector3()));
-    const ankle = this.root.worldToLocal(foot.getWorldPosition(new THREE.Vector3()));
-    return {
-      hip: hip.y - lift,
-      thigh: hip.distanceTo(knee),
-      knee: knee.y - lift,
-      thighTip: Math.atan2(knee.z - hip.z, hip.y - knee.y),
-      shinTip: Math.atan2(ankle.z - knee.z, knee.y - ankle.y),
-    };
+    const drop = stand.y - hipY;
+    const ankle = this.legsIK.R!.footY;
+    // the thigh tips until the shin under it stands on the floor
+    const tip = Math.acos(THREE.MathUtils.clamp((hipY - ankle - b * 0.985) / a, Math.cos(SIT_BEND_MAX), Math.cos(SIT_BEND_MIN)));
+    const knee = hipY - a * Math.cos(tip);
+    const foot = Math.max(ankle, knee - b * 0.985);
+    const z = stand.z + a * Math.sin(tip) + 0.03;
+    SEATED.footR!.at = [-0.125 * m.scale.x, drop + foot - ankle, z];
+    SEATED.footL!.at = [-0.115 * m.scale.x, drop + foot - ankle, z + 0.045];
+    this.plant(SEATED, k, lens);
+    if (this.lap && this.look.body === 'm') {
+      // (the men's clip has its hands on a table; the women's are in the lap already)
+      for (const s of ['R', 'L'] as const) {
+        const turn = (t: Turn) => (s === 'R' ? t : mirror(t));
+        this.turn(`upper${s}`, turn(LAP_UPPER), k);
+        this.turn(`lower${s}`, turn(LAP_LOWER), k);
+      }
+    }
+    return drop * k;
   }
 
   private applyPace(): void {
@@ -1518,7 +1495,7 @@ export class Person implements Character {
     this.disposed = true;
     this.mixer?.stopAllAction();
     if (this.model) this.mixer?.uncacheRoot(this.model);
-    this.freeGeometry();
+    for (const m of this.mats) m.dispose();
     this.wear.dispose();
     this.dropProp();
     this.ride?.dispose();
@@ -1527,26 +1504,10 @@ export class Person implements Character {
     this.factory.forget(this);
   }
 
-  /**
-   * Give back this character's own buffer (the colours) and nothing else: the positions, normals,
-   * skin weights, surfaces and index are the template's, drawn by everyone in the outfit, and the
-   * rest positions a hat or special clothes put on (wearables.ts) are the model's; disposing a
-   * geometry frees every attribute still on it. Taking the shared ones off first keeps the rest
-   * of the crowd from uploading their mesh again the next frame each time someone leaves.
-   */
-  private freeGeometry(): void {
-    const g = this.mesh?.geometry;
-    if (!g) return;
-    for (const name of Object.keys(g.attributes)) if (name !== 'color') g.deleteAttribute(name);
-    g.setIndex(null);
-    g.dispose();
-  }
-
   private show(tpl: Template, key: string): void {
     if (this.model) {
       this.mixer?.stopAllAction();
       this.mixer?.uncacheRoot(this.model);
-      this.freeGeometry();
       this.model.removeFromParent();
     }
     const model = SkeletonUtils.clone(tpl.root);
@@ -1556,21 +1517,11 @@ export class Person implements Character {
     });
     if (!mesh) return;
     const m = mesh as THREE.SkinnedMesh;
-    // share every attribute with the template except this character's own colours
-    const g = new THREE.BufferGeometry();
-    for (const name of SHARED_ATTRIBUTES) {
-      const a = tpl.geometry.getAttribute(name);
-      if (a) g.setAttribute(name, a);
-    }
-    g.setIndex(tpl.geometry.index);
-    const n = tpl.slot.length;
-    this.colors = new THREE.BufferAttribute(new Uint16Array(n * 3), 3, true);
-    g.setAttribute('color', this.colors);
-    g.boundingSphere = tpl.geometry.boundingSphere;
-    m.geometry = g;
-    m.material = this.factory.material();
+    m.geometry = tpl.geometry;
     // skinned bounds don't follow the animation; the character is small, so never cull it alone
     m.frustumCulled = false;
+    m.castShadow = true;
+    m.receiveShadow = true;
     this.model = model;
     this.modelAt.copy(model.position);
     this.modelQ.copy(model.quaternion);
@@ -1583,60 +1534,60 @@ export class Person implements Character {
       const b = model.getObjectByName(name) ?? model.getObjectByName(name.replace('.', ''));
       if (b) this.bones[key] = b;
     }
+    this.face = {};
+    for (const [key, name] of [['eyeR', 'EyeR'], ['eyeL', 'EyeL'], ['lidR', 'LidR'], ['lidL', 'LidL']] as const) {
+      const b = model.getObjectByName(name);
+      if (b) this.face[key] = b;
+    }
     this.mesh = m;
+    this.matKey = '';
     this.shownKey = key;
     this.template = tpl;
     this.root.add(model);
     this.mixer = new THREE.AnimationMixer(model);
-    this.actions = ['Idle', 'Walk', 'Run'].map((name) => {
-      const clip = tpl.clips.find((c) => c.name === name) ?? tpl.clips[0]!;
-      const a = this.mixer!.clipAction(clip);
-      a.play();
+    const play = (name: string): THREE.AnimationAction => {
+      const a = this.mixer!.clipAction(tpl.clips.find((c) => c.name === name) ?? tpl.clips[0]!);
+      a.play().setEffectiveWeight(0);
       return a;
-    });
+    };
+    this.actions = ['Idle', 'Walk', 'Run'].map(play);
+    this.idles = [this.actions[0]!, play('Idle2'), play('Idle3')];
+    this.idleAt = 0;
+    this.seat = play('Sit');
     this.weights = [1, 0, 0];
     // (idle alone: every action starts at full weight until update() eases them)
     this.actions.forEach((a, i) => a.setEffectiveWeight(this.weights[i]!));
     this.spare.clear();
-    this.legs = null;
     this.applyPace();
     // the arms are measured in the idle pose, before anything else has turned them
     this.mixer.update(0);
     this.root.updateMatrixWorld(true);
     this.measureArms(model);
     this.measureStance(model);
-    this.update(0);
     this.paint();
+    this.update(0);
   }
 
-  /** Write this character's colours from its Look into its own colour buffer. */
+  /** Put this character's colours, clothes and pieces on from its Look. */
   private paint(): void {
     const tpl = this.template;
-    const attr = this.colors;
-    if (!tpl || !attr) return;
-    const look = this.look;
-    const skin = new THREE.Color(SKIN_TONES[look.skin] ?? SKIN_TONES[2]);
-    const hair = new THREE.Color(look.hair);
-    const slot: THREE.Color[] = [
-      skin,
-      skin.clone().multiplyScalar(0.84),
-      hair,
-      hair.clone().multiplyScalar(0.7),
-      hair.clone().multiplyScalar(0.55),
-      new THREE.Color(look.top),
-      new THREE.Color(look.bottom),
-      new THREE.Color(look.shoes),
-    ];
-    const arr = attr.array as Uint16Array;
-    for (let i = 0; i < tpl.slot.length; i++) {
-      const s = tpl.slot[i]!;
-      const c = s === FIXED ? _c.setRGB(tpl.base[i * 3]!, tpl.base[i * 3 + 1]!, tpl.base[i * 3 + 2]!) : slot[s]!;
-      arr[i * 3] = Math.round(Math.min(1, c.r) * 65535);
-      arr[i * 3 + 1] = Math.round(Math.min(1, c.g) * 65535);
-      arr[i * 3 + 2] = Math.round(Math.min(1, c.b) * 65535);
-    }
-    attr.needsUpdate = true;
+    if (!tpl) return;
+    setTints(this.tints, this.look);
+    this.dressUp(tpl);
     this.wear.dress(this.look, tpl, this.model!, this.mesh!, this.mixer);
+  }
+
+  /** This character's own two materials: made again when what goes on them changes (special clothes, hair tucked under a hat). */
+  private dressUp(tpl: Template): void {
+    const cut = this.wear.cut(this.look, tpl);
+    const body = [...cut.body, ...(this.finish ? [this.finish.body] : [])];
+    const head = [...cut.head, ...(this.finish ? [this.finish.head] : [])];
+    const key = `${this.shownKey}|${this.factory.level}|${[...body, ...head].map((p) => p.key).join('|')}`;
+    if (key === this.matKey) return;
+    this.matKey = key;
+    for (const m of this.mats) m.dispose();
+    this.mats = [personMaterial('body', tpl.body, this.factory.level, this.tints, body), personMaterial('head', tpl.head, this.factory.level, this.tints, head)];
+    this.mesh!.material = this.mats;
   }
 
   // --- riding (v6 looks6) ---------------------------------------------------------------------
@@ -1743,23 +1694,17 @@ export class Person implements Character {
     model.quaternion.copy(this.modelQ).multiply(_rq.setFromEuler(_reu.set((side ? ride.lean : ride.pitch) * on, yaw, (side ? 0 : ride.lean) * on, 'YXZ')));
     model.updateMatrixWorld(true);
     model.getWorldQuaternion(_rootQ).invert();
-    _rootInv.copy(model.matrixWorld).invert();
+    _frame.copy(model.matrixWorld);
+    _rootInv.copy(_frame).invert();
     this.tag.position.y = NAME_Y + lift;
     if (spec.stance === 'seat') {
-      // A throne: sat on as on any chair (thighs, torso), the seat's height over the footrest.
-      // The model comes down onto the seat, and so would the feet (targets of their own, under
-      // the floor); they go onto the footrest instead, the legs solved to them, and the forearms
-      // rest along the arms with the hands over their scrolls.
-      // the shin's length to the foot, measured standing (sitting moves the knee off the line)
-      const shin = this.bones.shinR;
-      const foot = model.getObjectByName('FootR') ?? model.getObjectByName('Foot.R');
-      const shinTo = shin && foot ? local(shin, _rk).distanceTo(local(foot, _ra)) : undefined;
+      // A throne: sat on as on any chair, the seat's height over the footrest the feet stand on, and
+      // the forearms along the arms with the hands over their scrolls.
       const was = this.sitAt;
       this.sitAt = spec.seat ?? 0.45;
       const drop = this.sitPose();
       this.sitAt = was;
-      this.rideLegs(spec, drop, 1, shinTo);
-      this.rideHands(ride, { palm: [0, -1, 0.1], fingers: [0.05, -0.15, 1], fist: 0.35, elbow: [-1, -0.8, -0.6] });
+      this.rideHands(ride, { palm: [0, -1, 0.1], fingers: [0.05, -0.15, 1], fist: 0.35, elbow: [-1, -0.8, -0.6] }, 1, drop);
       return lift - drop;
     }
     const find = (n: string) => boneOf(model, n);
@@ -1771,7 +1716,7 @@ export class Person implements Character {
       body.position.copy(body.parent.worldToLocal(at));
       body.updateMatrixWorld(true);
     }
-    this.rideLegs(spec, 0, 0, undefined, on);
+    this.rideLegs(spec, on);
     this.turn('torso', [side ? 0.12 : 0.06, side ? 0.12 : 0, 0], on);
     if (side) {
       // looking along the board, arms out a little for balance (facing ahead for an emote: square on)
@@ -1791,15 +1736,13 @@ export class Person implements Character {
   }
 
   /**
-   * Each foot to its place on the deck (the ride's `feet`), `up` over where the animation has it
-   * (a seated rider's model has come down that far), the leg solved to reach it: the thigh turned
-   * to where the knee must be, the shin to the foot, the foot moved there (it is a target of its
-   * own, not the shin's child) and its toes turned. The knees bend forward, and `rise` tips them
-   * up (a seated rider's knees point ahead and up); `shinTo` is the shin's length to the foot when
-   * the pose before this one has already moved the knee.
+   * Each foot to its place on the deck (the ride's `feet`), the leg solved to reach it: the thigh
+   * turned to where the knee must be, the shin to the foot, the foot moved there (it is a target of
+   * its own, not the shin's child) and its toes turned. The knees bend forward.
    */
-  private rideLegs(spec: RideSpec, up: number, rise: number, shinTo?: number, w = 1): void {
+  private rideLegs(spec: RideSpec, w: number): void {
     if (w <= 0) return;
+    this.legsDone = true;
     const model = this.model!;
     const find = (n: string) => boneOf(model, n);
     for (const [i, s] of [
@@ -1814,13 +1757,13 @@ export class Person implements Character {
       const K0 = local(shin, _rk);
       const A0 = local(foot, _ra);
       const a = H.distanceTo(K0);
-      const b = shinTo ?? K0.distanceTo(A0);
+      const b = this.legLengths()?.[i][1] ?? K0.distanceTo(A0);
       // where the shin ends, in its own frame: it stays that way as the leg turns
       const end = shin.worldToLocal(foot.getWorldPosition(_re));
       const [fx, fz] = spec.feet[s === 1 ? 0 : 1];
       // (`w` of the way from where the animation has the foot: stepping off, it comes back to it)
-      const want = _rv.set(fx, A0.y + up, fz).lerp(A0, 1 - w);
-      const reached = kneeFor(H, want, a, b, _rw.set(0.25 * s, rise, 1), _rn);
+      const want = _rv.set(fx, A0.y, fz).lerp(A0, 1 - w);
+      const reached = kneeFor(H, want, a, b, _rw.set(0.25 * s, 0, 1), _rn);
       const knee = _rn;
       this.rotate(thigh, _rq.setFromUnitVectors(_rd.subVectors(K0, H).normalize(), _rd2.subVectors(knee, H).normalize()));
       const K = local(shin, _rk);
@@ -1833,8 +1776,8 @@ export class Person implements Character {
     }
   }
 
-  /** Both hands to the ride's grips (a bar, a throne's arms), shaped by `hand` (given for the right; the left mirrors). */
-  private rideHands(ride: Ride, hand: Omit<Hand, 'at'>, k = 1): void {
+  /** Both hands to the ride's grips (a bar, a throne's arms), shaped by `hand` (given for the right; the left mirrors); `up`: how far the model has yet to come down. */
+  private rideHands(ride: Ride, hand: Omit<Hand, 'at'>, k = 1, up = 0): void {
     const r = this.arms.R;
     if (k <= 0) return;
     const l = this.arms.L;
@@ -1848,7 +1791,9 @@ export class Person implements Character {
     ] as const) {
       const g = ride.grip(m === 1 ? 1 : -1, _rg);
       if (!g) continue;
-      g.applyMatrix4(_rootInv).sub(mid).divideScalar(len);
+      g.applyMatrix4(_rootInv).sub(mid);
+      g.y += up;
+      g.divideScalar(len);
       this.arm(arm, m, { ...hand, at: [g.x * m, g.y, g.z] }, mid, len, k);
     }
   }
@@ -1891,7 +1836,7 @@ const BONE_NAMES: Record<BoneKey, string> = {
 const BONE_ORDER: BoneKey[] = ['body', 'hips', 'thighR', 'shinR', 'thighL', 'shinL', 'torso', 'chest', 'shoulderR', 'upperR', 'lowerR', 'shoulderL', 'upperL', 'lowerL', 'neck', 'head'];
 const LEG_BONES = new Set<BoneKey>(['thighR', 'shinR', 'thighL', 'shinL']);
 
-/** Where the eyes are above the feet, for aiming the head. */
+/** Where the eyes are above the feet, for aiming the head (until the model says). */
 const EYE_Y = 1.64;
 /** How far the head turns toward what it looks at, and past which it gives up and looks ahead. */
 const LOOK_YAW = 1.15;
@@ -1902,10 +1847,17 @@ const SIT_S = 0.35;
 const HIP_OVER_SEAT = 0.1;
 const SIT_BEND_MIN = 1.2;
 const SIT_BEND_MAX = 1.62;
-// The idle pose holds the upper arm 14 degrees back and 27 out, the forearm 24 forward: seated, the
-// upper arm comes to 10 forward and closer in, the forearm level (right arm; the left mirrors).
-const SIT_UPPER: Turn = [-0.43, 0, 0.2];
-const SIT_LOWER: Turn = [-0.72, 0.3, 0];
+/** From hands on a table to hands on the thighs. */
+const LAP_UPPER: Turn = [0.2, 0, 0];
+const LAP_LOWER: Turn = [0.22, 0, 0];
+/** Sitting: the feet flat, a little apart (sitPose puts them under the knees), knees out over the toes. */
+const SEATED: Pose = { footR: { at: [-0.12, 0, 0.4], toe: 0.16, knee: [-0.16, 0.7, 1] }, footL: { at: [-0.12, 0, 0.4], toe: 0.2, knee: [-0.16, 0.7, 1] } };
+/** Nearer than this (m) a person is drawn with all their triangles, and casts a real shadow within SHADOW_M. */
+const LOD_M = 6;
+const SHADOW_M = 11;
+/** A blink's length (s), and how far the lid turns about the eye to close. */
+const BLINK_S = 0.17;
+const LID_SHUT = 0.62;
 /** Heel to the tips of the toes, metres: a raised heel turns the (unbending) foot about them. */
 const BALL = 0.18;
 /** A walk faster than this ends a dance (it eases out from wherever it had got to). */
@@ -1993,6 +1945,8 @@ const _gf = new THREE.Vector3();
 const _gx = new THREE.Vector3();
 const _gy = new THREE.Vector3();
 const _gm = new THREE.Matrix4();
+/** The frame a pose is given in (the character's root, or a rider's model up on the deck), and its inverse. */
+const _frame = new THREE.Matrix4();
 const _rootInv = new THREE.Matrix4();
 
 /** Where a bone's joint is, in the character's frame. */
@@ -2081,150 +2035,78 @@ function drawn(o: THREE.Object3D): boolean {
 /** Every outfit id per body, for pickers and checks. */
 export const ALL_OUTFITS = OUTFITS;
 
-// --- smooth shading and strides (v8) ---------------------------------------------------------------
+// --- strides, and a still copy (v8) -----------------------------------------------------------------
 
-/**
- * Faces meeting at less than this angle shade as one smooth surface; a sharper turn (a shoe's sole,
- * the line of a nose, a lapel's edge, a box's corner) stays an edge.
- */
-const CREASE = Math.cos((62 * Math.PI) / 180);
+/** The middle of the hips (the two leg joints) in a clip's first frame, in the model's frame. */
+function hipsIn(root: THREE.Object3D, clip: THREE.AnimationClip | undefined): THREE.Vector3 {
+  const mixer = new THREE.AnimationMixer(root);
+  if (clip) mixer.clipAction(clip).play();
+  mixer.update(0);
+  root.updateMatrixWorld(true);
+  const at = (n: string) => root.worldToLocal(root.getObjectByName(n)!.getWorldPosition(new THREE.Vector3()));
+  const mid = at('UpperLegR').add(at('UpperLegL')).multiplyScalar(0.5);
+  mixer.stopAllAction();
+  mixer.uncacheRoot(root);
+  root.updateMatrixWorld(true);
+  return mid;
+}
 
-/**
- * The models come flat-shaded: every face has corners of its own carrying the face's own normal,
- * which read as facets on a cheek or a sleeve. Each corner is given the normal of the surface round
- * it instead: the faces at the same place that turn less than CREASE from the corner's own face,
- * each weighted by its angle there, so curves shade smoothly and real edges stay crisp. Corners
- * left alike (the same place, normal, skinning, slot, colour and kind) become one vertex, a third
- * as many to skin. Done once per model; every character in the outfit draws the result, and the
- * `surface` attribute (what each vertex is made of) goes on with it.
- */
-export function soften<T extends { geometry: THREE.BufferGeometry; slot: Uint8Array; base: Float32Array; kind: Uint8Array }>(tpl: T): T {
-  const geo = tpl.geometry;
-  const index = geo.getIndex();
-  const pos = geo.getAttribute('position') as THREE.BufferAttribute | undefined;
-  const nor = geo.getAttribute('normal') as THREE.BufferAttribute | undefined;
-  const si = geo.getAttribute('skinIndex') as THREE.BufferAttribute | undefined;
-  const sw = geo.getAttribute('skinWeight') as THREE.BufferAttribute | undefined;
-  if (!index || !pos || !nor || !si || !sw) return tpl;
-  const n = pos.count;
-  // one id per place: the stored (quantized) numbers, so corners at one place match exactly
-  const raw = pos.array;
-  const placeOf = new Int32Array(n);
-  const places = new Map<string, number>();
-  for (let i = 0; i < n; i++) {
-    const key = `${raw[i * 3]},${raw[i * 3 + 1]},${raw[i * 3 + 2]}`;
-    let id = places.get(key);
-    if (id === undefined) places.set(key, (id = places.size));
-    placeOf[i] = id;
-  }
-  // each face's normal, and its angle at each corner
-  const corners = index.count;
-  const faceN = new Float32Array(corners);
-  const angle = new Float32Array(corners);
-  const a = new THREE.Vector3();
-  const b = new THREE.Vector3();
-  const c = new THREE.Vector3();
-  const ab = new THREE.Vector3();
-  const ac = new THREE.Vector3();
-  const bc = new THREE.Vector3();
-  const f = new THREE.Vector3();
-  for (let t = 0; t + 2 < corners; t += 3) {
-    a.fromBufferAttribute(pos, index.getX(t));
-    b.fromBufferAttribute(pos, index.getX(t + 1));
-    c.fromBufferAttribute(pos, index.getX(t + 2));
-    ab.subVectors(b, a);
-    ac.subVectors(c, a);
-    bc.subVectors(c, b);
-    f.crossVectors(ab, ac);
-    if (f.lengthSq() < 1e-20) continue;
-    f.normalize().toArray(faceN, t);
-    angle[t] = ab.angleTo(ac);
-    angle[t + 1] = ab.negate().angleTo(bc);
-    angle[t + 2] = Math.max(0, Math.PI - angle[t]! - angle[t + 1]!);
-  }
-  // the corners of faces at each place
-  const first = new Int32Array(places.size + 1);
-  for (let k = 0; k < corners; k++) first[placeOf[index.getX(k)]! + 1]!++;
-  for (let p = 0; p < places.size; p++) first[p + 1]! += first[p]!;
-  const fill = first.slice(0, places.size);
-  const round = new Int32Array(corners);
-  for (let k = 0; k < corners; k++) round[fill[placeOf[index.getX(k)]!]!++] = k;
-  // each vertex's own normal (the face it was drawn with), and the surface round it
-  const normal = new Float32Array(n * 3);
-  const own = new THREE.Vector3();
-  const sum = new THREE.Vector3();
-  for (let i = 0; i < n; i++) {
-    own.fromBufferAttribute(nor, i);
-    if (own.lengthSq() < 1e-12) own.set(0, 1, 0);
-    own.normalize();
-    sum.set(0, 0, 0);
-    const p = placeOf[i]!;
-    for (let r = first[p]!; r < first[p + 1]!; r++) {
-      const k = round[r]!;
-      const t = k - (k % 3);
-      const fx = faceN[t]!;
-      const fy = faceN[t + 1]!;
-      const fz = faceN[t + 2]!;
-      if (fx * own.x + fy * own.y + fz * own.z <= CREASE) continue;
-      const w = angle[k]!;
-      sum.x += fx * w;
-      sum.y += fy * w;
-      sum.z += fz * w;
+/** `src`'s triangles as `mesh`'s bones hold them now, in `frame`'s own frame: positions and normals, with the images' coordinates and groups. */
+export function still(mesh: THREE.SkinnedMesh, src: THREE.BufferGeometry, frameOf: THREE.Object3D): THREE.BufferGeometry {
+  const toFrame = new THREE.Matrix4().copy(frameOf.matrixWorld).invert();
+  const { bones, boneInverses } = mesh.skeleton;
+  const turns = bones.map((b, i) => new THREE.Matrix4().multiplyMatrices(toFrame, b.matrixWorld).multiply(boneInverses[i]!));
+  const P = src.getAttribute('position');
+  const N = src.getAttribute('normal');
+  const J = src.getAttribute('skinIndex');
+  const W = src.getAttribute('skinWeight');
+  const used = src.getIndex()!;
+  // only the vertices these triangles use
+  const to = new Int32Array(P.count).fill(-1);
+  const from: number[] = [];
+  const index = new Uint32Array(used.count);
+  for (let k = 0; k < used.count; k++) {
+    const i = used.getX(k);
+    if (to[i]! < 0) {
+      to[i] = from.length;
+      from.push(i);
     }
-    if (sum.lengthSq() < 1e-12) sum.copy(own);
-    sum.normalize().toArray(normal, i * 3);
+    index[k] = to[i]!;
   }
-  // corners left alike become one vertex
-  const remap = new Int32Array(n);
-  const keep: number[] = [];
-  const alike = new Map<string, number>();
-  const q = (x: number) => Math.round(x * 4096);
-  for (let i = 0; i < n; i++) {
-    const s = tpl.slot[i]!;
-    const tint = s === FIXED ? `${q(tpl.base[i * 3]!)},${q(tpl.base[i * 3 + 1]!)},${q(tpl.base[i * 3 + 2]!)}` : '';
-    const key = `${placeOf[i]}|${q(normal[i * 3]!)},${q(normal[i * 3 + 1]!)},${q(normal[i * 3 + 2]!)}|${si.getX(i)},${si.getY(i)},${si.getZ(i)},${si.getW(i)}|${sw.array[i * 4]},${sw.array[i * 4 + 1]},${sw.array[i * 4 + 2]},${sw.array[i * 4 + 3]}|${s}|${tpl.kind[i]}|${tint}`;
-    let j = alike.get(key);
-    if (j === undefined) {
-      alike.set(key, (j = keep.length));
-      keep.push(i);
+  const pos = new Float32Array(from.length * 3);
+  const nor = new Float32Array(from.length * 3);
+  const p = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  const v = new THREE.Vector3();
+  const m = new THREE.Matrix4();
+  from.forEach((i, k) => {
+    const e = m.elements.fill(0);
+    for (let c = 0; c < 4; c++) {
+      const w = W.getComponent(i, c);
+      if (!w) continue;
+      const t = turns[J.getComponent(i, c)]!.elements;
+      for (let x = 0; x < 16; x++) e[x]! += t[x]! * w;
     }
-    remap[i] = j;
+    p.fromBufferAttribute(P, i).applyMatrix4(m).toArray(pos, k * 3);
+    n.fromBufferAttribute(N, i);
+    v.set(e[0]! * n.x + e[4]! * n.y + e[8]! * n.z, e[1]! * n.x + e[5]! * n.y + e[9]! * n.z, e[2]! * n.x + e[6]! * n.y + e[10]! * n.z).normalize().toArray(nor, k * 3);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  const uv = src.getAttribute('uv') as THREE.BufferAttribute | undefined;
+  if (uv) {
+    const out = new Float32Array(from.length * 2);
+    from.forEach((i, k) => {
+      out[k * 2] = uv.getX(i);
+      out[k * 2 + 1] = uv.getY(i);
+    });
+    g.setAttribute('uv', new THREE.BufferAttribute(out, 2));
   }
-  const m = keep.length;
-  const out = new THREE.BufferGeometry();
-  const copy = (src: THREE.BufferAttribute): THREE.BufferAttribute => {
-    const Arr = src.array.constructor as new (len: number) => THREE.TypedArray;
-    const w = src.itemSize;
-    const arr = new Arr(m * w);
-    for (let j = 0; j < m; j++) for (let e = 0; e < w; e++) arr[j * w + e] = src.array[keep[j]! * w + e]!;
-    return new THREE.BufferAttribute(arr, w, src.normalized);
-  };
-  out.setAttribute('position', copy(pos));
-  const normals = new Float32Array(m * 3);
-  for (let j = 0; j < m; j++) for (let e = 0; e < 3; e++) normals[j * 3 + e] = normal[keep[j]! * 3 + e]!;
-  out.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
-  out.setAttribute('skinIndex', copy(si));
-  out.setAttribute('skinWeight', copy(sw));
-  const surface = new Uint8Array(m * 4);
-  const slot = new Uint8Array(m);
-  const base = new Float32Array(m * 3);
-  const kind = new Uint8Array(m);
-  for (let j = 0; j < m; j++) {
-    const i = keep[j]!;
-    slot[j] = tpl.slot[i]!;
-    kind[j] = tpl.kind[i]!;
-    base[j * 3] = tpl.base[i * 3]!;
-    base[j * 3 + 1] = tpl.base[i * 3 + 1]!;
-    base[j * 3 + 2] = tpl.base[i * 3 + 2]!;
-    const sf = SURFACES[kind[j]!] ?? SURFACES[KIND.cloth]!;
-    for (let e = 0; e < 4; e++) surface[j * 4 + e] = Math.round(sf[e]! * 255);
-  }
-  out.setAttribute('surface', new THREE.BufferAttribute(surface, 4, true));
-  const tris = m < 65536 ? new Uint16Array(corners) : new Uint32Array(corners);
-  for (let k = 0; k < corners; k++) tris[k] = remap[index.getX(k)]!;
-  out.setIndex(new THREE.BufferAttribute(tris, 1));
-  out.computeBoundingSphere();
-  return { ...tpl, geometry: out, slot, base, kind };
+  g.setIndex(new THREE.BufferAttribute(from.length < 65536 ? Uint16Array.from(index) : index, 1));
+  for (const x of src.groups) g.addGroup(x.start, x.count, x.materialIndex);
+  g.computeBoundingSphere();
+  return g;
 }
 
 /** A foot this near the lowest either foot gets in a clip is down on the floor (metres). */
@@ -2301,359 +2183,4 @@ export function measureGait(root: THREE.Object3D, clips: THREE.AnimationClip[]):
     mixer.uncacheRoot(root);
     root.updateMatrixWorld(true);
   }
-}
-
-// --- staff uniforms ------------------------------------------------------------------------------
-//
-// The floor's staff wear outfits made from the players' own models (nothing more to download): a
-// uniform names a base outfit per body and restyles it vertex by vertex, going by the bone each
-// vertex follows. Arm vertices become a white shirt's sleeves under a vest, or stay the jacket's
-// colour; a vest stops at the waist; skin at the neckline goes under a shirt collar; the suit's
-// long tie goes. A bow tie and a brass name badge are added as a few more vertices, skinned like
-// the cloth under them, so a uniformed character is still one mesh and one draw call. The Look
-// colours it as usual: top is the vest or jacket, bottom the trousers, plus skin and hair.
-
-export type UniformId = 'vest' | 'blazer';
-
-/** The Look.outfit that dresses a character in a uniform. */
-export function uniformOutfit(u: UniformId): string {
-  return `staff:${u}`;
-}
-
-interface Uniform {
-  base: Record<Body, string>;
-  /** What the arms are: a white shirt's sleeves (under a vest) or the jacket's own. */
-  sleeves: 'shirt' | 'top';
-  /** A vest ends at the waist: the jacket's skirt over the hips turns trouser-coloured. */
-  waist: boolean;
-  bow: boolean;
-  badge: boolean;
-}
-
-const UNIFORMS: Record<UniformId, Uniform> = {
-  vest: { base: { m: 'suit', f: 'smart' }, sleeves: 'shirt', waist: true, bow: true, badge: true },
-  blazer: { base: { m: 'suit', f: 'smart' }, sleeves: 'top', waist: false, bow: false, badge: true },
-};
-
-function uniformFor(outfit: string): Uniform | null {
-  return outfit.startsWith('staff:') ? (UNIFORMS[outfit.slice(6) as UniformId] ?? null) : null;
-}
-
-// A shirt a shade off white (pure white glows under the pit's spots), a black silk bow tie and a
-// brushed brass badge.
-const SHIRT = new THREE.Color('#dedad0');
-const BOW = new THREE.Color('#141418');
-const BADGE = new THREE.Color('#b8923f');
-
-const HAND = /^(Wrist|Index|Middle|Ring|Pinky|Thumb)/;
-const ARM = /^(UpperArm|LowerArm)/;
-const HIPS = /^(Body|Hips|UpperLeg)$/;
-const TRUNK = /^(Chest|Torso|Abdomen|Shoulder)/;
-
-/**
- * Restyle a loaded outfit into a uniform (see above); the template's arrays are rebuilt. It is
- * measured in the idle pose (the file's own node pose is a twisted one); stopping the clip
- * afterwards puts the bones back.
- */
-function tailor(tpl: Template, mesh: THREE.SkinnedMesh, u: Uniform, from: { part: string; material: string }[], body: Body): Template {
-  const mixer = new THREE.AnimationMixer(tpl.root);
-  const idle = tpl.clips.find((c) => c.name === 'Idle');
-  if (idle) mixer.clipAction(idle).play();
-  mixer.update(0);
-  tpl.root.updateMatrixWorld(true);
-  try {
-    return restyle(tpl, mesh, u, from, body);
-  } finally {
-    mixer.stopAllAction();
-    mixer.uncacheRoot(tpl.root);
-    tpl.root.updateMatrixWorld(true);
-  }
-}
-
-function restyle(tpl: Template, mesh: THREE.SkinnedMesh, u: Uniform, from: { part: string; material: string }[], body: Body): Template {
-  const geo = mesh.geometry;
-  const n = tpl.slot.length;
-  // each vertex in the character's frame: y up, z forward, x to its left
-  const at = new Float32Array(n * 3);
-  const v = new THREE.Vector3();
-  for (let i = 0; i < n; i++) mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld).toArray(at, i * 3);
-  // the bone each vertex mostly follows, and how much of it hangs on the arm (and the forearm)
-  const names = mesh.skeleton.bones.map((b) => b.name.replace(/\./g, ''));
-  const si = geo.getAttribute('skinIndex');
-  const sw = geo.getAttribute('skinWeight');
-  const main: string[] = [];
-  const arm = new Float32Array(n);
-  const fore = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    let best = 0;
-    let bw = -1;
-    for (let c = 0; c < 4; c++) {
-      const w = sw.getComponent(i, c);
-      const name = names[si.getComponent(i, c)] ?? '';
-      if (ARM.test(name)) arm[i]! += w;
-      if (name.startsWith('LowerArm')) fore[i]! += w;
-      if (w > bw) {
-        bw = w;
-        best = c;
-      }
-    }
-    main.push(names[si.getComponent(i, best)] ?? '');
-  }
-  const slot = tpl.slot;
-  const base = tpl.base;
-  const kind = tpl.kind;
-  const TOP = SLOTS.indexOf('top');
-  const HAIR = SLOTS.indexOf('hair');
-  const SKIN = SLOTS.indexOf('skin');
-  const BOTTOM = SLOTS.indexOf('bottom');
-  // (whatever the uniform recolours is cloth: a shirt, the vest, the trousers)
-  const fix = (i: number, c: THREE.Color) => {
-    slot[i] = FIXED;
-    kind[i] = KIND.cloth;
-    base[i * 3] = c.r;
-    base[i * 3 + 1] = c.g;
-    base[i * 3 + 2] = c.b;
-  };
-  const shirt = (i: number) => (u.sleeves === 'shirt' ? fix(i, SHIRT) : ((slot[i] = TOP), (kind[i] = KIND.cloth)));
-  const isShirt = new Uint8Array(n);
-  const ownFront = from.some((f, i) => f.material === 'White' && f.part.endsWith('_Body') && slot[i] === FIXED);
-  for (let i = 0; i < n; i++) {
-    const body = from[i]!.part.endsWith('_Body');
-    const bone = main[i]!;
-    if (body && from[i]!.material === 'White' && slot[i] === FIXED) {
-      // the suit's shirt front and cuffs
-      fix(i, SHIRT);
-      isShirt[i] = 1;
-    } else if (body && from[i]!.material === 'Tie') {
-      if (u.bow) {
-        fix(i, SHIRT);
-        isShirt[i] = 1;
-      }
-    } else if (body && slot[i] === TOP) {
-      if (arm[i]! >= 0.5) {
-        shirt(i);
-        isShirt[i] = u.sleeves === 'shirt' ? 1 : 0;
-      } else if (u.waist && HIPS.test(bone)) slot[i] = BOTTOM;
-    } else if (body && slot[i] === SKIN) {
-      // bare arms get long sleeves, down to a cuff at the wrist (the ring of the hand that still
-      // follows the forearm), and an open neckline a shirt collar
-      if (HAND.test(bone) ? fore[i]! >= 0.25 : arm[i]! >= 0.5) {
-        shirt(i);
-        isShirt[i] = u.sleeves === 'shirt' ? 1 : 0;
-      } else if (TRUNK.test(bone)) {
-        fix(i, SHIRT);
-        isShirt[i] = 1;
-      }
-    }
-  }
-
-  // Where the collar meets the neck, front and centre: the highest shirt at the middle of the chest.
-  let collarY = -Infinity;
-  for (let i = 0; i < n; i++) {
-    if (!isShirt[i] || Math.abs(at[i * 3]!) > 0.03 || at[i * 3 + 2]! <= 0) continue;
-    collarY = Math.max(collarY, at[i * 3 + 1]!);
-  }
-  if (!Number.isFinite(collarY)) return tpl;
-  /**
-   * The body's front surface at (x, y): a ray from in front straight back (-z) against the
-   * triangles, and the hit triangle's nearest corner, to skin an addition like the cloth it sits
-   * on. Hair and arms are left out (the neck's front belongs to the head part, so heads count).
-   */
-  const index = geo.getIndex();
-  const front = (x: number, y: number): { z: number; i: number } => {
-    let z = -Infinity;
-    let best = -1;
-    const tris = index ? index.count : n;
-    for (let t = 0; t + 2 < tris; t += 3) {
-      const a = index ? index.getX(t) : t;
-      const b = index ? index.getX(t + 1) : t + 1;
-      const c = index ? index.getX(t + 2) : t + 2;
-      if (slot[a] === HAIR || arm[a]! >= 0.5 || arm[b]! >= 0.5 || arm[c]! >= 0.5) continue;
-      const ax = at[a * 3]!;
-      const ay = at[a * 3 + 1]!;
-      const bx = at[b * 3]!;
-      const by = at[b * 3 + 1]!;
-      const cx = at[c * 3]!;
-      const cy = at[c * 3 + 1]!;
-      // barycentric weights of (x, y) in the triangle seen from the front
-      const d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
-      if (Math.abs(d) < 1e-12) continue;
-      const wa = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / d;
-      const wb = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / d;
-      const wc = 1 - wa - wb;
-      if (wa < 0 || wb < 0 || wc < 0) continue;
-      const hz = wa * at[a * 3 + 2]! + wb * at[b * 3 + 2]! + wc * at[c * 3 + 2]!;
-      if (hz > z) {
-        z = hz;
-        best = wa >= wb && wa >= wc ? a : wb >= wc ? b : c;
-      }
-    }
-    return { z, i: best };
-  };
-
-  /** Additions in the character's frame, each vertex skinned like the body vertex `skin` names. */
-  const extras: { geo: THREE.BufferGeometry; color: THREE.Color; kind: number; skin: number[] }[] = [];
-  const each = (g: THREE.BufferGeometry, i: number) => new Array<number>(g.getAttribute('position').count).fill(i);
-  if (!ownFront) {
-    // A top with a plain round neck (unlike the suit) gets a shirt front: a V laid over its chest,
-    // a few millimetres proud of it, so the bow tie sits on white as it does on the men.
-    const patch = shirtFront(collarY, front);
-    if (patch) extras.push({ geo: patch.geo, color: SHIRT, kind: KIND.cloth, skin: patch.skin });
-  }
-  if (u.bow) {
-    const y = collarY - 0.022;
-    const f = front(0, y);
-    if (f.i >= 0) {
-      const g = bowTie(new THREE.Vector3(0, y, f.z + (ownFront ? 0.008 : 0.011)));
-      extras.push({ geo: g, color: BOW, kind: KIND.silk, skin: each(g, f.i) });
-    }
-  }
-  if (u.badge) {
-    // the wearer's left breast: on the upper chest, a little under halfway out to the side
-    const y = collarY - (body === 'f' ? 0.105 : 0.155);
-    let half = 0;
-    for (let i = 0; i < n; i++) {
-      if (TRUNK.test(main[i]!) && arm[i]! < 0.3 && Math.abs(at[i * 3 + 1]! - y) < 0.012 && at[i * 3 + 2]! > 0) half = Math.max(half, Math.abs(at[i * 3]!));
-    }
-    const x = 0.42 * (half || 0.17);
-    const f = front(x, y);
-    if (f.i >= 0) {
-      const g = new THREE.BoxGeometry(0.066, 0.019, 0.005);
-      g.translate(x, y, f.z + 0.004);
-      extras.push({ geo: g, color: BADGE, kind: KIND.metal, skin: each(g, f.i) });
-    }
-  }
-
-  // Carry each addition from the character's frame into the mesh's own (quantized) space, skinned
-  // exactly like the vertex it sits on, so it rides the same bones.
-  if (extras.length === 0) return tpl;
-  const slots = Array.from(slot);
-  const bases = Array.from(base);
-  const kinds = Array.from(kind);
-  const pieces: THREE.BufferGeometry[] = [geo];
-  const toMesh = new Map<number, { m: THREE.Matrix4; turn: THREE.Matrix3 }>();
-  const inverse = (j: number) => {
-    let t = toMesh.get(j);
-    if (!t) {
-      const m = restMatrix(mesh, j).invert();
-      toMesh.set(j, (t = { m, turn: new THREE.Matrix3().setFromMatrix4(m) }));
-    }
-    return t;
-  };
-  for (const x of extras) {
-    const src = x.geo;
-    const count = src.getAttribute('position').count;
-    const out = new THREE.BufferGeometry();
-    for (const name of ['position', 'normal', 'skinIndex', 'skinWeight'] as const) {
-      const a = geo.getAttribute(name) as THREE.BufferAttribute;
-      const Arr = a.array.constructor as new (len: number) => THREE.TypedArray;
-      out.setAttribute(name, new THREE.BufferAttribute(new Arr(count * a.itemSize), a.itemSize, a.normalized));
-    }
-    const pos = out.getAttribute('position');
-    const nor = out.getAttribute('normal');
-    const sk = out.getAttribute('skinIndex');
-    const wt = out.getAttribute('skinWeight');
-    const p = new THREE.Vector3();
-    for (let k = 0; k < count; k++) {
-      const j = x.skin[k]!;
-      const t = inverse(j);
-      p.fromBufferAttribute(src.getAttribute('position'), k).applyMatrix4(t.m);
-      pos.setXYZ(k, p.x, p.y, p.z);
-      p.fromBufferAttribute(src.getAttribute('normal'), k).applyMatrix3(t.turn).normalize();
-      nor.setXYZ(k, p.x, p.y, p.z);
-      sk.setXYZW(k, si.getX(j), si.getY(j), si.getZ(j), si.getW(j));
-      wt.setXYZW(k, sw.getX(j), sw.getY(j), sw.getZ(j), sw.getW(j));
-      slots.push(FIXED);
-      bases.push(x.color.r, x.color.g, x.color.b);
-      kinds.push(x.kind);
-    }
-    out.setIndex(src.getIndex());
-    pieces.push(out);
-    src.dispose();
-  }
-  const joined = mergeGeometries(pieces, false);
-  if (!joined) return tpl;
-  joined.computeBoundingSphere();
-  mesh.geometry = joined;
-  geo.dispose();
-  return { ...tpl, geometry: joined, slot: Uint8Array.from(slots), base: Float32Array.from(bases), kind: Uint8Array.from(kinds) };
-}
-
-/** Mesh space to the character's frame, at rest, for a vertex skinned like vertex `j`. */
-function restMatrix(mesh: THREE.SkinnedMesh, j: number): THREE.Matrix4 {
-  const geo = mesh.geometry;
-  const si = geo.getAttribute('skinIndex');
-  const sw = geo.getAttribute('skinWeight');
-  const sum = new THREE.Matrix4().makeScale(0, 0, 0);
-  sum.elements[15] = 0;
-  const m = new THREE.Matrix4();
-  for (let c = 0; c < 4; c++) {
-    const w = sw.getComponent(j, c);
-    if (!w) continue;
-    const b = si.getComponent(j, c);
-    m.multiplyMatrices(mesh.skeleton.bones[b]!.matrixWorld, mesh.skeleton.boneInverses[b]!);
-    for (let e = 0; e < 16; e++) sum.elements[e]! += m.elements[e]! * w;
-  }
-  return new THREE.Matrix4().multiplyMatrices(mesh.matrixWorld, mesh.bindMatrixInverse).multiply(sum).multiply(mesh.bindMatrix);
-}
-
-/**
- * A V of shirt front from the collar down the chest: a small grid whose points are cast onto the
- * body (`front`) and lifted a few millimetres off it, each skinned like the body vertex it lands
- * nearest. Null if any point misses the body.
- */
-function shirtFront(collarY: number, front: (x: number, y: number) => { z: number; i: number }): { geo: THREE.BufferGeometry; skin: number[] } | null {
-  const ROWS = 7;
-  const COLS = 6;
-  const HALF = 0.062;
-  const DEPTH = 0.17;
-  const pos: number[] = [];
-  const skin: number[] = [];
-  for (let r = 0; r <= ROWS; r++) {
-    const v = r / ROWS;
-    const y = collarY + 0.004 - v * DEPTH;
-    for (let c = 0; c <= COLS; c++) {
-      const x = ((2 * c) / COLS - 1) * HALF * (1 - v);
-      const f = front(x, y);
-      if (f.i < 0) return null;
-      pos.push(x, y, f.z + 0.004);
-      skin.push(f.i);
-    }
-  }
-  const index: number[] = [];
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
-      const a = r * (COLS + 1) + c;
-      const b = a + COLS + 1;
-      index.push(a, b, a + 1, a + 1, b, b + 1);
-    }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setIndex(index);
-  geo.computeVertexNormals();
-  return { geo, skin };
-}
-
-/** A bow tie centred on `c`, facing +z: a knot and two wings pinched where they meet it. */
-function bowTie(c: THREE.Vector3): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  for (const side of [-1, 1]) {
-    const wing = new THREE.BoxGeometry(0.042, 0.036, 0.01);
-    const pos = wing.getAttribute('position');
-    for (let k = 0; k < pos.count; k++) {
-      // the end at the knot is half as tall as the outer end
-      if (pos.getX(k) * side < 0) pos.setY(k, pos.getY(k) * 0.45);
-    }
-    wing.computeVertexNormals();
-    wing.translate(side * 0.028, 0, 0);
-    parts.push(wing);
-  }
-  const knot = new THREE.BoxGeometry(0.018, 0.02, 0.014);
-  parts.push(knot);
-  for (const p of parts) p.deleteAttribute('uv');
-  const bow = mergeGeometries(parts, false)!;
-  for (const p of parts) p.dispose();
-  bow.translate(c.x, c.y, c.z);
-  return bow;
 }

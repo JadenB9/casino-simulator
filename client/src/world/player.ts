@@ -93,15 +93,15 @@ const SHOW_ROOM = 1.8;
 const SHOW_TRIES = [0.55, -0.55, 0.95, -0.95, 0.2, -0.2, 1.4, -1.4, 1.9, -1.9];
 const SHOW_S = EMOTE_S + 0.2;
 /**
- * A punch (world/law/, the 'punch' gesture, JAB_S long) is thrown straight out from the chin, and
- * these arms are short: seen from the eyes the fist would end a hand's width from the lens. For
- * its length the eyes draw back into the head this far and a little to the left (still well inside
- * the walker), so the fist goes out to arm's length, low and right of the middle, moving away; the neck the camera now sits in, and the other arm, up by the chin as a guard right under
- * the eyes, are left out (shrunk into their joints).
+ * A punch (world/law/, the 'punch' gesture, JAB_S long) is thrown straight out from the chin. For
+ * its length the eyes draw back a touch and a little to the left (further and they'd be inside a
+ * jacket's shoulder), so the fist goes out to arm's length, low and right of the middle, moving
+ * away; the neck and the other arm, up by the chin as a guard right under the eyes, are left out
+ * (shrunk into their joints).
  */
 const JAB_S = 0.62;
-const JAB_PULL = 0.1;
-const JAB_LEFT = 0.07;
+const JAB_PULL = 0.02;
+const JAB_LEFT = 0.04;
 /** Looking this far (radians) while an emote is shown brings the eyes back. */
 const SHOW_CANCEL = 0.03;
 /** Seconds without mouse input before the follow camera swings back behind the walker. */
