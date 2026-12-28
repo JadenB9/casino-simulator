@@ -284,9 +284,10 @@ const GRAIN_REPEAT = 2;
 // --- colours -------------------------------------------------------------------------------------
 
 const C = {
-  street: '#6d6c68',
-  facade: '#8f8c84',
-  reveal: '#6f6c66',
+  // (outside it stands under the street's warm lamps, so its concrete is warmed to match)
+  street: '#5c5347',
+  facade: '#84796a',
+  reveal: '#61584c',
   inner: '#b9b5a8',
   lower: '#6e7a73', // the painted band along the bottom of the prison's walls
   ceiling: '#c9c6bd',
@@ -556,6 +557,23 @@ export function buildJail(opts: { quality: Quality; collider: Collider }): Jail 
   // --- the facade from the street
   for (const y of [1.2, 2.4, 3.6]) s.box(B.x0 - 0.02, B.x0, y, y + 0.05, B.z0, B.z1, C.reveal);
   for (const z of [-38, -34, -16, -12]) slitWindow(s, z);
+  // a darker foot, piers between the windows, a coping along the top with a shadow gap under it
+  for (const [z0, z1] of [[B.z0 - 0.06, DOOR.z0 - 0.5], [DOOR.z1 + 0.5, B.z1 + 0.06]] as const) s.box(B.x0 - 0.09, B.x0, 0, 0.55, z0, z1, '#5a5146');
+  for (const z of [B.z0 + 0.25, -36, -32, -29.4, -20.6, -18, -14, B.z1 - 0.25]) {
+    s.box(B.x0 - 0.14, B.x0, 0.55, TOP - 0.16, z - 0.24, z + 0.24, '#8f8474');
+    s.box(B.x0 - 0.17, B.x0, 0, 0.55, z - 0.28, z + 0.28, '#524a40');
+  }
+  s.box(B.x0 - 0.12, B.x0 + T + 0.06, TOP + 0.02, TOP + 0.16, B.z0 - 0.1, B.z1 + 0.1, '#9a8f7e');
+  // a rain pipe down one pier, cameras on brackets, an intercom by the door
+  s.box(B.x0 - 0.25, B.x0 - 0.15, 0.12, TOP - 0.3, -31.6, -31.5, C.steel);
+  for (const y of [0.9, 2.1, 3.3]) s.box(B.x0 - 0.27, B.x0 - 0.02, y, y + 0.05, -31.63, -31.47, C.steel);
+  for (const z of [-29.9, -20.1]) {
+    s.box(B.x0 - 0.42, B.x0 - 0.14, 3.42, 3.46, z - 0.02, z + 0.02, C.steel);
+    s.box(B.x0 - 0.56, B.x0 - 0.3, 3.28, 3.42, z - 0.06, z + 0.06, '#d8d6d0');
+    s.box(B.x0 - 0.575, B.x0 - 0.56, 3.31, 3.39, z - 0.035, z + 0.035, '#101214');
+  }
+  s.box(B.x0 - 0.05, B.x0, 1.2, 1.5, DOOR.z1 + 0.25, DOOR.z1 + 0.43, C.steel);
+  s.box(B.x0 - 0.055, B.x0 - 0.05, 1.36, 1.46, DOOR.z1 + 0.28, DOOR.z1 + 0.4, '#101214');
   // floodlights over the door and at the corners
   for (const z of [-27.2, -22.8, B.z0 + 0.6, B.z1 - 0.6]) {
     s.box(B.x0 - 0.35, B.x0, 3.95, 4.15, z - 0.2, z + 0.2, C.steel);

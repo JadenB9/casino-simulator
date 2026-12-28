@@ -23,6 +23,7 @@ import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import sharp from 'sharp';
 import { furnitureCredits } from './furniture/sources.mjs';
+import { streetCredits } from './street/sources.mjs';
 import { surfaceCredits } from './textures/sources.mjs';
 
 const stage = process.argv[2] ?? join(process.env.HOME ?? '', 'Projects/casino-simulator/.planning/research/assets');
@@ -73,7 +74,7 @@ for (const t of MAPS) {
   console.log(`  ${t.file.padEnd(28)} ${kb(out)} KB`);
 }
 
-credits.push(...surfaceCredits(), ...furnitureCredits());
+credits.push(...surfaceCredits(), ...furnitureCredits(), ...streetCredits());
 // (the people's own lines stay)
 const list = join(MODELS, 'credits.json');
 const people = existsSync(list) ? JSON.parse(readFileSync(list, 'utf8')).filter((c) => c.file.startsWith('person-')) : [];

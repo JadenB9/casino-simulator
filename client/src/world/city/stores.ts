@@ -21,8 +21,8 @@ export interface StoreBuild {
   dispose(): void;
   /** The ceiling inside a store (the follow camera keeps under it), or null. */
   ceilingAt(x: number, z: number): number | null;
-  /** Inside a store (its own light)? */
-  inside(x: number, z: number): boolean;
+  /** Every frame, from the camera: the guns on the wall are only drawn from near enough to see them. */
+  update(eye: { x: number; z: number }): void;
 }
 
 export function buildStores(kit: Kit, group: THREE.Group, mats: Mats, col: Collider): StoreBuild {
@@ -40,8 +40,10 @@ export function buildStores(kit: Kit, group: THREE.Group, mats: Mats, col: Colli
       for (const s of Object.values(STORES)) if (inRoom(s, x, z)) return s.height;
       return null;
     },
-    inside(x, z) {
-      return Object.values(STORES).some((s) => inRoom(s, x, z));
+    update(eye) {
+      const R = STORES.guns.room;
+      const near = Math.hypot(eye.x - (R.x0 + R.x1) / 2, eye.z - (R.z0 + R.z1) / 2) < 34;
+      for (const m of guns) m.visible = near;
     },
     dispose() {
       for (const m of guns) {
@@ -69,6 +71,29 @@ function shell(kit: Kit, group: THREE.Group, mats: Mats, col: Collider, s: Store
   kit.box(wall, R.x1 - 0.02, R.x1, 0.03, H, R.z0, R.z1, 2.4);
   kit.box(wall, R.x0 + 0.03, R.x1 - 0.02, 0.03, H, R.z0, R.z0 + 0.02, 2.4);
   kit.box(wall, R.x0 + 0.03, R.x1 - 0.02, 0.03, H, R.z1 - 0.02, R.z1, 2.4);
+  // outside: a granite foot, piers, a coping, and a lantern on every other pier
+  const top = H + 0.6;
+  kit.box('curb', R.x0 - 0.02, R.x1 + T + 0.08, top, top + 0.12, R.z0 - T - 0.08, R.z0 - T + 0.34);
+  kit.box('curb', R.x0 - 0.02, R.x1 + T + 0.08, top, top + 0.12, R.z1 + T - 0.34, R.z1 + T + 0.08);
+  kit.box('curb', R.x1 + T - 0.34, R.x1 + T + 0.08, top, top + 0.12, R.z0 - T + 0.34, R.z1 + T - 0.34);
+  kit.box('granite', R.x1 + T, R.x1 + T + 0.05, 0, 0.6, R.z0 - T - 0.05, R.z1 + T + 0.05);
+  for (const side of [-1, 1] as const) {
+    const wz = side < 0 ? R.z0 - T : R.z1 + T;
+    const out = (d: number): [number, number] => (side < 0 ? [wz - d, wz] : [wz, wz + d]);
+    kit.box('granite', R.x0, R.x1 + T, 0, 0.6, ...out(0.05));
+    for (let i = 0; i <= 4; i++) {
+      const x = R.x0 + 0.35 + ((R.x1 - R.x0 - 0.45) * i) / 4;
+      kit.box('stone-warm', x - 0.3, x + 0.3, 0.6, top, ...out(0.09));
+      kit.box('granite', x - 0.34, x + 0.34, 0, 0.62, ...out(0.13));
+      if (i % 2 === 0) continue;
+      const [a, b] = out(0.24);
+      kit.box('steel', x - 0.07, x + 0.07, 2.5, 3.15, a, b);
+      kit.light(hdr('#ffc98a', 2.4), x, 2.83, side < 0 ? a - 0.006 : b + 0.006, 0.09, 0.44, 0.012);
+      kit.lamp({ x, y: 2.8, z: wz + side * 0.6, color: '#ffc080', k: 7, reach: 7, shine: 0.4 });
+    }
+  }
+  kit.pieces.put('hvac', { x: (R.x0 + R.x1) / 2 + 2, y: H + 0.56, z: (R.z0 + R.z1) / 2, s: 0.95 });
+  kit.pieces.put('vent', { x: R.x0 + 4, y: H + 0.56, z: R.z0 + 2.5 });
   kit.solid(R.x1, R.x1 + T, R.z0 - T, R.z1 + T, H);
   kit.solid(R.x0, R.x1, R.z0 - T, R.z0, H);
   kit.solid(R.x0, R.x1, R.z1, R.z1 + T, H);

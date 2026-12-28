@@ -1,6 +1,6 @@
 // The sky and the city round the ground floor and the roof, drawn as cheaply as a view that big
-// can be: a dome that follows the camera (one shader: the gradient, the sun, a few streaks of
-// cloud, stars at night), the skyline as rings of painted towers at three distances (one
+// can be: a dome that follows the camera (one shader: the gradient, the sun or the moon, clouds lit
+// from its side, stars and the city's glow at night), the skyline as rings of painted towers at three distances (one
 // open cylinder and one canvas each, lit windows in the paint), a handful of near towers merged
 // into one mesh, the streets far below the roof as one disc, and the towers' red beacons as one
 // point cloud. Everything is generated here; nothing is downloaded.
@@ -38,9 +38,9 @@ interface SkyLook {
 
 const LOOKS: Record<SkyKind, SkyLook> = {
   // a city night: deep blue overhead, the streets' orange glow along the horizon
-  night: { zenith: '#03050c', mid: '#0b1224', horizon: '#3a2e38', below: '#1a1418', sun: new THREE.Color(0, 0, 0), glow: new THREE.Color('#ff9a52').multiplyScalar(0.0), cloud: '#2a2230', stars: 1 },
+  night: { zenith: '#04070f', mid: '#0c1426', horizon: '#4a3630', below: '#1a1418', sun: new THREE.Color('#dfe6f6').multiplyScalar(1.25), glow: new THREE.Color('#5a6a94').multiplyScalar(0.22), cloud: '#3a3036', stars: 1 },
   // the sun a finger over the towers: gold at the horizon through rose to a deep violet overhead
-  sunset: { zenith: '#1e2350', mid: '#7a4a78', horizon: '#ffae5e', below: '#6a4a58', sun: new THREE.Color('#fff0c8').multiplyScalar(1.5), glow: new THREE.Color('#ff9848'), cloud: '#ff8a70', stars: 0 },
+  sunset: { zenith: '#1e2350', mid: '#74486e', horizon: '#f2a05c', below: '#6a4a58', sun: new THREE.Color('#ffdf9c').multiplyScalar(1.56), glow: new THREE.Color('#ff9848'), cloud: '#ff8a70', stars: 0 },
 };
 
 const SKY_VERTEX = /* glsl */ `
@@ -72,6 +72,10 @@ float noise(vec2 p) {
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
+float puffs(vec2 p) {
+  return noise(p) * 0.5 + noise(p * 2.1 + 7.3) * 0.27 + noise(p * 4.4 + 3.1) * 0.15 + noise(p * 9.1) * 0.08;
+}
+
 void main() {
   vec3 d = normalize(vDir);
   float h = d.y;
@@ -83,18 +87,33 @@ void main() {
     col = mix(uHorizon, uBelow, smoothstep(0.0, 0.2, -h));
   }
   float s = max(dot(d, uSunDir), 0.0);
-  // the sun's wide glow along the horizon, a tighter halo, the disc
-  float band = exp(-abs(h - uSunDir.y) * 7.0);
-  col += uGlow * (pow(s, 6.0) * 0.55 * band + pow(s, 40.0) * 0.8);
-  // long thin streaks of cloud low over the horizon, lit from below on the sun's side
-  float a = atan(d.x, d.z);
-  float c = noise(vec2(a * 9.0, h * 70.0)) * 0.6 + noise(vec2(a * 23.0, h * 160.0)) * 0.4;
-  float streak = smoothstep(0.58, 0.8, c) * smoothstep(0.015, 0.05, h) * (1.0 - smoothstep(0.12, 0.3, h));
-  col = mix(col, uCloud * (0.45 + 0.75 * pow(s, 3.0)), streak * 0.7);
-  col += uSun * smoothstep(0.99955, 0.99975, s);
-  // a few stars overhead
-  vec2 g = floor(vec2(a * 260.0, h * 420.0));
-  col += uStars * step(0.9975, hash(g)) * smoothstep(0.25, 0.6, h) * 0.55;
+  // the sun's wide glow along the horizon (the moon's all round it), a tighter halo
+  float band = mix(exp(-abs(h - uSunDir.y) * 7.0), 1.0, uStars);
+  col += uGlow * (pow(s, 6.0) * 0.55 * band + pow(s, 40.0) * 0.6 + pow(s, 400.0) * 0.7);
+  // a few stars where the city lets them through: points of their own size and brightness
+  if (uStars > 0.0 && h > 0.1) {
+    vec2 g = d.xz / (1.0 + h) * 90.0;
+    vec2 id = floor(g);
+    float k = hash(id + 3.7);
+    vec2 at = 0.5 + 0.6 * (vec2(hash(id), hash(id + 9.1)) - 0.5);
+    float size = 0.03 + 0.045 * hash(id + 5.3);
+    col += vec3(0.8, 0.88, 1.0) * smoothstep(size, size * 0.25, length(fract(g) - at)) * step(0.86, k) * (0.12 + 0.75 * pow(hash(id + 1.9), 4.0)) * smoothstep(0.12, 0.55, h);
+  }
+  // the sun, or the moon with its seas, behind the clouds
+  float disc = smoothstep(mix(0.99962, 0.99987, uStars), mix(0.99978, 0.99990, uStars), s);
+  col = mix(col, uSun * mix(1.0, 0.72 + 0.4 * noise(d.xz * 190.0), uStars), disc);
+  // clouds on a flat ceiling a long way up, so they crowd together toward the horizon: long banks
+  // drawn out across the wind, brighter on the side the light comes from
+  float up = max(h, 0.0) + 0.055;
+  vec2 p = d.xz / up;
+  vec2 q = vec2(p.x * 0.34 + p.y * 0.1, p.y * 0.95 - p.x * 0.12) + 4.0;
+  float c = puffs(q);
+  float thick = smoothstep(0.5, 0.78, c) * smoothstep(0.012, 0.09, h) * (1.0 - 0.55 * smoothstep(0.35, 0.9, h));
+  float lit = clamp((c - puffs(q + vec2(uSunDir.x * 0.34, uSunDir.z * 0.95) * 0.28)) * 3.2 + 0.5, 0.0, 1.0);
+  vec3 cloud = mix(uCloud * 0.36 + uMid * 0.34, uCloud * (0.75 + 0.75 * pow(s, 3.0)), lit);
+  // (thin edges let the light through)
+  cloud += uSun * pow(s, 24.0) * 0.28 * (1.0 - thick);
+  col = mix(col, cloud, thick * mix(0.86, 0.6, uStars));
   // the sun's own disc stays just under the bloom's threshold: its halo is painted here, not left
   // to the glow (a source that bright would take the whole frame's bloom)
   gl_FragColor = vec4(min(col, vec3(1.58)), 1.0);
@@ -732,7 +751,7 @@ function storefrontTextures(seed: number, W: number): Tile {
 }
 
 /** The streets far below the roof: a grid of lit avenues and dark blocks on one disc. */
-export function cityBelow(radius: number, y: number, seed: number): THREE.Mesh {
+export function cityBelow(radius: number, y: number, seed: number, air?: { haze: THREE.ColorRepresentation; from: number; half: number }): THREE.Mesh {
   const S = 1024;
   const c = document.createElement('canvas');
   c.width = c.height = S;
@@ -765,6 +784,18 @@ export function cityBelow(radius: number, y: number, seed: number): THREE.Mesh {
   tex.repeat.set(radius / 160, radius / 160);
   const material = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(1, 1, 1).multiplyScalar(1.1) });
   material.name = 'city-below';
+  if (air) {
+    // the same haze as the buildings standing on it (street/facade.ts)
+    const haze = { uHaze: { value: new THREE.Color(air.haze) } };
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, haze);
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAway;').replace('#include <project_vertex>', '#include <project_vertex>\nvAway = mvPosition.xyz;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vAway;\nuniform vec3 uHaze;')
+        .replace('#include <opaque_fragment>', `outgoingLight = mix( outgoingLight, uHaze, 1.0 - exp2( - max( 0.0, length( vAway ) - ${air.from.toFixed(1)} ) / ${air.half.toFixed(1)} ) );\n#include <opaque_fragment>`);
+    };
+    material.customProgramCacheKey = () => 'city-below|air';
+  }
   const mesh = new THREE.Mesh(new THREE.CircleGeometry(radius, 48), material);
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.y = y;
