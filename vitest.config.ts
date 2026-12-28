@@ -6,6 +6,11 @@ import { defineConfig } from 'vitest/config';
 //   worker      the Worker and Durable Objects, inside workerd
 export default defineConfig({
   test: {
+    // A Durable Object still loading a module when its test file is done makes the runner report an
+    // error of its own (since @cloudflare/vitest-plugin 1.5). Only that message is ignored.
+    onUnhandledError(error) {
+      if (error.message?.includes('Closing rpc while "resolve" was pending')) return false;
+    },
     projects: [
       {
         test: {
