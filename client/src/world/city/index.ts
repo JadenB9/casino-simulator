@@ -257,6 +257,7 @@ export class City {
     const z = this.zones.get(this.zone);
     const me = !this.ride && f.player.isEnabled && this.onFoot() ? this.people[0]! : null;
     z?.update(dt, this.people, calm(), me, this.roadCars);
+    z?.shine?.(this.deps.renderer);
     // v7.1: cars on the road are solid: a walker is pushed out of the traffic and others' cars
     if (me) for (const c of [...(z?.traffic?.cars() ?? []), ...this.roadCars]) pushOut(c, p);
     this.step(dt);
@@ -301,6 +302,8 @@ export class City {
 
   private async compile(zone: Exclude<ZoneId, 'casino'>): Promise<void> {
     const z = this.build(zone);
+    // (the apartment's own furniture is fetched the first time somebody goes there)
+    if (zone === 'home') await z.ready;
     // shown for the compile only (it's dark, or you're about to be there)
     const shown = z.group.visible;
     z.group.visible = true;

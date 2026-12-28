@@ -12,7 +12,7 @@ import type { Collider } from '../collision.ts';
 import type { Kit } from './kit.ts';
 import { SlidingDoors } from './doors.ts';
 import { GUNS, type GunItem } from '../../../../shared/src/arms.ts';
-import { defineHomeMats, mergedGuns, showPiece, type Live } from '../home/furnish.ts';
+import { mergedGuns, showPiece, type Live } from '../home/furnish.ts';
 import { APT } from '../home/plan.ts';
 
 export interface StoreBuild {
@@ -30,7 +30,6 @@ export function buildStores(kit: Kit, group: THREE.Group, mats: Mats, col: Colli
   for (const s of Object.values(STORES)) doors.push(shell(kit, group, mats, col, s));
   const guns = gunStore(kit, group);
   // v7.2: the showroom's sets are the pieces it sells, built as an apartment builds them
-  defineHomeMats(mats);
   const live: Live = { group, updates: [], disposers: [] };
   homeStore(kit, col, live);
   const inRoom = (s: Store, x: number, z: number) => x >= s.room.x0 && x <= s.room.x1 && z >= s.room.z0 && z <= s.room.z1;

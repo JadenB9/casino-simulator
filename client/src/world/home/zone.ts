@@ -15,7 +15,10 @@ import { Kit } from '../city/kit.ts';
 import { Beacons, cityBelow, rng, skyDome, skylineRing, towers, type Tower } from '../city/sky.ts';
 import type { ZoneBuild } from '../city/zone.ts';
 import { APT, BEDROOM, DEPTH, LIFT_OPENING, SOUTH_SOLID_TO, TERRACE, inFlat, onTerrace } from './plan.ts';
-import { defineHomeMats, furnish, type Furnished } from './furnish.ts';
+import { Flat, type Furnished } from './furnish.ts';
+import { homeMaps, shine } from './look.ts';
+import { loadHome } from './pack.ts';
+import { Stage } from './stage.ts';
 
 /** What the app does with the apartment once it's built: furnish it for its owner. */
 export interface HomeInterior {
@@ -30,7 +33,6 @@ export interface HomeInterior {
 export type HomeBuild = ZoneBuild & { home: HomeInterior };
 
 export function buildHome(mats: Mats, col: Collider, quality: Quality): HomeBuild {
-  defineHomeMats(mats);
   const kit = new Kit('home', mats, col);
   const group = new THREE.Group();
   group.name = 'zone:home';
@@ -77,17 +79,12 @@ export function buildHome(mats: Mats, col: Collider, quality: Quality): HomeBuil
   doorGlass.position.set(A.x1 + 0.07, 1.31, (TERRACE.door.z0 + TERRACE.door.z1) / 2);
   group.add(doorGlass);
   const terraceDoor = col.box(A.x1 + 0.07, (TERRACE.door.z0 + TERRACE.door.z1) / 2, 0.2, TERRACE.door.z1 - TERRACE.door.z0, 0, H);
-  // the bedroom's partitions: its south side with a door by the hall, its east side solid
+  // the bedroom's partitions, solid: its south side with a door by the hall, its east side (they're drawn
+  // with the rooms: furnish.ts)
   const B = BEDROOM;
-  kit.box('home-cream', A.x0, B.door.x0, 0, H, B.z1 - 0.12, B.z1, 2.4);
-  kit.box('home-cream', B.door.x1, B.x1, 0, H, B.z1 - 0.12, B.z1, 2.4);
-  kit.box('home-cream', B.door.x0, B.door.x1, 2.2, H, B.z1 - 0.12, B.z1, 2.4);
-  kit.box('home-cream', B.x1, B.x1 + 0.12, 0.012, H, A.z0 + 0.005, B.z1, 2.4);
   kit.solid(A.x0, B.door.x0, B.z1 - 0.12, B.z1, H);
   kit.solid(B.door.x1, B.x1 + 0.12, B.z1 - 0.12, B.z1, H);
   kit.solid(B.x1, B.x1 + 0.12, A.z0, B.z1, H);
-  kit.box('home-walnut', B.door.x0, B.door.x0 + 0.06, 0, 2.2, B.z1 - 0.14, B.z1 + 0.02);
-  kit.box('home-walnut', B.door.x1 - 0.06, B.door.x1, 0, 2.2, B.z1 - 0.14, B.z1 + 0.02);
   // the slab's edge outside the glass, and the tower's face going down
   kit.box('concrete', A.x0 - 0.4, A.x1 + 0.4, -0.6, 0.02, A.z0 - 0.5, A.z0 - 0.14, 3);
   kit.box('concrete', SOUTH_SOLID_TO, A.x1 + 0.4, -0.6, 0.02, A.z1 + 0.14, A.z1 + 0.5, 3);
@@ -137,24 +134,35 @@ export function buildHome(mats: Mats, col: Collider, quality: Quality): HomeBuil
   const glowMeshes = kit.glow.build(group);
 
   // --- yours: the finishes and the pieces ---------------------------------------------------------
-  let furnished: Furnished | null = null;
+  const flat = new Flat(mats, col);
+  group.add(flat.group);
   let tier = 0;
   let key = '';
+  let gone = false;
+  /** Fetch a quality's pieces and dress the flat in them. */
+  const dress = async (q: Quality): Promise<void> => {
+    const pack = await loadHome(q);
+    if (gone || q !== mats.quality) return;
+    await homeMaps(8, mats, new Set(pack.meshes.flatMap((m) => m.map((p) => p.mat))));
+    if (gone || q !== mats.quality) return;
+    flat.dress(new Stage(pack, mats));
+  };
+  let dressing: Promise<unknown> = Promise.resolve();
+  const fetchPieces = (q: Quality) => (dressing = dress(q).catch((err) => console.warn('no apartment pieces', err)));
+  fetchPieces(quality);
   const home: HomeInterior = {
     set(t, owned, picks, places = {}) {
       const k = `${t}|${[...owned].sort().join(',')}|${JSON.stringify(picks)}|${JSON.stringify(places)}`;
       if (k === key) return;
       key = k;
       tier = t;
-      furnished?.dispose();
-      furnished = furnish(mats, col, t, owned, picks, places);
-      group.add(furnished.group);
+      flat.set(t, owned, picks, places);
       // (v7.4: the terrace door stands open for every owner: the balcony is theirs from the first step)
       terraceDoor.walk = false;
       doorGlass.visible = false;
     },
     get furnished() {
-      return furnished;
+      return tier ? flat : null;
     },
     get terrace() {
       return tier >= 1;
@@ -166,7 +174,9 @@ export function buildHome(mats: Mats, col: Collider, quality: Quality): HomeBuil
     group,
     bank,
     seats: [],
-    ready: Promise.resolve(),
+    get ready() {
+      return dressing;
+    },
     home,
     light(x, z) {
       return onTerrace(x, z) ? 'outside' : 'inside';
@@ -174,13 +184,21 @@ export function buildHome(mats: Mats, col: Collider, quality: Quality): HomeBuil
     ceilingAt(x, z) {
       return inFlat(x, z) ? H : null;
     },
-    update(dt) {
+    update(dt, _people, calm) {
       beacons.update(dt);
-      furnished?.update(dt);
+      flat.update(dt, calm);
     },
-    setQuality() {},
+    shine(renderer) {
+      if (!flat.changed || !tier || mats.quality !== 'high') return;
+      flat.changed = false;
+      shine(renderer, group);
+    },
+    setQuality(q) {
+      fetchPieces(q);
+    },
     dispose() {
-      furnished?.dispose();
+      gone = true;
+      flat.dispose();
       bank.dispose();
       for (const m of [...meshes.meshes, ...glowMeshes.meshes]) m.dispose();
       doorGlass.geometry.dispose();
