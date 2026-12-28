@@ -111,6 +111,11 @@ function showMenu(): void {
       menu.close();
       enterFloor();
     },
+    onGame: (spot) => {
+      menu.close();
+      console.log(`show the way to ${spot}`);
+      enterFloor();
+    },
     onCharacter: () => {
       menu.close();
       openEditor({ root: ui, api, session, engine, sfx, onClose: () => showMenu() });

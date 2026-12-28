@@ -19,7 +19,7 @@
 }
 .bj-actions .btn { min-width: 104px; height: 44px; font-size: 17px; }
 .bj-insure .btn { height: 42px; }
-.bj-insure-q { font-family: var(--serif); font-size: 18px; letter-spacing: 0.05em; color: var(--brass-hi); padding: 0 8px 0 4px; }
+.bj-insure-q { font-family: var(--display); font-size: 18px; color: var(--ink-hi); padding: 0 8px 0 4px; font-weight: 700; }
 
 .bj-meters {
   position: fixed;
@@ -31,7 +31,7 @@
 }
 .bj-meter { display: grid; gap: 1px; }
 .bj-meter .label { font-size: 11px; }
-.bj-meter .money { font-size: 21px; font-weight: 600; letter-spacing: 0.02em; }
+.bj-meter .money { font-size: 21px; font-weight: 600; }
 .bj-meter .money.up { color: var(--win); }
 .bj-meter .money.down { color: var(--lose); }
 
@@ -48,15 +48,14 @@
   font-size: 16px;
   font-weight: 600;
   line-height: 1.25;
-  letter-spacing: 0.04em;
   text-align: center;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.bj-total.bj { color: var(--on-gold); background: var(--brass); border-color: var(--brass-hi); letter-spacing: 0.1em; }
+.bj-total.bj { color: var(--on-cta); background: var(--cta); border-color: transparent; }
 .bj-total.bust { color: var(--lose); border-color: rgba(var(--lose-rgb), 0.55); }
 .bj-total.settled { opacity: 0.7; }
-.bj-total.active { border-color: var(--brass-hi); box-shadow: 0 0 0 1px rgba(var(--brass-hi-rgb), 0.35), 0 0 12px rgba(var(--brass-hi-rgb), 0.25), 0 2px 8px rgba(0, 0, 0, 0.28); }
+.bj-total.active { border-color: var(--accent-hi); box-shadow: 0 0 0 1px rgba(var(--accent-hi-rgb), 0.35), 0 0 12px rgba(var(--accent-hi-rgb), 0.25), 0 2px 8px rgba(0, 0, 0, 0.28); }
 
 /* The dealer's total, level with the cards on the up card's left. The anchor is a point at the
    label's right edge, so however long the label gets it grows away from the cards. */
@@ -75,35 +74,32 @@
   background: rgba(var(--glass-rgb), 0.82);
   white-space: nowrap;
 }
-.bj-dealer-word { font-family: var(--serif); font-size: 13px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-2); }
+.bj-dealer-word { font-family: var(--display); font-size: 14px; font-weight: 700; color: var(--ink-2); }
 .bj-dealer-value { font-size: 25px; font-weight: 600; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
 .bj-dealer.bust .bj-dealer-value { color: var(--lose); }
-.bj-dealer.bj { background: var(--brass); border-color: var(--brass-hi); }
+.bj-dealer.bj { background: var(--accent); border-color: transparent; }
 .bj-dealer.bj .bj-dealer-word,
-.bj-dealer.bj .bj-dealer-value { color: var(--on-gold); }
-.bj-dealer.bj .bj-dealer-value { font-family: var(--serif); font-size: 17px; letter-spacing: 0.1em; text-transform: uppercase; }
+.bj-dealer.bj .bj-dealer-value { color: #fff; }
+.bj-dealer.bj .bj-dealer-value { font-family: var(--display); font-size: 17px; font-weight: 700; }
 
 .bj-hand-no {
   padding: 1px 6px;
   border-radius: 3px;
   background: var(--glass);
-  color: var(--brass-hi);
+  color: var(--accent-hi);
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.14em;
   white-space: nowrap;
 }
 
 .bj-name {
   color: var(--ink-2);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   white-space: nowrap;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
 }
-.bj-name.me { color: var(--brass-hi); }
+.bj-name.me { color: var(--accent-hi); }
 
 .bj-tray .btn.primary { white-space: nowrap; }
 

@@ -5,10 +5,10 @@
 /* the head: your initial, your name, the title you wear */
 .profile-sheet .sheet-head { align-items: center; }
 .pf-mono .monogram { width: 46px; height: 46px; font-size: 21px; }
-.pf-worn { margin: 3px 0 0; font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--brass-hi); }
+.pf-worn { margin: 3px 0 0; font-size: 14px; font-weight: 600; color: var(--accent-hi); }
 .pf-strip { margin-bottom: 22px; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
-.pf-strip .stat.lead { background: rgba(var(--brass-rgb), 0.07); }
-.pf-strip .stat.lead .stat-value { color: var(--brass-hi); }
+.pf-strip .stat.lead { background: rgba(var(--accent-rgb), 0.07); }
+.pf-strip .stat.lead .stat-value { color: var(--accent-hi); }
 .pf-strip .stat-value { font-size: 21px; }
 
 .pf-upper { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 32px; align-items: start; }
@@ -21,23 +21,23 @@
 .pf-chart-total { font-size: 22px; color: var(--ink); font-variant-numeric: tabular-nums; }
 .pf-chart-total.win { color: var(--win); }
 .pf-chart-total.lose { color: var(--lose); }
-.pf-chart-facts { font-size: 14px; letter-spacing: 0.03em; color: var(--ink-3); }
+.pf-chart-facts { font-size: 14px; color: var(--ink-3); }
 .pf-svg { display: block; width: 100%; height: auto; overflow: visible; }
-.pf-grid { stroke: rgba(var(--brass-rgb), 0.08); stroke-width: 1; }
-.pf-zero { stroke: rgba(var(--brass-rgb), 0.4); stroke-width: 1; }
+.pf-grid { stroke: rgba(var(--accent-rgb), 0.08); stroke-width: 1; }
+.pf-zero { stroke: rgba(var(--accent-rgb), 0.4); stroke-width: 1; }
 .pf-bar.up { fill: var(--win); fill-opacity: 0.78; }
 .pf-bar.down { fill: var(--lose); fill-opacity: 0.78; }
-.pf-bar.today { fill-opacity: 1; stroke: var(--brass-hi); stroke-width: 1.2; }
+.pf-bar.today { fill-opacity: 1; stroke: var(--accent-hi); stroke-width: 1.2; }
 .pf-bar:hover { fill-opacity: 1; }
-.pf-tick { fill: var(--ink-3); font: 500 11px var(--ui); letter-spacing: 0.08em; }
-.pf-scale { fill: var(--ink-3); font: 500 11px var(--ui); letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+.pf-tick { fill: var(--ink-3); font: 500 11px var(--ui); }
+.pf-scale { fill: var(--ink-3); font: 500 11px var(--ui); font-variant-numeric: tabular-nums; }
 .pf-tick.date { fill: var(--ink-2); font-size: 12px; }
-.pf-tick.today { fill: var(--brass-hi); }
+.pf-tick.today { fill: var(--accent-hi); }
 
 /* The record: label left, figure right, rows ruled like the tables. */
 .pf-record { margin: 0; }
-.pf-rec { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid rgba(var(--brass-rgb), 0.09); }
-.pf-rec dt { font-size: 15px; color: var(--ink-3); letter-spacing: 0.02em; }
+.pf-rec { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid rgba(var(--accent-rgb), 0.09); }
+.pf-rec dt { font-size: 15px; color: var(--ink-3); }
 .pf-rec dd { margin: 0; font-size: 16px; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pf-rec dd.win { color: var(--win); }
 .pf-rec dd.lose { color: var(--lose); }
@@ -52,14 +52,14 @@
 .pf-sort:hover { color: var(--ink); }
 .pf-sort:hover::after { visibility: visible; opacity: 0.45; }
 .pf-sort:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.pf-sort.asc, .pf-sort.desc { color: var(--brass-hi); }
+.pf-sort.asc, .pf-sort.desc { color: var(--accent-hi); }
 .pf-sort.desc::after, .pf-sort.asc::after { visibility: visible; opacity: 1; }
 .pf-sort.asc::after { content: ' \25B4'; }
 .pf-foot { margin: 10px 0 0; font-size: 14px; line-height: 1.4; color: var(--ink-3); }
 
-.pf-places tr.top td:last-child { color: var(--brass-hi); }
+.pf-places tr.top td:last-child { color: var(--accent-hi); }
 .pf-lower .data td { font-size: 15px; }
-.data td .where { margin-left: 8px; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); }
+.data td .where { margin-left: 8px; font-size: 13px; color: var(--ink-3); }
 
 @media (max-width: 900px) {
   .pf-upper { grid-template-columns: 1fr; gap: 6px; }

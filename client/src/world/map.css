@@ -15,9 +15,9 @@
 /* the two tabs over the list beside the plan */
 .map-side { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px; min-width: 0; max-height: calc(100dvh - 190px); }
 .map-tabs { display: flex; gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--well); }
-.map-tab { flex: 1; min-height: 36px; padding: 0 10px; border: 0; border-radius: 4px; background: none; color: var(--ink-2); font: 600 15px var(--ui); letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; transition: background 0.15s, color 0.15s; }
+.map-tab { flex: 1; min-height: 36px; padding: 0 10px; border: 0; border-radius: 4px; background: none; color: var(--ink-2); font: 600 15px var(--ui); cursor: pointer; transition: background 0.15s, color 0.15s; }
 .map-tab:hover { color: var(--ink); }
-.map-tab[aria-selected='true'] { background: rgba(var(--brass-rgb), 0.16); color: var(--brass-hi); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.map-tab[aria-selected='true'] { background: rgba(var(--accent-rgb), 0.16); color: var(--accent-hi); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .map-tab:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .map-tabpanel { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
 .map-tabpanel[hidden] { display: none; }
@@ -26,7 +26,7 @@
 .map-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .map-legend-room { padding: 5px 0 6px; border-bottom: 1px solid var(--line); }
 .map-legend-room:last-child { border-bottom: 0; }
-.map-legend-pick { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px; padding: 0; border: 0; background: none; color: var(--brass-hi); font-family: var(--serif); font-size: 16px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; text-align: left; cursor: pointer; }
+.map-legend-pick { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px; padding: 0; border: 0; background: none; color: var(--ink-hi); font-family: var(--display); font-size: 16px; font-weight: 700; text-align: left; cursor: pointer; }
 .map-legend-pick:hover .map-legend-name { color: var(--ink-hi); }
 .map-legend-pick:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .map-swatch { flex: none; width: 14px; height: 14px; border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(var(--scrim-rgb), 0.35); }
@@ -34,14 +34,14 @@
 .map-legend-games { margin: 1px 0 0 24px; font-size: 13px; line-height: 1.3; color: var(--ink-3); }
 
 /* v8: Find a game, by section: the game, the rooms it's in, how far the nearest is */
-.map-games-head { margin: 10px 0 4px; font-size: 12px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-3); }
+.map-games-head { margin: 10px 0 4px; font-size: 13px; font-weight: 600; color: var(--ink-3); }
 .map-games-head:first-child { margin-top: 0; }
 .map-games-section { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .map-game { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name far' 'where far'; align-items: center; column-gap: 10px; width: 100%; min-height: 44px; padding: 5px 10px; border: 1px solid transparent; border-radius: var(--radius); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
-.map-game:hover { background: rgba(var(--brass-rgb), 0.08); }
-.map-game[aria-pressed='true'] { background: rgba(var(--brass-rgb), 0.14); border-color: var(--line-strong); }
+.map-game:hover { background: rgba(var(--accent-rgb), 0.08); }
+.map-game[aria-pressed='true'] { background: rgba(var(--accent-rgb), 0.14); border-color: var(--line-strong); }
 .map-game:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.map-game-name { grid-area: name; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; letter-spacing: 0.03em; }
+.map-game-name { grid-area: name; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
 .map-game-where { grid-area: where; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--ink-3); }
 .map-game-far { grid-area: far; font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 
@@ -51,14 +51,14 @@
 .map-room { stroke: rgba(0, 0, 0, 0.35); stroke-width: 0.1; opacity: 0.62; cursor: pointer; transition: opacity 0.15s; }
 .map-room:hover { opacity: 0.8; }
 .map-room.here { opacity: 0.78; }
-.map-room.on { opacity: 1; stroke: var(--brass-hi); stroke-width: 0.25; }
+.map-room.on { opacity: 1; stroke: var(--accent-hi); stroke-width: 0.25; }
 .map-stations rect { fill: rgba(255, 240, 210, 0.26); pointer-events: none; }
 /* v8: a game picked under Find a game: its tables or machines lit */
 .map-stations rect.on { fill: var(--led-hi); stroke: rgba(var(--scrim-rgb), 0.8); stroke-width: 0.08; }
-.map-walls line { stroke: var(--brass); stroke-width: 0.34; stroke-linecap: square; pointer-events: none; }
+.map-walls line { stroke: var(--accent); stroke-width: 0.34; stroke-linecap: square; pointer-events: none; }
 .map-glass line { stroke: #9fd8e8; stroke-width: 0.2; stroke-dasharray: 0.5 0.3; pointer-events: none; }
-.map-labels text { font-family: var(--serif); font-weight: 600; letter-spacing: 0.06em; fill: #fff4dc; paint-order: stroke; stroke: rgba(0, 0, 0, 0.7); stroke-width: 0.12; pointer-events: none; }
-.map-entry path { fill: var(--brass-hi); }
+.map-labels text { font-family: var(--display); font-weight: 700; fill: #fff4dc; paint-order: stroke; stroke: rgba(0, 0, 0, 0.7); stroke-width: 0.12; pointer-events: none; }
+.map-entry path { fill: var(--accent-hi); }
 /* v8: the way there, from you: a dotted line drifting toward it */
 .map-route { fill: none; stroke: var(--led); stroke-width: 0.42; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 0.01 0.9; opacity: 0; pointer-events: none; }
 .map-route.on { opacity: 1; animation: map-route-run 1.2s linear infinite; }
@@ -73,12 +73,12 @@
 
 .map-caption { min-height: 72px; padding: 12px 2px 0; }
 .map-cap-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.map-name { margin: 0; font-family: var(--serif); font-size: 18px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--brass-hi); }
-.map-cap-note { font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
+.map-name { margin: 0; font-family: var(--display); font-size: 18px; font-weight: 700; color: var(--ink-hi); }
+.map-cap-note { font-size: 14px; color: var(--ink-3); }
 .map-way-go { min-height: 36px; padding: 0 14px; }
 .map-cap-going { display: inline-flex; align-items: center; gap: 12px; }
 .map-about { margin: 4px 0 0; font-size: 16px; color: var(--ink-2); }
-.map-games { margin: 4px 0 0; font-size: 15px; letter-spacing: 0.02em; color: var(--ink-3); }
+.map-games { margin: 4px 0 0; font-size: 15px; color: var(--ink-3); }
 .map-hint { margin: 0; color: var(--ink-3); }
 
 /* v8: on the floor, under the HUD: where the way leads, how far, which way to turn, and Stop.
@@ -100,14 +100,13 @@
   box-shadow: 0 8px 26px rgba(var(--scrim-rgb), 0.35);
   color: var(--ink);
   font-size: 16px;
-  letter-spacing: 0.04em;
   white-space: nowrap;
   transform: translateX(-50%);
   transition: top 0.25s var(--ease);
   animation: map-way-in 0.25s var(--ease) both;
 }
 .map-way[hidden] { display: none; }
-.map-way .map-way-arrow { flex: none; width: 22px; height: 22px; fill: var(--brass-hi); stroke: none; transition: transform 0.2s var(--ease); }
+.map-way .map-way-arrow { flex: none; width: 22px; height: 22px; fill: var(--accent-hi); stroke: none; transition: transform 0.2s var(--ease); }
 .map-way-to { overflow: hidden; text-overflow: ellipsis; }
 .map-way-far { color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .map-way-far:empty { display: none; }

@@ -259,7 +259,7 @@ function glyphCanvas(it: BarItem | null, w: number, h: number): HTMLCanvasElemen
 /** The brass the line is drawn in: the theme's, so it reads on ivory as well as on black. */
 function lineColour(c: HTMLCanvasElement): string {
   const root = c.isConnected ? c : document.documentElement;
-  return getComputedStyle(root).getPropertyValue('--brass').trim() || '#d8b06a';
+  return getComputedStyle(root).getPropertyValue('--accent').trim() || '#3d8bff';
 }
 
 /** The thing, in thin brass line: its glass, bottle, cup or plate, and a touch of what's in it. */

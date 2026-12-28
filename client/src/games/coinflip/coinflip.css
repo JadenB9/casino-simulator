@@ -55,7 +55,7 @@
   border-radius: 6px; background: var(--os-card); color: var(--os-ink-2); box-shadow: 0 4px 0 var(--os-bg);
 }
 .cf-step-m { font-family: var(--os-num); font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--os-ink); }
-.cf-step-n { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--os-ink-3); }
+.cf-step-n { font-size: 12.5px; font-weight: 700; color: var(--os-ink-3); }
 .cf-step.done { background: var(--os-win); box-shadow: 0 4px 0 #11843a; }
 .cf-step.done .cf-step-m, .cf-step.done .cf-step-n { color: var(--os-go-ink); }
 .cf-step.next { background: var(--os-line); box-shadow: inset 0 0 0 2px var(--os-cash), 0 4px 0 var(--os-bg); }

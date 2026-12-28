@@ -10,10 +10,10 @@
 .slots-deck .slots-step { min-width: 40px; padding: 0 10px; font-size: 18px; }
 /* the bet: what you're betting over the total, which is the number to read */
 .slots-bet { display: grid; justify-items: center; min-width: 132px; padding: 0 4px; line-height: 1.05; font-variant-numeric: tabular-nums; }
-.slots-bet-what { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); white-space: nowrap; }
-.slots-bet-amount { font-size: 20px; font-weight: 600; letter-spacing: 0.03em; color: var(--ink); white-space: nowrap; }
+.slots-bet-what { font-size: 13px; color: var(--ink-3); white-space: nowrap; }
+.slots-bet-amount { font-size: 20px; font-weight: 600; color: var(--ink); white-space: nowrap; }
 .slots-deck .btn.primary { min-width: 120px; }
-.slots-deck .btn.attn { border-color: var(--brass-hi); color: var(--brass-hi); }
+.slots-deck .btn.attn { border-color: var(--accent-hi); color: var(--accent-hi); }
 
 /* Spin holds while pressed (no page menu or text selection on a long press); Auto, on, reads
    "Auto · 23 left" with Stop on it, and opens its stops in a panel just over the deck (autodeck.ts
@@ -21,27 +21,27 @@
 .slots-deck .btn { white-space: nowrap; }
 .slots-deck .btn.slots-spin { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .slots-deck .btn.slots-spin.held { transform: translateY(1px); box-shadow: inset 0 2px 7px rgba(60, 36, 8, 0.55); }
-.slots-deck .btn.slots-auto.open { border-color: var(--brass-hi); }
-.slots-deck .btn.slots-auto.on { gap: 7px; padding-right: 5px; border-color: var(--brass-hi); background: rgba(var(--brass-rgb), 0.16); color: var(--brass-hi); font-variant-numeric: tabular-nums; }
+.slots-deck .btn.slots-auto.open { border-color: var(--accent-hi); }
+.slots-deck .btn.slots-auto.on { gap: 7px; padding-right: 5px; border-color: var(--accent-hi); background: rgba(var(--accent-rgb), 0.16); color: var(--accent-hi); font-variant-numeric: tabular-nums; }
 .slots-auto .slots-auto-count { flex: 1 1 auto; min-width: 5.2ch; text-align: left; color: var(--ink); }
 /* One width, on or off, so the deck (and the board fitted above it) never shifts when Auto starts */
 .slots-deck .btn.slots-auto { box-sizing: border-box; width: var(--auto-w, 212px); justify-content: center; }
 .slots-deck .btn.slots-auto.on { justify-content: flex-start; }
-.slots-auto .slots-auto-stop { height: 26px; display: inline-flex; align-items: center; padding: 0 9px; border-radius: 3px; border: 1px solid rgba(var(--lose-rgb), 0.65); background: rgba(var(--lose-rgb), 0.16); color: var(--lose); font-size: 14px; letter-spacing: 0.08em; }
+.slots-auto .slots-auto-stop { height: 26px; display: inline-flex; align-items: center; padding: 0 9px; border-radius: 3px; border: 1px solid rgba(var(--lose-rgb), 0.65); background: rgba(var(--lose-rgb), 0.16); color: var(--lose); font-size: 14px; }
 .slots-auto-pop { position: fixed; width: 330px; display: grid; gap: 10px; padding: 14px 16px 16px; z-index: 26; background: rgba(var(--sheet-rgb), 0.97); animation: slots-pop-in 0.18s var(--ease); }
-.slots-auto-head { font-family: var(--serif); font-size: 17px; letter-spacing: 0.08em; color: var(--brass-hi); }
+.slots-auto-head { font-family: var(--display); font-size: 17px; color: var(--ink-hi); font-weight: 700; }
 .slots-auto-row { display: grid; gap: 5px; }
-.slots-auto-label { font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); }
+.slots-auto-label { font-size: 14px; color: var(--ink-3); }
 .slots-auto-seg { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
 .slots-auto-seg .btn { padding: 0; font-variant-numeric: tabular-nums; }
-.slots-auto-seg .btn.on { background: linear-gradient(#e2bf7c, #b98d45); color: var(--on-gold); border-color: var(--gold-line); }
+.slots-auto-seg .btn.on { background: var(--cta); color: var(--on-cta); border-color: var(--cta-line); }
 .slots-auto-money { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--field); }
-.slots-auto-money:focus-within { border-color: var(--brass-hi); }
+.slots-auto-money:focus-within { border-color: var(--accent-hi); }
 .slots-auto-money span { color: var(--ink-3); font-size: 16px; }
 .slots-auto-money input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--ink); font: 600 17px var(--ui); font-variant-numeric: tabular-nums; }
 .slots-auto-money input::placeholder { color: var(--ink-3); font-weight: 400; }
 .slots-auto-check { display: flex; align-items: center; gap: 9px; font-size: 16px; color: var(--ink-2); cursor: pointer; }
-.slots-auto-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--brass); }
+.slots-auto-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 .slots-auto-note { margin: 0; font-size: 14px; line-height: 1.35; color: var(--ink-3); }
 .slots-auto-go { width: 100%; }
 @keyframes slots-pop-in { from { opacity: 0; transform: translateY(6px); } }
@@ -49,20 +49,20 @@
 /* The session: at the top right on a wide screen, always there; upright, the deck's Net opens it
    just over the deck (deck.ts places it). */
 .slots-session { position: fixed; top: var(--below-party); right: 16px; width: 196px; display: grid; gap: 3px; padding: 10px 14px 12px; font-variant-numeric: tabular-nums; }
-.slots-session-head { margin-bottom: 3px; font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-3); }
+.slots-session-head { margin-bottom: 3px; font-size: 13px; color: var(--ink-3); }
 .slots-session-row { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; color: var(--ink-2); }
 .slots-session-row .money { color: var(--ink); }
 .slots-session-row.net { margin-top: 2px; padding-top: 4px; border-top: 1px solid var(--line); font-weight: 600; }
 .slots-session-row.net.up .money { color: var(--win); }
 .slots-deck .slots-net { display: none; }
 .slots-net { flex-direction: column; justify-content: center; gap: 0; min-width: 76px; padding: 0 10px; line-height: 1.05; font-variant-numeric: tabular-nums; text-transform: none; }
-.slots-net-label { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-3); }
-.slots-net-value { font-size: 16px; letter-spacing: 0.02em; color: var(--ink); }
-.slots-net[aria-expanded='true'] { border-color: var(--brass-hi); }
+.slots-net-label { font-size: 12.5px; color: var(--ink-3); }
+.slots-net-value { font-size: 16px; color: var(--ink); }
+.slots-net[aria-expanded='true'] { border-color: var(--accent-hi); }
 
 .slots-result { font-variant-numeric: tabular-nums; }
-.slots-tag { position: absolute; transform: translate(-50%, -100%); padding: 3px 12px; border-radius: 4px; background: rgba(8, 7, 24, 0.86); border: 1px solid rgba(255, 79, 216, 0.6); color: #f6e9ff; font-size: 15px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
-.slots-line { position: absolute; transform: translate(-50%, 0); padding: 2px 10px; border-radius: 4px; background: rgba(8, 7, 24, 0.86); border: 1px solid rgba(255, 255, 255, 0.35); color: #fff; font-size: 14px; font-weight: 600; letter-spacing: 0.06em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.slots-tag { position: absolute; transform: translate(-50%, -100%); padding: 3px 12px; border-radius: 4px; background: rgba(8, 7, 24, 0.86); border: 1px solid rgba(255, 79, 216, 0.6); color: #f6e9ff; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.slots-line { position: absolute; transform: translate(-50%, 0); padding: 2px 10px; border-radius: 4px; background: rgba(8, 7, 24, 0.86); border: 1px solid rgba(255, 255, 255, 0.35); color: #fff; font-size: 14px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* (max-content: at left 50% it would otherwise shrink to the half screen to its right and wrap) */
 .slots-banner { position: fixed; top: 34%; left: 50%; transform: translate(-50%, -50%); width: max-content; max-width: calc(100vw - 24px); display: grid; justify-items: center; gap: 4px; padding: 18px 42px; text-align: center; text-wrap: balance; border-radius: 10px; background: rgba(6, 5, 18, 0.82); border: 2px solid rgba(64, 214, 255, 0.7); pointer-events: none; animation: slots-in 0.35s var(--ease); transition: opacity 0.24s var(--ease), scale 0.24s var(--ease); }
@@ -79,10 +79,10 @@
    can be cut short it says so; landing on the total, the amount gives a small pop. */
 .slots-countup { position: fixed; top: calc(30% + 68px); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); display: grid; grid-template-columns: auto auto; grid-template-areas: 'label times' 'amount amount' 'skip skip'; align-items: baseline; gap: 2px 18px; padding: 10px 26px 12px; border-radius: 8px; background: rgba(10, 8, 6, 0.88); border: 1px solid rgba(255, 179, 71, 0.45); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45), inset 0 0 18px rgba(255, 140, 30, 0.08); pointer-events: none; z-index: 24; animation: slots-count-in 0.35s var(--ease) both; }
 .slots-countup[hidden] { display: none; }
-.slots-countup .label { grid-area: label; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: #a8998a; }
-.slots-countup .times { grid-area: times; justify-self: end; font-size: 13px; letter-spacing: 0.06em; color: #d9cdb8; font-variant-numeric: tabular-nums; }
+.slots-countup .label { grid-area: label; font-size: 13px; color: #a8998a; }
+.slots-countup .times { grid-area: times; justify-self: end; font-size: 13px; color: #d9cdb8; font-variant-numeric: tabular-nums; }
 .slots-countup .amount { grid-area: amount; justify-self: center; min-width: 7ch; text-align: center; font-family: var(--meter); font-size: 46px; line-height: 1.05; color: #ffb347; text-shadow: 0 0 12px rgba(255, 150, 40, 0.6); font-variant-numeric: tabular-nums; }
-.slots-countup .skip { grid-area: skip; justify-self: center; margin-top: 2px; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #a8998a; animation: slots-skip-in 0.3s var(--ease); }
+.slots-countup .skip { grid-area: skip; justify-self: center; margin-top: 2px; font-size: 13px; color: #a8998a; animation: slots-skip-in 0.3s var(--ease); }
 .slots-countup.landed .amount { animation: slots-land 0.42s var(--ease); }
 .slots-countup.video { border-color: rgba(64, 214, 255, 0.55); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45), 0 0 18px rgba(64, 214, 255, 0.18); }
 @keyframes slots-count-in { from { opacity: 0; transform: translate(-50%, 10px); } }
@@ -95,22 +95,22 @@ body.calm .slots-banner.out { scale: 1; }
    deck) and grows up to the HUD, solid so it reads over the cabinet behind it. */
 .slots-pays { position: fixed; left: 50%; bottom: var(--pays-bottom, 96px); transform: translateX(-50%); width: min(720px, calc(100vw - 24px)); max-height: calc(100vh - var(--below-hud) - var(--pays-bottom, 96px) - 8px); max-height: calc(100dvh - var(--below-hud) - var(--pays-bottom, 96px) - 8px); overflow: auto; overscroll-behavior: contain; padding: 0 20px 20px; z-index: 20; background: rgba(var(--sheet-rgb), 0.97); outline: none; animation: slots-sheet-in 0.24s var(--ease); }
 .slots-pays-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0 10px; background: rgb(var(--sheet-rgb)); border-bottom: 1px solid var(--line); }
-.slots-pays h2 { margin: 0; font-family: var(--serif); font-size: 21px; letter-spacing: 0.06em; color: var(--brass-hi); }
-.slots-pays h3 { margin: 18px 0 6px; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-3); }
+.slots-pays h2 { margin: 0; font-family: var(--display); font-size: 21px; color: var(--ink-hi); font-weight: 700; }
+.slots-pays h3 { margin: 18px 0 6px; font-size: 14px; color: var(--ink-3); }
 .slots-pays-bet { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin: 12px 0 4px; }
 .slots-pays-now { font-size: 16px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .slots-pays-now b { color: var(--ink); font-weight: 600; }
 .slots-pays-unit { display: inline-flex; gap: 0; border: 1px solid var(--line-strong); border-radius: 4px; overflow: hidden; }
 .slots-pays-unit .btn { height: 30px; border: 0; border-radius: 0; padding: 0 12px; font-size: 14px; background: transparent; }
-.slots-pays-unit .btn[aria-pressed='true'] { background: rgba(var(--brass-rgb), 0.18); color: var(--brass-hi); }
+.slots-pays-unit .btn[aria-pressed='true'] { background: rgba(var(--accent-rgb), 0.18); color: var(--accent-hi); }
 .slots-note { margin: 8px 0; color: var(--ink-2); font-size: 15px; }
 .slots-table { width: 100%; border-collapse: collapse; font-size: 16px; font-variant-numeric: tabular-nums; }
-.slots-table th { text-align: left; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); padding: 4px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.slots-table th { text-align: left; font-size: 13px; color: var(--ink-3); padding: 4px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .slots-table td { padding: 4px 6px; border-bottom: 1px solid rgba(var(--lift-rgb), 0.07); }
 .slots-table td:nth-child(n + 3), .slots-table th:nth-child(n + 3) { text-align: right; }
 /* the column you're betting, and pays in credits or in money at your bet */
-.slots-table .on { background: rgba(var(--brass-rgb), 0.12); color: var(--ink); }
-.slots-table th.on { color: var(--brass-hi); }
+.slots-table .on { background: rgba(var(--accent-rgb), 0.12); color: var(--ink); }
+.slots-table th.on { color: var(--accent-hi); }
 .slots-table .usd { display: none; }
 .slots-table.in-money .usd { display: inline; }
 .slots-table.in-money .cr { display: none; }
@@ -124,7 +124,7 @@ body.calm .slots-banner.out { scale: 1; }
 .slots-lineitem { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); }
 .slots-linemap { width: 60px; height: 36px; border-radius: 3px; }
 .slots-strips { margin-top: 14px; }
-.slots-strips summary { cursor: pointer; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-3); }
+.slots-strips summary { cursor: pointer; font-size: 14px; color: var(--ink-3); }
 .slots-strips summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .slots-strips .slots-table { font-size: 14px; }
 .slots-strips .slots-table td:nth-child(n + 2) { text-align: left; }
@@ -182,7 +182,7 @@ body.calm .slots-banner.out { scale: 1; }
   .slots-deck .slots-step { min-width: 38px; padding: 0 8px; }
   .slots-deck .slots-coin { min-width: 0; }
   .slots-bet { flex: 1 1 0; min-width: 0; }
-  .slots-bet-what { font-size: 11px; letter-spacing: 0.08em; }
+  .slots-bet-what { font-size: 11px; }
   .slots-bet-lines { display: none; }
   .slots-bet-amount { font-size: 18px; }
   .slots-deck .btn.primary { min-width: 0; }
@@ -210,7 +210,7 @@ body.calm .slots-banner.out { scale: 1; }
   .slots-deck .slots-step { min-width: 36px; padding: 0 8px; }
   .slots-deck .slots-coin { min-width: 0; }
   .slots-bet { min-width: 0; padding: 0 2px; }
-  .slots-bet-what { font-size: 10px; letter-spacing: 0.06em; }
+  .slots-bet-what { font-size: 10px; }
   .slots-bet-lines { display: none; }
   .slots-bet-amount { font-size: 16px; }
   .slots-deck .btn.primary { min-width: 88px; }

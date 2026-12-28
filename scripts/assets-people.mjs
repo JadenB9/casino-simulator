@@ -39,7 +39,9 @@ const CLIPS = {
     ['m_idle_neutral_02', { name: 'Idle2' }],
     ['m_idle_look_around_03', { name: 'Idle3' }],
     ['m_walk_neutral', { name: 'Walk', stride: true }],
+    ['m_walk_fast_02', { name: 'Brisk', stride: true }],
     ['m_run_neutral', { name: 'Run', stride: true }],
+    ['m_run_fast_01', { name: 'Sprint', stride: true }],
     ['m_sit_table_idle_neutral_02', { name: 'Sit', to: 18 }],
   ],
   f: [
@@ -47,7 +49,9 @@ const CLIPS = {
     ['f_idle_neutral_03', { name: 'Idle2' }],
     ['f_idle_move_leg_01', { name: 'Idle3' }],
     ['f_walk_neutral_01', { name: 'Walk', stride: true }],
+    ['f_walk_fast_02', { name: 'Brisk', stride: true }],
     ['f_run_neutral_02', { name: 'Run', stride: true }],
+    ['f_run_fast_01', { name: 'Sprint', stride: true }],
     ['f_sit_table_idle_neutral_02', { name: 'Sit', to: 18 }],
   ],
 };

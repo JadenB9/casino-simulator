@@ -2,14 +2,14 @@
    its price (and how far short you are) and a button. */
 .store-sheet { width: min(660px, calc(100vw - 24px)); }
 .store-money { display: flex; align-items: baseline; gap: 10px; margin: -4px 0 12px; }
-.store-money-label { font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-3); }
+.store-money-label { font-size: 13px; color: var(--ink-3); }
 .store-money-val { font-size: 21px; color: var(--ink); }
 .store-body { display: grid; gap: 18px; max-height: min(64vh, 620px); overflow: auto; overscroll-behavior: contain; padding-right: 4px; }
 .store-section { display: grid; gap: 2px; }
-.store-head { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; margin: 0 0 4px; padding-bottom: 6px; border-bottom: 1px solid var(--line); font-family: var(--serif); font-size: 15px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--brass-hi); }
+.store-head { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; margin: 0 0 4px; padding-bottom: 6px; border-bottom: 1px solid var(--line); font-family: var(--display); font-size: 15px; font-weight: 700; color: var(--ink-hi); }
 .store-head-title { flex: 1; }
-.store-head-count { font-family: var(--ui); font-size: 12.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: none; color: var(--ink-3); }
-.store-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 10px 6px; border-bottom: 1px solid rgba(var(--brass-rgb), 0.12); border-radius: 4px; transition: background 0.15s; }
+.store-head-count { font-family: var(--ui); font-size: 12.5px; font-weight: 600; text-transform: none; color: var(--ink-3); }
+.store-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 10px 6px; border-bottom: 1px solid rgba(var(--accent-rgb), 0.12); border-radius: 4px; transition: background 0.15s; }
 .store-row:hover { background: rgba(var(--lift-rgb), 0.025); }
 .store-row:last-child { border-bottom: 0; }
 .store-name { font-size: 16px; font-weight: 600; color: var(--ink); }

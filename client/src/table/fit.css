@@ -17,7 +17,7 @@
 @media (max-width: 560px) {
   .tray.panel .acts { flex: 1 1 auto; gap: 5px; }
   .tray.panel .acts .btn,
-  .tray.panel > .btn.primary { flex: 1 1 0; min-width: 0; padding: 0 6px; letter-spacing: 0.03em; white-space: nowrap; }
+  .tray.panel > .btn.primary { flex: 1 1 0; min-width: 0; padding: 0 6px; white-space: nowrap; }
   .tray.panel > .btn.primary { flex-grow: 1.6; }
 }
 

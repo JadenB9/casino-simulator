@@ -43,15 +43,25 @@ describe('measureGait', () => {
     // each foot slides 0.8 m back under the body per step: a 1.6 m stride per cycle
     const g = measureGait(rig(), [stepping('Walk', 1.333, 0.4, 0), stepping('Run', 0.8, 0.55, 0.25)])!;
     expect(g).not.toBeNull();
-    expect(g.walk.length).toBeCloseTo(1.6, 1);
-    expect(g.walk.dur).toBeCloseTo(1.333, 6);
-    expect(g.run.length).toBeCloseTo(2.2, 1);
+    expect(g[0]!.length).toBeCloseTo(1.6, 1);
+    expect(g[0]!.dur).toBeCloseTo(1.333, 6);
+    expect(g[1]!.length).toBeCloseTo(2.2, 1);
+  });
+
+  it('takes the clip\'s own word for its stride, and every pace it has, slowest first', () => {
+    const run = stepping('Run', 0.8, 0.55, 0.25);
+    run.userData.stride = 2.4;
+    const g = measureGait(rig(), [stepping('Sprint', 0.6, 0.8, 0), run, stepping('Walk', 1.333, 0.4, 0), stepping('Brisk', 0.9, 0.45, 0)])!;
+    expect(g).toHaveLength(4);
+    expect(g[2]!.length).toBe(2.4);
+    const pace = g.map((c) => c.length / c.dur);
+    expect(pace).toEqual([...pace].sort((a, b) => a - b));
   });
 
   it('notes where the right foot leads, to play the two clips in step', () => {
     const g = measureGait(rig(), [stepping('Walk', 1.333, 0.4, 0), stepping('Run', 0.8, 0.55, 0.25)])!;
-    expect(g.walk.at).toBeCloseTo(0, 1);
-    expect(g.run.at).toBeCloseTo(0.25, 1);
+    expect(g[0]!.at).toBeCloseTo(0, 1);
+    expect(g[1]!.at).toBeCloseTo(0.25, 1);
   });
 
   it('gives up on a model without feet or clips (the old blend by weight takes over)', () => {

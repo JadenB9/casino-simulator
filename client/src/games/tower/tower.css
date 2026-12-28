@@ -24,7 +24,7 @@
   border-radius: 8px; background: #0f1e29; border: 1px solid #1f3442;
 }
 .tw-crest .tw-egg { height: 28px; }
-.tw-crest-label { font-size: 13px; font-weight: 600; letter-spacing: 0.04em; color: var(--os-ink-3); }
+.tw-crest-label { font-size: 13px; font-weight: 600; color: var(--os-ink-3); }
 .tw-crest-value { font-family: var(--os-num); font-size: 24px; color: #ffc93f; font-variant-numeric: tabular-nums; }
 
 /* Rows, the first at the bottom */

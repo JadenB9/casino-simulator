@@ -2,10 +2,10 @@
    party panel), opening to a list under it. Colours are the theme's. */
 
 .th-history { position: fixed; right: 16px; top: var(--below-party, var(--below-hud, 82px)); padding: 0; display: grid; }
-.th-history-head { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px 0 12px; border: 0; background: transparent; color: var(--ink-2); cursor: pointer; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; }
+.th-history-head { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px 0 12px; border: 0; background: transparent; color: var(--ink-2); cursor: pointer; font-size: 14px; }
 .th-history-head:hover { color: var(--ink); }
 .th-history-head:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--radius); }
-.th-history-last { font-size: 16px; letter-spacing: 0.02em; text-transform: none; color: var(--ink); }
+.th-history-last { font-size: 16px; text-transform: none; color: var(--ink); }
 .th-history-last.win, .th-round-net.win { color: var(--win); }
 .th-history-last.lose, .th-round-net.lose { color: var(--lose); }
 .th-history-last.push, .th-round-net.push { color: var(--push); }

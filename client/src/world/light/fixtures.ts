@@ -25,20 +25,20 @@ export interface Fixture {
  * and its wall washers are, against the pit's.
  */
 const ROOMS: Record<string, { color: string; down: number; spot: number; wash: number }> = {
-  lobby: { color: '#fff0dc', down: 1.2, spot: 1.3, wash: 1.3 },
-  pit: { color: '#ffebd0', down: 0.8, spot: 1.05, wash: 1 },
-  slots: { color: '#ffe6d2', down: 0.8, spot: 0.5, wash: 0.8 },
-  bar: { color: '#ffdfba', down: 0.95, spot: 1.1, wash: 1.2 },
+  lobby: { color: '#ffecd4', down: 0.62, spot: 0.8, wash: 0.62 },
+  pit: { color: '#ffe8ca', down: 0.5, spot: 0.98, wash: 0.66 },
+  slots: { color: '#ffe3cc', down: 0.5, spot: 0.44, wash: 0.55 },
+  bar: { color: '#ffdcb4', down: 0.55, spot: 0.98, wash: 0.75 },
   lounge: { color: '#ffdcb4', down: 1, spot: 1.2, wash: 1.1 },
   poker: { color: '#ffeed8', down: 0.6, spot: 1.1, wash: 1.6 },
   salon: { color: '#fff0de', down: 0.8, spot: 0.85, wash: 0.8 },
   online: { color: '#dbe2ff', down: 1, spot: 2.2, wash: 1 },
   yard: { color: '#ffdcb6', down: 1.2, spot: 2.4, wash: 0.8 },
-  bank: { color: '#fff2e2', down: 0.8, spot: 0.8, wash: 0.8 },
-  boutique: { color: '#fff8ee', down: 0.7, spot: 0.7, wash: 0.8 },
-  parlour: { color: '#fff2f4', down: 0.45, spot: 0.35, wash: 0.5 },
+  bank: { color: '#ffeedb', down: 0.42, spot: 0.55, wash: 0.42 },
+  boutique: { color: '#fff5e8', down: 0.55, spot: 0.68, wash: 0.62 },
+  parlour: { color: '#fff0f0', down: 0.33, spot: 0.3, wash: 0.36 },
   cardroom: { color: '#ffe9cc', down: 1, spot: 1.2, wash: 1.1 },
-  bingo: { color: '#f8f9ff', down: 0.3, spot: 0.3, wash: 0.4 },
+  bingo: { color: '#f8f9ff', down: 0.24, spot: 0.27, wash: 0.32 },
 };
 
 /** The light a downlight and a spot put on what's under them (as the shaders count it), at 1. */

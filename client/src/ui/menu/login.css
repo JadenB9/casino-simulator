@@ -6,36 +6,37 @@
 /* (minmax: a text box's own width would push the form past the card on a 360 px phone) */
 .login-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 
-/* Continue as: the remembered name's initial, the name, its key. Gold while it is the way in. */
-.continue-btn { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 16px 10px 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: rgba(var(--lift-rgb), 0.03); color: var(--ink); text-align: left; cursor: pointer; transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.08s; }
-.continue-btn:hover:not(:disabled) { border-color: var(--brass-hi); }
+/* Continue as: the remembered name's initial, the name, its key. Green while it is the way in. */
+.continue-btn { display: flex; align-items: center; gap: 13px; min-height: 64px; padding: 10px 16px 10px 12px; border: 0; border-radius: 12px; background: var(--btn-flat); box-shadow: var(--press); color: var(--ink); text-align: left; cursor: pointer; transition: background 0.15s, color 0.15s, transform 0.08s; }
+.continue-btn:hover:not(:disabled) { background: var(--btn); }
 .continue-btn:active:not(:disabled) { transform: translateY(1px); }
 .continue-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.continue-btn.primary { border-color: var(--gold-line); background: linear-gradient(#e2bf7c, #b98d45); color: var(--on-gold); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
-.continue-btn.primary .monogram { border-color: rgba(29, 20, 10, 0.32); background: rgba(255, 255, 255, 0.22); color: var(--on-gold); }
-.continue-btn.primary .kc { color: var(--on-gold); border-color: rgba(29, 20, 10, 0.4); background: rgba(255, 255, 255, 0.18); }
+.continue-btn.primary { background: var(--cta); color: var(--on-cta); box-shadow: var(--press), 0 6px 20px rgba(var(--cta-rgb), 0.24); }
+.continue-btn.primary:hover:not(:disabled) { background: var(--cta-hi); }
+.continue-btn.primary .monogram { background: rgba(3, 36, 15, 0.16); color: var(--on-cta); }
+.continue-btn.primary .kc { color: var(--on-cta); background: rgba(3, 36, 15, 0.14); }
 .continue-btn:disabled { opacity: 0.55; cursor: progress; }
 .continue-text { display: grid; gap: 3px; min-width: 0; }
-.continue-label { font-size: 12px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.8; }
-.continue-name { overflow: hidden; font-family: var(--serif); font-size: 22px; font-weight: 700; line-height: 1.1; letter-spacing: 0.04em; text-overflow: ellipsis; white-space: nowrap; }
+.continue-label { font-size: 13px; font-weight: 600; opacity: 0.8; }
+.continue-name { overflow: hidden; font-family: var(--display); font-size: 22px; font-weight: 700; line-height: 1.1; text-overflow: ellipsis; white-space: nowrap; }
 .continue-btn .kc { margin-left: auto; }
 /* another name typed: Enter is Enter's now, not this */
 .continue-btn:not(.primary) .kc { visibility: hidden; }
-.login-or { display: flex; align-items: center; gap: 12px; margin: 0 0 -4px; font-size: 12px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-3); }
+.login-or { display: flex; align-items: center; gap: 12px; margin: 0 0 -4px; font-size: 13px; font-weight: 600; color: var(--ink-3); }
 .login-or::before, .login-or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 
 /* A field: the label and what sits at its right (the name's count, the Caps Lock hint), the box,
    the rule. The box shakes when Enter finds it wrong (comfort.css stills that while calm). */
 .login-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 16px; }
-.login-field .field-label { font-weight: 600; letter-spacing: 0.14em; color: var(--ink-2); }
+.login-field .field-label { font-weight: 600; color: var(--ink-2); }
 .name-row { display: flex; align-items: center; gap: 6px; height: 50px; padding: 0 5px 0 14px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--field); transition: border-color 0.15s, box-shadow 0.15s; }
-.name-row:hover { border-color: var(--brass); }
-.name-row:focus-within { border-color: var(--brass-hi); box-shadow: 0 0 0 3px rgba(var(--brass-hi-rgb), 0.2); }
+.name-row:hover { border-color: var(--accent); }
+.name-row:focus-within { border-color: var(--accent-hi); box-shadow: 0 0 0 3px rgba(var(--accent-hi-rgb), 0.2); }
 .name-row.bad, .name-row.err { border-color: var(--lose); }
 .name-row.bad:focus-within, .name-row.err:focus-within { box-shadow: 0 0 0 3px rgba(var(--lose-rgb), 0.2); }
 .name-row.shake { animation: shake 0.32s; }
-.name-input, .pass-input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: 600 21px/1 var(--ui); letter-spacing: 0.03em; caret-color: var(--brass-hi); }
+.name-input, .pass-input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: 600 21px/1 var(--ui); caret-color: var(--accent-hi); }
 .pass-input[type='password'] { letter-spacing: 0.18em; }
 .name-input:disabled, .pass-input:disabled { opacity: 0.6; }
 .name-input::placeholder, .pass-input::placeholder { color: var(--ink-3); }
@@ -48,18 +49,18 @@
 @keyframes shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
 
 /* Show, inside the password's box: an eye and its word. */
-.pass-show { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 38px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--ink-3); font: 600 13px/1 var(--ui); letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; transition: color 0.15s, background-color 0.15s; }
+.pass-show { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 38px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--ink-3); font: 600 13px/1 var(--ui); cursor: pointer; transition: color 0.15s, background-color 0.15s; }
 .pass-show:hover:not(:disabled) { background: rgba(var(--lift-rgb), 0.05); color: var(--ink); }
-.pass-show[aria-pressed='true'] { color: var(--brass-hi); }
+.pass-show[aria-pressed='true'] { color: var(--accent-hi); }
 .pass-show:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 .pass-show:disabled { opacity: 0.55; cursor: progress; }
 .pass-show .ico { width: 18px; height: 18px; }
-.caps-hint { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; color: var(--brass-hi); }
+.caps-hint { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; color: var(--accent-hi); }
 .caps-hint .ico { width: 15px; height: 15px; }
 
 /* Enter: across the card. Busy, it turns a ring beside "Opening" and stays at full strength. */
-.enter-btn { width: 100%; height: 50px; margin-top: 2px; border-radius: 8px; font-size: 18px; letter-spacing: 0.14em; }
-.enter-btn.primary { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+.enter-btn { width: 100%; height: 50px; margin-top: 2px; border-radius: 8px; font-size: 18px; }
+.enter-btn.primary { box-shadow: var(--press), 0 6px 20px rgba(var(--cta-rgb), 0.24); }
 .enter-btn.busy:disabled { opacity: 1; cursor: progress; }
 .enter-spin { display: none; width: 15px; height: 15px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: enter-spin 0.8s linear infinite; }
 .enter-btn.busy .enter-spin { display: inline-block; }
@@ -67,7 +68,7 @@
 body.calm .enter-spin { animation-duration: 2.4s; }
 
 /* The card's foot: the note for new names, and the comfort switch. */
-.front-aside { display: grid; gap: 10px; padding-top: 16px; border-top: 1px solid rgba(var(--brass-rgb), 0.14); }
+.front-aside { display: grid; gap: 10px; padding-top: 16px; border-top: 1px solid rgba(var(--accent-rgb), 0.14); }
 .login-note { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ink-3); }
 .login-note-lead { display: block; margin-bottom: 2px; color: var(--ink-2); }
 .front-aside .calm-switch { justify-self: start; margin-top: 0; }

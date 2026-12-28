@@ -3,6 +3,29 @@
 What changed in each numbered release of the casino. Older releases are described by their
 merge commits in the site repo.
 
+## 1.7 (2026-12-28)
+
+A new look for the menus, and four things put right on the floor. The games, their rules and their
+odds are the same.
+
+### Menus
+- The menus, the HUD, every panel and the controls at the tables are redrawn as an online casino's:
+  solid ink-blue panels, one clear typeface (Rubik), one green button for the thing you came to do,
+  blue for what's chosen and yellow for money. The brown glass, the gold hairlines and the engraved
+  capitals are gone. Light and dark both.
+- The main menu has a wall of games, photographed at their own tables, each with what its best bet
+  pays back (the figures are the odds audit's). Click one to walk in and be shown the way there.
+- A new mark: a green chip with a spade in it.
+
+### The floor
+- The lobby, the cashier, the pit, the slots and the bar are lit lower and warmer, so the signs and
+  the machines glow and the marble no longer glares.
+- The directory and the notice board stand against the piers either side of the way into the pit.
+  They were in front of the cashier; now the walk from the doors to the cage is clear.
+- Walking and running look like walking and running: a stroll, a brisk walk, a run and a sprint,
+  each its own recording played close to the pace it was recorded at. They were one walk and one
+  jog sped up until the legs blurred. The usual pace is a brisk walk, and Ctrl is a real sprint.
+
 ## 1.6 (2026-12-28)
 
 The same casino, the same games and the same odds, made to look real.

@@ -18,7 +18,6 @@
   box-shadow: 0 10px 40px rgba(var(--scrim-rgb), 0.45);
   font-size: 18px;
   line-height: 1.2;
-  letter-spacing: 0.04em;
   color: var(--ink);
   white-space: nowrap;
   pointer-events: none;
@@ -27,7 +26,7 @@
 /* v8: the key, what it does, and (on a second line, quieter) what that's about */
 .world-prompt .world-key { grid-row: 1 / span 2; min-width: 30px; height: 30px; margin: 0; font-size: 16px; }
 .world-prompt-act { grid-column: 2; overflow: hidden; text-overflow: ellipsis; }
-.world-prompt-what { grid-column: 2; overflow: hidden; text-overflow: ellipsis; font-size: 14px; letter-spacing: 0.05em; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.world-prompt-what { grid-column: 2; overflow: hidden; text-overflow: ellipsis; font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .world-prompt:not(.two) .world-key { grid-row: auto; }
 /* (the words a screen reader and the checks hear, "Press E · ...", that the eye doesn't need) */
 .world-prompt-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -46,7 +45,6 @@
   border: 1px solid var(--line);
   border-radius: var(--radius);
   font-size: 15px;
-  letter-spacing: 0.04em;
   color: var(--ink-2);
   white-space: nowrap;
   pointer-events: none;
@@ -61,17 +59,17 @@
   min-width: 26px;
   height: 26px;
   margin: 0 6px 0 4px;
-  border: 1px solid var(--brass);
+  border: 1px solid var(--accent);
   border-radius: 4px;
-  background: rgba(var(--brass-rgb), 0.12);
-  color: var(--brass-hi);
+  background: rgba(var(--accent-rgb), 0.12);
+  color: var(--accent-hi);
   font-weight: 600;
 }
 @keyframes world-prompt-in { from { opacity: 0; transform: translate(-50%, 6px); } }
 
 /* Name tags over characters (characters.ts). The label renderer places .world-tag with `transform`;
    the plate inside it is what shows: a little smaller and fainter the further off (opacity and
-   scale, written in steps), the name, and a worn title under it in brass. */
+   scale, written in steps), the name, and a worn title under it in blue. */
 .world-tag { pointer-events: none; }
 .world-tag-plate {
   display: flex;
@@ -87,13 +85,12 @@
   font-size: 15px;
   font-weight: 600;
   line-height: 1.15;
-  letter-spacing: 0.04em;
   white-space: nowrap;
   text-shadow: 0 0 3px var(--halo);
   transform-origin: 50% 100%;
 }
 .world-tag.titled .world-tag-plate { padding: 3px 12px 4px; border-radius: 10px; }
-.world-tag .tag-title { margin-top: 1px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--brass-hi); text-shadow: none; }
+.world-tag .tag-title { margin-top: 1px; font-size: 12px; font-weight: 600; color: var(--accent-hi); text-shadow: none; }
 
 .world-stats {
   position: fixed;
@@ -129,7 +126,7 @@
   border-radius: 50%;
   background: var(--glass);
   border: 1px solid var(--line-strong);
-  color: var(--brass-hi);
+  color: var(--accent-hi);
   box-shadow: 0 8px 22px rgba(var(--scrim-rgb), 0.5);
   animation: emote-in 0.32s var(--ease) both;
 }
@@ -189,7 +186,6 @@ body.calm .emote-bubble.leaving { animation: emote-out-still 0.4s ease-in forwar
   border-radius: var(--radius);
   font: inherit;
   font-size: 15px;
-  letter-spacing: 0.04em;
   color: var(--ink-2);
   white-space: nowrap;
   cursor: pointer;

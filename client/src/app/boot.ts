@@ -337,6 +337,12 @@ class App {
         menu.close();
         this.enterFloor();
       },
+      onGame: (spot) => {
+        this.menu = null;
+        menu.close();
+        this.enterFloor();
+        this.world.map.goToGame(spot);
+      },
       onCharacter: () => {
         this.menu = null;
         menu.close();

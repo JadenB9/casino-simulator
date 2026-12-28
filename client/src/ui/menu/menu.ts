@@ -1,7 +1,8 @@
 // The main menu: who you are and your money under the title, then a column of choices driven by
 // the arrow keys (or W/S) and Enter like a game's front end, with the mouse moving the same
-// selection. Enter Casino is the one gold choice; each of the others carries one live fact on the
-// right (your outfit, your rounds, the graphics), in place of a description.
+// selection. Enter Casino is the one green choice; each of the others carries one live fact on the
+// right (your outfit, your rounds, the graphics), in place of a description. Beside it, the game
+// wall (games.ts).
 
 import './menu.css';
 import type { Profile } from '../../../../shared/src/protocol.ts';
@@ -11,6 +12,7 @@ import { savedQuality } from '../../render/engine3d.ts';
 import { el } from '../kit.ts';
 import type { Closable, SessionLike, SfxLike } from './deps.ts';
 import { frontShell, monogram } from './front.ts';
+import { gameWall } from './games.ts';
 import { glyph, type GlyphName } from './glyphs.ts';
 import { keycap, playMoneyNote } from './parts.ts';
 import { overlayCount } from './sheet.ts';
@@ -20,6 +22,8 @@ export interface MenuDeps {
   root: HTMLElement;
   session: Pick<SessionLike, 'profile' | 'on'>;
   onEnter(): void;
+  /** A game's tile: go in, and show the way to it (its name on the map). */
+  onGame(spot: string): void;
   onCharacter(): void;
   onProfile(): void;
   onSettings(): void;
@@ -87,7 +91,12 @@ export function mountMenu(deps: MenuDeps): MenuHandle {
   hints.setAttribute('aria-hidden', 'true');
   hints.append(keycap('↑'), keycap('↓'), el('span', '', 'Select'), keycap('Enter'), el('span', '', 'Open'));
 
-  shell.col.append(who, nav, playMoneyNote(), hints);
+  const note = playMoneyNote();
+  shell.col.append(who, nav, note, hints);
+  const wall = gameWall(shell.root, shell.col, note, (spot) => {
+    deps.sfx?.play('ui-click', { volume: 0.4 });
+    deps.onGame(spot);
+  });
 
   let sel = 0;
   let online: number | null = null;
@@ -172,7 +181,7 @@ export function mountMenu(deps: MenuDeps): MenuHandle {
       case 'NumpadEnter':
       case 'Space':
         // A focused button already turns Enter/Space into a click.
-        if (e.target instanceof HTMLButtonElement && nav.contains(e.target)) return;
+        if (e.target instanceof HTMLButtonElement && shell.root.contains(e.target)) return;
         activate(sel);
         break;
       default:
@@ -192,6 +201,7 @@ export function mountMenu(deps: MenuDeps): MenuHandle {
     close() {
       document.removeEventListener('keydown', onKey);
       off();
+      wall.dispose();
       shell.close();
     },
     setOnline(n) {
