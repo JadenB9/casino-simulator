@@ -46,7 +46,17 @@ export interface BloomLook {
   knee: number;
   strength: number;
   radius: number;
+  /** How far the camera stops down (1: the floor's exposure): a lamplit table is bright. */
+  exposure?: number;
+  /**
+   * How the film is printed: contrast (a power on the tone-mapped colour) and colour. AgX is a flat
+   * negative, and bright paint on it goes pale; close over a lamplit felt it's printed richer.
+   */
+  print?: readonly [contrast: number, colour: number];
 }
+
+/** The floor's print (AgX's "punchy" look, gentler). */
+const PRINT: readonly [number, number] = [1.16, 1.02];
 
 /**
  * Walking the floor: past the brightest lit surface (white printing and chips under the pit's
@@ -59,9 +69,9 @@ export const FLOOR_BLOOM: BloomLook = { threshold: 2.5, knee: 0.6, strength: 0.3
  * Seated at a table, a metre from felt, cards and chips under the pit's spots: lit white printing
  * reaches three or so, so nothing on the table glows at all; only the strongest light sources do.
  */
-export const TABLE_BLOOM: BloomLook = { threshold: 5, knee: 0.5, strength: 0.35, radius: 0.12 };
+export const TABLE_BLOOM: BloomLook = { threshold: 12, knee: 0.5, strength: 0.3, radius: 0.12, exposure: 0.5, print: [1.3, 1.22] };
 /** Seated at a machine: its bulbs, candle and glass are the point, and glow a little. */
-export const MACHINE_BLOOM: BloomLook = { threshold: 3, knee: 0.4, strength: 0.3, radius: 0.12 };
+export const MACHINE_BLOOM: BloomLook = { threshold: 2.6, knee: 0.4, strength: 0.32, radius: 0.12, exposure: 1.5, print: [1.18, 1.12] };
 /**
  * The dressing rooms under the floor (the look editor's, the boutique's): a white tuxedo or shirt
  * under their key and rim lights reaches two or so and must stay cloth; the podium's brass catches
@@ -139,13 +149,14 @@ uniform float uContrast;
 uniform float uVignette;
 uniform vec2 uAspect;
 uniform float uDither;
+uniform vec2 uPrint;
 // interleaved gradient noise: a fine fixed pattern, the same every frame (nothing shimmers)
 float gradeNoise( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }
 vec3 gradeDisplay( vec3 c ) {
-  // AgX is a flat negative: the print's contrast and colour (its "punchy" look, gentler)
-  c = pow( max( c, 0.0 ), vec3( 1.16 ) );
+  // the print's contrast and colour (BloomLook.print)
+  c = pow( max( c, 0.0 ), vec3( uPrint.x ) );
   float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
-  return max( mix( vec3( l ), c, uSaturation * 1.02 ), 0.0 );
+  return max( mix( vec3( l ), c, uSaturation * uPrint.y ), 0.0 );
 }
 vec4 gradeFinish( vec4 c, vec2 uv ) {
   vec3 s = clamp( c.rgb, 0.0, 1.0 );
@@ -225,6 +236,7 @@ function gradeUniforms(): Record<string, THREE.IUniform> {
     uVignette: { value: 0 },
     uAspect: { value: new THREE.Vector2(1, 1) },
     uDither: { value: 1 / 255 },
+    uPrint: { value: new THREE.Vector2(...PRINT) },
   };
 }
 
@@ -328,8 +340,16 @@ export class Bloom {
     this.strength = l.strength;
     this.mute(this.muted);
     this.pass.radius = l.radius;
+    this.stop = l.exposure ?? 1;
+    this.print = l.print ?? PRINT;
     (this.pass.highPassUniforms as { smoothWidth: { value: number } }).smoothWidth.value = l.knee;
   }
+
+  /** The camera's stop now, and the one it's opening or closing to (as eyes get used to a lamp). */
+  private stopped = 1;
+  private stop = 1;
+  private readonly printed = new THREE.Vector2(...PRINT);
+  private print: readonly [number, number] = PRINT;
 
   private room = '';
 
@@ -361,6 +381,10 @@ export class Bloom {
   /** Per frame, before the engine renders. */
   update(dt: number): void {
     this.dt = dt;
+    const e = 1 - Math.exp(-dt * 2.6);
+    this.stopped += (this.stop - this.stopped) * e;
+    this.printed.x += (this.print[0] - this.printed.x) * e;
+    this.printed.y += (this.print[1] - this.printed.y) * e;
     // the grade eases toward the room's: no step as you cross a doorway
     const k = 1 - Math.exp(-dt * 1.6);
     const g = this.grade;
@@ -409,9 +433,10 @@ export class Bloom {
   private paint(u: Record<string, THREE.IUniform>, renderer: THREE.WebGLRenderer, source: THREE.Texture): void {
     const g = this.grade;
     u.tDiffuse!.value = source;
-    u.toneMappingExposure!.value = renderer.toneMappingExposure;
+    u.toneMappingExposure!.value = renderer.toneMappingExposure * this.stopped;
     (u.uBalance!.value as THREE.Vector3).set(g.balance[0], g.balance[1], g.balance[2]);
     u.uSaturation!.value = g.saturation;
+    (u.uPrint!.value as THREE.Vector2).copy(this.printed);
     u.uContrast!.value = g.contrast;
     u.uVignette!.value = g.vignette;
     const aspect = this.size.y > 0 ? this.size.x / this.size.y : 1;

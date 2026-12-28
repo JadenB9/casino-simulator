@@ -4,6 +4,7 @@
 // chips use.
 
 import * as THREE from 'three';
+import { leather as hide, wood as veneer } from '../../table/surfaces.ts';
 import { SPOTS } from '../../../../shared/src/games/bigsix/rules.ts';
 import { tableConfig } from '../../../../shared/src/table-configs.ts';
 import { formatMoney } from '../../../../shared/src/money.ts';
@@ -192,9 +193,9 @@ function limitSign(): THREE.Mesh {
 /** The station, centred at the origin: players on the +z side, the wheel toward −z. */
 export function tableModel(quality: Quality): THREE.Group {
   const g = new THREE.Group();
-  const wood = new THREE.MeshStandardMaterial({ color: '#3a1f12', roughness: 0.45 });
-  const darkWood = new THREE.MeshStandardMaterial({ color: '#24130b', roughness: 0.55 });
-  const leather = new THREE.MeshStandardMaterial({ color: '#1c1210', roughness: 0.62 });
+  const wood = veneer('#4a2614');
+  const darkWood = veneer('#301810', { roughness: 0.52, clearcoat: 0.4 });
+  const leather = hide('#1f1412');
   const brass = new THREE.MeshStandardMaterial({ color: '#c9a24b', roughness: 0.3, metalness: 1 });
 
   const table = new THREE.Group();

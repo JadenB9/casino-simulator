@@ -5,9 +5,10 @@
 // is no CC0 casino table good enough to use), with small canvas textures shared by every table.
 
 import * as THREE from 'three';
+import { glass, leather, plastic, wood } from '../../table/surfaces.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CHIPS, formatMoney, type ChipSpec } from '../../../../shared/src/money.ts';
-import { chipFaceCanvas, CHIP_R } from '../../table/chips.ts';
+import { CHIPS, formatMoney } from '../../../../shared/src/money.ts';
+import { chipRoll } from '../../table/chips.ts';
 import { tableConfig } from '../../../../shared/src/table-configs.ts';
 import type { TableConfig } from '../../../../shared/src/engine.ts';
 import { repaintable } from '../../table/limit-sign.ts';
@@ -41,43 +42,6 @@ function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D)
   return t;
 }
 
-/** Mahogany: long wavy grain lines over a warm base. */
-function woodTexture(base: string, dark: string): THREE.CanvasTexture {
-  return canvasTexture(512, 256, (g) => {
-    g.fillStyle = base;
-    g.fillRect(0, 0, 512, 256);
-    for (let i = 0; i < 90; i++) {
-      const y0 = Math.random() * 256;
-      g.strokeStyle = dark;
-      g.globalAlpha = 0.08 + Math.random() * 0.22;
-      g.lineWidth = 0.6 + Math.random() * 2.2;
-      g.beginPath();
-      for (let x = 0; x <= 512; x += 16) {
-        const y = y0 + Math.sin(x / (40 + i) + i) * 3 + Math.sin(x / 9 + i * 1.7) * 0.6;
-        if (x === 0) g.moveTo(x, y);
-        else g.lineTo(x, y);
-      }
-      g.stroke();
-    }
-    g.globalAlpha = 1;
-  }, [3, 1]);
-}
-
-/** Leather: a dark hide with a fine pebble. */
-function leatherTexture(): THREE.CanvasTexture {
-  return canvasTexture(256, 256, (g) => {
-    g.fillStyle = '#170d09';
-    g.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 5000; i++) {
-      g.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,0.4)' : 'rgba(95,62,44,0.16)';
-      const r = 0.6 + Math.random() * 1.6;
-      g.beginPath();
-      g.arc(Math.random() * 256, Math.random() * 256, r, 0, Math.PI * 2);
-      g.fill();
-    }
-  }, [24, 1]);
-}
-
 function cardBackTexture(): THREE.CanvasTexture {
   return canvasTexture(128, 180, (g) => {
     g.fillStyle = '#f3efe6';
@@ -100,42 +64,16 @@ function cardBackTexture(): THREE.CanvasTexture {
 function materials() {
   if (shared) return shared;
   shared = {
-    wood: new THREE.MeshPhysicalMaterial({ map: woodTexture('#5a2c17', '#2a1208'), roughness: 0.42, clearcoat: 0.7, clearcoatRoughness: 0.25 }),
-    darkWood: new THREE.MeshStandardMaterial({ map: woodTexture('#2c170d', '#120804'), roughness: 0.6 }),
-    leather: new THREE.MeshPhysicalMaterial({ map: leatherTexture(), roughness: 0.5, sheen: 0.25, sheenColor: new THREE.Color('#4a3024'), clearcoat: 0.2, clearcoatRoughness: 0.5 }),
+    wood: wood('#6b3319'),
+    darkWood: wood('#38190d', { roughness: 0.55, clearcoat: 0.4 }),
+    leather: leather('#22150f', { sheenColor: '#4a3024' }),
     brass: new THREE.MeshStandardMaterial({ color: '#b8904a', metalness: 0.85, roughness: 0.32 }),
-    acrylic: new THREE.MeshPhysicalMaterial({ color: '#dfe6ea', roughness: 0.08, transparent: true, opacity: 0.28, clearcoat: 1 }),
-    smoke: new THREE.MeshPhysicalMaterial({ color: '#16110e', roughness: 0.22, clearcoat: 0.9, clearcoatRoughness: 0.1 }),
+    acrylic: glass({ opacity: 0.28 }),
+    smoke: plastic('#16110e', 0.24),
     rackBody: new THREE.MeshStandardMaterial({ color: '#1b1411', roughness: 0.5 }),
     cardBack: new THREE.MeshStandardMaterial({ map: cardBackTexture(), roughness: 0.6 }),
   };
   return shared;
-}
-
-// Chips standing on edge in the rack's channels: a tube whose side shows the chip edges.
-const tubeMaterials = new Map<number, THREE.Material[]>();
-function chipTubeMaterials(spec: ChipSpec): THREE.Material[] {
-  let mats = tubeMaterials.get(spec.value);
-  if (!mats) {
-    const count = 28;
-    const side = canvasTexture(256, count * 12, (g) => {
-      for (let i = 0; i < count; i++) {
-        g.fillStyle = spec.body;
-        g.fillRect(0, i * 12, 256, 12);
-        g.fillStyle = spec.spots;
-        const turn = Math.random() * 256;
-        for (let k = 0; k < 6; k++) g.fillRect((turn + k * (256 / 6)) % 256, i * 12 + 1, 256 / 18, 10);
-        g.fillStyle = 'rgba(0,0,0,0.35)';
-        g.fillRect(0, i * 12 + 11, 256, 1);
-      }
-    });
-    const face = new THREE.CanvasTexture(chipFaceCanvas(spec, 128));
-    face.colorSpace = THREE.SRGBColorSpace;
-    const cap = new THREE.MeshStandardMaterial({ map: face, roughness: 0.4 });
-    mats = [new THREE.MeshStandardMaterial({ map: side, roughness: 0.45 }), cap, cap];
-    tubeMaterials.set(spec.value, mats);
-  }
-  return mats;
 }
 
 function outline(rx: number, rz: number, back: number): THREE.Shape {
@@ -203,9 +141,8 @@ function chipRack(m: ReturnType<typeof materials>): THREE.Object3D {
   g.add(tray, lip);
   const byValue = new Map(CHIPS.map((c) => [c.value, c]));
   const order = [100_000, 50_000, 10_000, 10_000, 2_500, 2_500, 2_500, 500, 500, 100];
-  const tube = new THREE.CylinderGeometry(CHIP_R, CHIP_R, 0.094, 28);
   order.forEach((value, i) => {
-    const mesh = new THREE.Mesh(tube, chipTubeMaterials(byValue.get(value)!));
+    const mesh = chipRoll(byValue.get(value)!, 28);
     mesh.rotation.x = Math.PI / 2;
     mesh.position.set(-w / 2 + 0.034 + i * 0.0635, TOP_Y + 0.03, RACK.z);
     g.add(mesh);

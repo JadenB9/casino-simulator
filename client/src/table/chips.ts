@@ -9,10 +9,15 @@ import * as THREE from 'three';
 import { CHIPS, chipBreakdown, type ChipSpec, type Cents } from '../../../shared/src/money.ts';
 import { tween, ease } from './tween.ts';
 import { GroundShadow, shadowPlane, softRect, type ShadowShape } from './shadow.ts';
+import { calm } from '../app/comfort.ts';
+import { savedQuality } from '../render/engine3d.ts';
 
 export const CHIP_R = 0.0197; // 39 mm across, the standard casino chip
 export const CHIP_H = 0.0033;
 const MAX_STACK = 20;
+const high = savedQuality() === 'high';
+/** Dyed clay gives back less light than the screen's colours do: their hues hold under the lamp. */
+const CLAY = high ? '#cfcfcf' : '#ffffff';
 
 const faceCache = new Map<number, THREE.CanvasTexture>();
 const sideCache = new Map<number, THREE.CanvasTexture>();
@@ -31,9 +36,10 @@ function inkOf(spec: ChipSpec): string {
 /**
  * A chip's face, `size` px square: the body, six edge spots (curved to the rim, as the inserts are
  * cut), a ring of fine printed dashes, the inlay with a keyline and the value, and a soft sheen
- * that reads as the chip's gloss whichever way it's turned.
+ * that reads as the chip's gloss whichever way it's turned. `lit` leaves the sheen to the table's
+ * lamps (High's chips) and gives the clay its grain instead.
  */
-export function chipFaceCanvas(spec: ChipSpec, size = 256): HTMLCanvasElement {
+export function chipFaceCanvas(spec: ChipSpec, size = 256, lit = false): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const g = c.getContext('2d')!;
@@ -84,6 +90,10 @@ export function chipFaceCanvas(spec: ChipSpec, size = 256): HTMLCanvasElement {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText(spec.label, 0, r * 0.03);
+  if (lit) {
+    clay(g, size, size, 9);
+    return c;
+  }
   // the gloss: lighter in the middle, a touch darker toward the rim (the same at any turn)
   const sheen = g.createRadialGradient(0, -r * 0.1, r * 0.1, 0, 0, r);
   sheen.addColorStop(0, 'rgba(255, 255, 255, 0.12)');
@@ -96,19 +106,46 @@ export function chipFaceCanvas(spec: ChipSpec, size = 256): HTMLCanvasElement {
   return c;
 }
 
+/** Clay and mineral: a fine speckle, and a little grime in it. Drawn from the canvas's top left. */
+function clay(g: CanvasRenderingContext2D, w: number, h: number, depth: number): void {
+  let seed = 5;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const img = g.getImageData(0, 0, w, h);
+  for (let i = 0; i < img.data.length; i += 4) {
+    if (img.data[i + 3] === 0) continue;
+    const n = (rnd() + rnd() - 1) * depth - (rnd() < 0.012 ? depth * 1.6 : 0);
+    for (let k = 0; k < 3; k++) img.data[i + k] = img.data[i + k]! + n;
+  }
+  g.putImageData(img, 0, 0);
+}
+
 /**
  * A chip's edge, all the way round: the body with the six spots across it, and darker along both
  * rims, so the chips of a pile read one from the next.
  */
-export function chipSideCanvas(spec: ChipSpec): HTMLCanvasElement {
+export function chipSideCanvas(spec: ChipSpec, lit = false): HTMLCanvasElement {
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 16;
+  const W = lit ? 768 : 256;
+  const H = lit ? 32 : 16;
+  c.width = W;
+  c.height = H;
   const g = c.getContext('2d')!;
   g.fillStyle = spec.body;
-  g.fillRect(0, 0, 256, 16);
+  g.fillRect(0, 0, W, H);
   g.fillStyle = spec.spots;
-  for (let i = 0; i < 6; i++) g.fillRect(i * (256 / 6) + 8, 0, 256 / 6 / 3, 16);
+  for (let i = 0; i < 6; i++) g.fillRect((i * (256 / 6) + 8) * (W / 256), 0, W / 18, H);
+  if (lit) {
+    // the rounded rims are real there: only the clay's grain, and the dirt chips pick up by hand
+    clay(g, W, H, 12);
+    const worn = g.createLinearGradient(0, 0, 0, H);
+    worn.addColorStop(0, 'rgba(0, 0, 0, 0.34)');
+    worn.addColorStop(0.16, 'rgba(0, 0, 0, 0)');
+    worn.addColorStop(0.84, 'rgba(0, 0, 0, 0)');
+    worn.addColorStop(1, 'rgba(0, 0, 0, 0.34)');
+    g.fillStyle = worn;
+    g.fillRect(0, 0, W, H);
+    return c;
+  }
   // rounded over at the rims: darker at the top and bottom, a little lighter along the middle
   const shade = g.createLinearGradient(0, 0, 0, 16);
   shade.addColorStop(0, 'rgba(0, 0, 0, 0.42)');
@@ -124,7 +161,7 @@ export function chipSideCanvas(spec: ChipSpec): HTMLCanvasElement {
 function faceTexture(spec: ChipSpec): THREE.CanvasTexture {
   let t = faceCache.get(spec.value);
   if (!t) {
-    t = new THREE.CanvasTexture(chipFaceCanvas(spec));
+    t = new THREE.CanvasTexture(chipFaceCanvas(spec, high ? 384 : 256, high));
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 8;
     t.userData.shared = true;
@@ -136,7 +173,8 @@ function faceTexture(spec: ChipSpec): THREE.CanvasTexture {
 function sideTexture(spec: ChipSpec): THREE.CanvasTexture {
   let t = sideCache.get(spec.value);
   if (!t) {
-    t = new THREE.CanvasTexture(chipSideCanvas(spec));
+    t = new THREE.CanvasTexture(chipSideCanvas(spec, high));
+    t.anisotropy = 8;
     t.colorSpace = THREE.SRGBColorSpace;
     t.wrapS = THREE.RepeatWrapping;
     t.userData.shared = true;
@@ -145,27 +183,118 @@ function sideTexture(spec: ChipSpec): THREE.CanvasTexture {
   return t;
 }
 
-/** A chip: the edge, then both faces in one group (two draws a pile per denomination, not three). */
-function chipGeometry(): THREE.CylinderGeometry {
-  const g = new THREE.CylinderGeometry(CHIP_R, CHIP_R, CHIP_H, 40);
-  // CylinderGeometry lays its index out edge first, then the top and bottom caps
-  const [side, top, bottom] = g.groups;
-  g.clearGroups();
-  g.addGroup(side!.start, side!.count, 0);
-  g.addGroup(top!.start, top!.count + bottom!.count, 1);
+/**
+ * A chip: the edge, then both faces in one group (two draws a pile per denomination, not three).
+ * High's is moulded: the rims rounded over, the label sunk a hair into the face, so a pile's edges
+ * catch the lamp chip by chip. Low's is a plain disc. Every table's chips are cut from it
+ * (`chipShape`), at a chip's own height or a lower pile's.
+ */
+export function chipShape(moulded = high, around = 40): THREE.BufferGeometry {
+  if (!moulded) {
+    const g = new THREE.CylinderGeometry(CHIP_R, CHIP_R, CHIP_H, around);
+    // CylinderGeometry lays its index out edge first, then the top and bottom caps
+    const [side, top, bottom] = g.groups;
+    g.clearGroups();
+    g.addGroup(side!.start, side!.count, 0);
+    g.addGroup(top!.start, top!.count + bottom!.count, 1);
+    g.userData.shared = true;
+    return g;
+  }
+  const R = CHIP_R;
+  const T = CHIP_H / 2;
+  const B = 0.00055; // the rim's rounding
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const uv: number[] = [];
+  const index: number[] = [];
+  /** A band of the profile: rings of (radius, height, normal out, normal up), top edge first. */
+  const band = (rings: [number, number, number, number][], uvOf: (a: number, i: number, r: number) => [number, number], flip = false) => {
+    const first = pos.length / 3;
+    rings.forEach(([r, y, nr, ny], i) => {
+      for (let k = 0; k <= around; k++) {
+        const a = (k / around) * Math.PI * 2;
+        pos.push(Math.sin(a) * r, y, Math.cos(a) * r);
+        nor.push(Math.sin(a) * nr, ny, Math.cos(a) * nr);
+        uv.push(...uvOf(a, i, r));
+      }
+    });
+    for (let i = 0; i + 1 < rings.length; i++) {
+      for (let k = 0; k < around; k++) {
+        const p = first + i * (around + 1) + k;
+        const q = p + around + 1;
+        if (flip) index.push(p, p + 1, q, q, p + 1, q + 1);
+        else index.push(p, q, p + 1, q, q + 1, p + 1);
+      }
+    }
+  };
+  const C = Math.SQRT1_2;
+  const side: [number, number, number, number][] = [
+    [R - B, T, 0, 1],
+    [R - B * (1 - C), T - B * (1 - C), C, C],
+    [R, T - B, 1, 0],
+    [R, -T + B, 1, 0],
+    [R - B * (1 - C), -T + B * (1 - C), C, -C],
+    [R - B, -T, 0, -1],
+  ];
+  const v = [1, 0.95, 0.84, 0.16, 0.05, 0];
+  band(side, (a, i) => [a / (Math.PI * 2), v[i]!]);
+  const sideCount = index.length;
+  // the faces as CylinderGeometry maps its caps: u with the sine, v with the cosine
+  for (const up of [1, -1]) {
+    const S = 0.00018;
+    const L = R * 0.605;
+    const face: [number, number, number, number][] = [
+      [0, up * (T - S), 0, up],
+      [L, up * (T - S), 0, up],
+      [L, up * (T - S), -0.7, up * 0.7],
+      [L + S * 1.6, up * T, -0.7, up * 0.7],
+      [L + S * 1.6, up * T, 0, up],
+      [R - B, up * T, 0, up],
+    ];
+    band(face, (a, _i, r) => [(Math.cos(a) * (r / R)) / 2 + 0.5, (Math.sin(a) * (r / R) * up) / 2 + 0.5], up < 0);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(index);
+  g.addGroup(0, sideCount, 0);
+  g.addGroup(sideCount, index.length - sideCount, 1);
   g.userData.shared = true;
   return g;
 }
 
-const geo = chipGeometry();
+const geo = chipShape();
 const materials = new Map<number, THREE.Material[]>();
+
+let gloss: THREE.CanvasTexture | null = null;
+/** How rough a face is: matt clay round a laminated paper label. The same for every chip. */
+function faceRoughness(): THREE.CanvasTexture {
+  if (gloss) return gloss;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  g.fillStyle = 'rgb(0, 148, 0)';
+  g.fillRect(0, 0, 128, 128);
+  g.fillStyle = 'rgb(0, 74, 0)';
+  g.beginPath();
+  g.arc(64, 64, 64 * 0.6, 0, Math.PI * 2);
+  g.fill();
+  gloss = new THREE.CanvasTexture(c);
+  gloss.userData.shared = true;
+  return gloss;
+}
 
 /** The edge and the faces of a denomination, made once and shared by every chip of it. */
 function chipMaterials(spec: ChipSpec): THREE.Material[] {
   let m = materials.get(spec.value);
   if (!m) {
-    const side = new THREE.MeshStandardMaterial({ map: sideTexture(spec), roughness: 0.42 });
-    const top = new THREE.MeshStandardMaterial({ map: faceTexture(spec), roughness: 0.36 });
+    const side = new THREE.MeshStandardMaterial({ map: sideTexture(spec), color: CLAY, roughness: high ? 0.56 : 0.42 });
+    const top = new THREE.MeshStandardMaterial({ map: faceTexture(spec), color: CLAY, roughness: high ? 0.6 : 0.36 });
+    if (high) {
+      top.roughnessMap = faceRoughness();
+      top.roughness = 1;
+    }
     side.userData.shared = top.userData.shared = true;
     m = [side, top];
     materials.set(spec.value, m);
@@ -212,8 +341,60 @@ export class ChipStack extends THREE.Group {
     });
   }
 
+  /**
+   * Show `amount`. Chips added to a pile that's on the table already drop onto it one after the
+   * other and settle (not when calm); anything else is simply there.
+   */
   set(amount: Cents): void {
+    const more = amount > this.amount && this.amount > 0;
+    this.build(amount);
+    if (more && this.chips > this.had && this.parent && !calm()) this.drop(this.had);
+    this.had = this.chips;
+  }
+
+  /** How many chips it shows, and showed before. */
+  private chips = 0;
+  private had = 0;
+  private run = 0;
+
+  /** The chips from the `from`th up fall the last few centimetres, a beat apart. */
+  private drop(from: number): void {
+    const run = this.run;
+    const chips: { mesh: THREE.InstancedMesh; i: number; at: THREE.Matrix4 }[] = [];
+    let n = 0;
+    for (const mesh of this.children) {
+      if (!(mesh instanceof THREE.InstancedMesh)) continue;
+      for (let i = 0; i < mesh.count; i++) {
+        if (n++ < from) continue;
+        const at = new THREE.Matrix4();
+        mesh.getMatrixAt(i, at);
+        chips.push({ mesh, i, at });
+      }
+    }
+    if (chips.length === 0 || chips.length > 24) return;
+    const gap = Math.min(0.5, 2 / chips.length);
+    const span = 1 + gap * (chips.length - 1);
+    const m = new THREE.Matrix4();
+    const place = (t: number) => {
+      // (the pile was built again, or taken away, while these fell)
+      if (run !== this.run) return;
+      chips.forEach(({ mesh, i, at }, k) => {
+        const f = Math.max(0, Math.min(1, t * span - k * gap));
+        // falls, and bounces once, a tenth as high
+        const y = f < 0.7 ? 1 - (f / 0.7) ** 2 : 0.1 * (1 - ((f - 0.85) / 0.15) ** 2);
+        mesh.setMatrixAt(i, m.copy(at));
+        m.elements[13] = at.elements[13]! + Math.max(0, y) * 0.028;
+        mesh.setMatrixAt(i, m);
+        mesh.instanceMatrix.needsUpdate = true;
+      });
+    };
+    place(0);
+    void tween(150 + 45 * chips.length, place, ease.linear);
+  }
+
+  private build(amount: Cents): void {
     this.amount = amount;
+    this.run++;
     for (const child of [...this.children]) {
       if (child === this.shadow) continue;
       this.remove(child);
@@ -247,6 +428,7 @@ export class ChipStack extends THREE.Group {
       mesh.computeBoundingSphere();
       this.add(mesh);
     }
+    this.chips = n;
     // the shadow takes in every column
     this.shadow.radius = n === 0 ? 0 : 1 + reach / CHIP_R;
   }
@@ -257,11 +439,67 @@ export async function slideStack(stack: THREE.Object3D, to: THREE.Vector3, ms = 
   const from = stack.position.clone();
   await tween(ms, (k) => {
     stack.position.lerpVectors(from, to, k);
-    stack.position.y = from.y + (to.y - from.y) * k + Math.sin(Math.PI * k) * 0.01;
-  }, ease.out);
+    // pushed across the cloth, not flown over it: just clear of whatever it passes
+    stack.position.y = from.y + (to.y - from.y) * k + Math.sin(Math.PI * Math.min(1, k * 1.15)) * 0.006;
+  }, ease.inOut);
+  stack.position.copy(to);
 }
 
 /** The denominations a player can bet with, drawn for the chip tray (canvases, not data: URLs, which the page's CSP blocks). */
 export function chipTrayCanvases(): { spec: ChipSpec; canvas: HTMLCanvasElement }[] {
   return CHIPS.filter((c) => !c.payoutOnly).map((spec) => ({ spec, canvas: chipFaceCanvas(spec, 100) }));
+}
+
+// ---- chips on edge in a dealer's rack --------------------------------------------------------------
+
+const rollMats = new Map<string, THREE.Material[]>();
+
+/**
+ * A roll of `count` chips lying on edge in a rack (its axis along y, as a cylinder's): every chip's
+ * edge with its own spots, turned as it fell, and the dark seam between one and the next. One mesh;
+ * the materials are shared by every rack's rolls of that value and length.
+ */
+export function chipRoll(spec: ChipSpec, count: number, around = 28): THREE.Mesh {
+  const key = `${spec.value}|${count}`;
+  let mats = rollMats.get(key);
+  if (!mats) {
+    const row = high ? 16 : 10;
+    const c = document.createElement('canvas');
+    c.width = high ? 384 : 192;
+    c.height = count * row;
+    const g = c.getContext('2d')!;
+    const W = c.width;
+    for (let i = 0; i < count; i++) {
+      g.fillStyle = spec.body;
+      g.fillRect(0, i * row, W, row);
+      g.fillStyle = spec.spots;
+      const turn = (scatter(i + spec.value) + 0.5) * W;
+      for (let k = 0; k < 6; k++) {
+        const x = (turn + (k * W) / 6) % W;
+        g.fillRect(x, i * row, W / 18, row);
+        if (x + W / 18 > W) g.fillRect(x - W, i * row, W / 18, row);
+      }
+    }
+    if (high) clay(g, W, c.height, 12);
+    for (let i = 0; i < count; i++) {
+      // rounded rims either side of the seam: light just inside it, dark in it
+      g.fillStyle = 'rgba(255, 255, 255, 0.1)';
+      g.fillRect(0, i * row + row * 0.18, W, row * 0.14);
+      g.fillStyle = 'rgba(0, 0, 0, 0.3)';
+      g.fillRect(0, i * row, W, row * 0.14);
+      g.fillStyle = 'rgba(0, 0, 0, 0.62)';
+      g.fillRect(0, (i + 1) * row - row * 0.16, W, row * 0.16);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+    t.userData.shared = true;
+    const side = new THREE.MeshStandardMaterial({ map: t, color: CLAY, roughness: 0.52 });
+    side.userData.shared = true;
+    const end = chipMaterials(spec)[1]!;
+    mats = [side, end, end];
+    rollMats.set(key, mats);
+  }
+  return new THREE.Mesh(new THREE.CylinderGeometry(CHIP_R, CHIP_R, count * CHIP_H, around), mats);
 }

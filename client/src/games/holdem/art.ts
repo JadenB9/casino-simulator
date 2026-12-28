@@ -3,6 +3,7 @@
 // the chairs' hide, and a plain red card back for the dealer's deck and the muck.
 
 import * as THREE from 'three';
+import { glass, leather, wood } from '../../table/surfaces.ts';
 import type { Quality } from '../../render/engine3d.ts';
 
 export const FELT_COLOR = '#16593a';
@@ -63,31 +64,6 @@ export function weaveFor(w: number, d: number, pitch = 0.024): THREE.Texture {
   return t;
 }
 
-/** Walnut: long, slightly wavy grain along u, with a few darker streaks. */
-function walnut(): THREE.CanvasTexture {
-  const r = rng(11);
-  const t = canvasTexture(1024, 128, (g) => {
-    g.fillStyle = '#35200f';
-    g.fillRect(0, 0, 1024, 128);
-    for (let i = 0; i < 140; i++) {
-      const y0 = r() * 128;
-      g.strokeStyle = r() < 0.75 ? '#170b05' : '#5a3620';
-      g.globalAlpha = 0.07 + r() * 0.2;
-      g.lineWidth = 0.6 + r() * 2.4;
-      g.beginPath();
-      for (let x = 0; x <= 1024; x += 16) {
-        const y = y0 + Math.sin(x / (70 + i * 3) + i) * 2.5 + Math.sin(x / 13 + i * 1.7) * 0.5;
-        if (x === 0) g.moveTo(x, y);
-        else g.lineTo(x, y);
-      }
-      g.stroke();
-    }
-    g.globalAlpha = 1;
-  });
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
-}
-
 /** The rail's profile, round which its texture's v runs; the seams sit at these fractions of it. */
 export interface RailSeams {
   inner: number;
@@ -127,24 +103,6 @@ function railLeather(seams: RailSeams): THREE.CanvasTexture {
   });
   t.wrapS = THREE.RepeatWrapping;
   t.wrapT = THREE.ClampToEdgeWrapping;
-  return t;
-}
-
-/** Chair upholstery: a softer black hide, no seams. */
-function hide(): THREE.CanvasTexture {
-  const r = rng(37);
-  const t = canvasTexture(128, 128, (g) => {
-    g.fillStyle = '#1b1614';
-    g.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 2600; i++) {
-      g.fillStyle = r() < 0.5 ? 'rgba(0,0,0,0.3)' : 'rgba(130,100,80,0.08)';
-      g.beginPath();
-      g.arc(r() * 128, r() * 128, 0.5 + r() * 1.2, 0, Math.PI * 2);
-      g.fill();
-    }
-  });
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(3, 3);
   return t;
 }
 
@@ -189,15 +147,10 @@ export function pokerMaterials(quality: Quality, seams: RailSeams): PokerMateria
   const have = made.get(key);
   if (have) return have;
   const high = quality === 'high';
-  const wood = walnut();
   const m: PokerMaterials = {
-    walnut: high
-      ? new THREE.MeshPhysicalMaterial({ map: wood, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.22 })
-      : new THREE.MeshStandardMaterial({ map: wood, roughness: 0.45 }),
-    leather: high
-      ? new THREE.MeshPhysicalMaterial({ map: railLeather(seams), roughness: 0.55, sheen: 0.2, sheenColor: new THREE.Color('#2b2826'), clearcoat: 0.12, clearcoatRoughness: 0.5 })
-      : new THREE.MeshStandardMaterial({ map: railLeather(seams), roughness: 0.55 }),
-    hide: new THREE.MeshStandardMaterial({ map: hide(), roughness: 0.6 }),
+    walnut: wood('#432712'),
+    leather: leather('#ffffff', { map: railLeather(seams), roughness: 0.55, sheenColor: '#2b2826', clearcoat: 0.12 }),
+    hide: leather('#1f1916', { roughness: 0.6 }),
     // brushed stainless, not a mirror: it catches the light without reading as a white ring
     chrome: new THREE.MeshStandardMaterial({ color: '#8f9296', metalness: 1, roughness: 0.38 }),
     brass: new THREE.MeshStandardMaterial({ color: '#b8904a', metalness: 0.85, roughness: 0.3 }),
@@ -206,7 +159,7 @@ export function pokerMaterials(quality: Quality, seams: RailSeams): PokerMateria
     chip: new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.02 }),
     cardBack: new THREE.MeshStandardMaterial({ map: cardBack(), roughness: 0.6 }),
     cardEdge: new THREE.MeshStandardMaterial({ color: '#ece6da', roughness: 0.8 }),
-    acrylic: new THREE.MeshPhysicalMaterial({ color: '#c9d3d8', roughness: 0.06, transparent: true, opacity: 0.32, clearcoat: 1, depthWrite: false }),
+    acrylic: glass({ color: '#c9d3d8', opacity: 0.32 }),
   };
   made.set(key, m);
   return m;

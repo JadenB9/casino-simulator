@@ -14,7 +14,7 @@ export const FELT_COLOR = '#1b5a3a';
 
 const INK = 'rgba(246, 238, 214, 0.93)';
 const GOLD = '#ecc76e';
-const RED = '#d8432f';
+const RED = '#b3261c';
 const LINE = 0.0055;
 
 // ---------------------------------------------------------------------------------------------

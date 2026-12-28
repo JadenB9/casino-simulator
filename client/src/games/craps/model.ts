@@ -3,6 +3,8 @@
 // boxman's bank of chips on the dealers' side. Built from primitives and canvas textures.
 
 import * as THREE from 'three';
+import { CHIP_H, chipRoll } from '../../table/chips.ts';
+import { leather as hide, wood as veneer } from '../../table/surfaces.ts';
 import { CHIPS } from '../../../../shared/src/money.ts';
 import { Felt } from '../../table/felt.ts';
 import { FELT_W, FELT_D, feltSpec } from './layout.ts';
@@ -142,28 +144,8 @@ function ring(inner: number, outer: number, h: number, perCorner: number): THREE
 
 /** A stack of chips in the boxman's bank: one cylinder with a striped edge. */
 function bankStack(value: number, count: number): THREE.Mesh {
-  const spec = CHIPS.find((c) => c.value === value)!;
-  const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = 128;
-  const g = c.getContext('2d')!;
-  const rows = count;
-  for (let i = 0; i < rows; i++) {
-    g.fillStyle = spec.body;
-    g.fillRect(0, (i * 128) / rows, 64, 128 / rows);
-    g.fillStyle = spec.spots;
-    for (let k = 0; k < 4; k++) g.fillRect(k * 16 + ((i * 7) % 12), (i * 128) / rows + 1, 5, 128 / rows - 2);
-    g.fillStyle = 'rgba(0,0,0,0.25)';
-    g.fillRect(0, ((i + 1) * 128) / rows - 1, 64, 1);
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.repeat.set(3, 1);
-  const h = count * 0.0033;
-  const top = new THREE.MeshStandardMaterial({ color: spec.body, roughness: 0.5 });
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0197, 0.0197, h, 24), [new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5 }), top, top]);
-  mesh.position.y = h / 2;
+  const mesh = chipRoll(CHIPS.find((c) => c.value === value)!, count, 24);
+  mesh.position.y = (count * CHIP_H) / 2;
   return mesh;
 }
 
@@ -171,9 +153,9 @@ export function tableModel(quality: 'high' | 'low'): THREE.Group {
   const g = new THREE.Group();
   g.name = 'craps-table';
   const per = quality === 'high' ? 10 : 5;
-  const wood = new THREE.MeshStandardMaterial({ color: '#4a2a17', roughness: 0.5, metalness: 0.05 });
-  const woodLight = new THREE.MeshStandardMaterial({ color: '#6e4424', roughness: 0.42 });
-  const leather = new THREE.MeshStandardMaterial({ color: '#241512', roughness: 0.55 });
+  const wood = veneer('#552d17');
+  const woodLight = veneer('#7a4622', { roughness: 0.38 });
+  const leather = hide('#2a1713');
   const dark = new THREE.MeshStandardMaterial({ color: '#15100d', roughness: 0.8 });
   const { map, normal } = pyramidTextures();
   const rubber = new THREE.MeshStandardMaterial({ map, normalMap: normal, normalScale: new THREE.Vector2(1.2, 1.2), roughness: 0.85 });

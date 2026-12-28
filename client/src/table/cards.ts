@@ -20,10 +20,10 @@ const THICK = 0.0004;
 /** The deck's own corner (12 of its 240 units across): the geometry is cut to it. */
 const CORNER = CARD_W * (12 / 240);
 /**
- * Pixels across a face. Low (phones, older machines) keeps the 256 it always had; High draws 400,
+ * Pixels across a face. Low (phones, older machines) keeps the 256 it always had; High draws 448,
  * for a card seen close at twice the pixel density. Faces only reach the GPU once a table shows them.
  */
-const TEX_W = savedQuality() === 'high' ? 400 : 256;
+const TEX_W = savedQuality() === 'high' ? 448 : 256;
 const TEX_H = Math.round((TEX_W * 336) / 240);
 
 const base = import.meta.env.BASE_URL;
@@ -34,6 +34,8 @@ const SUITS = 'shdc';
 
 export type Deck = 'classic' | 'four';
 const DECK_KEY = 'casino.deck';
+/** The red the hearts and diamonds are printed in. */
+export const CARD_RED = '#c00d22';
 /** The four-colour deck's diamonds and clubs (spades stay black and hearts red). */
 export const FOUR_COLOUR = { d: '#1660d4', c: '#108a3c' } as const;
 
@@ -82,6 +84,8 @@ export async function setDeck(d: Deck): Promise<void> {
  */
 export function faceSvg(svg: string, code: string, d: Deck): string {
   let out = svg.replace(/(<rect\b[^>]*\bfill="white"[^>]*\bstroke=")black(")/, '$1#cfc8bb$2');
+  // printers' red, not the screen's: pure red goes to orange under a bright lamp
+  if (code[1] === 'h' || (code[1] === 'd' && d !== 'four')) out = out.replace(/\b(fill|stroke)="red"/g, `$1="${CARD_RED}"`);
   const suit = code[1];
   if (d !== 'four' || (suit !== 'd' && suit !== 'c')) return out;
   const ink = suit === 'd' ? 'red' : 'black';
@@ -296,25 +300,27 @@ export function cardFaceUrl(card: Card | null): string {
  * edge round them, in three groups (edge, face, back: one draw each, where a box took six). The
  * groups keep the box's material slots (0 the edge, 2 the face, 3 the back), so code that reaches
  * a card's face as `material[2]` still does. UVs as the box had them: the face's top toward -z.
+ * The faces are strips from top to bottom, `cols` across, so a card can bend over its width (bend).
  */
-export function cardGeometry(w = CARD_W, h = CARD_H, t = THICK, corner = CORNER, seg = 5): THREE.BufferGeometry {
-  const ring: { x: number; z: number; nx: number; nz: number }[] = [];
-  const cx = w / 2 - corner;
-  const cz = h / 2 - corner;
-  for (const [ox, oz, a0] of [[cx, cz, 0], [-cx, cz, 90], [-cx, -cz, 180], [cx, -cz, 270]] as const) {
-    for (let i = 0; i <= seg; i++) {
-      const a = THREE.MathUtils.degToRad(a0 + (90 * i) / seg);
-      const nx = Math.cos(a);
-      const nz = Math.sin(a);
-      ring.push({ x: ox + corner * nx, z: oz + corner * nz, nx, nz });
-    }
+export function cardGeometry(w = CARD_W, h = CARD_H, t = THICK, corner = CORNER, seg = 5, cols = 10): THREE.BufferGeometry {
+  // the outline's half height at each x, left to right: the corners' arcs, then even columns between
+  const xs: { x: number; z: number; nx: number; nz: number }[] = [];
+  for (let i = 0; i <= seg; i++) {
+    const a = THREE.MathUtils.degToRad(180 - (90 * i) / seg);
+    xs.push({ x: -w / 2 + corner + corner * Math.cos(a), z: h / 2 - corner + corner * Math.sin(a), nx: Math.cos(a), nz: Math.sin(a) });
+  }
+  for (let i = 1; i < cols; i++) xs.push({ x: -w / 2 + corner + ((w - 2 * corner) * i) / cols, z: h / 2, nx: 0, nz: 1 });
+  for (let i = 0; i <= seg; i++) {
+    const a = THREE.MathUtils.degToRad(90 - (90 * i) / seg);
+    xs.push({ x: w / 2 - corner + corner * Math.cos(a), z: h / 2 - corner + corner * Math.sin(a), nx: Math.cos(a), nz: Math.sin(a) });
   }
   const pos: number[] = [];
   const nor: number[] = [];
   const uv: number[] = [];
   const index: number[] = [];
+  // the edge: a band round the outline, right to left along the bottom (+z) and back along the top
+  const ring = [...[...xs].reverse(), ...xs.map((p) => ({ x: p.x, z: -p.z, nx: p.nx, nz: -p.nz }))];
   const n = ring.length;
-  // the edge: a band round the outline, normals out from the corners' centres
   for (const p of ring) {
     pos.push(p.x, -t / 2, p.z, p.x, t / 2, p.z);
     nor.push(p.nx, 0, p.nz, p.nx, 0, p.nz);
@@ -326,28 +332,26 @@ export function cardGeometry(w = CARD_W, h = CARD_H, t = THICK, corner = CORNER,
     index.push(a, a + 1, b, b, a + 1, b + 1);
   }
   const edgeCount = index.length;
-  // the face (+y) and the back (-y): a fan round the middle
-  const fan = (y: number, ny: number, v: (z: number) => number) => {
-    const c = pos.length / 3;
-    pos.push(0, y, 0);
-    nor.push(0, ny, 0);
-    uv.push(0.5, v(0));
-    for (const p of ring) {
-      pos.push(p.x, y, p.z);
-      nor.push(0, ny, 0);
-      uv.push(p.x / w + 0.5, v(p.z));
+  // the face (+y) and the back (-y): a strip between each pair of columns
+  const sheet = (y: number, ny: number, v: (z: number) => number) => {
+    const first = pos.length / 3;
+    for (const p of xs) {
+      for (const z of [-p.z, p.z]) {
+        pos.push(p.x, y, z);
+        nor.push(0, ny, 0);
+        uv.push(p.x / w + 0.5, v(z));
+      }
     }
-    for (let i = 0; i < n; i++) {
-      const a = c + 1 + i;
-      const b = c + 1 + ((i + 1) % n);
+    for (let i = 0; i + 1 < xs.length; i++) {
+      const a = first + i * 2;
       // counter-clockwise seen from the side it faces
-      if (ny > 0) index.push(c, b, a);
-      else index.push(c, a, b);
+      if (ny > 0) index.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
+      else index.push(a, a + 2, a + 1, a + 2, a + 3, a + 1);
     }
   };
-  fan(t / 2, 1, (z) => 0.5 - z / h);
+  sheet(t / 2, 1, (z) => 0.5 - z / h);
   const faceCount = index.length - edgeCount;
-  fan(-t / 2, -1, (z) => 0.5 + z / h);
+  sheet(-t / 2, -1, (z) => 0.5 + z / h);
   const backCount = index.length - edgeCount - faceCount;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -363,30 +367,32 @@ export function cardGeometry(w = CARD_W, h = CARD_H, t = THICK, corner = CORNER,
 }
 
 const geometry = cardGeometry();
-const edge = new THREE.MeshStandardMaterial({ color: '#f3efe6', roughness: 0.7 });
 geometry.userData.shared = true;
-edge.userData.shared = true;
 
 /**
- * The most light a card's white paper gives back. The tone mapping (Neutral) starts squeezing
- * brightness at about 0.8; a spotlit table on High lifts white paper to 1.5, where the paper is
- * squeezed while the ink keeps rising with the light, and the pips and indices fade to grey.
+ * The most light a card's white paper gives back (before the camera's exposure). AgX rolls bright
+ * light off to white: paper past this prints as white as it ever will, while the ink on it keeps
+ * climbing after it, and pips and indices fade to pink and grey.
  */
-export const PAPER_PEAK = 0.8;
+export const PAPER_PEAK = 4.2;
 
 /**
  * A card face keeps its contrast under any light: it is lit as white paper would be, that
  * brightness is held at PAPER_PEAK, and the card's own colours go on after, so ink and paper keep
- * their ratio whatever the lights (dimming a card through its colour still works). Under dim light
- * nothing changes. One shader for every face.
+ * their ratio whatever the lights (dimming a card through its colour still works). Ink is printed
+ * a little heavier than the art has it, for the film's soft shoulder. Under dim light the paper is
+ * as dim as anything else. `bend` curls the card across its width (bendVertex). One shader for
+ * every face and back.
  */
-export function holdContrast(m: THREE.MeshStandardMaterial): void {
+export function holdContrast(m: THREE.MeshStandardMaterial, bend: Bend = { value: new THREE.Vector2() }): void {
   m.onBeforeCompile = (shader) => {
+    bendVertex(shader, bend);
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <lights_physical_fragment>',
         `#include <lights_physical_fragment>
   vec3 cardInk = material.diffuseContribution;
+  cardInk *= mix( 0.5, 1.0, smoothstep( 0.05, 0.75, dot( cardInk, vec3( 0.2126, 0.7152, 0.0722 ) ) ) );
   material.diffuseContribution = vec3( 1.0 );`,
       )
       .replace(
@@ -398,6 +404,31 @@ export function holdContrast(m: THREE.MeshStandardMaterial): void {
       );
   };
   m.customProgramCacheKey = () => 'card-face-hold';
+}
+
+/** How far a card's long edges stand above its middle, m: now (x), and what it keeps lying still (y). */
+export type Bend = THREE.IUniform<THREE.Vector2>;
+
+/**
+ * Curl a card's sheet across its width: the vertices onto a shallow trough, their normals with
+ * them. Its edges rise from the table whichever way up it lies, so none of it dips into the cloth
+ * or the shadow under it.
+ */
+function bendVertex(shader: { vertexShader: string; uniforms: Record<string, THREE.IUniform> }, bend: Bend): void {
+  shader.uniforms.cardBend = bend;
+  const across = (CARD_W / 2).toFixed(5);
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nuniform vec2 cardBend;\nfloat cardCurl() { return ( cardBend.x + cardBend.y ) * ( modelMatrix[ 1 ].y < 0.0 ? -1.0 : 1.0 ); }')
+    .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n  objectNormal = normalize( objectNormal - vec3( 2.0 * cardCurl() * position.x / ( ${across} * ${across} ) * objectNormal.y, 0.0, 0.0 ) );`)
+    .replace('#include <begin_vertex>', `#include <begin_vertex>\n  transformed.y += cardCurl() * position.x * position.x / ( ${across} * ${across} );`);
+}
+
+/** A card's paper edge: plain card stock that bends with the face. */
+function stock(o: THREE.MeshStandardMaterialParameters, bend: Bend): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial(o);
+  m.onBeforeCompile = (shader) => bendVertex(shader, bend);
+  m.customProgramCacheKey = () => 'card-stock';
+  return m;
 }
 
 // ---- the shadow under a card -------------------------------------------------------------------
@@ -417,16 +448,25 @@ function shadowShape(): ShadowShape {
   });
 }
 
+let made = 0;
+
 /** A card mesh. Face up means the face points +Y (toward a camera above the table). */
 export class CardMesh extends THREE.Mesh {
   card: Card | null;
+  private readonly curl: Bend;
   constructor(card: Card | null) {
-    const face = new THREE.MeshStandardMaterial({ map: card ? textures.get(card) ?? null : backTex, roughness: 0.55 });
-    holdContrast(face);
-    const back = new THREE.MeshStandardMaterial({ map: backTex, roughness: 0.55 });
+    // a card keeps a little bend from being dealt and handled: a fraction of a millimetre, its own
+    const curl = { value: new THREE.Vector2(0, 0.0001 + ((made++ * 0.618) % 1) * 0.0003) };
+    // plastic-coated stock: a soft sheen
+    const face = new THREE.MeshStandardMaterial({ map: card ? textures.get(card) ?? null : backTex, roughness: 0.42 });
+    holdContrast(face, curl);
+    const back = new THREE.MeshStandardMaterial({ map: backTex, roughness: 0.42 });
+    holdContrast(back, curl);
+    const edge = stock({ color: '#f3efe6', roughness: 0.7 }, curl);
     // material slots as a box had them (+x, -x, +y, -y, +z, -z): the edge in 0, the face in 2
     // (+y), the back in 3 (-y). rotation.x = 0 is face up and rotation.x = PI is face down.
     super(geometry, [edge, edge, face, back, edge, edge]);
+    this.curl = curl;
     this.card = card;
     this.rotation.x = Math.PI;
     this.add(new GroundShadow(this, shadowShape()));
@@ -440,37 +480,54 @@ export class CardMesh extends THREE.Mesh {
     mats[2]!.needsUpdate = true;
   }
 
+  /** Lift its long edges `m` metres over its middle, on top of the little it keeps (0: at rest). */
+  bend(m: number): void {
+    this.curl.value.x = m;
+  }
+
   get faceUp(): boolean {
     return Math.abs(this.rotation.x) < 0.01;
   }
 }
 
 /**
- * Slide a card from `from` to `to` (local positions) along a low arc, optionally turning it over.
- * The arc rises with the distance (a flick across the table goes higher than a card pushed along),
- * and the card turns a little on the way and settles square as it lands. Calm (Reduce flashing &
- * motion): a lower arc and no turn.
+ * Deal a card from `from` to `to` (local positions), optionally turning it over. It's pitched, not
+ * carried: it leaves the hand at speed and low, planing just off the felt with its leading edge up
+ * and turning flat as it goes, lands on its trailing edge and slides the last of the way as the
+ * cloth stops it. The sheet bows in the air and springs flat as it lands. A card that turns over is
+ * lifted for it. Calm (Reduce flashing & motion): a plain low slide.
  */
 export async function dealCard(mesh: CardMesh, from: THREE.Vector3, to: THREE.Vector3, opts: { faceUp: boolean; ms?: number; yaw?: number }): Promise<void> {
+  const reach = Math.hypot(to.x - from.x, to.z - from.z);
+  const still = calm();
   const ms = opts.ms ?? 320;
   const startYaw = mesh.rotation.y;
   const endYaw = opts.yaw ?? 0;
   const startFlip = mesh.rotation.x;
   const endFlip = opts.faceUp ? 0 : Math.PI;
-  const still = calm();
-  const reach = Math.hypot(to.x - from.x, to.z - from.z);
-  const lift = still ? Math.min(0.012, 0.004 + reach * 0.01) : Math.min(0.05, 0.012 + reach * 0.045);
-  // a quarter-turn's worth of flick for a long throw, none for a nudge
-  const spin = still || reach < 0.08 ? 0 : Math.min(0.32, reach * 0.4) * (to.x >= from.x ? 1 : -1);
+  const turning = Math.abs(endFlip - startFlip) > 1e-6;
+  const lift = still ? Math.min(0.012, 0.004 + reach * 0.01) : turning ? Math.min(0.05, 0.022 + reach * 0.035) : Math.min(0.022, 0.006 + reach * 0.022);
+  // the flick's spin: more of a turn the further it goes, none for a nudge
+  const spin = still || reach < 0.08 ? 0 : Math.min(0.55, reach * 0.6) * (to.x >= from.x ? 1 : -1);
+  const bow = still ? 0 : Math.min(0.0045, 0.0012 + reach * 0.006);
   mesh.position.copy(from);
-  await tween(ms, (k) => {
+  await tween(ms, (t) => {
+    // across the felt: fast out of the hand, then the cloth's drag
+    const k = 1 - (1 - t) ** 2.6;
     mesh.position.lerpVectors(from, to, k);
-    mesh.position.y = from.y + (to.y - from.y) * k + Math.sin(Math.PI * k) * lift;
-    mesh.rotation.y = startYaw + (endYaw - startYaw) * k + spin * Math.sin(Math.PI * k) * (1 - k);
-    turn(mesh, startFlip, endFlip, k);
-  }, ease.out);
+    // in the air for the first two thirds, then down on the cloth and sliding
+    const air = Math.min(1, k / 0.8);
+    mesh.position.y = from.y + (to.y - from.y) * air + Math.sin(Math.PI * air) * lift;
+    mesh.rotation.y = startYaw + (endYaw - startYaw) * k + spin * (1 - k) * Math.min(1, k * 6);
+    turn(mesh, startFlip, endFlip, turning ? air * air * (3 - 2 * air) : 1);
+    // the sheet bows in flight, and rings once, quickly, as it lands
+    const land = Math.max(0, (k - 0.8) / 0.2);
+    mesh.bend(bow * (air < 1 ? Math.sin(Math.PI * Math.min(1, air * 1.1)) : -0.35 * Math.sin(Math.PI * land) * (1 - land)));
+  }, ease.linear);
+  mesh.position.copy(to);
   mesh.rotation.y = endYaw;
   turn(mesh, startFlip, endFlip, 1);
+  mesh.bend(0);
 }
 
 /**
@@ -494,16 +551,25 @@ function turn(mesh: CardMesh, from: number, to: number, k: number): void {
   mesh.rotation.z = from + (to - from) * k;
 }
 
-/** Flip a card in place: it lifts as it turns, clear of the cards around it (less when calm). */
-export async function flipCard(mesh: CardMesh, faceUp = true, ms = 220): Promise<void> {
+/**
+ * Flip a card in place: a finger takes it by its long edge, the sheet curls as it comes up, rolls
+ * over the other edge and is laid flat (less when calm).
+ */
+export async function flipCard(mesh: CardMesh, faceUp = true, ms = 260): Promise<void> {
   const y0 = mesh.position.y;
   const a = mesh.rotation.x;
   const b = faceUp ? 0 : Math.PI;
-  const lift = calm() ? 0.012 : 0.032;
+  const still = calm();
+  const lift = 0.012;
   await tween(ms, (k) => {
     turn(mesh, a, b, k);
-    mesh.position.y = y0 + Math.sin(Math.PI * k) * lift;
+    // half its width off the felt as it stands on edge, so the edge it turns on stays down
+    const stand = still ? Math.sin(Math.PI * k) : Math.abs(Math.sin(Math.PI * k)) * ((CARD_W / 2) / lift);
+    mesh.position.y = y0 + stand * lift;
+    // the sheet curls as its edge is lifted, straightens as it stands, and curls again laid down
+    mesh.bend(still ? 0 : Math.abs(Math.sin(2 * Math.PI * k)) * 0.006);
   }, ease.inOut);
   turn(mesh, a, b, 1);
   mesh.position.y = y0;
+  mesh.bend(0);
 }

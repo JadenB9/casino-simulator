@@ -7,6 +7,7 @@
 // Local coordinates: metres, hub at the origin, the face toward +z, up +y.
 
 import * as THREE from 'three';
+import { wood } from '../../table/surfaces.ts';
 import type { Quality } from '../../render/engine3d.ts';
 import { WHEEL as STOPS_ORDER, STOPS } from '../../../../shared/src/games/bigsix/rules.ts';
 import { SYMBOL_COLOR, billValue, drawNote, drawStar, drawCrown } from './art.ts';
@@ -360,8 +361,8 @@ function buildClapper(mats: Mats): { bracket: THREE.Group; flap: THREE.Group } {
 export function buildWheel(quality: Quality, floorY: number): THREE.Group {
   const g = new THREE.Group();
   const mats: Mats = {
-    darkWood: new THREE.MeshStandardMaterial({ color: '#2a130a', roughness: 0.6 }),
-    lacquer: new THREE.MeshStandardMaterial({ color: '#5a2412', roughness: 0.28, metalness: 0.05 }),
+    darkWood: wood('#34180d', { roughness: 0.55, clearcoat: 0.4 }),
+    lacquer: wood('#6a2b14', { roughness: 0.3, clearcoat: 0.9 }),
     brass: new THREE.MeshStandardMaterial({ color: '#c9a24b', roughness: 0.3, metalness: 1 }),
     pegBrass: new THREE.MeshStandardMaterial({ color: '#e0c07a', roughness: 0.22, metalness: 1 }),
     leather: new THREE.MeshStandardMaterial({ color: '#9a5a30', roughness: 0.72 }),

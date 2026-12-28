@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { readFileSync } from 'node:fs';
-import { cardGeometry, faceSvg, FOUR_COLOUR, CARD_W, CARD_H } from '../src/table/cards.ts';
+import { cardGeometry, CARD_RED, faceSvg, FOUR_COLOUR, CARD_W, CARD_H } from '../src/table/cards.ts';
 
 // The card kit's faces and shape (table/cards.ts): the four-colour deck recolours only the pips and
 // indices of diamonds and clubs (never a court card's picture), and the card's shape keeps the
@@ -28,11 +28,11 @@ describe('the four-colour deck', () => {
     for (const code of ['Ah', 'Ks', '9h', '2s']) expect(faceSvg(svg(code), code, 'four')).toBe(faceSvg(svg(code), code, 'classic'));
   });
 
-  it('softens the paper’s outline in both decks, and changes nothing else in the classic one', () => {
+  it('softens the paper’s outline in both decks, prints the reds in card red, and changes nothing else in the classic one', () => {
     for (const code of ['As', '7d', 'Kc']) {
       const out = faceSvg(svg(code), code, 'classic');
       expect(out).toMatch(/<rect[^>]*fill="white"[^>]*stroke="#cfc8bb"/);
-      expect(out.replace('#cfc8bb', 'black')).toBe(svg(code));
+      expect(out.replace('#cfc8bb', 'black').replaceAll(CARD_RED, 'red')).toBe(svg(code));
     }
   });
 });

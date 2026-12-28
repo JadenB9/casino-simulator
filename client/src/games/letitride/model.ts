@@ -3,10 +3,11 @@
 // printed felt at floor resolution. The table view lays its own full-resolution felt over it.
 
 import * as THREE from 'three';
+import { leather as hide, wood as veneer } from '../../table/surfaces.ts';
 import { CHIPS } from '../../../../shared/src/money.ts';
 import { DEFAULT_PAYTABLE } from '../../../../shared/src/games/letitride/rules.ts';
 import type { Quality } from '../../render/engine3d.ts';
-import { CHIP_R } from '../../table/chips.ts';
+import { CHIP_R, CHIP_H, chipRoll } from '../../table/chips.ts';
 import { TOP_Y, CENTER_Z, DEALER_Z, RAIL_R, RACK, SHUFFLER, DISCARD, dShape, makeFelt } from './layout.ts';
 
 export const FLOOR_FELT = 'lr-floor-felt';
@@ -29,14 +30,12 @@ class RailCurve extends THREE.Curve<THREE.Vector3> {
 function rackChips(): THREE.Group {
   const g = new THREE.Group();
   const specs = CHIPS.filter((c) => !c.payoutOnly).slice(0, 7);
-  const len = RACK.d * 0.8;
-  const geo = new THREE.CylinderGeometry(CHIP_R, CHIP_R, len, 28);
+  const count = Math.round((RACK.d * 0.8) / CHIP_H);
   const gap = RACK.w / (specs.length * 2);
   // two tubes of each colour, lowest denomination at the dealer's right
   specs.forEach((spec, i) => {
-    const mat = new THREE.MeshStandardMaterial({ color: spec.body, roughness: 0.45 });
     for (let k = 0; k < 2; k++) {
-      const m = new THREE.Mesh(geo, mat);
+      const m = chipRoll(spec, count);
       m.rotation.x = Math.PI / 2;
       m.position.set(RACK.x - RACK.w / 2 + gap * (i * 2 + k + 0.5), TOP_Y + 0.002 + CHIP_R * 0.55, RACK.z);
       g.add(m);
@@ -47,8 +46,8 @@ function rackChips(): THREE.Group {
 
 export function tableModel(quality: Quality): THREE.Group {
   const g = new THREE.Group();
-  const wood = new THREE.MeshStandardMaterial({ color: '#3a2314', roughness: 0.55 });
-  const leather = new THREE.MeshStandardMaterial({ color: '#1b1411', roughness: 0.62 });
+  const wood = veneer('#4a2815', { roughness: 0.48 });
+  const leather = hide('#1f1512');
   const metal = new THREE.MeshStandardMaterial({ color: '#1c1b1d', roughness: 0.35, metalness: 0.7 });
 
   // body: the D, a little larger than the felt, 12 cm deep

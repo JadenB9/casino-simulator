@@ -12,6 +12,8 @@
 import * as THREE from 'three';
 import { savedQuality } from '../render/engine3d.ts';
 
+const high = savedQuality() === 'high';
+
 export interface Region {
   id: string;
   /** Local felt coordinates in metres, x across, z toward the player (+z). */
@@ -49,18 +51,19 @@ export class Felt {
     g.translate(canvas.width / 2, canvas.height / 2);
     spec.paint(g, (m) => m * ppm);
     g.restore();
+    if (high && ppm >= FIBRE_FROM) nap(g, canvas.width, canvas.height);
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 16;
-    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 });
+    const mat = high && ppm >= FIBRE_FROM ? new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.96, sheen: 0.35, sheenRoughness: 0.7, sheenColor: new THREE.Color(spec.color) }) : new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 });
     // the fibre, a tile every FIBRE_TILE metres (a copy of the one shared picture, uploaded once),
     // on the felt you sit at: the floor's tables, painted coarser and seen from across the room,
     // would only pay for it
-    if (ppm >= FIBRE_FROM && savedQuality() === 'high') {
+    if (ppm >= FIBRE_FROM && high) {
       const fibre = fibreTexture().clone();
       fibre.repeat.set(spec.width / FIBRE_TILE, spec.depth / FIBRE_TILE);
       mat.normalMap = fibre;
-      mat.normalScale.set(0.45, 0.45);
+      mat.normalScale.set(0.7, 0.7);
     }
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(spec.width, spec.depth), mat);
     this.mesh.rotation.x = -Math.PI / 2;
@@ -129,6 +132,43 @@ function dye(g: CanvasRenderingContext2D, w: number, h: number): void {
   pool.addColorStop(1, 'rgba(0, 0, 0, 0.16)');
   g.fillStyle = pool;
   g.fillRect(0, 0, w, h);
+}
+
+/**
+ * The nap over the cloth and the print alike: every fibre a shade lighter or darker than the next,
+ * in short strokes, with the odd pale thread of lint. The ink sits in the wool, so it breaks up
+ * the same way, and the lettering looks printed on cloth rather than on card.
+ */
+function nap(g: CanvasRenderingContext2D, w: number, h: number): void {
+  const N = 384;
+  const c = document.createElement('canvas');
+  c.width = c.height = N;
+  const t = c.getContext('2d')!;
+  let seed = 23;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const img = t.createImageData(N, N);
+  for (let i = 0; i < N * N; i++) {
+    const v = rnd();
+    img.data.set(v < 0.5 ? [0, 0, 0, (0.5 - v) * 58] : [255, 255, 255, (v - 0.5) * 30], i * 4);
+  }
+  t.putImageData(img, 0, 0);
+  t.lineWidth = 1;
+  for (let i = 0; i < 3200; i++) {
+    const x = rnd() * N;
+    const y = rnd() * N;
+    const a = rnd() * Math.PI;
+    const len = 2 + rnd() * 5;
+    t.strokeStyle = rnd() < 0.55 ? `rgba(0, 0, 0, ${0.05 + rnd() * 0.1})` : `rgba(255, 255, 255, ${0.03 + rnd() * 0.05})`;
+    t.beginPath();
+    t.moveTo(x, y);
+    t.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+    t.stroke();
+  }
+  g.save();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.fillStyle = g.createPattern(c, 'repeat')!;
+  g.fillRect(0, 0, w, h);
+  g.restore();
 }
 
 /** How much felt one tile of the fibre covers, m (half a millimetre a texel). */

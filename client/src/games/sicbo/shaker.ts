@@ -7,6 +7,7 @@
 // snap it to its end like any other animation.
 
 import * as THREE from 'three';
+import { glass as clearGlass } from '../../table/surfaces.ts';
 import type { Quality } from '../../render/engine3d.ts';
 import type { Sfx } from '../../audio/sfx.ts';
 import { tween, ease } from '../../table/tween.ts';
@@ -54,7 +55,7 @@ export function buildShaker(quality: Quality): THREE.Group {
   const shell = new THREE.SphereGeometry(DOME_R, seg, Math.round(seg / 2), 0, Math.PI * 2, 0, Math.PI / 2);
   const glass = new THREE.Mesh(
     shell,
-    new THREE.MeshPhysicalMaterial({ color: '#f4f7fa', roughness: 0.03, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.04, transparent: true, opacity: 0.1, depthWrite: false }),
+    clearGlass({ color: '#f4f7fa', roughness: 0.03, opacity: 0.1 }),
   );
   const rim = new THREE.Mesh(shell, new THREE.ShaderMaterial({
     uniforms: { tint: { value: new THREE.Color('#e9f1ff') }, base: { value: 0.015 }, edge: { value: 0.5 } },

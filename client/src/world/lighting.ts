@@ -22,12 +22,21 @@ import { PIT_CEILING, inRect, type FloorPlan, type PlannedRoom } from './layout.
 import type { SpotItem } from './rooms.ts';
 import { canvasTexture } from './carpet.ts';
 import { giUniforms } from '../render/gi.ts';
+import { LAMP } from '../render/softshadow.ts';
 
 /** How many spots light the room you're in. */
 const SPOTS = 3;
 /** Candela of the pit's two wide spots and the focus spot (the other rooms' spots are in rooms.ts). */
 const PIT_SPOT = 50;
 const FOCUS_SPOT = 11;
+/**
+ * The same lamp once you sit at the table: brighter, so it models the cards and chips and throws
+ * their shadows (the camera's exposure comes down to match, bloom.ts TABLE_BLOOM). It hangs over
+ * the dealer's right, high and a little behind the felt, where its glints fall toward you.
+ */
+const TABLE_LAMP = 30;
+const LAMP_AT = new THREE.Vector3(-0.62, 3.05, -0.3);
+
 /** The rooms' spots, unless a room asks for its own colour. */
 const SPOT_COLOR = '#ffcf94';
 /** A follow spot (fx/spotlight.ts) on the focus light: a tight beam, bright on the one it follows. */
@@ -44,6 +53,8 @@ export interface Tint {
 }
 
 const _c = new THREE.Color();
+const _at = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
 const NO_SPOTS: SpotItem[] = [];
 const _sky = new THREE.Color();
 const _ground = new THREE.Color();
@@ -56,7 +67,10 @@ export class Lighting {
   readonly focus: THREE.SpotLight;
   private focusTo = new THREE.Vector3();
   private focusFrom = new THREE.Vector3();
+  private readonly lampAt = new THREE.Vector3(0.3, 3.2, 0.9);
   private focusOn = false;
+  /** The table you sit at (its anchor), whose lamp the focus spot is. */
+  private table: THREE.Object3D | null = null;
   private quality: Quality;
   /** Each room's spots (the pit's from its rows), and where the rig is heading. */
   private readonly roomSpots = new Map<string, SpotItem[]>();
@@ -166,6 +180,11 @@ export class Lighting {
     this.focusTo.copy(p);
   }
 
+  /** The table you sit at, or null: the focus spot becomes its lamp (setFocus still aims it). */
+  sitAt(table: THREE.Object3D | null): void {
+    this.table = table;
+  }
+
   update(dt: number): void {
     const k = 1 - Math.exp(-dt * 3);
     // the effects' tints, eased: several blend one over the other
@@ -201,14 +220,17 @@ export class Lighting {
     } else {
       this.focusFrom.lerp(this.focusTo, k);
       this.focus.target.position.set(this.focusFrom.x, 0.78, this.focusFrom.z);
-      this.focus.position.set(this.focusFrom.x + 0.3, 3.2, this.focusFrom.z + 0.9);
-      this.focus.angle = 0.62;
+      _at.set(0.3, 3.2, 0.9);
+      if (this.table) _at.copy(LAMP_AT).applyAxisAngle(UP, this.table.rotation.y);
+      this.lampAt.lerp(_at, k);
+      this.focus.position.set(this.focusFrom.x + this.lampAt.x, this.lampAt.y, this.focusFrom.z + this.lampAt.z);
+      this.focus.angle = LAMP.angle;
       this.focus.penumbra = 0.55;
       this.focus.distance = 9;
     }
     // Bright enough to lift the table out of the room, not so bright that gold felt printing and
     // brass pass the bloom threshold when the camera is a metre away.
-    const want = this.focusOn ? FOCUS_SPOT : following ? FOLLOW_SPOT : 0;
+    const want = this.focusOn ? (this.table ? TABLE_LAMP : FOCUS_SPOT) : following ? FOLLOW_SPOT : 0;
     this.focus.intensity += (want - this.focus.intensity) * (1 - Math.exp(-dt * 4));
 
     // the room's spots: fade out, move to the new room, fade up

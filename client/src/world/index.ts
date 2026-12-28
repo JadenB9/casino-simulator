@@ -28,6 +28,7 @@ import { fixtures, type Fixture } from './light/fixtures.ts';
 import { loadLight } from './light/load.ts';
 import { captureRooms } from './light/reflections.ts';
 import { giUniforms } from '../render/gi.ts';
+import { TableLight } from './table-light.ts';
 import { Grounding, floorShadows, stationShadows, wallStrips } from './grounding.ts';
 import { Props } from './props.ts';
 import { Characters } from './characters.ts';
@@ -258,6 +259,8 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
   const props = new Props(quality);
   root.add(props.group);
   const lighting = new Lighting(plan, quality);
+  const tableLight = new TableLight(renderer, scene, lighting.focus);
+  tableLight.setQuality(quality === 'high');
   root.add(lighting.group);
 
   const characters = new Characters(quality, mats.get('blob'));
@@ -484,6 +487,7 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
       mannequins.refresh();
       if (signs) (signs.mesh.material as THREE.MeshBasicMaterial).color.setScalar(signGain(q));
       lighting.setQuality(q);
+      tableLight.setQuality(q === 'high');
       city.setQuality(q);
       characters.setQuality(q);
       fx.setQuality(q);
@@ -518,7 +522,12 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
       if (home) lighting.setFocus(f && f.zone !== 'slots' && f.zone !== 'parlour' && f.game !== 'videopoker' ? focusAt.copy(f.anchor.position) : null);
       // the shop's effects: before the lights settle, since they tint them and borrow the focus spot
       fx.update(dt, { here: visibility.room, visible: everything ? allRooms : home ? visibility.visible : NO_ROOMS }, interact.seated !== null);
+      // at a table (not a machine) the focus spot is its lamp, and casts its shadows
+      const sat = interact.seated;
+      const table = sat && home && sat.zone !== 'slots' && sat.zone !== 'parlour' && sat.game !== 'videopoker' ? sat.anchor : null;
+      lighting.sitAt(table);
       lighting.update(dt);
+      tableLight.update(dt, table);
       city.light(dt);
       // Seated, the camera is a metre from lit felt, cards and brass: nothing on a table glows
       // there; at a machine its own lights do, a little.
@@ -644,6 +653,7 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
       offDpr();
       pr.dispose();
       bloom.dispose();
+      tableLight.dispose();
       if (light) {
         scene.onBeforeRender = scene.onAfterRender = () => {};
         giUniforms.giOn.value = giUniforms.giShine.value = 0;
