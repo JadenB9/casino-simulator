@@ -159,7 +159,7 @@ const alreadyIn = await A.p.evaluate(() => window.casino.app.law.jailed);
 if (!alreadyIn) {
   // --- the first punch: a warning --------------------------------------------------------------
   const g1 = await lineUp(A, B, 12000);
-  await A.p.keyboard.press('v');
+  await A.p.evaluate(() => document.querySelector('.law-punch').click());
   await waitHeard(B.p, (m) => m.t === 'punch' && m.hit !== null).then(
     () => check(true, "B sees A's punch land on B"),
     () => fail("B sees A's punch land on B"),
@@ -214,7 +214,8 @@ if (!alreadyIn) {
     () => fail('A goes to jail'),
   );
   // stood up from the machine before the move: off the table, the camera back on the floor
-  await A.p.waitForFunction(() => window.casino.app.table === null && window.casino.world.seated === null, null, { timeout: 6000 }).then(
+  // (since 1.3 the round plays out while the guard walks over: you stand up just before the dark)
+  await A.p.waitForFunction(() => window.casino.app.table === null && window.casino.world.seated === null, null, { timeout: 25000 }).then(
     () => check(true, 'A is stood up from the machine first'),
     () => fail('A is stood up from the machine first'),
   );
