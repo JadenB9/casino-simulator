@@ -45,6 +45,8 @@ export function setTints(out: Tints, look: Look): Tints {
   // (the tones were picked for flat colour: real skin in warm light needs less of its own orange)
   const grey = out.skin.r * 0.2126 + out.skin.g * 0.7152 + out.skin.b * 0.0722;
   out.skin.lerp(_grey.setRGB(grey, grey, grey), 0.2);
+  // (and the darkest need a little more light to show the face in a dim room)
+  out.skin.multiplyScalar(1 + 0.45 * (1 - THREE.MathUtils.smoothstep(grey, 0.02, 0.12)));
   out.hair.set(look.hair);
   out.top.set(look.top);
   out.bottom.set(look.bottom);

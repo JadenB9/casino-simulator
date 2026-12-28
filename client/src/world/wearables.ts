@@ -1613,6 +1613,12 @@ function hatSeat(fit: Fit, band: number): { x0: number; z0: number; seat: number
 /** How far over the eyes a hat's band sits (m). */
 const HAT_UP = 0.055;
 
+/** Where a cap `band` across at its band sits on a character's head, in its rest frame (the guards' caps, law/gear.ts). */
+export function capFrame(tpl: TemplateLike, female: boolean, band: number): THREE.Matrix4 | null {
+  const fit = fitFor(tpl, female);
+  return fit && hatFrame(hatSeat(fit, band), 0.004, 0.07, 0);
+}
+
 function buildHat(fit: Fit, straw: boolean, out: Out, headBone: number): void {
   const band = fit.female ? 0.104 : 0.1;
   const felt = straw ? STRAW : FELT;

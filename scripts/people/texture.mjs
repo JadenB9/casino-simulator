@@ -154,7 +154,8 @@ export async function bodyTextures(recipe, part, isl, avatar, size, paintOver = 
         c = c.map((x) => x * k);
       }
       detail(...c, mean[r], r === REGION.skin ? 0.85 : r === REGION.white || r >= REGION.paint ? 0 : 0.3, d);
-      if (r === REGION.white) for (let e = 0; e < 3; e++) img[i * 3 + e] = toSrgb(Math.min(0.92, WHITE[e] * Math.min(1.12, d[e])));
+      // (white cotton passes light on into its own folds: the drawn creases are too dark for it)
+      if (r === REGION.white) for (let e = 0; e < 3; e++) img[i * 3 + e] = toSrgb(Math.min(0.92, WHITE[e] * Math.min(1.12, d[e] ** 0.5)));
       else if (r >= REGION.paint) for (let e = 0; e < 3; e++) img[i * 3 + e] = toSrgb(paints[r - REGION.paint].color[e] * (1 + (d[e] - 1) * paints[r - REGION.paint].keep));
       else for (let e = 0; e < 3; e++) img[i * 3 + e] = toSrgb(d[e] * 0.5);
     }
