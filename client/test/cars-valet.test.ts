@@ -2,12 +2,15 @@
 // while it waits, and leaves; a second car of yours takes the first one's place and the first
 // drives off; the list after hello replaces what was there.
 
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { ARRIVE_MS, CURB_MS, type CarCall } from '../../shared/src/valet.ts';
 import { Collider } from '../src/world/collision.ts';
 import { CarMaterials } from '../src/world/cars/materials.ts';
 import { Valet } from '../src/world/cars/valet.ts';
+import { carsFromDisk } from './cars-disk.ts';
+
+beforeAll(() => carsFromDisk());
 
 function fakeCharacter() {
   return { root: new THREE.Group(), setLook() {}, setMotion() {}, setName() {}, update() {}, dispose() {}, gesture() {} };

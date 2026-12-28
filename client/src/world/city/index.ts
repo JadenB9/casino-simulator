@@ -32,6 +32,8 @@ import { openPanel, RideScreen, type PanelHandle } from './ride.ts';
 import { LiftSounds } from './sound.ts';
 import type { StreetLamps } from './lamps.ts';
 import type { ZoneBuild } from './zone.ts';
+import { lampsOff } from './street/lamplight.ts';
+import { captureStreet } from './street/mirror.ts';
 import type { Knock, RoadCar, Traffic } from './parking.ts';
 import { buildHome, type HomeBuild, type HomeInterior } from '../home/zone.ts';
 
@@ -101,6 +103,9 @@ const LIGHT = {
 /** Far enough to see the skyline from the roof; the casino keeps the engine's own. */
 const FAR_AWAY = 700;
 
+/** Longer than this for a zone's own pictures (ms) and you arrive without them; they come in as they load. */
+const LOAD_WAIT = 9000;
+
 /** Standing this near a car's doorway (m), outside it, offers "Call the elevator". */
 const CALL_REACH = 2.4;
 
@@ -110,6 +115,9 @@ export class City {
   readonly casinoBank: EntranceLift;
   private readonly zones = new Map<ZoneId, ZoneBuild>();
   private readonly preparing = new Map<ZoneId, Promise<void>>();
+  /** Each zone's own pictures and pieces on their way, and the zones whose reflections are taken. */
+  private readonly loading = new Map<ZoneId, Promise<void>>();
+  private readonly mirrored = new Set<ZoneId>();
   private readonly ceilings = new Set<(x: number, z: number) => number | null>();
   private floor: CityFloor | null = null;
   private link: CityLink | null = null;
@@ -256,7 +264,8 @@ export class City {
     this.bank.update(dt, this.people);
     const z = this.zones.get(this.zone);
     const me = !this.ride && f.player.isEnabled && this.onFoot() ? this.people[0]! : null;
-    z?.update(dt, this.people, calm(), me, this.roadCars);
+    z?.update(dt, this.people, calm(), me, this.roadCars, cam.position);
+    z?.shine?.(this.deps.renderer);
     // v7.1: cars on the road are solid: a walker is pushed out of the traffic and others' cars
     if (me) for (const c of [...(z?.traffic?.cars() ?? []), ...this.roadCars]) pushOut(c, p);
     this.step(dt);
@@ -301,15 +310,40 @@ export class City {
 
   private async compile(zone: Exclude<ZoneId, 'casino'>): Promise<void> {
     const z = this.build(zone);
-    // shown for the compile only (it's dark, or you're about to be there)
+    await Promise.race([this.loading.get(zone), new Promise((r) => setTimeout(r, LOAD_WAIT))]);
+    // shown only while the shaders are asked for, not until they're done: a frame drawn in between
+    // would stand still until every one of them had linked
     const shown = z.group.visible;
     z.group.visible = true;
     try {
-      await this.deps.renderer.compileAsync(z.group, this.deps.camera, this.deps.scene);
+      const compiled = this.deps.renderer.compileAsync(z.group, this.deps.camera, this.deps.scene);
+      z.group.visible = shown;
+      await compiled;
     } catch {
       /* compiled when first drawn instead */
     }
+    this.reflect(zone, z);
     z.group.visible = shown || this.zone === zone;
+  }
+
+  /** What a zone's wet ground and glass mirror, taken once from the middle of it with nothing else drawn. */
+  private reflect(zone: ZoneId, z: ZoneBuild): void {
+    if (!z.mirror || this.mirrored.has(zone)) return;
+    const { scene, renderer } = this.deps;
+    const hidden = [...(this.floor?.casino ?? []), this.casinoBank.group, ...[...this.zones.values()].filter((o) => o !== z).map((o) => o.group)].filter((o) => o.visible);
+    for (const o of hidden) o.visible = false;
+    z.group.visible = true;
+    z.enter?.();
+    z.mirror((at, far) => captureStreet(renderer, scene, at, far));
+    this.mirrored.add(zone);
+    for (const o of hidden) o.visible = true;
+    this.lightZone();
+  }
+
+  /** The lamps of the zone you're in are the ones that light (the casino's own are baked). */
+  private lightZone(): void {
+    lampsOff();
+    this.zones.get(this.zone)?.enter?.();
   }
 
   /**
@@ -355,6 +389,7 @@ export class City {
     this.ride = null;
     for (const z of this.zones.values()) z.dispose();
     this.zones.clear();
+    lampsOff();
     this.casinoBank.dispose();
     this.deps.camera.far = this.nearFar;
     this.deps.camera.updateProjectionMatrix();
@@ -384,6 +419,7 @@ export class City {
     }
     d.root.add(z.group);
     this.zones.set(zone, z);
+    if (z.load) this.loading.set(zone, z.load(d.renderer).catch((err) => console.warn(`${zone}: its pictures failed to load`, err)));
     this.hearDoors(z.bank);
     this.floor?.addSeats(z.seats);
     return z;
@@ -402,6 +438,7 @@ export class City {
     const cam = this.deps.camera;
     cam.far = zone === 'casino' ? this.nearFar : FAR_AWAY;
     cam.updateProjectionMatrix();
+    this.lightZone();
     const l = f?.lighting;
     if (!l) return;
     if (zone === 'casino') {

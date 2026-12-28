@@ -130,8 +130,8 @@ export function disco(w: FxWorld, stock: Stock, ev: FxEvent, late: boolean, hang
       const down = late ? 1 : Math.min(1, t / DOWN);
       const up = Math.min(1, left / UP);
       const y = high + (low - high) * ease(Math.min(down, up));
-      spin += dt * 0.55 * calmScale(1 / 3);
-      sweep += dt * calmScale(1 / 3);
+      spin += dt * 0.55 * calmScale(1 / 5);
+      sweep += dt * calmScale(1 / 5);
       ball.position.set(spot.x, y, spot.z);
       ball.rotation.y = spin;
       cable.position.set(spot.x, ceiling, spot.z);
@@ -396,7 +396,7 @@ function shellMaterial(): THREE.ShaderMaterial {
         float size = 0.0075 + 0.003 * h;
         float spot = smoothstep(size, size * 0.7, ang) * step(0.3, h);
         // nearer surfaces get brighter points; each point twinkles as its tile turns
-        float twinkle = mix(0.7 + 0.3 * sin(uTime * 4.0 + h * 40.0), 0.5, uCalm);
+        float twinkle = mix(0.7 + 0.3 * sin(uTime * 4.0 + h * 40.0), 0.26, uCalm);
         float facing = abs(dot(vN, -d));
         vec3 c = vec3(1.0, 0.95, 0.88) * spot * twinkle * (0.5 + 0.5 * facing) * 2.6 / (0.6 + 0.05 * dist * dist);
         // the moving heads' pools

@@ -3,6 +3,64 @@
 What changed in each numbered release of the casino. Older releases are described by their
 merge commits in the site repo.
 
+## 1.8 (2026-12-28)
+
+The street, the roof, the cars and the apartment remade in the floor's realistic style. The games, their
+rules and their odds are the same.
+
+### The cars
+- All eighteen are detailed models, at the valet, in the lot, in the traffic and in your garage:
+  metallic paint under a clear coat, glass you see through, chrome, spoked and alloy wheels, lamps
+  that light. They're made from openly licensed models, each credited in docs/CREDITS.md.
+- The valet's pictures are photographs of the cars themselves, and the showroom's light runs along
+  their lines as it would in a dealer's.
+- Your garage is a new showroom: a honeycomb of light tubes over a polished floor, concrete and
+  graphite walls, steel-edged stands and a leather lounge.
+- You sit in the driver's seat, not on top of it, and C looks out over the dash of your own car.
+- Two people taking cars out of their garages at once come out one behind the other.
+- The valet's lot and the traffic have more kinds of car in them. On Low they are lighter models,
+  about a quarter of the triangles.
+
+### The street and the roof
+- The blocks across the street are buildings: brick, stone and stucco with sills, cornices,
+  balconies and fire escapes, and on High lit rooms behind the windows that shift as you walk past.
+  Shops stand open under them, with awnings, signs and goods in the window.
+- The ground is scanned asphalt with cracks, patches, worn paint, drains and puddles that mirror the
+  street on High. Hydrants, meters, benches, post boxes, trees in their grates, new lamps and
+  signals stand on the sidewalks.
+- Every lamp, sign and shop window lights the ground, the people and the cars near it.
+- The roof terrace has teak boards, loungers, sofas round fire tables, a proper bar, strings of
+  bulbs, and a sunset over a hazy skyline.
+- The street and the roof are downloaded the first time you go there, not at the door.
+
+### The apartment
+- Every piece you can buy is modelled again: sofas with crowned cushions, piping and buttoned
+  leather, beds with folded linen, a grand piano with its keys, strings and pedals, a pool table with
+  leather pockets, a pinball table you can read the score on.
+- The rooms go with them. Oak boards, then marble and walnut panelling; three kitchens with their
+  taps, burners and handles; three bathrooms; a marble fireplace; the wet bar; the pool, the hot tub
+  and the loungers on the terrace.
+- The aquariums hold a reef, and fish and sharks that swim round it.
+- The flat is lit by its own lamps: the ones in the ceiling, the ones you buy, the fire. On High its
+  marble, glass, brass and chrome mirror the room.
+- Pieces keep their places, sizes and seats, and moving or swapping one is instant.
+- The furniture is downloaded the first time you go up to an apartment or near the furniture store.
+
+### The guns
+- All eleven are modelled again: slides, cylinders, magazines and sights where the real ones have
+  them, walnut and stippled grips, engraving on the gold one.
+- They work: slides and bolts go back, the revolver's cylinder turns, the shotgun is pumped (your
+  left hand goes with it), the rotary's barrels spin up and run down, and spent cases fly out.
+- Both hands hold them, in your own eyes and everyone else's. Aiming brings the sights up to your eye;
+  the marksman rifle has a real scope to look through.
+- Ace Arms has them on its board and on trays along the counter.
+- On a phone, Punch goes away while a gun is out, so it no longer sits on Chat.
+
+### Menus
+- A Credits link beside Terms: who made the cars, fonts and textures.
+- The last brown and gold panels, at Hold'em, Mines, Tower, the bandit wheel, the map and the
+  elevator, are in the menus' blue.
+
 ## 1.7 (2026-12-28)
 
 A new look for the menus, and four things put right on the floor. The games, their rules and their

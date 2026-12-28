@@ -17,6 +17,7 @@ import type { Collider } from '../collision.ts';
 import type { CharacterFactoryExt } from '../contract.ts';
 import type { SpotProvider } from '../interact.ts';
 import { carMaterials, type CarMaterials } from './materials.ts';
+import { streetEnv } from './env.ts';
 import { lotCars, type Lot } from './lot.ts';
 import { GARAGE, stalls } from './layout.ts';
 import { Valet } from './valet.ts';
@@ -69,10 +70,9 @@ export class Cars {
 
   constructor(private readonly deps: CarsDeps) {
     this.group.name = 'cars';
-    const env = deps.engine.scene.environment;
     const aniso = Math.min(8, deps.engine.renderer.capabilities.getMaxAnisotropy());
     this.mats = carMaterials(deps.world.quality);
-    this.mats.setEnv(env);
+    this.mats.setEnv(streetEnv(deps.engine.renderer));
     const col = deps.world.collider;
     this.lot = deps.standIns ? lotCars(stalls(), this.mats, { collider: col }) : null;
     this.valet = new Valet({

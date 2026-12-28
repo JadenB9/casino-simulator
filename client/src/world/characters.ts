@@ -26,6 +26,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { skipWhileHidden } from '../render/matrices.ts';
 import { DEFAULT_LOOK, OUTFITS, type Body, type Look } from '../../../shared/src/look.ts';
+import { animateGun, firedGun, type GunRig } from './arms/rig.ts';
 import type { Quality } from '../render/engine3d.ts';
 import { MOTION_MAX, speedOf, type BodyPart, type Character, type CharacterFactory } from './contract.ts';
 import type { EmoteId } from '../../../shared/src/protocol.ts';
@@ -352,7 +353,15 @@ export class Person implements Character {
    * v7: a gun in hand (world/arms/): held out in the right hand (1, a pistol) or at the shoulder
    * with both hands (2, a long gun), eased in and out (k); where it points up or down; a shot's kick.
    */
-  private readonly gun = { kind: 0 as 0 | 1 | 2, k: 0, pitch: 0, recoil: 0, mesh: null as THREE.Object3D | null };
+  private readonly gun = {
+    kind: 0 as 0 | 1 | 2, k: 0, pitch: 0, recoil: 0, mesh: null as THREE.Object3D | null,
+    /** 1.8: how far the sights are up to the eye (0-1), that eye in the root's frame, and how much of it is yours (through your own eyes it's held where you see it). */
+    aim: 0, eye: new THREE.Vector3(), near: 0, mine: false,
+    /** Lowered while it's loaded again (0-1); how much it sways with your walk, and where in that it is; where it was put. */
+    dip: 0, sway: 1, beat: 0, at: new THREE.Vector3(),
+    /** How far back the pump is, and the arms as last held (they ease down from there). */
+    pump: 0, pose: null as Pose | null,
+  };
   /** The model's own place in the root, which a hop, glide, flip or spin moves it from. */
   private readonly modelAt = new THREE.Vector3();
   private readonly modelQ = new THREE.Quaternion();
@@ -637,14 +646,30 @@ export class Person implements Character {
     g.kind = mesh ? kind : 0;
   }
 
-  /** v7: where the gun points, radians up (+) or down. */
-  aimGun(pitch: number): void {
-    this.gun.pitch = Math.max(-0.7, Math.min(0.7, pitch));
+  /**
+   * v7: where the gun points, radians up (+) or down. 1.8: through your own `eye` (world space) it's
+   * held in sight of it, and `aim` (0-1) brings its sights up onto its line; `dip` (0-1) lowers it
+   * to load, `sway` is how much it moves as you walk.
+   */
+  aimGun(pitch: number, own?: { eye: THREE.Vector3 | null; aim: number; dip: number; sway: number }): void {
+    const g = this.gun;
+    g.pitch = Math.max(-1.1, Math.min(1.1, pitch));
+    g.mine = !!own?.eye;
+    g.aim = own?.eye ? own.aim : 0;
+    g.dip = own?.dip ?? 0;
+    g.sway = own?.sway ?? 1;
+    if (own?.eye) this.root.worldToLocal(g.eye.copy(own.eye));
   }
 
   /** v7: a shot's kick (the hands jump up and back, and settle). */
   kick(): void {
     this.gun.recoil = 1;
+    if (this.gun.mesh) firedGun(this.gun.mesh);
+  }
+
+  /** 1.8: the gun in hand, if one is (its model, GunRig on it). */
+  get gunMesh(): THREE.Object3D | null {
+    return this.gun.mesh;
   }
 
   /** v7: the gun's muzzle in world space (its model's +z tip), or null with none in hand. */
@@ -652,7 +677,8 @@ export class Person implements Character {
     const m = this.gun.mesh;
     if (!m || !m.visible) return null;
     m.updateWorldMatrix(true, false);
-    return out.set(0, 0, (m.userData.length as number | undefined) ?? 0.25).applyMatrix4(m.matrixWorld);
+    const rig = m.userData as Partial<GunRig>;
+    return out.set(0, rig.bore ?? 0, rig.length ?? 0.25).applyMatrix4(m.matrixWorld);
   }
 
   /** v7.1: the look's height and build on the body (the model scaled from its own size). */
@@ -779,7 +805,7 @@ export class Person implements Character {
     this.detail(dt);
     if (whole) this.carry(whole);
     if (this.prop) this.holdProp();
-    if (this.gun.mesh) this.placeGun();
+    if (this.gun.mesh) this.placeGun(dt);
     this.settle(drop);
   }
 
@@ -962,10 +988,12 @@ export class Person implements Character {
   }
 
   /**
-   * v7: the arms holding a gun, eased in by gun.k: a pistol out at arm's length in the right hand
-   * with the left cupping it, or a long gun's stock at the right shoulder and the left hand out
-   * along the barrel; raised or lowered with the aim, jumping with a shot's kick. An emote or a
-   * knock that moves the arms takes over while it plays.
+   * v7: the arms holding a gun, eased in by gun.k: a pistol out in both hands, or a long gun's
+   * stock at the right shoulder (the rotary at the hip); raised or lowered with the aim, jumping
+   * with a shot's kick. An emote or a knock that moves the arms takes over while it plays.
+   * 1.8: the gun is placed first and both hands are put on it, the right round its grip and the
+   * left where the model says (GunRig.grip2): under the fore-end, going with the pump, or round an
+   * upright grip. Aiming in, its sights come up onto the line from your eye.
    */
   private gunPose(dt: number): void {
     const g = this.gun;
@@ -973,43 +1001,94 @@ export class Person implements Character {
     if (!g.kind && g.k < 0.02) g.k = 0;
     g.recoil = Math.max(0, g.recoil - dt * 7);
     if (g.k <= 0 || this.act || this.seatTop !== null) return;
-    const up = Math.sin(g.pitch) * 0.85;
-    const r = g.recoil;
-    const pose: Pose =
-      g.kind === 2
-        ? {
-            handR: { at: [-0.13, 0.16 + up * 0.55 + 0.05 * r, 0.44 - 0.08 * r], elbow: [-1, -0.9, 0], palm: [1, 0, 0], fingers: [0, 0.1, 1], fist: 0.85, thumb: 'tuck' },
-            handL: { at: [0.03, 0.14 + up + 0.04 * r, 0.88 - 0.06 * r], elbow: [-1, -1, 0], palm: [0, 1, 0.2], fingers: [0.2, 0, 1], fist: 0.45 },
-          }
-        : {
-            handR: { at: [-0.06, 0.24 + up + 0.1 * r, 0.93 - 0.12 * r], elbow: [-1, -0.6, 0], palm: [1, 0, 0], fingers: [0, 0.15, 1], fist: 0.9, thumb: 'tuck' },
-            handL: { at: [0.02, 0.2 + up + 0.08 * r, 0.86 - 0.1 * r], elbow: [-1, -0.8, 0], palm: [-0.2, 0.3, 1], fingers: [0.3, 0.2, 1], fist: 0.55 },
-          };
-    this.turn('torso', [0, g.kind === 2 ? -0.28 : -0.1, 0], g.k);
-    this.hands(pose, g.k);
-  }
-
-  /** v7: the gun in the right hand: along the forearm (a pistol), or from the right hand toward the left (a long gun). */
-  private placeGun(): void {
-    const g = this.gun;
-    const mesh = g.mesh!;
+    const rig = g.mesh?.userData as GunRig | undefined;
+    const long = g.kind === 2;
+    this.turn('torso', [0, long ? -0.28 : -0.1, 0], g.k * (1 - g.aim * 0.5));
+    if (!rig) {
+      if (g.pose) this.hands(g.pose, g.k);
+      return;
+    }
     const r = this.arms.R;
     const l = this.arms.L;
-    if (!r || !l || !this.model || g.k < 0.35) {
+    if (!r || !l) return;
+    const right = local(r.upper, _sh);
+    const mid = _gm0.copy(local(l.upper, _mid)).add(right).multiplyScalar(0.5);
+    const len = right.distanceTo(local(r.lower, _el)) + _el.distanceTo(local(r.wrist, _wr));
+    this.gunLine(_gf, _gy);
+    // where its grip is: held ready, or its sights on the eye's line
+    const size = len / 0.56;
+    const [ox, oy, oz] = !long ? [-0.05, 0.07, 0.45] : rig.butt === null ? [-0.12, -0.27, 0.25] : [-0.115, -0.05, 0.06 - rig.butt];
+    const at = g.at.copy(mid).addScaledVector(_gy, oy * size).addScaledVector(_gf, oz * size);
+    at.x += ox * size;
+    g.near += ((g.mine ? 1 : 0) - g.near) * (1 - Math.exp(-dt * 12));
+    if (g.near > 0.01) {
+      // through your own eyes: low on the right of what you see
+      const [ex, ey, ez] = !long ? [-0.085, -0.135, 0.43] : rig.butt === null ? [-0.15, -0.31, 0.3] : [-0.1, -0.205, 0.27];
+      const seen = _ga.copy(g.eye).addScaledVector(_gy, ey).addScaledVector(_gf, ez);
+      seen.x += ex;
+      at.lerp(seen, g.near);
+    }
+    if (g.aim > 0) at.lerp(_ga.copy(g.eye).addScaledVector(_gf, rig.eye).addScaledVector(_gy, -rig.sight), g.aim);
+    // it goes with your steps, and breathes when you stand; steady when you aim
+    g.beat += dt * (1.6 + this.speed * 6);
+    const loose = g.sway * (1 - g.aim) * (0.0022 + 0.0065 * Math.min(1, this.speed));
+    at.x += Math.sin(g.beat) * loose;
+    at.addScaledVector(_gy, -Math.abs(Math.cos(g.beat)) * loose - 0.07 * g.dip);
+    at.addScaledVector(_gf, -0.035 * g.recoil * (1 - 0.4 * g.aim));
+    // a point off the grip (ahead, up, to the left), as a hand's place from the shoulders
+    const place = (m: number, ahead: number, up: number, left: number): Vec => {
+      const p = _ga.copy(at).addScaledVector(_gf, ahead).addScaledVector(_gy, up).sub(mid);
+      return [((p.x + left) / len) * m, p.y / len, p.z / len];
+    };
+    const f: Vec = [0, _gf.y, _gf.z];
+    const [ga, gu, gl] = GRIP_AT;
+    const handR: Hand = { at: place(1, ga, gu, gl), elbow: [-1, long ? -0.9 : -0.7, 0], palm: [1, 0, 0], fingers: f, fist: 0.86, thumb: 'tuck' };
+    const hold = rig.grip2;
+    let handL: Hand;
+    if (!hold) handL = { at: place(-1, ga + 0.018, gu - 0.022, 0.034), elbow: [-1, -0.8, 0], palm: [1, 0.1, 0.1], fingers: [0.35, f[1], f[2]], fist: 0.72, thumb: 'tuck' };
+    else if (hold.upright) handL = { at: place(-1, hold.z - 0.078, hold.y, -gl), elbow: [-1, -0.9, 0], palm: [1, 0, 0], fingers: f, fist: 0.86, thumb: 'tuck' };
+    // (the palm up under it, the fingers up its far side)
+    else handL = { at: place(-1, hold.z - g.pump - 0.055, hold.y - 0.03, 0.058), elbow: [-0.8, -1, 0], palm: [0.12, _gy.y, _gy.z], fingers: [0.72, f[1] * 0.7, f[2] * 0.7], fist: 0.52 };
+    g.pose = { handR, handL };
+    this.hands(g.pose, g.k);
+  }
+
+  /** Which way the gun points and which way is up on it: the aim, a shot's jump, and lowered while it's drawn. */
+  private gunLine(fwd: THREE.Vector3, up: THREE.Vector3): void {
+    const g = this.gun;
+    const p = g.pitch + (g.kind === 1 ? 0.17 : 0.05) * g.recoil * (1 - 0.55 * g.aim) - 0.5 * g.dip - (1 - Math.min(1, g.k * 1.05)) * 1.1;
+    fwd.set(0, Math.sin(p), Math.cos(p));
+    up.set(0, Math.cos(p), -Math.sin(p));
+  }
+
+  /** v7: the gun in the right hand, pointing where it's aimed; along the forearm in the middle of an emote. */
+  private placeGun(dt: number): void {
+    const g = this.gun;
+    const mesh = g.mesh!;
+    g.pump = animateGun(mesh, dt);
+    const r = this.arms.R;
+    if (!r || !this.model || g.k < 0.3) {
       mesh.visible = false;
       return;
     }
-    mesh.visible = true;
+    // (not drawn while you look through its scope: the view through it is the screen's, arms/)
+    mesh.visible = !(mesh.userData as GunRig).scoped;
     const at = (o: THREE.Object3D, out: THREE.Vector3) => this.root.worldToLocal(o.getWorldPosition(out));
     const wrist = at(r.wrist, _gw);
-    const fwd = g.kind === 2 ? at(l.wrist, _gf).sub(wrist) : _gf.subVectors(wrist, at(r.lower, _gf));
-    fwd.normalize();
-    // the grip in the palm: a little on from the wrist, the barrel along `fwd`, level across
-    mesh.position.copy(wrist).addScaledVector(fwd, g.kind === 2 ? 0.02 : 0.07);
-    mesh.position.y -= 0.02;
-    _gx.set(0, 1, 0).cross(fwd).normalize();
-    _gy.crossVectors(fwd, _gx);
-    mesh.quaternion.setFromRotationMatrix(_gm.makeBasis(_gx, _gy, fwd));
+    if (this.act) {
+      _gf.subVectors(wrist, at(r.lower, _gf)).normalize();
+      _gx.set(0, 1, 0).cross(_gf).normalize();
+      _gy.crossVectors(_gf, _gx);
+    } else {
+      this.gunLine(_gf, _gy);
+      _gx.set(1, 0, 0);
+    }
+    // the grip in the palm
+    const [ga, gu, gl] = GRIP_AT;
+    mesh.position.copy(wrist).addScaledVector(_gf, -ga).addScaledVector(_gy, -gu).addScaledVector(_gx, -gl);
+    // (aimed in it's exactly on the eye's line, though a short arm stops a little before it)
+    if (!this.act && g.aim > 0) mesh.position.lerp(g.at, g.aim);
+    mesh.quaternion.setFromRotationMatrix(_gm.makeBasis(_gx, _gy, _gf));
   }
 
   /** Lift, glide, flip and spin the whole model (about PIVOT, the middle of the body). */
@@ -1947,6 +2026,10 @@ const _gf = new THREE.Vector3();
 const _gx = new THREE.Vector3();
 const _gy = new THREE.Vector3();
 const _gm = new THREE.Matrix4();
+const _gm0 = new THREE.Vector3();
+const _ga = new THREE.Vector3();
+/** 1.8: the right wrist from a gun's own place: behind it, below, and to the right (its palm is on the grip). */
+const GRIP_AT = [-0.102, -0.024, -0.024] as const;
 /** The frame a pose is given in (the character's root, or a rider's model up on the deck), and its inverse. */
 const _frame = new THREE.Matrix4();
 const _rootInv = new THREE.Matrix4();

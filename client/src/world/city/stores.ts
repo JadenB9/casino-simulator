@@ -12,8 +12,10 @@ import type { Collider } from '../collision.ts';
 import type { Kit } from './kit.ts';
 import { SlidingDoors } from './doors.ts';
 import { GUNS, type GunItem } from '../../../../shared/src/arms.ts';
-import { defineHomeMats, mergedGuns, showPiece, type Live } from '../home/furnish.ts';
+import { gunsInTurn, showPiece, type Live } from '../home/furnish.ts';
+import type { GunRig } from '../arms/rig.ts';
 import { APT } from '../home/plan.ts';
+import { holdOf } from '../arms/models.ts';
 
 export interface StoreBuild {
   doors: SlidingDoors[];
@@ -21,16 +23,17 @@ export interface StoreBuild {
   dispose(): void;
   /** The ceiling inside a store (the follow camera keeps under it), or null. */
   ceilingAt(x: number, z: number): number | null;
-  /** Inside a store (its own light)? */
-  inside(x: number, z: number): boolean;
+  /** Every frame, from the camera: the guns on the wall are only drawn from near enough to see them. */
+  update(eye: { x: number; z: number }): void;
 }
 
 export function buildStores(kit: Kit, group: THREE.Group, mats: Mats, col: Collider): StoreBuild {
   const doors: SlidingDoors[] = [];
   for (const s of Object.values(STORES)) doors.push(shell(kit, group, mats, col, s));
-  const guns = gunStore(kit, group);
+  // 1.8: the guns on show are modelled as you come up to the store, one a frame
+  const show = gunStore(kit);
+  let guns: THREE.Mesh[] | null = null;
   // v7.2: the showroom's sets are the pieces it sells, built as an apartment builds them
-  defineHomeMats(mats);
   const live: Live = { group, updates: [], disposers: [] };
   homeStore(kit, col, live);
   const inRoom = (s: Store, x: number, z: number) => x >= s.room.x0 && x <= s.room.x1 && z >= s.room.z0 && z <= s.room.z1;
@@ -40,11 +43,17 @@ export function buildStores(kit: Kit, group: THREE.Group, mats: Mats, col: Colli
       for (const s of Object.values(STORES)) if (inRoom(s, x, z)) return s.height;
       return null;
     },
-    inside(x, z) {
-      return Object.values(STORES).some((s) => inRoom(s, x, z));
+    update(eye) {
+      const R = STORES.guns.room;
+      const near = Math.hypot(eye.x - (R.x0 + R.x1) / 2, eye.z - (R.z0 + R.z1) / 2) < 34;
+      if (!guns && near) {
+        const r = show.next();
+        if (r.done) group.add(...(guns = r.value));
+      }
+      for (const m of guns ?? []) m.visible = near;
     },
     dispose() {
-      for (const m of guns) {
+      for (const m of guns ?? []) {
         m.geometry.dispose();
         m.removeFromParent();
       }
@@ -69,6 +78,29 @@ function shell(kit: Kit, group: THREE.Group, mats: Mats, col: Collider, s: Store
   kit.box(wall, R.x1 - 0.02, R.x1, 0.03, H, R.z0, R.z1, 2.4);
   kit.box(wall, R.x0 + 0.03, R.x1 - 0.02, 0.03, H, R.z0, R.z0 + 0.02, 2.4);
   kit.box(wall, R.x0 + 0.03, R.x1 - 0.02, 0.03, H, R.z1 - 0.02, R.z1, 2.4);
+  // outside: a granite foot, piers, a coping, and a lantern on every other pier
+  const top = H + 0.6;
+  kit.box('curb', R.x0 - 0.02, R.x1 + T + 0.08, top, top + 0.12, R.z0 - T - 0.08, R.z0 - T + 0.34);
+  kit.box('curb', R.x0 - 0.02, R.x1 + T + 0.08, top, top + 0.12, R.z1 + T - 0.34, R.z1 + T + 0.08);
+  kit.box('curb', R.x1 + T - 0.34, R.x1 + T + 0.08, top, top + 0.12, R.z0 - T + 0.34, R.z1 + T - 0.34);
+  kit.box('granite', R.x1 + T, R.x1 + T + 0.05, 0, 0.6, R.z0 - T - 0.05, R.z1 + T + 0.05);
+  for (const side of [-1, 1] as const) {
+    const wz = side < 0 ? R.z0 - T : R.z1 + T;
+    const out = (d: number): [number, number] => (side < 0 ? [wz - d, wz] : [wz, wz + d]);
+    kit.box('granite', R.x0, R.x1 + T, 0, 0.6, ...out(0.05));
+    for (let i = 0; i <= 4; i++) {
+      const x = R.x0 + 0.35 + ((R.x1 - R.x0 - 0.45) * i) / 4;
+      kit.box('stone-warm', x - 0.3, x + 0.3, 0.6, top, ...out(0.09));
+      kit.box('granite', x - 0.34, x + 0.34, 0, 0.62, ...out(0.13));
+      if (i % 2 === 0) continue;
+      const [a, b] = out(0.24);
+      kit.box('steel', x - 0.07, x + 0.07, 2.5, 3.15, a, b);
+      kit.light(hdr('#ffc98a', 2.4), x, 2.83, side < 0 ? a - 0.006 : b + 0.006, 0.09, 0.44, 0.012);
+      kit.lamp({ x, y: 2.8, z: wz + side * 0.6, color: '#ffc080', k: 7, reach: 7, shine: 0.4 });
+    }
+  }
+  kit.pieces.put('hvac', { x: (R.x0 + R.x1) / 2 + 2, y: H + 0.56, z: (R.z0 + R.z1) / 2, s: 0.95 });
+  kit.pieces.put('vent', { x: R.x0 + 4, y: H + 0.56, z: R.z0 + 2.5 });
   kit.solid(R.x1, R.x1 + T, R.z0 - T, R.z1 + T, H);
   kit.solid(R.x0, R.x1, R.z0 - T, R.z0, H);
   kit.solid(R.x0, R.x1, R.z1, R.z1 + T, H);
@@ -101,17 +133,19 @@ function shell(kit: Kit, group: THREE.Group, mats: Mats, col: Collider, s: Store
  * The guns on a wall (v7.2): lying flat against the board facing +z at `z`, the barrel to the
  * right, in two rows from `top` down, spread from x0 to x1.
  */
-function gunWall(guns: readonly GunItem[], x0: number, x1: number, top: number, z: number): THREE.Mesh[] {
+function gunWall(guns: readonly GunItem[], x0: number, x1: number, top: number, z: number): (model: THREE.Group, i: number) => void {
   const perRow = Math.ceil(guns.length / 2);
-  return mergedGuns(guns, 'store:guns', (model, i) => {
+  return (model, i) => {
     const at = x0 + ((i % perRow) + 0.5) * ((x1 - x0) / perRow);
+    const u = model.userData as GunRig;
     model.rotation.set(0, Math.PI / 2, 0);
-    model.position.set(at - (model.userData.length as number) / 2, top - Math.floor(i / perRow) * 0.8, z + 0.1);
-  });
+    // (by its middle: 1.8's have their stocks)
+    model.position.set(at - (u.length + (u.butt ?? -0.06)) / 2, top - Math.floor(i / perRow) * 0.8, z + 0.1);
+  };
 }
 
 /** Ace Arms: glass cases and a counter at the front, guns on a pegboard, the range at the back. */
-function gunStore(kit: Kit, group: THREE.Group): THREE.Mesh[] {
+function gunStore(kit: Kit): Generator<void, THREE.Mesh[]> {
   const s = STORES.guns;
   const R = s.room;
   const c = s.counter;
@@ -125,11 +159,22 @@ function gunStore(kit: Kit, group: THREE.Group): THREE.Mesh[] {
   kit.box('planks', R.x0 + 1, R.x0 + 7.6, 1.0, 2.9, R.z0 + 0.02, R.z0 + 0.06, 1.2);
   kit.light(GLOW.shelf, R.x0 + 4.3, 2.84, R.z0 + 0.1, 6.4, 0.02, 0.03);
   const wall = gunWall(GUNS, R.x0 + 1.2, R.x0 + 7.4, 2.35, R.z0 + 0.06);
-  for (const m of wall) group.add(m);
   // cases along the far side, and a flag of red light over the range's window
   kit.box('wood', R.x0 + 1.2, R.x0 + 8, 0.03, 0.9, R.z1 - 0.8, R.z1 - 0.1);
   kit.box('glass', R.x0 + 1.2, R.x0 + 8, 0.9, 0.92, R.z1 - 0.8, R.z1 - 0.1);
   kit.solid(R.x0 + 1.2, R.x0 + 8, R.z1 - 0.8, R.z1 - 0.1, 0.92);
+  // 1.8: on it, the handguns on their trays, and rounds by the box
+  const trays = GUNS.filter((g) => holdOf(g.model) === 1);
+  const trayAt = (i: number) => R.x0 + 2 + i * 1.12;
+  trays.forEach((_, i) => {
+    kit.box('lacquer', trayAt(i) - 0.27, trayAt(i) + 0.27, 0.92, 0.935, R.z1 - 0.68, R.z1 - 0.24);
+    kit.box('fabric', trayAt(i) - 0.25, trayAt(i) + 0.25, 0.935, 0.941, R.z1 - 0.66, R.z1 - 0.26);
+  });
+  for (let i = 0; i < 7; i++) {
+    const x = R.x0 + 7.35 + (i % 3) * 0.17;
+    const y = 0.92 + Math.floor(i / 3) * 0.062;
+    kit.box(i % 2 ? 'lacquer-red' : 'velvet-green', x, x + 0.15, y, y + 0.06, R.z1 - 0.6, R.z1 - 0.5);
+  }
   // the range: a half wall with a shelf to shoot from, lanes divided by baffles, targets at the back
   const W = RANGE.wall;
   kit.box('concrete', W - 0.15, W + 0.15, 0.03, 1.05, R.z0, R.z1, 2);
@@ -140,7 +185,18 @@ function gunStore(kit: Kit, group: THREE.Group): THREE.Mesh[] {
   kit.light(hdr('#ff3322', 2.2), W, 2.9, (R.z0 + R.z1) / 2, 0.04, 0.12, 3);
   // signs on the side wall: a red RANGE light and a rules board
   kit.box('lacquer', R.x1 - 0.6, R.x1 - 0.04, 2.6, 3.2, R.z0 + 0.04, R.z0 + 0.08);
-  return wall;
+  return gunsInTurn(
+    [...GUNS, ...trays],
+    'store:guns',
+    (model, i) => {
+      if (i < GUNS.length) return wall(model, i);
+      // lying on its side, the barrel along the case
+      const u = model.userData as GunRig;
+      model.rotation.set(0, Math.PI / 2, Math.PI / 2, 'YXZ');
+      model.position.set(trayAt(i - GUNS.length) - (u.length - 0.06) / 2, 0.96, R.z1 - 0.46);
+    },
+    kit.mats.quality === 'low',
+  );
   function H(): number {
     return s.height;
   }

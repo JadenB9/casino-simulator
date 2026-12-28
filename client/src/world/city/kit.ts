@@ -16,9 +16,36 @@ import { canvasTexture } from '../carpet.ts';
 import { rng } from './sky.ts';
 import { wrapped } from '../home/surfaces.ts';
 import type { LampSpec } from './lamps.ts';
+import { Skin, type Look } from './street/skin.ts';
+import { Pieces } from './street/pack.ts';
+import type { Lamp } from './street/lamplight.ts';
 import { pieceShadow, shadowMaterial, shadowTexture, shadowsGeometry, type Shadow } from '../grounding.ts';
 
+/** The names whose surfaces are the city's scanned ones (street/surfaces.ts) in a zone that has them. */
+const SKINNED: Record<string, Look> = {
+  asphalt: { of: 'asphalt' },
+  sidewalk: { of: 'sidewalk' },
+  pavers: { of: 'pavers' },
+  curb: { of: 'granite', tint: '#d2cdc4', rough: 0.55 },
+  'paint-white': { of: 'paint', tint: '#cfcdc6' },
+  'paint-yellow': { of: 'paint', tint: '#cf9a22' },
+  limestone: { of: 'stone', tint: '#e2dccf' },
+  'stone-warm': { of: 'stone', tint: '#d6cbb8', rough: 0.42 },
+  granite: { of: 'granite', tint: '#b0a9a2', rough: 0.45 },
+  concrete: { of: 'concrete', tint: '#c8c4bc' },
+  deck: { of: 'deck', tint: '#ece0cc' },
+  teak: { of: 'deck', tint: '#c4ab88', rough: 0.45 },
+  steel: { of: 'plain', tint: '#5f6368', rough: 0.42, metal: 0.75 },
+  brushed: { of: 'plain', tint: '#b9b2a8', rough: 0.38, metal: 0.8 },
+  soil: { of: 'plain', tint: '#1c150f', rough: 1 },
+};
+
 export class Kit {
+  /** The scanned surfaces and the street's furniture: only the ground floor and the roof have them. */
+  readonly skin: Skin | null;
+  readonly pieces = new Pieces();
+  /** What gives light out of doors (street/lamplight.ts). */
+  readonly lights: Lamp[] = [];
   readonly batch = new Batch();
   readonly glow = new GlowMerge();
   readonly props: PropPlace[] = [];
@@ -34,7 +61,9 @@ export class Kit {
     readonly zone: string,
     readonly mats: Mats,
     readonly col: Collider,
+    skinned = false,
   ) {
+    this.skin = skinned ? new Skin() : null;
     this.batch.room = zone;
     this.glow.room = zone;
   }
@@ -45,17 +74,31 @@ export class Kit {
 
   /** An axis-aligned box by its corners; `uv` projects the texture at that many metres a repeat. */
   box(mat: string, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, uv?: number): void {
+    const look = this.skin && SKINNED[mat];
+    if (look) return this.skin!.box(look, x0, x1, y0, y1, z0, z1);
     this.batch.box(this.mat(mat), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, uv);
   }
 
   /** A box turned about y (its own x and z extents), by its middle. */
   turned(mat: string, cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, ry: number, uv?: number): void {
-    this.batch.box(this.mat(mat), cx, cy, cz, sx, sy, sz, uv, ry);
+    this.piece(new THREE.BoxGeometry(sx, sy, sz), mat, { x: cx, y: cy, z: cz, ry }, uv);
+  }
+
+  /** Any geometry, placed. */
+  piece(geo: THREE.BufferGeometry, mat: string, at: { x?: number; y?: number; z?: number; ry?: number; rx?: number; rz?: number }, uv?: number): void {
+    const look = this.skin && SKINNED[mat];
+    if (!look) return this.batch.add(geo, this.mat(mat), at, uv);
+    this.skin!.add(geo, look, new THREE.Matrix4().compose(new THREE.Vector3(at.x ?? 0, at.y ?? 0, at.z ?? 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(at.rx ?? 0, at.ry ?? 0, at.rz ?? 0, 'YXZ')), new THREE.Vector3(1, 1, 1)));
+  }
+
+  /** A lamp's light on what is round it (the lamp itself is drawn apart). */
+  lamp(l: Lamp): void {
+    this.lights.push(l);
   }
 
   /** An upright cylinder standing on y0. */
   cylinder(mat: string, x: number, z: number, r: number, y0: number, y1: number, seg = 20, rTop = r): void {
-    this.batch.add(new THREE.CylinderGeometry(rTop, r, y1 - y0, seg), this.mat(mat), { x, y: (y0 + y1) / 2, z });
+    this.piece(new THREE.CylinderGeometry(rTop, r, y1 - y0, seg), mat, { x, y: (y0 + y1) / 2, z });
   }
 
   /** A rounded lump (a tree's crown): an icosahedron of radius r, squashed by `sy`. */
@@ -114,7 +157,7 @@ export class Kit {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-    this.batch.add(g, this.mat(mat), {}, uv);
+    this.piece(g, mat, {}, uv);
     g.dispose();
   }
 

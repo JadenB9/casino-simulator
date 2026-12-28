@@ -1,16 +1,18 @@
 #!/usr/bin/env node
-// Fills the staging folder scripts/assets-furniture.mjs builds from: the Poly Haven textures and
-// models in sources.mjs, at 1k. Files already there are kept.
+// Fills the staging folder scripts/assets-furniture.mjs and scripts/assets-home.mjs build from: the
+// Poly Haven textures and models in sources.mjs (and with --home, home/sources.mjs) at 1k, and the
+// home's two museum pictures. Files already there are kept.
 //
-//   node scripts/furniture/fetch.mjs <staging folder>
+//   node scripts/furniture/fetch.mjs <staging folder> [--home]
 
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { SOURCES } from './sources.mjs';
+import { HOME_SOURCES } from './home/sources.mjs';
 
 const stage = process.argv[2];
 if (!stage) {
-  console.error('usage: node scripts/furniture/fetch.mjs <staging folder>');
+  console.error('usage: node scripts/furniture/fetch.mjs <staging folder> [--home]');
   process.exit(1);
 }
 
@@ -20,7 +22,17 @@ async function get(url) {
   return Buffer.from(await r.arrayBuffer());
 }
 
-for (const s of SOURCES) {
+for (const s of process.argv.includes('--home') ? HOME_SOURCES : SOURCES) {
+  if (s.kind === 'cleveland') {
+    const to = join(stage, 'cleveland', `${s.id}.jpg`);
+    if (existsSync(to)) continue;
+    const a = JSON.parse((await get(`https://openaccess-api.clevelandart.org/api/artworks/${s.id}`)).toString()).data;
+    if (a.share_license_status !== 'CC0') throw new Error(`${s.id} is ${a.share_license_status}, not CC0`);
+    mkdirSync(dirname(to), { recursive: true });
+    writeFileSync(to, await get(a.images.print.url));
+    console.log(s.id, a.title);
+    continue;
+  }
   const dir = join(stage, s.kind === 'model' ? 'ph-models' : 'ph-textures', s.id);
   const files = JSON.parse((await get(`https://api.polyhaven.com/files/${s.id}`)).toString());
   const want = [];

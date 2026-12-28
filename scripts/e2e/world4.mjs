@@ -394,7 +394,7 @@ if (checks.includes('map')) {
     document.body.focus();
   });
   await page.waitForTimeout(500);
-  await page.keyboard.press('KeyN');
+  await page.keyboard.press('KeyM');
   await page.waitForSelector('.map-sheet', { timeout: 5000 }).catch(() => null);
   const opened = await page.evaluate(() => !!document.querySelector('.map-sheet'));
   // pick the salon on the map
@@ -406,14 +406,14 @@ if (checks.includes('map')) {
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${out}/world4-map.png` });
   const where = await page.evaluate(() => document.querySelector('.map-sheet .sheet-sub')?.textContent ?? '');
-  await page.keyboard.press('KeyN');
+  await page.keyboard.press('KeyM');
   await page.waitForTimeout(400);
   const closed = await page.evaluate(() => !document.querySelector('.map-sheet'));
   console.log(JSON.stringify({ check: 'map', opened, picked, where, closed, errors: errors.slice(0, 3) }));
-  if (!opened) fail('map: N did not open the map');
+  if (!opened) fail('map: M did not open the map');
   if (picked !== 'High Limit Salon') fail(`map: clicking the salon picked ${picked}`);
   if (!/The Pit/.test(where)) fail(`map: says "${where}" standing in the pit`);
-  if (!closed) fail('map: N did not close it');
+  if (!closed) fail('map: M did not close it');
   // at a table, N is the table's (blackjack's "no insurance"): the map stays shut
   await page.evaluate(() => {
     const w = window.casino.world;

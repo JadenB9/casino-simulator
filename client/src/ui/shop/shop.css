@@ -12,8 +12,8 @@
 .bq-stage { position: relative; flex: 1; min-width: 0; cursor: grab; touch-action: none; }
 .bq-stage.dragging { cursor: grabbing; }
 .bq-caption { position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); text-align: center; pointer-events: none; }
-.bq-cap-name { font-family: var(--display); font-size: 26px; font-weight: 700; line-height: 1.15; color: #f1d59a; text-shadow: 0 2px 22px rgba(0, 0, 0, 0.85); }
-.bq-cap-line { margin-top: 5px; font-size: 14px; color: #d9cfbb; font-variant-numeric: tabular-nums; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.9); }
+.bq-cap-name { font-family: var(--display); font-size: 26px; font-weight: 700; line-height: 1.15; color: #fff; text-shadow: 0 2px 22px rgba(0, 0, 0, 0.85); }
+.bq-cap-line { margin-top: 5px; font-size: 14px; color: #cfd9ea; font-variant-numeric: tabular-nums; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.9); }
 .bq-turn { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 5px; border: 1px solid var(--line); border-radius: 999px; background: rgba(var(--glass-rgb), 0.74); }
 .bq-turn-btn { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: transparent; color: var(--ink-2); cursor: pointer; }
 .bq-turn-btn:hover { color: var(--ink); border-color: var(--line-strong); }
@@ -116,7 +116,7 @@
 .bq-item.vault .bq-cover { position: static; margin-top: 6px; height: 3px; }
 /* the Vault tab: blue, set apart from the others */
 .bq-seg .seg-btn.vault-tab { color: var(--accent); box-shadow: inset 1px 0 0 rgba(var(--accent-hi-rgb), 0.35); }
-.bq-seg .seg-btn.vault-tab[aria-checked='true'] { color: var(--on-cta); background: linear-gradient(180deg, #f1d59a, #c99a48); }
+.bq-seg .seg-btn.vault-tab[aria-checked='true'] { color: var(--on-cta); background: linear-gradient(180deg, #ffdc66, #f2ac1d); }
 .bq-seg .seg-btn.vault-tab[aria-checked='true']::after { background: var(--on-cta); }
 
 /* nothing to show */

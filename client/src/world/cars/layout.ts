@@ -59,7 +59,7 @@ export function stalls(): Stall[] {
 export function parked(list: readonly Stall[] = stalls(), seed = 20260925, fill = 0.82): { stall: Stall; id: string; paint: string }[] {
   // what a guest would drive here, never the top of the range (and nothing longer than a stall)
   // (short enough for a stall: in rows parked back to back, a longer car would reach into the next)
-  const kinds = ['stallard-440', 'brenner-rally', 'raffica-v10', 'halden-roadster', 'strale-gt', 'ombra-hyper'].filter((id) => carKit(id, true).length <= MAX_PARKED);
+  const kinds = ['stallard-440', 'brenner-rally', 'raffica-v10', 'halden-roadster', 'strale-gt', 'ardent-overland', 'vanta-wedge', 'solenne-cabriolet'].filter((id) => carKit(id, true).length <= MAX_PARKED);
   let s = seed;
   const rnd = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
   const out: { stall: Stall; id: string; paint: string }[] = [];

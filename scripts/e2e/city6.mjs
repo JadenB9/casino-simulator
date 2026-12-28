@@ -518,11 +518,11 @@ if (checks.includes('game')) {
     ok(w.zone === 'ground' && Math.hypot(w.x - x, w.z - z) < 1.2, `walked to the ${name} (${w.x.toFixed(1)}, ${w.z.toFixed(1)}), ${w.calls} calls`);
     await shot(A, `game-ground-${name}`);
   }
-  await A.keyboard.press('KeyN');
+  await A.keyboard.press('KeyM');
   await A.waitForSelector('.map-sheet', { timeout: 3000 });
   await A.waitForTimeout(400);
   const mapTitle = await A.evaluate(() => document.querySelector('.map-sheet .sheet-title')?.textContent);
-  ok(mapTitle === 'Ground Floor', `N opens the ground floor's map ("${mapTitle}")`);
+  ok(mapTitle === 'Ground Floor', `M opens the ground floor's map ("${mapTitle}")`);
   await shot(A, 'game-map-ground');
   await A.keyboard.press('Escape');
   await A.waitForTimeout(300);

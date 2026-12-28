@@ -20,6 +20,7 @@ export interface LampSpec {
 
 const H = 7.2;
 const REACH = 2.4;
+const IRON = new THREE.Color(0.5, 0.45, 0.4);
 /** Slower than this (m/s) a car only nudges a lamp (it stops against it, as against any post). */
 const KNOCK_V = 2.5;
 /** How far ahead of touching a car knocks it over (m), so it's gone before the car stops against it. */
@@ -58,16 +59,29 @@ export class StreetLamps {
     specs: readonly LampSpec[],
     mats: Mats,
     private readonly col: Collider,
+    /** Rounder, with its bolts and fins (High). */
+    fine = true,
   ) {
     this.group.name = 'street-lamps';
     this.lamps = specs.map((s) => ({ ...s, yaw: Math.atan2(s.ax, s.az), post: col.post(s.x, s.z, 0.2, H), tilt: 0, spin: 0, fx: 0, fz: 1, down: 0 }));
     // the lamp as streets.ts drew it, in its own space: standing at the origin, its arm along +z
+    // (a bolted foot, a fluted base with its collar, a tapered pole, an arm that sweeps up and over,
+    // a flat cast head with its cooling fins)
+    const arm = new THREE.CatmullRomCurve3([new THREE.Vector3(0, H - 0.75, 0.05), new THREE.Vector3(0, H - 0.3, 0.42), new THREE.Vector3(0, H - 0.1, 1.1), new THREE.Vector3(0, H - 0.08, REACH - 0.2)]);
     const parts = [
-      new THREE.CylinderGeometry(0.08, 0.11, H, 10).translate(0, H / 2, 0),
-      new THREE.CylinderGeometry(0.2, 0.2, 0.6, 12).translate(0, 0.3, 0),
-      new THREE.BoxGeometry(0.1, 0.08, REACH).translate(0, H - 0.04, REACH / 2),
-      new THREE.BoxGeometry(0.36, 0.18, 0.72).translate(0, H - 0.15, REACH),
-    ].map((g) => g.toNonIndexed());
+      new THREE.CylinderGeometry(0.055, 0.1, H - 0.5, fine ? 12 : 6).translate(0, (H + 0.5) / 2 - 0.02, 0),
+      new THREE.CylinderGeometry(0.06, 0.06, 0.1, fine ? 12 : 6).translate(0, H + 0.02, 0),
+      new THREE.LatheGeometry([[0.3, 0], [0.3, 0.03], [0.22, 0.05], [0.21, 0.12], [0.17, 0.18], [0.165, 0.62], [0.19, 0.66], [0.19, 0.72], [0.13, 0.78], [0.1, 0.9]].map(([r, y]) => new THREE.Vector2(r!, y!)), fine ? 14 : 7),
+      new THREE.TubeGeometry(arm, fine ? 12 : 6, 0.036, fine ? 8 : 4),
+      new THREE.CylinderGeometry(0.075, 0.075, 0.16, fine ? 10 : 6).translate(0, H - 0.75, 0),
+      new THREE.BoxGeometry(0.3, 0.07, 0.66).translate(0, H - 0.16, REACH + 0.02),
+      new THREE.BoxGeometry(0.34, 0.04, 0.74).translate(0, H - 0.215, REACH),
+      ...(fine ? [-0.09, -0.03, 0.03, 0.09] : []).map((x) => new THREE.BoxGeometry(0.012, 0.05, 0.42).translate(x, H - 0.1, REACH + 0.06)),
+      ...(fine ? [0, 1, 2, 3] : []).map((i) => new THREE.BoxGeometry(0.05, 0.05, 0.05).translate(Math.cos(i * 1.571 + 0.785) * 0.25, 0.05, Math.sin(i * 1.571 + 0.785) * 0.25)),
+    ].map((g) => {
+      if (g.index) return g.toNonIndexed();
+      return g;
+    });
     const pole = mergeGeometries(parts)!;
     for (const g of parts) g.dispose();
     this.poles = new THREE.InstancedMesh(pole, mats.get('steel'), this.lamps.length);
@@ -78,7 +92,11 @@ export class StreetLamps {
     this.poles.frustumCulled = false;
     this.faces.frustumCulled = false;
     this.group.add(this.poles, this.faces);
-    this.lamps.forEach((_, i) => this.place(i));
+    // (cast iron, warmer and darker than the casino's steel)
+    this.lamps.forEach((_, i) => {
+      this.place(i);
+      this.poles.setColorAt(i, IRON);
+    });
   }
 
   /** Every frame on the ground floor: the cars on the road knock lamps over; felled ones fall, and come back. */

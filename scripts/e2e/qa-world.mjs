@@ -238,7 +238,7 @@ if (needsServer) sql('DELETE FROM casino_rate');
 
 async function panels(p) {
   for (const [name, key] of [
-    ['the map', 'KeyN'],
+    ['the map', 'KeyM'],
     ['the emotes', 'KeyG'],
     ['the keyboard sheet', 'Shift+Slash'],
   ]) {

@@ -18,6 +18,7 @@ import type { FloorWorld } from '../index.ts';
 import type { Person } from '../characters.ts';
 import { StreetSounds } from '../drive/sound.ts';
 import { disposeGun, gunModel, holdOf } from './models.ts';
+import type { GunRig } from './rig.ts';
 import './arms.css';
 import { openPicker } from '../../ui/hud/picker.ts';
 import { paceBoost } from '../player.ts';
@@ -39,13 +40,15 @@ export interface ArmsDeps {
 }
 
 interface Tracer {
-  mesh: THREE.Mesh;
+  mesh: THREE.Mesh | THREE.Sprite;
   t: number;
 }
 
 const TRACER_S = 0.09;
 /** How far the view narrows aiming in: this much of its field of view. */
 const AIM_ZOOM = 0.55;
+/** 1.8: and through a scope. */
+const SCOPE_ZOOM = 0.24;
 
 export class Arms {
   private gun: GunItem | null = null;
@@ -61,10 +64,17 @@ export class Arms {
   private aimFrom: 'first' | 'third' = 'third';
   private readonly tracers: Tracer[] = [];
   private readonly tracerMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 3.2, 1.6), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-  private readonly flashMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 4, 1.5), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  private readonly flashMat = new THREE.SpriteMaterial({ map: burst(), color: new THREE.Color(7, 4.6, 2), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  /** 1.8: spent cases in the air and on the floor. */
+  private readonly cases: { mesh: THREE.Mesh; v: THREE.Vector3; spin: THREE.Vector3; floor: number; t: number }[] = [];
+  private readonly caseGeo = new THREE.CylinderGeometry(0.0048, 0.0048, 0.02, 8);
+  private readonly caseMat = new THREE.MeshStandardMaterial({ color: '#d2a344', metalness: 0.7, roughness: 0.3 });
+  private readonly shellMat = new THREE.MeshStandardMaterial({ color: '#9c1f1a', metalness: 0.1, roughness: 0.5 });
   private readonly remote = new Map<number, { gun: string; model: THREE.Group }>();
   private readonly sounds: StreetSounds;
   private readonly cross = el('div', 'arms-cross');
+  /** 1.8: what you see through a scope: its round view, its cross. */
+  private readonly scope = el('div', 'arms-scope');
   private readonly ammo = el('div', 'arms-ammo panel');
   private readonly gunBtn = el('button', 'arms-touch arms-gun', 'Gun');
   private readonly fireBtn = el('button', 'arms-touch arms-fire', 'Fire');
@@ -79,6 +89,7 @@ export class Arms {
   constructor(private readonly d: ArmsDeps) {
     this.sounds = new StreetSounds(d.sfx);
     this.cross.hidden = true;
+    this.scope.hidden = true;
     this.ammo.hidden = true;
     // v7.1: on a touch screen, a Gun button (draw, next, put away) and a Fire button to hold
     this.gunBtn.type = 'button';
@@ -100,7 +111,7 @@ export class Arms {
       if (this.gun) this.aiming = !this.aiming;
     });
     this.aimBtn.addEventListener('contextmenu', (e) => e.preventDefault());
-    d.ui.append(this.cross, this.ammo, this.gunBtn, this.fireBtn, this.aimBtn);
+    d.ui.append(this.scope, this.cross, this.ammo, this.gunBtn, this.fireBtn, this.aimBtn);
     this.buildTargets();
     this.offs.push(d.world.walker.onClick(() => this.click(), 10));
     this.offs.push(d.engine.onFrame((dt) => this.update(dt)));
@@ -130,6 +141,7 @@ export class Arms {
         const from = ch.muzzle(this._v) ?? ch.root.position.clone().setY(1.35);
         this.tracer(from, byteToYaw(m.r), m.d);
         this.flash(from);
+        if (g) this.eject(ch, g);
         const cam = this.d.engine.camera.position;
         this.sounds.shot(g ? weight(g) : 0.5, Math.hypot(from.x - cam.x, from.z - cam.z));
       }
@@ -200,7 +212,7 @@ export class Arms {
     this.gun = g;
     this.rounds = g.mag;
     this.reloadUntil = 0;
-    this.model = gunModel(g);
+    this.model = gunModel(g, this.d.world.quality === 'low');
     const ch = this.d.world.player.character as unknown as Person;
     ch.holdGun(holdOf(g.model), this.model);
     this.d.world.walker.faceLook = true;
@@ -268,7 +280,12 @@ export class Arms {
       this.aimK = 0;
       if (this.aimFrom === 'third' && walker.view === 'first') walker.setView('third');
     }
-    cam.fov = this.baseFov * (1 - (1 - AIM_ZOOM) * this.aimK);
+    const scoped = this.gun?.model === 'marksman' && this.aimK > 0.82;
+    if (this.scope.hidden === scoped) this.scope.hidden = !scoped;
+    if (this.model) (this.model.userData as GunRig).scoped = scoped;
+    // (the rest of a scope's way in once you're looking through it)
+    const zoom = this.gun?.model === 'marksman' ? AIM_ZOOM + (SCOPE_ZOOM - AIM_ZOOM) * Math.max(0, (this.aimK - 0.82) / 0.18) : AIM_ZOOM;
+    cam.fov = this.baseFov * (1 - (1 - zoom) * this.aimK);
     cam.updateProjectionMatrix();
     paceBoost.aim = this.aimK > 0.5;
     this.cross.classList.toggle('aiming', this.aimK > 0.5);
@@ -297,6 +314,7 @@ export class Arms {
     const reach = Math.min(g.range, wall);
     this.tracer(from, look.yaw, reach);
     this.flash(from);
+    this.eject(ch, g);
     this.sounds.shot(weight(g));
     if (!calm()) this.shakeCam(0.02 + 0.03 * weight(g));
     this.range(from, look.yaw, reach);
@@ -337,7 +355,7 @@ export class Arms {
 
   private tracer(from: THREE.Vector3, yaw: number, dist: number): void {
     const len = Math.max(0.5, dist);
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.018, len), this.tracerMat);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.007, len), this.tracerMat);
     m.position.set(from.x + (Math.sin(yaw) * len) / 2, from.y, from.z + (Math.cos(yaw) * len) / 2);
     m.rotation.y = yaw;
     this.d.engine.scene.add(m);
@@ -346,10 +364,56 @@ export class Arms {
 
   private flash(at: THREE.Vector3): void {
     if (calm()) return;
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), this.flashMat);
+    const m = new THREE.Sprite(this.flashMat);
     m.position.copy(at);
+    m.scale.setScalar(0.24 + Math.random() * 0.14);
     this.d.engine.scene.add(m);
     this.tracers.push({ mesh: m, t: 0.05 });
+  }
+
+  /** A spent case out of the side of a gun, for the ones that throw them. */
+  private eject(ch: Person, g: GunItem): void {
+    const mesh = ch.gunMesh;
+    const port = (mesh?.userData as Partial<GunRig> | undefined)?.port;
+    if (!mesh || !port || calm()) return;
+    mesh.updateWorldMatrix(true, false);
+    const shell = g.model === 'shotgun';
+    const m = new THREE.Mesh(this.caseGeo, shell ? this.shellMat : this.caseMat);
+    m.scale.setScalar(shell ? 2.1 : g.kick > 0.8 ? 1.35 : 1);
+    m.position.set(...port).applyMatrix4(mesh.matrixWorld);
+    const right = this._v.setFromMatrixColumn(mesh.matrixWorld, 0).negate();
+    const v = right.clone().multiplyScalar(1.3 + Math.random() * 0.8);
+    v.y += 1.5 + Math.random() * 0.7;
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3().setFromMatrixColumn(mesh.matrixWorld, 2));
+    this.d.engine.scene.add(m);
+    this.cases.push({ mesh: m, v, spin: new THREE.Vector3(Math.random() * 20 - 10, Math.random() * 20 - 10, Math.random() * 20 - 10), floor: ch.root.position.y + 0.006, t: 2.2 });
+    if (this.cases.length > 40) this.cases.shift()!.mesh.removeFromParent();
+  }
+
+  /** They fall, bounce twice and lie a moment. */
+  private fall(dt: number): void {
+    for (let i = this.cases.length - 1; i >= 0; i--) {
+      const c = this.cases[i]!;
+      c.t -= dt;
+      if (c.t <= 0) {
+        c.mesh.removeFromParent();
+        this.cases.splice(i, 1);
+        continue;
+      }
+      if (c.v.lengthSq() === 0) continue;
+      c.v.y -= 9.8 * dt;
+      c.mesh.position.addScaledVector(c.v, dt);
+      c.mesh.rotation.x += c.spin.x * dt;
+      c.mesh.rotation.y += c.spin.y * dt;
+      c.mesh.rotation.z += c.spin.z * dt;
+      if (c.mesh.position.y > c.floor || c.v.y > 0) continue;
+      c.mesh.position.y = c.floor;
+      c.v.set(c.v.x * 0.5, -c.v.y * 0.32, c.v.z * 0.5);
+      c.spin.multiplyScalar(0.5);
+      if (c.v.y > 0.25) continue;
+      c.v.set(0, 0, 0);
+      c.mesh.rotation.set(Math.PI / 2, 0, c.mesh.rotation.z);
+    }
   }
 
   // --- the range's targets -----------------------------------------------------------------------
@@ -399,7 +463,11 @@ export class Arms {
     this.gunBtn.textContent = this.gun ? 'Holster' : 'Gun';
     if (this.gun) {
       const ch = world.player.character as unknown as Person;
-      ch.aimGun(-world.walker.aim.pitch * 0.8);
+      // (through your eyes it points where you look; from behind it follows the look a little short)
+      const first = world.walker.view === 'first';
+      const left = (this.reloadUntil - performance.now()) / 1000 / this.gun.reload;
+      const dip = left > 0 ? Math.sqrt(Math.sin(Math.PI * Math.min(1, left))) : 0;
+      ch.aimGun(-world.walker.aim.pitch * (first ? 1 : 0.8), { eye: first ? this.d.engine.camera.position : null, aim: this.aimK, dip, sway: calm() ? 0.25 : 1 });
       if (this.trigger && this.gun.auto) this.fire();
       if (this.reloadUntil && performance.now() > this.reloadUntil) {
         this.reloadUntil = 0;
@@ -417,9 +485,11 @@ export class Arms {
       t.t -= dt;
       if (t.t > 0) continue;
       t.mesh.removeFromParent();
-      t.mesh.geometry.dispose();
+      // (every sprite shares one geometry)
+      if (t.mesh instanceof THREE.Mesh) t.mesh.geometry.dispose();
       this.tracers.splice(i, 1);
     }
+    this.fall(dt);
     // the targets flip back and stand again
     this.targetMeshes.forEach((m, i) => {
       const left = this.targets.get(i) ?? 0;
@@ -439,7 +509,7 @@ export class Arms {
       const had = this.remote.get(id);
       if (had?.gun === g.id) continue;
       if (had) disposeGun(had.model);
-      const model = gunModel(g);
+      const model = gunModel(g, world.quality === 'low');
       ch.holdGun(holdOf(g.model), model);
       this.remote.set(id, { gun: g.id, model });
     }
@@ -460,12 +530,45 @@ export class Arms {
     removeEventListener('pointerup', this.onUp);
     removeEventListener('blur', this.onUp);
     for (const m of this.targetMeshes) m.removeFromParent();
+    for (const c of this.cases.splice(0)) c.mesh.removeFromParent();
+    for (const x of [this.caseGeo, this.caseMat, this.shellMat]) x.dispose();
     this.cross.remove();
+    this.scope.remove();
     this.ammo.remove();
     this.gunBtn.remove();
     this.fireBtn.remove();
     this.aimBtn.remove();
   }
+}
+
+/** A muzzle flash: a hot middle with uneven rays, drawn once. */
+function burst(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  g.translate(64, 64);
+  for (let i = 0; i < 11; i++) {
+    const a = (i / 11) * Math.PI * 2 + (i % 3) * 0.12;
+    const len = 30 + ((i * 37) % 31);
+    const ray = g.createRadialGradient(0, 0, 0, 0, 0, len);
+    ray.addColorStop(0, 'rgba(255,235,190,.9)');
+    ray.addColorStop(1, 'rgba(255,120,20,0)');
+    g.fillStyle = ray;
+    g.beginPath();
+    g.moveTo(Math.cos(a - 0.2) * 9, Math.sin(a - 0.2) * 9);
+    g.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+    g.lineTo(Math.cos(a + 0.2) * 9, Math.sin(a + 0.2) * 9);
+    g.fill();
+  }
+  const core = g.createRadialGradient(0, 0, 0, 0, 0, 30);
+  core.addColorStop(0, '#fff');
+  core.addColorStop(0.35, 'rgba(255,226,160,.8)');
+  core.addColorStop(1, 'rgba(255,140,30,0)');
+  g.fillStyle = core;
+  g.fillRect(-64, -64, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
 
 /** How heavy a gun sounds and kicks, 0.3 .. 1. */
