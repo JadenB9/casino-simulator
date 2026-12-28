@@ -271,7 +271,7 @@ if (checks.includes('floor')) {
   await shot(p, 'floor-back');
 
   // F with the map open does nothing (the map holds the keyboard)
-  await p.keyboard.press('KeyN');
+  await p.keyboard.press('KeyM');
   await p.waitForTimeout(300);
   await p.keyboard.press('KeyF');
   await p.waitForTimeout(100);

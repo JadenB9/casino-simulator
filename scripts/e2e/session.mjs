@@ -169,11 +169,11 @@ async function sheets() {
       await page.waitForTimeout(300);
     }
   }
-  // the profile (the name in the HUD), the map (N), the shortcuts (?), the emote wheel (G), chat (T)
+  // the profile (the name in the HUD), the map (M), the shortcuts (?), the emote wheel (G), chat (T)
   await page.click('.hud .hud-who').catch(() => {});
   await page.waitForTimeout(600);
   await page.keyboard.press('Escape');
-  for (const key of ['KeyN', 'Shift+Slash', 'KeyG', 'KeyT']) {
+  for (const key of ['KeyM', 'Shift+Slash', 'KeyG', 'KeyT']) {
     await page.keyboard.press(key);
     await page.waitForTimeout(500);
     await page.keyboard.press('Escape');
