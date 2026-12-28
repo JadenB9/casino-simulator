@@ -12,9 +12,12 @@ export const UV_RANGE = 8;
 
 /**
  * One material's corners as an indexed, quantized vertex list. `unit`: its UVs are a picture's own
- * (0..1), not metres.
+ * (0..1), not metres. `coarse`: normals, colours and metres kept to fewer steps (a smaller download);
+ * `bare`: its material has no picture, so no UVs are kept. `s.a`, where a part has it, is the
+ * colours' fourth number (255 without).
  */
-export function indexed(s, scale, unit = false) {
+export function indexed(s, scale, unit = false, { coarse = false, bare = false } = {}) {
+  const near = (v, step, m) => (coarse ? Math.max(-m, Math.min(m, Math.round(v / step) * step)) : v);
   const n = s.p.length / 3;
   const pos = new Int16Array(n * 3);
   const nrm = new Int8Array(n * 3);
@@ -30,9 +33,10 @@ export function indexed(s, scale, unit = false) {
   for (let i = 0; i < n; i++) {
     const v = [];
     for (let k = 0; k < 3; k++) v.push(q(s.p[i * 3 + k] / scale, 32767));
-    for (let k = 0; k < 3; k++) v.push(q(s.n[i * 3 + k], 127));
-    for (let k = 0; k < 2; k++) v.push(unit ? Math.max(0, Math.min(65535, Math.round(s.t[i * 2 + k] * 65535))) : q((s.t[i * 2 + k] - from[k]) / UV_RANGE, 32767));
-    for (let k = 0; k < 3; k++) v.push(Math.max(0, Math.min(255, Math.round(s.c[i * 3 + k] * 255))));
+    for (let k = 0; k < 3; k++) v.push(near(q(s.n[i * 3 + k], 127), 3, 126));
+    for (let k = 0; k < 2; k++) v.push(bare ? 0 : unit ? Math.max(0, Math.min(65535, Math.round(s.t[i * 2 + k] * 65535))) : near(q((s.t[i * 2 + k] - from[k]) / UV_RANGE, 32767), 2, 32766));
+    for (let k = 0; k < 3; k++) v.push(near(Math.max(0, Math.min(255, Math.round(s.c[i * 3 + k] * 255))), 3, 255));
+    v.push(s.a ? near(Math.max(0, Math.min(255, Math.round(s.a[i] * 255))), 3, 255) : 255);
     const key = v.join();
     let at = seen.get(key);
     if (at === undefined) {
@@ -41,7 +45,7 @@ export function indexed(s, scale, unit = false) {
       pos.set(v.slice(0, 3), at * 3);
       nrm.set(v.slice(3, 6), at * 3);
       uv.set(v.slice(6, 8), at * 2);
-      col.set([...v.slice(8, 11), 255], at * 4);
+      col.set(v.slice(8, 12), at * 4);
     }
     index[i] = at;
   }

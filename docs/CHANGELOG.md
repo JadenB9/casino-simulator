@@ -33,6 +33,19 @@ rules and their odds are the same.
   bulbs, and a sunset over a hazy skyline.
 - The street and the roof are downloaded the first time you go there, not at the door.
 
+### The apartment
+- Every piece you can buy is modelled again: sofas with crowned cushions, piping and buttoned
+  leather, beds with folded linen, a grand piano with its keys, strings and pedals, a pool table with
+  leather pockets, a pinball table you can read the score on.
+- The rooms go with them. Oak boards, then marble and walnut panelling; three kitchens with their
+  taps, burners and handles; three bathrooms; a marble fireplace; the wet bar; the pool, the hot tub
+  and the loungers on the terrace.
+- The aquariums hold a reef, and fish and sharks that swim round it.
+- The flat is lit by its own lamps: the ones in the ceiling, the ones you buy, the fire. On High its
+  marble, glass, brass and chrome mirror the room.
+- Pieces keep their places, sizes and seats, and moving or swapping one is instant.
+- The furniture is downloaded the first time you go up to an apartment or near the furniture store.
+
 ### Menus
 - The last brown and gold panels, at Hold'em, Mines, Tower, the bandit wheel, the map and the
   elevator, are in the menus' blue.

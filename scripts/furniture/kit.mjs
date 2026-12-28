@@ -346,6 +346,8 @@ export function sweep(path, section, { closed = false, caps = true, up = [0, 1, 
     return unit(sub(b, a));
   });
   const frames = [];
+  // (a path that sets off straight along `up` takes its bearings from x instead)
+  if (len(cross(up, tan[0])) < 1e-4) up = [1, 0, 0];
   let nrm = unit(sub(up, mul(tan[0], dot(up, tan[0]))));
   for (let i = 0; i < n; i++) {
     if (fixed) nrm = unit(sub(up, mul(tan[i], dot(up, tan[i]))));
@@ -638,7 +640,7 @@ export class Piece {
 }
 
 /** Directions spread over the hemisphere round +z, more of them near it (cosine weighted). */
-function hemisphere(n) {
+export function hemisphere(n) {
   return Array.from({ length: n }, (_, i) => {
     const r = Math.sqrt((i + 0.5) / n);
     const a = i * 2.399963;
@@ -647,7 +649,7 @@ function hemisphere(n) {
 }
 
 /** Triangles in a tree of boxes, for the nearest hit along a ray. */
-class Bvh {
+export class Bvh {
   constructor(tris) {
     this.t = tris;
     const items = tris.map((t, i) => {

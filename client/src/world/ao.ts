@@ -27,6 +27,9 @@ uniform vec2 uLens;
 varying vec2 vUv;
 float away( vec2 uv ) { return uClip.x * uClip.y / ( uClip.y - textureLod( tDepth, uv, 0.0 ).x * ( uClip.y - uClip.x ) ); }
 vec3 spot( vec2 uv ) {
+  // (at the middle of the depth texel read: a step within one would see a flat wall as stairs)
+  vec2 size = vec2( textureSize( tDepth, 0 ) );
+  uv = ( floor( uv * size ) + 0.5 ) / size;
   float z = away( uv );
   return vec3( ( uv * 2.0 - 1.0 ) * uLens * z, -z );
 }`;
@@ -66,7 +69,7 @@ void main() {
     float h1 = low1;
     for ( int j = 0; j < 4; j ++ ) {
       float k = ( float( j ) + step0 ) * 0.25;
-      vec2 off = dir * reach * ( k * k + 0.004 );
+      vec2 off = dir * max( reach * ( k * k + 0.004 ), uTexel );
       vec3 a = spot( vUv - off ) - P;
       vec3 c = spot( vUv + off ) - P;
       float la = length( a );

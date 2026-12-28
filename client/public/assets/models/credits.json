@@ -785,5 +785,205 @@
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/shrub_04",
   "what": "Street: the trees' and hedges' leaves"
+ },
+ {
+  "file": "../textures/home/oak-*.webp",
+  "from": "ph-textures/oak_veneer_01",
+  "author": "Jenelle van Heerden (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/oak_veneer_01",
+  "what": "Apartment: oak veneer"
+ },
+ {
+  "file": "../textures/home/walnut-*.webp",
+  "from": "ph-textures/walnut_veneer_02",
+  "author": "Jenelle van Heerden (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/walnut_veneer_02",
+  "what": "Apartment: walnut veneer"
+ },
+ {
+  "file": "../textures/home/linen-*.webp",
+  "from": "ph-textures/rough_linen",
+  "author": "colormass, Rico Cilliers (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/rough_linen",
+  "what": "Apartment: linen"
+ },
+ {
+  "file": "../textures/home/waffle-*.webp",
+  "from": "ph-textures/waffle_pique_cotton",
+  "author": "colormass, Rico Cilliers (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/waffle_pique_cotton",
+  "what": "Apartment: waffle throw"
+ },
+ {
+  "file": "../textures/home/pile-*.webp",
+  "from": "ph-textures/terry_cloth",
+  "author": "colormass, Rico Cilliers (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/terry_cloth",
+  "what": "Apartment: towels and the rugs' pile"
+ },
+ {
+  "file": "../textures/home/stone-*.webp",
+  "from": "ph-textures/stacked_stone_wall",
+  "author": "Dimitrios Savva (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/stacked_stone_wall",
+  "what": "Apartment: stacked stone"
+ },
+ {
+  "file": "../textures/home/master-c.webp",
+  "from": "cleveland/125093",
+  "author": "Claude Lorrain (French, 1604-1682) (Cleveland Museum of Art, open access)",
+  "license": "CC0 1.0",
+  "url": "https://www.clevelandart.org/art/1946.73",
+  "what": "Apartment: Italian Landscape, about 1630"
+ },
+ {
+  "file": "../textures/home/persian-c.webp",
+  "from": "cleveland/154908",
+  "author": "the Caucasus, Kazakh region (Cleveland Museum of Art, open access)",
+  "license": "CC0 1.0",
+  "url": "https://www.clevelandart.org/art/1989.473",
+  "what": "Apartment: Carpet, 1800-1850"
+ },
+ {
+  "file": "../textures/home/statue-*.webp",
+  "from": "ph-models/gothic_statue",
+  "author": "Benny Weimer (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/gothic_statue",
+  "what": "Apartment: bronze figure (model, in home-*.bin)"
+ },
+ {
+  "file": "home-*.bin",
+  "from": "ph-models/sofa_02",
+  "author": "Kirill Sannikov (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/sofa_02",
+  "what": "Apartment: the Chesterfield (the casino's own, longer) (model, in home-*.bin)"
+ },
+ {
+  "file": "home-*.bin",
+  "from": "ph-models/horse_statue_01",
+  "author": "Rico Cilliers (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/horse_statue_01",
+  "what": "Apartment: rearing horse (model, in home-*.bin)"
+ },
+ {
+  "file": "home-*.bin",
+  "from": "ph-models/marble_bust_01",
+  "author": "Rico Cilliers (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/marble_bust_01",
+  "what": "Apartment: marble bust (model, in home-*.bin)"
+ },
+ {
+  "file": "home-*.bin",
+  "from": "ph-models/chess_set",
+  "author": "Riley Queen (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/chess_set",
+  "what": "Apartment: chess set (model, in home-*.bin)"
+ },
+ {
+  "file": "home-*.bin",
+  "from": "ph-models/electric_stove",
+  "author": "Kuutti Siitonen (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/electric_stove",
+  "what": "Apartment: old stove (model, in home-*.bin)"
+ },
+ {
+  "file": "home-*.bin",
+  "from": "ph-models/lemon",
+  "author": "Kuutti Siitonen (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/lemon",
+  "what": "Apartment: lemons (model, in home-*.bin)"
+ },
+ {
+  "file": "home-*.bin",
+  "from": "ph-models/food_apple_01",
+  "author": "Oliver Harries (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/food_apple_01",
+  "what": "Apartment: apples (model, in home-*.bin)"
+ },
+ {
+  "file": "home-*.bin",
+  "from": "ph-models/brass_pan_01",
+  "author": "Rico Cilliers (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/brass_pan_01",
+  "what": "Apartment: copper pan (model, in home-*.bin)"
+ },
+ {
+  "file": "home-*.bin",
+  "from": "ph-models/brass_pot_02",
+  "author": "Rico Cilliers (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/brass_pot_02",
+  "what": "Apartment: copper pot (model, in home-*.bin)"
+ },
+ {
+  "file": "home-*.bin",
+  "from": "ph-models/vintage_microwave",
+  "author": "Adam Nekola (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/vintage_microwave",
+  "what": "Apartment: old microwave (model, in home-*.bin)"
+ },
+ {
+  "file": "home-*.bin",
+  "from": "ph-models/vintage_electric_kettle",
+  "author": "SV Garip (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/vintage_electric_kettle",
+  "what": "Apartment: old kettle (model, in home-*.bin)"
+ },
+ {
+  "file": "home-*.bin",
+  "from": "ph-models/mantel_clock_01",
+  "author": "Yann Kervran, Rico Cilliers (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/mantel_clock_01",
+  "what": "Apartment: mantel clock (model, in home-*.bin)"
+ },
+ {
+  "file": "home-*.bin",
+  "from": "ph-models/lambis_shell",
+  "author": "Kuutti Siitonen (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/lambis_shell",
+  "what": "Apartment: shell (model, in home-*.bin)"
+ },
+ {
+  "file": "home-*.bin",
+  "from": "ph-models/wooden_bowl_01",
+  "author": "Oliver Harries (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/wooden_bowl_01",
+  "what": "Apartment: fruit bowl (model, in home-*.bin)"
+ },
+ {
+  "file": "home-*.bin",
+  "from": "ph-models/potted_plant_04",
+  "author": "James Ray Cock (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/potted_plant_04",
+  "what": "Apartment: succulent (model, in home-*.bin)"
+ },
+ {
+  "file": "home-*.bin",
+  "from": "ph-models/brass_candleholders",
+  "author": "Tina (Poly Haven)",
+  "license": "CC0 1.0",
+  "url": "https://polyhaven.com/a/brass_candleholders",
+  "what": "Apartment: candlesticks (model, in home-*.bin)"
  }
 ]

@@ -265,6 +265,7 @@ export class City {
     const z = this.zones.get(this.zone);
     const me = !this.ride && f.player.isEnabled && this.onFoot() ? this.people[0]! : null;
     z?.update(dt, this.people, calm(), me, this.roadCars, cam.position);
+    z?.shine?.(this.deps.renderer);
     // v7.1: cars on the road are solid: a walker is pushed out of the traffic and others' cars
     if (me) for (const c of [...(z?.traffic?.cars() ?? []), ...this.roadCars]) pushOut(c, p);
     this.step(dt);

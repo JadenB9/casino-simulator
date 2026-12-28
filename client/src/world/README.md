@@ -434,9 +434,9 @@ stands clear of it: the slot islands' foot reveal starts at 12 mm.
   parts between the floor and the rail, in K directions round them), so a half-moon blackjack table
   casts a half-moon. The bingo hall is one station the size of the hall: its long tables and the
   caller's stage come from games/bingo/layout.ts.
-- The ground floor, the roof and the apartment use the same decals through their Kit
-  (`kit.shade`, `kit.shadeRound`, `kit.shadeTurned`, then `kit.shadows()` as one mesh); the
-  apartment's pieces get theirs from `At.solid`, laid over its rugs. Every car carries its shadow
+- The ground floor and the roof use the same decals through their Kit
+  (`kit.shade`, `kit.shadeRound`, `kit.shadeTurned`, then `kit.shadows()` as one mesh). The
+  apartment's pieces bring their own, worked out from their shapes when the pack is built. Every car carries its shadow
   (cars/models.ts `carShadow`, `MatBatch.shadows()`): the lot's parked cars one mesh, each traffic
   fleet one more instanced mesh, the garage, the turntables and a driven car's rig their own. The
   lobby's statues stand in theirs.
@@ -540,6 +540,30 @@ occlusion baked into each piece, and its tint.
 - `/casino/src/world/dev-props.html` shows the pieces on their own under a studio light
   (`?show=chair,stool&quality=low`); `--only=chair` builds just those to a preview pack, which the
   page shows with `&pack=preview` (delete it afterwards: it isn't shipped).
+
+### The apartment's pack
+Every piece in shared/src/estate.ts `HOME_ITEMS`, and the flat's own rooms, kitchens, bathrooms,
+fireplace, bar and terrace, are two more files, `home-high.bin` and `home-low.bin`, with their
+textures in `textures/home/`. They're fetched the first time somebody rides up to an apartment or
+comes within 40 m of the furniture store's showroom, never at the door.
+
+- `node scripts/assets-home.mjs <staging>` builds them (`--only=sofa,bed` remakes those alone, from
+  what the staging folder kept of the rest); `node scripts/furniture/fetch.mjs <staging> --home`
+  fills the staging folder first. The shapes are code in `scripts/furniture/home/`: seating, living,
+  dining, wet (kitchens and bathrooms), play, show, sea, rooms, and props, the small things stood in
+  other pieces (a dining set is its table once and one chair ten times). plan.mjs repeats the flat's
+  plan (home/plan.ts) for them.
+- home/pack.ts reads the file (delta-coded, half the size of the same as a GLB, and no wasm).
+  home/stage.ts stands it: one `BatchedMesh` a material, so a furnished flat is a draw call a
+  material and moving a piece sets a few matrices. home/furnish.ts says where each piece goes, what
+  of it is solid and which lamps it lights.
+- home/look.ts is its materials and its light: the ceiling's lamps, the pieces' own and the bounce
+  off the floor, worked out at each pixel on High and at each corner on Low. On High the flat is
+  captured once it's furnished, for the marble, glass and metal to mirror.
+- `client/test/home-pack.test.ts` checks that every item is drawn in both files, that they agree
+  with the plan, and that no two surfaces of a piece lie within a millimetre of each other.
+- `/casino/src/world/dev-home.html?quality=high|low&tier=1|2|3&items=sofa-velvet,bed-round` shows a
+  flat on its own, without a server.
 
 ## Dev floor
 `/casino/src/world/dev-floor.html` (or `/casino/?dev=floor` once main.ts routes it): walk with

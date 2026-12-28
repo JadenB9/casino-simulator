@@ -6,7 +6,7 @@ carpet, neon signs, the LED sign over the pit and its 5x7 dot font, the day's me
 pachinko machines, the boutique's pieces and rides, the statues, the fountain, the jail, and the
 street, the city, the furniture, palms, bottles and lamps bar the pieces and pictures named below)
 is drawn or modelled in code in this repo; the furniture's own shapes are scripts/furniture/, the
-street's scripts/street/.
+apartment's scripts/furniture/home/, the street's scripts/street/.
 
 | What | Where | By | Licence | Source |
 |---|---|---|---|---|
@@ -75,6 +75,31 @@ street's scripts/street/.
 | Street: manhole cover (model, in street-*.glb) | `assets/textures/street/manhole-*.webp` | Raunox (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/water_manhole_cover |
 | Street: cafe table and chair (model, in street-*.glb) | `assets/textures/street/cafe-*.webp` | James Ray Cock (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/outdoor_table_chair_set_01 |
 | Street: the trees' and hedges' leaves | `assets/textures/street/leaf-*.webp` | Rico Cilliers (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/shrub_04 |
+| Apartment: oak veneer | `assets/textures/home/oak-*.webp` | Jenelle van Heerden (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/oak_veneer_01 |
+| Apartment: walnut veneer | `assets/textures/home/walnut-*.webp` | Jenelle van Heerden (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/walnut_veneer_02 |
+| Apartment: linen | `assets/textures/home/linen-*.webp` | colormass, Rico Cilliers (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/rough_linen |
+| Apartment: waffle throw | `assets/textures/home/waffle-*.webp` | colormass, Rico Cilliers (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/waffle_pique_cotton |
+| Apartment: towels and the rugs' pile | `assets/textures/home/pile-*.webp` | colormass, Rico Cilliers (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/terry_cloth |
+| Apartment: stacked stone | `assets/textures/home/stone-*.webp` | Dimitrios Savva (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/stacked_stone_wall |
+| Apartment: Italian Landscape, about 1630 | `assets/textures/home/master-c.webp` | Claude Lorrain (French, 1604-1682) (Cleveland Museum of Art, open access) | CC0 1.0 | https://www.clevelandart.org/art/1946.73 |
+| Apartment: Carpet, 1800-1850 | `assets/textures/home/persian-c.webp` | the Caucasus, Kazakh region (Cleveland Museum of Art, open access) | CC0 1.0 | https://www.clevelandart.org/art/1989.473 |
+| Apartment: bronze figure (model, in home-*.bin) | `assets/textures/home/statue-*.webp` | Benny Weimer (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/gothic_statue |
+| Apartment: the Chesterfield (the casino's own, longer) (model, in home-*.bin) | `assets/models/home-*.bin` | Kirill Sannikov (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/sofa_02 |
+| Apartment: rearing horse (model, in home-*.bin) | `assets/models/home-*.bin` | Rico Cilliers (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/horse_statue_01 |
+| Apartment: marble bust (model, in home-*.bin) | `assets/models/home-*.bin` | Rico Cilliers (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/marble_bust_01 |
+| Apartment: chess set (model, in home-*.bin) | `assets/models/home-*.bin` | Riley Queen (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/chess_set |
+| Apartment: old stove (model, in home-*.bin) | `assets/models/home-*.bin` | Kuutti Siitonen (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/electric_stove |
+| Apartment: lemons (model, in home-*.bin) | `assets/models/home-*.bin` | Kuutti Siitonen (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/lemon |
+| Apartment: apples (model, in home-*.bin) | `assets/models/home-*.bin` | Oliver Harries (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/food_apple_01 |
+| Apartment: copper pan (model, in home-*.bin) | `assets/models/home-*.bin` | Rico Cilliers (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/brass_pan_01 |
+| Apartment: copper pot (model, in home-*.bin) | `assets/models/home-*.bin` | Rico Cilliers (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/brass_pot_02 |
+| Apartment: old microwave (model, in home-*.bin) | `assets/models/home-*.bin` | Adam Nekola (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/vintage_microwave |
+| Apartment: old kettle (model, in home-*.bin) | `assets/models/home-*.bin` | SV Garip (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/vintage_electric_kettle |
+| Apartment: mantel clock (model, in home-*.bin) | `assets/models/home-*.bin` | Yann Kervran, Rico Cilliers (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/mantel_clock_01 |
+| Apartment: shell (model, in home-*.bin) | `assets/models/home-*.bin` | Kuutti Siitonen (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/lambis_shell |
+| Apartment: fruit bowl (model, in home-*.bin) | `assets/models/home-*.bin` | Oliver Harries (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/wooden_bowl_01 |
+| Apartment: succulent (model, in home-*.bin) | `assets/models/home-*.bin` | James Ray Cock (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/potted_plant_04 |
+| Apartment: candlesticks (model, in home-*.bin) | `assets/models/home-*.bin` | Tina (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/brass_candleholders |
 
 The staff's uniforms, badges and bow ties, the hats, chains and special clothes are made in code on
 the people above (scripts/people/, client/src/world/wearables.ts); they add no files.

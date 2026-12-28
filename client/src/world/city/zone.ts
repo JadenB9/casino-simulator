@@ -35,6 +35,8 @@ export interface ZoneBuild {
   traffic?: Traffic;
   /** 1.3: the ground floor's street lamps (lamps.ts), for the look scripts. */
   lamps?: StreetLamps;
+  /** The apartment (High): capture what its polished things mirror, if that has changed. Between frames. */
+  shine?(renderer: THREE.WebGLRenderer): void;
   setQuality(q: Quality): void;
   dispose(): void;
 }
