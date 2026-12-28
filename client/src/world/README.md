@@ -89,6 +89,16 @@ way the camera looks (walk along a counter and look at it with the mouse: the bo
 the way you walked). Big things offer their nearest point, not one spot in their middle: the
 boutique's counter, each teller window's stretch of the cage, the bar's front, a directory board.
 
+### People (people/, characters.ts)
+Everyone is a body and a head (`person-<body>.glb`, `person-head-<head>.glb`) on one skeleton per
+sex (`person-rig-m|f.glb`, with the mocap clips: three idles, walk, run, sit), each with a `-low`
+file for the Low quality. `cast.ts` says which pieces an outfit id means, players' and staff's
+(`uniformOutfit('vest', face)`, `withHead('suit', 'bald')`); neither special id is ever stored or
+sent. `pieces.ts` loads and merges the two into one skinned mesh of two groups (two draw calls).
+`materials.ts` tints: the images hold detail over an average of one half, a mask says what is
+skin, hair, top, bottom or shoes, and the Look's colours multiply it. `Patch`es add cloth, gloss or
+gold to those materials. `far.ts` draws people far off as instanced stand-ins, one mesh per piece.
+
 ### Wearables
 `wearables.ts` puts the boutique's pieces on any character the factory makes, from the look:
 chains fitted to each outfit's neck and chest, grills, watches, aviators and hats skinned to
