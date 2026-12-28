@@ -436,7 +436,7 @@ function plainWheel(wheel, r, half) {
     for (let i = 0; i <= N; i++) {
       const [c, s] = [Math.cos((i / N) * Math.PI * 2), Math.sin((i / N) * Math.PI * 2)];
       for (const [x, q] of [[x0, r0], [x1, r1]]) to.v.push(x, c * q, s * q, nx, c * nr, s * nr, ...color, 0, 0);
-      if (i < N) to.idx.push(base + i * 2, base + i * 2 + 1, base + i * 2 + 2, base + i * 2 + 1, base + i * 2 + 3, base + i * 2 + 2);
+      if (i < N) to.idx.push(base + i * 2, base + i * 2 + 2, base + i * 2 + 1, base + i * 2 + 1, base + i * 2 + 2, base + i * 2 + 3);
     }
   };
   ring(tyre, hex('#17181a'), -half, r, half * 0.86, r, 0, 1);

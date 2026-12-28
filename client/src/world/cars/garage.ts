@@ -18,6 +18,7 @@ import type { Box, Collider, Post } from '../collision.ts';
 import { CarMaterials } from './materials.ts';
 import { MatBatch, carKit, loadCar, loadLiteCars } from './models.ts';
 import { showroomEnv } from './env.ts';
+import { LAYER, metres, surfaceMaterial } from '../city/street/surfaces.ts';
 import { piece, pieceMaterial } from '../pieces.ts';
 import { shadowMesh } from './lot.ts';
 import { CAR_SPECS } from './specs.ts';
@@ -414,23 +415,15 @@ export class Garage {
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2), mat);
     floor.position.set(CX, 0.015, CZ);
     this.group.add(floor);
-    // the forecourt, from the city's sidewalk (it ends at the lot's edge) to the glass: pale stone
+    // the forecourt, from the city's sidewalk (it ends at the lot's edge) to the glass, in its paving
     const lot = GARAGE_LOT;
-    const [fc, fg] = canvas(256, 256);
-    fg.fillStyle = '#8d8a84';
-    fg.fillRect(0, 0, 256, 256);
-    fg.strokeStyle = '#6f6c66';
-    fg.lineWidth = 2;
-    fg.strokeRect(1, 1, 254, 254);
-    const ft = texture(fc, this.deps.aniso);
-    ft.wrapS = ft.wrapT = THREE.RepeatWrapping;
-    const fw = G.x0 - lot.x0;
-    ft.repeat.set(fw / 1.2, (lot.z1 - lot.z0) / 1.2);
-    const fmat = new THREE.MeshStandardMaterial({ map: ft, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
-    const fore = new THREE.Mesh(new THREE.PlaneGeometry(fw, lot.z1 - lot.z0).rotateX(-Math.PI / 2), fmat);
-    fore.position.set(lot.x0 + fw / 2, 0.01, (lot.z0 + lot.z1) / 2);
+    const fg = new THREE.PlaneGeometry(G.x0 - lot.x0, lot.z1 - lot.z0).rotateX(-Math.PI / 2).translate((lot.x0 + G.x0) / 2, 0.01, (lot.z0 + lot.z1) / 2);
+    const [at, uv] = [fg.getAttribute('position'), fg.getAttribute('uv')];
+    for (let i = 0; i < at.count; i++) uv.setXY(i, at.getX(i) / metres(LAYER.sidewalk), at.getZ(i) / metres(LAYER.sidewalk));
+    const fore = new THREE.Mesh(fg, surfaceMaterial(this.quality, { fixed: { layer: LAYER.sidewalk, rough: 0.5, metal: 0, tint: '#ffffff' } }));
+    fore.name = 'forecourt';
     this.group.add(fore);
-    this.disposables.push(mat, floor.geometry, ft, fmat, fore.geometry);
+    this.disposables.push(mat, floor.geometry, fg);
   }
 
   /**

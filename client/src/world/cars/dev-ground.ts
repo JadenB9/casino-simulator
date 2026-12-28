@@ -1,8 +1,6 @@
 // The ground floor on the dev page: the whole world, the player put down out front, and a stand-in
-// for the floor's messages (see dev.ts). The street's own light comes with the city; until then a
-// dusk sky and light stand in here, so the cars can be looked at.
+// for the floor's messages (see dev.ts). The light and what the cars mirror are the city's own.
 
-import * as THREE from 'three';
 import { Engine3D, type Quality } from '../../render/engine3d.ts';
 import { createWorld } from '../index.ts';
 import { CARS } from '../../../../shared/src/items.ts';
@@ -23,13 +21,6 @@ export async function runGround(q: URLSearchParams): Promise<void> {
   const quality: Quality = q.get('quality') === 'low' ? 'low' : 'high';
   const engine = new Engine3D(document.getElementById('scene') as HTMLCanvasElement, document.getElementById('labels')!, quality, { antialias: false });
   const world = await createWorld(engine, { quality, name: 'You' });
-  // a dusk sky and light, standing in for the city's
-  engine.scene.background = new THREE.Color('#2a3348');
-  const hemi = new THREE.HemisphereLight('#b9c6de', '#3b3128', 1.3);
-  const sun = new THREE.DirectionalLight('#ffd2a6', 1.6);
-  sun.position.set(80, 40, 30);
-  sun.target.position.set(150, 0, 0);
-  engine.scene.add(hemi, sun, sun.target);
   let calls: CarCall[] = [];
   const me = 1;
   const cars = new Cars({
@@ -49,6 +40,7 @@ export async function runGround(q: URLSearchParams): Promise<void> {
   });
   const [x, z, yaw] = SPOTS[q.get('at') ?? 'stand'] ?? SPOTS.stand!;
   world.teleport(x, z, yaw);
+  await world.city.prepare('ground');
   document.getElementById('boot')?.classList.add('done');
   const dev = {
     engine,
