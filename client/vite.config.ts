@@ -18,9 +18,12 @@ function packModels(): Plugin {
       outDir = resolve(c.root, c.build.outDir);
     },
     writeBundle() {
-      const dir = join(outDir, 'assets/models');
-      for (const f of readdirSync(dir).filter((x) => x.endsWith('.glb'))) {
-        writeFileSync(join(dir, `${f}.gz`), gzipSync(readFileSync(join(dir, f)), { level: 9 }));
+      // (and the baked light, world/light/)
+      for (const [folder, end] of [['assets/models', '.glb'], ['assets/light', '.bin']] as const) {
+        const dir = join(outDir, folder);
+        for (const f of readdirSync(dir).filter((x) => x.endsWith(end))) {
+          writeFileSync(join(dir, `${f}.gz`), gzipSync(readFileSync(join(dir, f)), { level: 9 }));
+        }
       }
     },
   };

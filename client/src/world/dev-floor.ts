@@ -120,8 +120,30 @@ export async function runDevFloor(params: URLSearchParams): Promise<FloorWorld> 
   // v8: the graphics options that apply at once (render/graphics.ts), from the console or a check:
   // casino.gfx.set('glow', false), casino.gfx.prefs()
   const gfx = { prefs: graphicsPrefs, set: setGraphicsPref };
-  (window as unknown as { casino: unknown }).casino = { engine, world, THREE, fx, gfx, views: views(world) };
+  // the light bake (scripts/bake-light.mjs): the whole floor at its real models, traced
+  const bake = async (samples: number) => {
+    const [{ bakeLight }, { packVolume }, { lightAtlas }] = await Promise.all([import('./light/bake.ts'), import('./light/load.ts'), import('./light/atlas.ts')]);
+    engine.paused = true;
+    world.rooms.showAll(true);
+    const out = await bakeLight({ renderer: engine.renderer, scene: engine.scene, plan: world.plan, fixtures: world.fixtures, samples, log: (s) => console.log(s) });
+    engine.paused = false;
+    const c = document.createElement('canvas');
+    c.width = out.width;
+    c.height = out.height;
+    c.getContext('2d')!.putImageData(new ImageData(out.surface as Uint8ClampedArray<ArrayBuffer>, out.width, out.height), 0, 0);
+    const blob = await new Promise<Blob>((done) => c.toBlob((b) => done(b!), 'image/webp', 0.93));
+    return { volume: await base64(new Blob([packVolume(out.volume, lightAtlas(world.plan).nx) as Uint8Array<ArrayBuffer>])), surface: await base64(blob), levels: out.levels };
+  };
+  (window as unknown as { casino: unknown }).casino = { engine, world, THREE, fx, gfx, bake, views: views(world) };
   return world;
+}
+
+function base64(b: Blob): Promise<string> {
+  return new Promise((done) => {
+    const r = new FileReader();
+    r.onload = () => done((r.result as string).split(',')[1]!);
+    r.readAsDataURL(b);
+  });
 }
 
 /** Every outfit in a row: top red, bottom blue, shoes green, hair yellow (then natural colours). */

@@ -21,6 +21,7 @@ import type { Mats } from './materials.ts';
 import { PIT_CEILING, inRect, type FloorPlan, type PlannedRoom } from './layout.ts';
 import type { SpotItem } from './rooms.ts';
 import { canvasTexture } from './carpet.ts';
+import { giUniforms } from '../render/gi.ts';
 
 /** How many spots light the room you're in. */
 const SPOTS = 3;
@@ -70,6 +71,12 @@ export class Lighting {
   /** Where a follow spot wants the focus light (its fixture and its target), while no table has it. */
   private followAt: { from: THREE.Vector3; to: THREE.Vector3 } | null = null;
   private followOn = false;
+  /**
+   * The casino's light is baked (world/light/): inside it the hemisphere, the sun and the rooms'
+   * spots stand down, and the effects' tint goes to the bake. The focus spot stays, for the table
+   * you're at. The other zones keep the hemisphere and the sun (city.light sets them).
+   */
+  baked = false;
 
   constructor(plan: FloorPlan, quality: Quality) {
     this.group.name = 'lights';
@@ -216,7 +223,10 @@ export class Lighting {
       this.fade = Math.min(1, this.fade + dt / 0.35);
     }
     const list = this.roomSpots.get(this.room) ?? NO_SPOTS;
-    for (let i = 0; i < SPOTS; i++) this.spots[i]!.intensity = (list[i]?.k ?? 0) * this.fade * now.dim;
+    for (let i = 0; i < SPOTS; i++) this.spots[i]!.intensity = this.baked ? 0 : (list[i]?.k ?? 0) * this.fade * now.dim;
+    // the bake under an effect's tint: pulled toward its colour at the same brightness, and dimmed
+    const lum = Math.max(0.2, 0.2126 * now.color.r + 0.7152 * now.color.g + 0.0722 * now.color.b);
+    giUniforms.giTint.value.setRGB(1, 1, 1).lerp(_c.copy(now.color).multiplyScalar(0.8 / lum), now.k).multiplyScalar(now.dim);
     // the ambient drifts to the room's colour (and whatever an effect has tinted it)
     const a = this.ambient.get(this.pending ?? this.room);
     if (a) {
@@ -226,7 +236,7 @@ export class Lighting {
       const target = a.k * (this.quality === 'high' ? 1 : 1.4) * now.dim;
       this.hemi.intensity += (target - this.hemi.intensity) * t;
     }
-    this.sun.intensity = (this.quality === 'high' ? 0.55 : 0.8) * Math.min(1, now.dim);
+    this.sun.intensity = this.baked ? 0 : (this.quality === 'high' ? 0.55 : 0.8) * Math.min(1, now.dim);
   }
 
   /** How far an effect's tint has got (0: none), for the checks. */

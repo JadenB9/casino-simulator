@@ -6,6 +6,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Labels } from './labels.ts';
 import { framePass } from './matrices.ts';
 import { followGraphicsPrefs } from './graphics.ts';
+import { installGI } from './gi.ts';
 
 export type Quality = 'high' | 'low';
 
@@ -96,6 +97,8 @@ export class Engine3D {
    */
   constructor(canvas: HTMLCanvasElement, labelRoot: HTMLElement, readonly quality: Quality, opts: { antialias?: boolean } = {}) {
     const high = quality === 'high';
+    // every lit material can read the casino's baked light (off until the floor loads it)
+    installGI();
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: opts.antialias ?? high, powerPreference: 'high-performance' });
     this.maxPixelRatio = isMobile() ? MOBILE_MAX_PIXEL_RATIO : 2;
     // Everything that sets the ratio later (the floor's adaptive step-down on High) goes through

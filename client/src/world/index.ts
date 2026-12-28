@@ -24,6 +24,10 @@ import { buildDecor } from './decor.ts';
 import { tickWater } from './decor-themes.ts';
 import { buildSigns, floorSigns, loadSignFonts, signGain, signProblems } from './signs.ts';
 import { GlowMerge, Lighting, buildPools } from './lighting.ts';
+import { fixtures, type Fixture } from './light/fixtures.ts';
+import { loadLight } from './light/load.ts';
+import { captureRooms } from './light/reflections.ts';
+import { giUniforms } from '../render/gi.ts';
 import { Grounding, floorShadows, stationShadows, wallStrips } from './grounding.ts';
 import { Props } from './props.ts';
 import { Characters } from './characters.ts';
@@ -189,26 +193,12 @@ export interface FloorWorld extends World {
   useFx(o: { self?: () => number | null; marquee?: Marquee | null; tally?: { mesh: THREE.Mesh } | null }): void;
   /** The effects and statues themselves (for the dev floor and the checks). */
   readonly fx: FxPlayer;
+  /** The light fittings as lamps, for the light bake (light/bake.ts). */
+  readonly fixtures: Fixture[];
 }
 
 /** v6 city6: no rooms of the casino are seen from another zone. */
 const NO_ROOMS = new Set<string>();
-
-/**
- * Glossy floor materials that mirror the casino on High: reflection strength, and a polish
- * (roughness) for some. The metals keep the bright studio light (brass reads as brass by it).
- */
-const REFLECTIVE: [string, number, number?][] = [
-  ['marble-floor', 0.35, 0.3],
-  ['marble-black', 0.8],
-  ['mirror', 1.0],
-  ['lacquer', 0.8],
-  ['lacquer-red', 0.6],
-  ['wood', 0.45],
-  ['wainscot', 0.35],
-  // the bar's boards: the room's warm light at a low angle, not the studio's grey
-  ['floor-wood', 0.3],
-];
 
 export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Promise<FloorWorld> {
   let quality: Quality = opts.quality ?? engine.quality;
@@ -227,6 +217,8 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
   const seatsOf = (g: GameId, v: string) => GAMES[g].seats(v);
   const plan = planFloor((g) => GAMES[g].footprint, opts.slotVariants, { seats: seatsOf });
   const mats = new Mats(quality, tex, aniso);
+  // the light traced through this floor (light/): fetched while the floor is built
+  const baking = loadLight(plan);
   const col = new Collider();
   const batch = new Batch();
 
@@ -307,7 +299,7 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
     ...plan.hanging.map((h) => ({ x: h.x, z: h.z, r: h.w / 2 })),
     { x: sign.x, z: sign.z, r: sign.length / 2 },
   ];
-  const fx = new FxPlayer({ root, plan, camera: engine.camera, quality: () => quality, lighting, collider: col, characters, mats, me: character, ui, sfx: opts.sfx, hangers, env: () => reflections?.texture ?? null, stations: stationRoot });
+  const fx = new FxPlayer({ root, plan, camera: engine.camera, quality: () => quality, lighting, collider: col, characters, mats, me: character, ui, sfx: opts.sfx, hangers, env: () => null, stations: stationRoot });
   const interact = new Interact(stations, cashier, player, engine.camera, ui, opts.onEscape);
   // Rooms nobody can see from where the camera is aren't drawn: their walls and ceilings, their
   // furniture and props, their stations and staff.
@@ -367,6 +359,13 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
   });
   let home = true;
 
+  // the baked light is this scene's alone: a dressing room's or a showroom's scene has its own lamps
+  const light = await baking;
+  lighting.baked = light !== null;
+  if (light) {
+    scene.onBeforeRender = () => void (giUniforms.giOn.value = 1);
+    scene.onAfterRender = () => void (giUniforms.giOn.value = 0);
+  }
   const bloom = new Bloom(engine);
   const pr = new PixelRatio(renderer, engine.maxPixelRatio);
   // bloom's extra passes would otherwise reset the counters mid-frame; world.update() resets them
@@ -397,29 +396,19 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
   } finally {
     for (const o of hidden) o.visible = false;
   }
-  // The floor's own reflections (High): the casino captured from inside the doors and
-  // prefiltered, for the polished marble, lacquer and wood, so they mirror its warm lights and
-  // signs instead of a studio.
+  // What the polished things mirror (High): each room captured from its own middle, as it stands
+  // (light/reflections.ts): not you, not the chandeliers' passing glints, every room drawn.
   const reflect = () => {
-    if (reflections || quality !== 'high') return;
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    // the floor as it stands: not the player, not the chandeliers' passing glints
+    if (reflections || quality !== 'high' || !light) return;
     props.glinting = false;
     const shown = character.root.visible;
     character.root.visible = false;
-    // from the main aisle just inside the vestibule: the pit, its lights and the signs ahead, the doors behind
-    reflections = pmrem.fromScene(scene, 0, 0.1, 60, { size: 256, position: new THREE.Vector3(0, 1.6, plan.entrance.z0 - 1.5) });
+    visibility.all();
+    applyRooms();
+    reflections = captureRooms(renderer, scene, light.atlas);
     character.root.visible = shown;
     props.glinting = true;
-    pmrem.dispose();
-    for (const [name, k, rough] of REFLECTIVE) {
-      const m = mats.get(name) as THREE.MeshStandardMaterial;
-      if (!m.isMeshStandardMaterial) continue;
-      m.envMap = reflections.texture;
-      m.envMapIntensity = k;
-      if (rough !== undefined) m.roughness = rough;
-      m.needsUpdate = true;
-    }
+    if (visibility.update(engine.camera)) applyRooms();
   };
 
   // with the shaders compiled, the capture is only the drawing
@@ -626,6 +615,7 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
       if (o.tally !== undefined) fx.useTally(o.tally?.mesh ?? null);
     },
     fx,
+    fixtures: fixtures(plan, chandeliers, downlights, decor),
     dispose() {
       city.dispose();
       fx.dispose();
@@ -647,6 +637,11 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
       offDpr();
       pr.dispose();
       bloom.dispose();
+      if (light) {
+        scene.onBeforeRender = scene.onAfterRender = () => {};
+        giUniforms.giOn.value = giUniforms.giShine.value = 0;
+        light.dispose();
+      }
       reflections?.dispose();
       renderer.info.autoReset = true;
       signs?.texture.dispose();

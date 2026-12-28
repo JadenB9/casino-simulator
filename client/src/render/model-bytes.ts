@@ -12,9 +12,11 @@ async function ok(res: Promise<Response>, url: string): Promise<Response> {
   return r;
 }
 
-export async function modelBytes(url: string): Promise<ArrayBuffer> {
-  if (!PACKED) return (await ok(fetch(url), url)).arrayBuffer();
-  const raw = await (await ok(fetch(`${url}.gz`), url)).arrayBuffer();
+/** `version` goes in the address, for a file whose name stays the same when its contents change. */
+export async function modelBytes(url: string, version = ''): Promise<ArrayBuffer> {
+  const q = version && `?v=${version}`;
+  if (!PACKED) return (await ok(fetch(url + q), url)).arrayBuffer();
+  const raw = await (await ok(fetch(`${url}.gz${q}`), url)).arrayBuffer();
   // Unpack only what is still gzipped: a server that sent it with Content-Encoding has already
   // handed the browser's decoder the job.
   const head = new Uint8Array(raw, 0, Math.min(2, raw.byteLength));
