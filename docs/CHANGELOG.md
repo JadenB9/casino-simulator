@@ -5,7 +5,7 @@ merge commits in the site repo.
 
 ## 1.8 (2026-12-28)
 
-The street, the cars and the apartment remade in the floor's realistic style. The games, their
+The street, the roof, the cars and the apartment remade in the floor's realistic style. The games, their
 rules and their odds are the same.
 
 ### The cars
@@ -18,6 +18,24 @@ rules and their odds are the same.
   graphite walls, steel-edged stands and a leather lounge.
 - You sit in the driver's seat, not on top of it, and C looks out over the dash of your own car.
 - Two people taking cars out of their garages at once come out one behind the other.
+- The valet's lot and the traffic have more kinds of car in them. On Low they are lighter models,
+  about a quarter of the triangles.
+
+### The street and the roof
+- The blocks across the street are buildings: brick, stone and stucco with sills, cornices,
+  balconies and fire escapes, and on High lit rooms behind the windows that shift as you walk past.
+  Shops stand open under them, with awnings, signs and goods in the window.
+- The ground is scanned asphalt with cracks, patches, worn paint, drains and puddles that mirror the
+  street on High. Hydrants, meters, benches, post boxes, trees in their grates, new lamps and
+  signals stand on the sidewalks.
+- Every lamp, sign and shop window lights the ground, the people and the cars near it.
+- The roof terrace has teak boards, loungers, sofas round fire tables, a proper bar, strings of
+  bulbs, and a sunset over a hazy skyline.
+- The street and the roof are downloaded the first time you go there, not at the door.
+
+### Menus
+- The last brown and gold panels, at Hold'em, Mines, Tower, the bandit wheel, the map and the
+  elevator, are in the menus' blue.
 
 ## 1.7 (2026-12-28)
 
