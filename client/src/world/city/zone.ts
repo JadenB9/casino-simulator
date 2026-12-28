@@ -16,6 +16,12 @@ export interface ZoneBuild {
   seats: Seatable[];
   /** Resolves when the props (palms, sofas, chandeliers) have loaded. */
   ready: Promise<unknown>;
+  /** Fetch what only this zone wears (street/: pictures, pieces); the city waits for it behind the dark. */
+  load?(renderer: THREE.WebGLRenderer): Promise<void>;
+  /** You came into this zone: its lamps are the ones that light (street/lamplight.ts). */
+  enter?(): void;
+  /** Take what its wet ground and windows mirror, with `take` (from a point, how far it sees). */
+  mirror?(take: (at: THREE.Vector3, far: number) => THREE.WebGLRenderTarget): void;
   /** Which light a point is in: under a roof ('inside') or the sky's ('outside'). */
   light(x: number, z: number): 'inside' | 'outside';
   /** The ceiling over a point, if something hangs over it (m), else null. */
@@ -24,7 +30,7 @@ export interface ZoneBuild {
    * Every frame while you're in this zone: the people in it, and whether to keep things calm; v7:
    * the walker a car can knock down (null: driving, riding, held) and the driven cars on the road.
    */
-  update(dt: number, people: { x: number; z: number }[], calm: boolean, me?: { x: number; z: number } | null, cars?: readonly RoadCar[]): void;
+  update(dt: number, people: { x: number; z: number }[], calm: boolean, me?: { x: number; z: number } | null, cars?: readonly RoadCar[], eye?: { x: number; z: number }): void;
   /** v7: the ground floor's traffic (loop.ts), for the driving and the knocks. */
   traffic?: Traffic;
   /** 1.3: the ground floor's street lamps (lamps.ts), for the look scripts. */

@@ -5,7 +5,6 @@
 // paint; the straight runs lay a road surface of their own. Walls the walker can't pass follow the
 // outer sidewalks' backs (posts round the corners).
 
-import { hdr } from '../materials.ts';
 import type { Kit } from './kit.ts';
 import { CORNERS, LOOP } from './loop.ts';
 import { GROUND } from './plan.ts';
@@ -39,7 +38,7 @@ export function buildStreets(kit: Kit): void {
   ] as const) {
     // (the sidewalk's edge tucked inside the curb, so their faces on the street never share a plane)
     kit.box('sidewalk', WW.x0, WW.x1 - 0.1, -0.1, 0.006, a, b, 2.4);
-    kit.box('curb', WW.x1 - 0.22, WW.x1, -0.1, 0.01, a + 0.01, b - 0.01);
+    kit.box('curb', WW.x1 - 0.22, WW.x1, -0.1, 0.022, a + 0.01, b - 0.01);
   }
   for (const side of [-1, 1] as const) {
     const za = side * 40.5;
@@ -47,7 +46,7 @@ export function buildStreets(kit: Kit): void {
     kit.box('asphalt', G.drive.x0, WW.x1, -0.1, 0, Math.min(za, zb), Math.max(za, zb), 6);
   }
   kit.box('sidewalk', WE.x0 + 0.1, WE.x1, -0.1, 0.006, z0, z1, 2.4);
-  kit.box('curb', WE.x0, WE.x0 + 0.22, -0.1, 0.01, z0 + 0.01, z1 - 0.01);
+  kit.box('curb', WE.x0, WE.x0 + 0.22, -0.1, 0.022, z0 + 0.01, z1 - 0.01);
   kit.box('asphalt', road.x0, road.x1, -0.1, 0, z0, z1, 6);
 
   // --- the other three runs: the roads along the block's ends and its east side ------------------
@@ -61,11 +60,12 @@ export function buildStreets(kit: Kit): void {
     const inA = side > 0 ? zr0 - INNER : zr1;
     const inB = side > 0 ? zr0 : zr1 + INNER;
     kit.box('sidewalk', x0, x1, -0.1, 0.006, side > 0 ? inA : inA + 0.1, side > 0 ? inB - 0.1 : inB, 2.4);
-    kit.box('curb', x0 + 0.01, x1 - 0.01, -0.1, 0.01, side > 0 ? inB - 0.22 : inA, side > 0 ? inB : inA + 0.22);
+    kit.box('curb', x0 + 0.01, x1 - 0.01, -0.1, 0.022, side > 0 ? inB - 0.22 : inA, side > 0 ? inB : inA + 0.22);
     const outA = side > 0 ? zr1 : zr0 - OUTER;
     const outB = side > 0 ? zr1 + OUTER : zr0;
-    kit.box('sidewalk', x0, x1, -0.1, 0.006, side > 0 ? outA + 0.1 : outA, side > 0 ? outB : outB - 0.1, 2.4);
-    kit.box('curb', x0 + 0.01, x1 - 0.01, -0.1, 0.01, side > 0 ? outA : outB - 0.22, side > 0 ? outA + 0.22 : outB);
+    // (on to the buildings' feet, past the wall the walker stops at)
+    kit.box('sidewalk', x0, x1, -0.1, 0.006, side > 0 ? outA + 0.1 : outA - 1.3, side > 0 ? outB + 1.3 : outB - 0.1, 2.4);
+    kit.box('curb', x0 + 0.01, x1 - 0.01, -0.1, 0.022, side > 0 ? outA : outB - 0.22, side > 0 ? outA + 0.22 : outB);
   }
   // east
   {
@@ -73,9 +73,9 @@ export function buildStreets(kit: Kit): void {
     const xr1 = LOOP.x1 + H;
     kit.box('asphalt', xr0, xr1, -0.1, 0, z0, z1, 6);
     kit.box('sidewalk', xr0 - INNER, xr0 - 0.1, -0.1, 0.006, z0, z1, 2.4);
-    kit.box('curb', xr0 - 0.22, xr0, -0.1, 0.01, z0 + 0.01, z1 - 0.01);
-    kit.box('sidewalk', xr1 + 0.1, xr1 + OUTER, -0.1, 0.006, z0, z1, 2.4);
-    kit.box('curb', xr1, xr1 + 0.22, -0.1, 0.01, z0 + 0.01, z1 - 0.01);
+    kit.box('curb', xr0 - 0.22, xr0, -0.1, 0.022, z0 + 0.01, z1 - 0.01);
+    kit.box('sidewalk', xr1 + 0.1, xr1 + OUTER + 1.3, -0.1, 0.006, z0, z1, 2.4);
+    kit.box('curb', xr1, xr1 + 0.22, -0.1, 0.022, z0 + 0.01, z1 - 0.01);
   }
 
   // --- the corners: sidewalks and curbs round the quarter circles ---------------------------------
@@ -83,9 +83,9 @@ export function buildStreets(kit: Kit): void {
     const ri = R - H;
     const ro = R + H;
     kit.sector('sidewalk', c.x, c.z, ri - INNER, ri - 0.1, c.a0, c.a1, -0.1, 0.006);
-    kit.sector('curb', c.x, c.z, ri - 0.22, ri, c.a0, c.a1, -0.1, 0.01);
-    kit.sector('sidewalk', c.x, c.z, ro + 0.1, ro + OUTER, c.a0, c.a1, -0.1, 0.006);
-    kit.sector('curb', c.x, c.z, ro, ro + 0.22, c.a0, c.a1, -0.1, 0.01);
+    kit.sector('curb', c.x, c.z, ri - 0.22, ri, c.a0, c.a1, -0.1, 0.022);
+    kit.sector('sidewalk', c.x, c.z, ro + 0.1, ro + OUTER + 14, c.a0, c.a1, -0.1, 0.006);
+    kit.sector('curb', c.x, c.z, ro, ro + 0.22, c.a0, c.a1, -0.1, 0.022);
     // the double yellow and the lane lines round the bend
     kit.sector('paint-yellow', c.x, c.z, R - 0.2, R - 0.08, c.a0, c.a1, 0, 0.003, 1);
     kit.sector('paint-yellow', c.x, c.z, R + 0.08, R + 0.2, c.a0, c.a1, 0, 0.003, 1);
@@ -179,17 +179,17 @@ export function buildStreets(kit: Kit): void {
   // --- in the road: manhole covers in the lanes, drains in the gutters (clear of the crosswalks) ------
   const clear = (z: number) => CROSSWALKS.every((c) => Math.abs(z - c) > 5);
   for (let z = z0 + 7; z < z1 - 4; z += 27) {
-    if (clear(z)) kit.cylinder('steel', mid + (z % 2 > 1 ? 1.25 : -1.25), z, 0.34, 0, 0.007, 16);
+    if (clear(z)) manhole(kit, mid + (z % 2 > 1 ? 1.25 : -1.25), z);
   }
   for (let z = z0 + 12; z < z1 - 4; z += 24) {
     if (!clear(z)) continue;
-    kit.box('steel', road.x0 + 0.05, road.x0 + 0.5, 0, 0.007, z - 0.5, z + 0.5);
-    kit.box('steel', road.x1 - 0.5, road.x1 - 0.05, 0, 0.007, z - 0.5, z + 0.5);
+    drain(kit, road.x0 + 0.03, z);
+    drain(kit, road.x1 - 0.45, z);
   }
   for (const side of [-1, 1] as const) {
-    for (let x = x0 + 10; x < x1 - 4; x += 30) kit.cylinder('steel', x, side * LOOP.z1 + (side > 0 ? 1.25 : -1.25), 0.34, 0, 0.007, 16);
+    for (let x = x0 + 10; x < x1 - 4; x += 30) manhole(kit, x, side * LOOP.z1 + (side > 0 ? 1.25 : -1.25));
   }
-  for (let z = z0 + 20; z < z1 - 4; z += 30) kit.cylinder('steel', LOOP.x1 - 1.25, z, 0.34, 0, 0.007, 16);
+  for (let z = z0 + 20; z < z1 - 4; z += 30) manhole(kit, LOOP.x1 - 1.25, z);
 
   // --- street trees on the outer sidewalks, between the lamps, each in its grate --------------------
   for (const side of [-1, 1] as const) {
@@ -211,25 +211,42 @@ export function buildStreets(kit: Kit): void {
   kit.solid(G.walk.x0 - 1, G.walk.x0, -G.walk.z1, G.walk.z1, 6);
 }
 
-/** A street tree: a trunk out of an iron grate, a crown of three lumps of leaves. */
+/** A cast cover let into the road, its rim flush with it. */
+function manhole(kit: Kit, x: number, z: number): void {
+  kit.pieces.put('manhole', { x, y: -0.057, z, ry: (x * 7 + z) % 3 });
+}
+
+/** A gully in the gutter: an iron frame, the bars over the dark. */
+function drain(kit: Kit, x: number, z: number): void {
+  const skin = kit.skin!;
+  const iron = { of: 'plain', tint: '#26282b', rough: 0.5, metal: 0.6 } as const;
+  skin.box({ of: 'plain', tint: '#040405', rough: 1 }, x + 0.01, x + 0.41, 0, 0.003, z - 0.42, z + 0.42);
+  for (const e of [x, x + 0.385]) skin.box(iron, e, e + 0.035, 0, 0.009, z - 0.45, z + 0.45);
+  for (let k = -6; k <= 6; k++) skin.box(iron, x + 0.035, x + 0.385, 0, 0.008, z + k * 0.07 - 0.015, z + k * 0.07 + 0.015);
+}
+
+/** A street tree in its iron grate. */
 function streetTree(kit: Kit, x: number, z: number): void {
-  kit.box('steel', x - 0.6, x + 0.6, 0, 0.01, z - 0.6, z + 0.6);
-  kit.cylinder('bark', x, z, 0.13, 0, 3.4, 8, 0.09);
-  const k = ((x * 7.3 + z * 3.1) % 1 + 1) % 1;
-  kit.blob('hedge', x, 4.3 + k * 0.4, z, 1.5 + k * 0.3, 0.8);
-  kit.blob('hedge', x + 0.7, 3.8, z - 0.3, 1.0, 0.85);
-  kit.blob('hedge', x - 0.6, 3.9 + k * 0.3, z + 0.4, 1.05, 0.85);
+  const skin = kit.skin!;
+  const iron = { of: 'plain', tint: '#2a2c2e', rough: 0.6, metal: 0.5 } as const;
+  skin.box({ of: 'plain', tint: '#120d09', rough: 1 }, x - 0.59, x + 0.59, 0, 0.009, z - 0.59, z + 0.59);
+  for (let k = -5; k <= 5; k++) {
+    if (Math.abs(k) > 1) skin.box(iron, x + k * 0.11 - 0.02, x + k * 0.11 + 0.02, 0, 0.014, z - 0.6, z + 0.6);
+    else for (const s of [-1, 1]) skin.box(iron, x + k * 0.11 - 0.02, x + k * 0.11 + 0.02, 0, 0.014, Math.min(z + s * 0.2, z + s * 0.6), Math.max(z + s * 0.2, z + s * 0.6));
+  }
+  const k = (((x * 7.3 + z * 3.1) % 1) + 1) % 1;
+  kit.pieces.put(k < 0.34 ? 'tree-a' : k < 0.67 ? 'tree-b' : 'tree-c', { x, z, ry: k * 40, s: [0.86, 0.92 + k * 0.14, 0.86], tint: ['#ffffff', '#f0f4d8', '#e4f0e0'][Math.floor(k * 3)]! });
   kit.post(x, z, 0.25, 3);
 }
 
 /**
  * A street lamp on a sidewalk at (x, z), its arm reaching over the road along (ax, az) (a unit
  * vector along x or z, or a corner's diagonal). 1.3: the lamp itself is lamps.ts's (a car can
- * knock it over); the street keeps its pool of light.
+ * knock it over); its light on the street is worked out with the rest (street/lamplight.ts).
  */
 export function streetLamp(kit: Kit, x: number, z: number, ax: number, az: number): void {
   const reach = 2.4;
   const len = Math.hypot(ax, az) || 1;
   kit.lamps.push({ x, z, ax: ax / len, az: az / len });
-  kit.pool(x + (ax / len) * reach, z + (az / len) * reach, 7.5);
+  kit.lamp({ x: x + (ax / len) * reach, y: 7, z: z + (az / len) * reach, color: '#ffd9ae', k: 215, reach: 21, shine: 1 });
 }
