@@ -23,7 +23,8 @@ import { READ_MODEL } from './read-model.mjs';
 const [port = '6110', out = '/tmp/casino-anim', ...only] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const ROUNDS = Number(process.env.ROUNDS ?? 12);
-const ROOT = process.cwd();
+// (as Vite's /@fs/ takes it: a drive's letter comes after a slash)
+const ROOT = process.cwd().replace(/\\/g, '/').replace(/^(?!\/)/, '/');
 const gpu = process.env.GPU === '1';
 const args = gpu ? [`--use-angle=${{ win32: 'd3d11', darwin: 'metal' }[process.platform] ?? 'gl'}`, '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 const browser = await chromium.launch({ channel: process.env.CHANNEL ?? (process.platform === 'win32' ? 'msedge' : 'chromium'), args });

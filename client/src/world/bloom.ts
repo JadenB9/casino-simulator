@@ -309,6 +309,7 @@ export class Bloom {
     };
     scene.onBeforeRender = before;
     scene.onAfterRender = after;
+    engine.offscreen = () => this.enabled || this.smoothing;
     this.offPrefs = followGraphicsPrefs((p) => {
       this.prefs = p;
       this.mute(this.muted);
