@@ -120,7 +120,7 @@ export async function runDevFloor(params: URLSearchParams): Promise<FloorWorld> 
   // v8: the graphics options that apply at once (render/graphics.ts), from the console or a check:
   // casino.gfx.set('glow', false), casino.gfx.prefs()
   const gfx = { prefs: graphicsPrefs, set: setGraphicsPref };
-  (window as unknown as { casino: unknown }).casino = { engine, world, THREE, fx, gfx };
+  (window as unknown as { casino: unknown }).casino = { engine, world, THREE, fx, gfx, views: views(world) };
   return world;
 }
 
