@@ -127,13 +127,13 @@ function room(at: THREE.Vector3): { group: THREE.Group; pivot: THREE.Group; vitr
   group.add(plinth, ring);
 
   // key from the front right, a strong rim behind (the edges of gold catch it), a soft fill
-  const key = new THREE.SpotLight('#fff1dc', 34, 9, 0.5, 0.65, 1.4);
+  const key = new THREE.SpotLight('#fff1dc', 15, 9, 0.5, 0.65, 1.4);
   key.position.set(1.5, 3.0, 2.4);
   key.target.position.set(0, 1.1, 0);
-  const rim = new THREE.SpotLight('#ffe2b8', 48, 8, 0.55, 0.7, 1.4);
+  const rim = new THREE.SpotLight('#ffe2b8', 17, 8, 0.55, 0.7, 1.4);
   rim.position.set(-1.7, 2.6, -2.0);
   rim.target.position.set(0, 1.3, 0);
-  const fill = new THREE.PointLight('#f2dcc4', 7, 7, 1.6);
+  const fill = new THREE.PointLight('#f2dcc4', 2.4, 7, 1.6);
   fill.position.set(-2.0, 1.4, 2.3);
   group.add(key, key.target, rim, rim.target, fill);
 

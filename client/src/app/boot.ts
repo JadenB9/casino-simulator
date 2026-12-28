@@ -368,12 +368,15 @@ class App {
       const plan = this.world.plan;
       const cx = (plan.pit.x0 + plan.pit.x1) / 2;
       const cz = (plan.pit.z0 + plan.pit.z1) / 2;
+      // up in the raised ceiling, clear of the ledge round it
+      const rx = Math.min(10.5, (plan.pit.x1 - plan.pit.x0) / 2 - 1.7);
+      const rz = Math.min(8.5, (plan.pit.z1 - plan.pit.z0) / 2 - 1.7);
       const cam = this.engine.camera;
       const target = new THREE.Vector3(cx, 1.1, cz);
       let a = Math.PI * 0.35;
       this.passOff = this.engine.onFrame((dt) => {
         a += dt * 0.035;
-        cam.position.set(cx + Math.sin(a) * 10.5, 4.6 + Math.sin(a * 0.7) * 0.5, cz + Math.cos(a) * 8.5);
+        cam.position.set(cx + Math.sin(a) * rx, 4.6 + Math.sin(a * 0.7) * 0.5, cz + Math.cos(a) * rz);
         cam.lookAt(target);
       });
     }
