@@ -88,8 +88,11 @@ describe("the floor's pixel ratio", () => {
     // a step about every three slow seconds (a second of frames to judge by, two over the line)
     for (let i = 0; i < 120; i++) pr.update(0.03);
     expect(get()).toBe(1.75);
-    for (let i = 0; i < 400; i++) pr.update(0.03);
+    // a little slow (50 a second) it stays sharp; well behind it goes on down, to three quarters
+    for (let i = 0; i < 600; i++) pr.update(0.02);
     expect(get()).toBe(1.25);
+    for (let i = 0; i < 600; i++) pr.update(0.03);
+    expect(get()).toBe(0.75);
     pr.set(false);
     expect(get()).toBe(1);
   });

@@ -29,7 +29,27 @@ const quality = process.env.QUALITY ?? 'high';
 const [width, height] = (process.env.SIZE ?? '1600x900').split('x').map(Number);
 const angle = process.env.ANGLE ?? { win32: 'd3d11', darwin: 'metal' }[process.platform] ?? 'gl';
 const channel = process.env.CHANNEL ?? (process.platform === 'win32' ? 'msedge' : 'chrome');
-const browser = await chromium.launch({ channel, headless: true, args: [`--use-angle=${angle}`, '--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ channel, headless: true, args: [`--use-angle=${angle}`, '--enable-gpu', '--ignore-gpu-blocklist', ...(process.env.PERF ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : [])] });
+
+/** What a frame costs the graphics card (ms), with Contact shading on or off. */
+const frame = (page, shade = true) =>
+  page.evaluate(async (shade) => {
+    const { setGraphicsPref } = await import('/casino/src/render/graphics.ts');
+    setGraphicsPref('shade', shade);
+    const gl = window.casino.app.engine.renderer.getContext();
+    const px = new Uint8Array(4);
+    const next = () => new Promise((r) => requestAnimationFrame(r));
+    for (let i = 0; i < 30; i++) await next();
+    const t = performance.now();
+    let n = 0;
+    while (performance.now() - t < 1500) {
+      await next();
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); // wait for the GPU, not just the queue
+      n++;
+    }
+    setGraphicsPref('shade', true);
+    return (performance.now() - t) / n;
+  }, shade);
 
 async function sit(id, name) {
   const spec = STATIONS[id];
@@ -68,6 +88,7 @@ async function sit(id, name) {
     await page.waitForFunction(() => window.casino.app.table?.session.snapshot?.you?.status === 'seated');
     await page.waitForTimeout(3500);
     await shot('0-seated');
+    if (process.env.PERF) console.log(id, `${(await frame(page)).toFixed(2)} ms a frame, ${(await frame(page, false)).toFixed(2)} without Contact shading`);
     if (spec.go) {
       for (const a of spec.bet) {
         await page.evaluate((a) => window.casino.app.table.session.link.act(a), a);

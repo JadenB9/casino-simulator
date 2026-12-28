@@ -516,6 +516,9 @@ function tail(n: number): number {
  * Sharp at the screen's own, Fast at one (three quarters on Low); and the battery saver's thirty
  * frames a second would read as slow frames, so it holds it too.
  */
+/** The fewest pixels (a screen pixel's share, each way) High draws on a card that can't keep up. */
+const LEAST = 0.75;
+
 export class PixelRatio {
   /** The last 60 frame times (ms), as a ring. */
   private readonly samples = new Float32Array(60);
@@ -563,10 +566,12 @@ export class PixelRatio {
     if (this.count < 30) return;
     const m = tail(this.count);
     let over = 0;
+    let far = 0;
     let notFast = 0;
     for (let i = 0; i < this.count; i++) {
       const s = this.samples[i]!;
       if (s > 17) over++;
+      if (s > 23) far++;
       if (s >= 12) notFast++;
     }
     if (over >= m) {
@@ -579,8 +584,10 @@ export class PixelRatio {
       this.slow = this.fast = 0;
     }
     this.since += dt;
-    if (this.slow > 2 && this.current > 1.25) {
-      this.apply(Math.max(1.25, this.current - 0.25));
+    // under a pixel and a quarter it shows, so only for a card that's well behind (under 45 a second)
+    const next = this.current > 1.25 ? Math.max(1.25, this.current - 0.25) : far >= m && this.current > LEAST ? Math.max(LEAST, this.current - 0.25) : this.current;
+    if (this.slow > 2 && next < this.current) {
+      this.apply(next);
       this.since = 0;
     } else if (this.fast > 8 && this.current < this.max && this.since > 30) this.apply(Math.min(this.max, this.current + 0.25));
   }
