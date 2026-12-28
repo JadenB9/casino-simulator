@@ -8,7 +8,7 @@ import { DEFAULT_LOOK, type Look } from '../../../shared/src/look.ts';
 import { GAMES } from '../games/index.ts';
 import type { CashierPoint, Station, World } from './contract.ts';
 import { SPAWN, ceilingAt, planFloor, setVpMode, type FloorPlan } from './layout.ts';
-import { Mats, loadTextures } from './materials.ts';
+import { Mats, loadDetail, loadTextures } from './materials.ts';
 import { Batch } from './batch.ts';
 import { Collider } from './collision.ts';
 import { collide } from './collide.ts';
@@ -195,6 +195,8 @@ export interface FloorWorld extends World {
   readonly fx: FxPlayer;
   /** The light fittings as lamps, for the light bake (light/bake.ts). */
   readonly fixtures: Fixture[];
+  /** Capture every room's reflections again (the light bake, tried out on the dev floor). */
+  reflect(): void;
 }
 
 /** v6 city6: no rooms of the casino are seen from another zone. */
@@ -208,7 +210,7 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
   // the floors at a low angle stay crisp toward the far wall (free on a desktop card; Low keeps 8)
   const aniso = Math.min(quality === 'high' ? 16 : 8, renderer.capabilities.getMaxAnisotropy());
   progress(0.05);
-  const [tex] = await Promise.all([loadTextures(aniso), loadSignFonts(), ...Object.values(GAMES).map((g) => g.preload?.().catch(() => {}))]);
+  const [tex] = await Promise.all([loadTextures(aniso, quality === 'high'), loadSignFonts(), ...Object.values(GAMES).map((g) => g.preload?.().catch(() => {}))]);
   progress(0.35);
 
   const root = new THREE.Group();
@@ -362,6 +364,8 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
   // the baked light is this scene's alone: a dressing room's or a showroom's scene has its own lamps
   const light = await baking;
   lighting.baked = light !== null;
+  // the decals standing in for lamplight on the carpet: the bake has the real pools
+  mats.get('pool-warm').visible = light === null;
   if (light) {
     scene.onBeforeRender = () => void (giUniforms.giOn.value = 1);
     scene.onAfterRender = () => void (giUniforms.giOn.value = 0);
@@ -398,8 +402,9 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
   }
   // What the polished things mirror (High): each room captured from its own middle, as it stands
   // (light/reflections.ts): not you, not the chandeliers' passing glints, every room drawn.
-  const reflect = () => {
-    if (reflections || quality !== 'high' || !light) return;
+  const reflect = (again = false) => {
+    if ((reflections && !again) || quality !== 'high' || !light) return;
+    reflections?.dispose();
     props.glinting = false;
     const shown = character.root.visible;
     character.root.visible = false;
@@ -475,6 +480,7 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
       quality = q;
       world.quality = q;
       mats.swap(root, q);
+      if (q === 'high') void loadDetail(tex, aniso).then((came) => came && root.parent && quality === 'high' && mats.remake(root));
       mannequins.refresh();
       if (signs) (signs.mesh.material as THREE.MeshBasicMaterial).color.setScalar(signGain(q));
       lighting.setQuality(q);
@@ -616,6 +622,7 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
     },
     fx,
     fixtures: fixtures(plan, chandeliers, downlights, decor),
+    reflect: () => reflect(true),
     dispose() {
       city.dispose();
       fx.dispose();

@@ -93,7 +93,7 @@ export class Lighting {
       const s = new THREE.SpotLight(SPOT_COLOR, 0, 16, 1, 0.7, 1.6);
       this.spots.push(s);
     }
-    this.focus = new THREE.SpotLight('#ffd9a3', 0, 9, 0.62, 0.55, 1.5);
+    this.focus = new THREE.SpotLight('#fff0dc', 0, 9, 0.62, 0.55, 1.5);
     this.focus.position.set(0, 3.2, 0);
     this.spots.push(this.focus);
     this.setQuality(quality);
@@ -324,13 +324,13 @@ function poolCanvas(size: number): HTMLCanvasElement {
 /** The glows' colours, pushed past 1 so they bloom (and still read bright without bloom). */
 export const GLOW = {
   /** The pit's cove strip, washing the fascia. */
-  warm: new THREE.Color('#ffd39a').multiplyScalar(3.0),
+  warm: new THREE.Color('#ffe2bb').multiplyScalar(3.0),
   /** Pendant diffusers and the cashier's window lights. */
-  soft: new THREE.Color('#ffc98a').multiplyScalar(2.2),
+  soft: new THREE.Color('#ffdcb2').multiplyScalar(2.2),
   /** The low ceiling's downlights. */
-  bulb: new THREE.Color('#fff0d0').multiplyScalar(2.0),
+  bulb: new THREE.Color('#fff4e2').multiplyScalar(3.4),
   /** Shelf and counter light strips. */
-  shelf: new THREE.Color('#ffb266').multiplyScalar(2.8),
+  shelf: new THREE.Color('#ffcf98').multiplyScalar(2.8),
 };
 
 type GlowPlace = THREE.Matrix4 | { x?: number; y?: number; z?: number; rx?: number; ry?: number };

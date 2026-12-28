@@ -2,7 +2,8 @@
 // The floor's looks, on the machine's own GPU: each view shot at a fixed camera, with its frame
 // time, draw calls and triangles, so two builds can be compared picture by picture. Usage:
 //   node scripts/e2e/look.mjs [port] [out dir] [views...]
-//   QUALITY=low|high (high), SIZE=1600x900, ANGLE=d3d11|metal|gl (by platform), DPR=1
+//   QUALITY=low|high (high), SIZE=1600x900, ANGLE=d3d11|metal|gl (by platform), DPR=1,
+//   BAKE=64 (trace the light again first, that many passes, in this page only)
 // A view is one of dev-floor.ts's names, or name=x,y,z,tx,ty,tz for a camera placed by hand.
 
 import { chromium } from 'playwright';
@@ -30,6 +31,11 @@ const gpu = await page.evaluate(() => {
   return x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : '?';
 });
 console.log(`${gpu}, loaded in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+if (process.env.BAKE) {
+  // trace the light again in this page (nothing is written: scripts/bake-light.mjs does that)
+  const { levels } = await page.evaluate((n) => window.casino.bake(n, true), Number(process.env.BAKE));
+  console.log(levels.map(([room, mean, p95]) => `${room} ${mean.toFixed(2)}/${p95.toFixed(1)}`).join('  '));
+}
 for (const v of views) {
   const [name, hand] = v.split('=');
   await page.evaluate(

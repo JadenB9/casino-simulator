@@ -266,7 +266,7 @@ export const ROOMS: RoomSpec[] = [
     z0: 3,
     x1: 7,
     z1: 15,
-    style: { floor: 'marble-floor', floorUv: 2.4, wall: 'wall', wainscot: 'wainscot', rail: 'brass', ceiling: 5.0, ceilingMat: 'ceiling', kind: 'tray', downlights: 0, cove: 'warm', ambient: { sky: '#ffe2b8', ground: '#3a2016', k: 1.45 } },
+    style: { floor: 'marble-floor', floorUv: 2.4, wall: 'wall-lobby', wainscot: 'wainscot', rail: 'brass', ceiling: 5.0, ceilingMat: 'ceiling', kind: 'tray', downlights: 0, cove: 'warm', ambient: { sky: '#ffe2b8', ground: '#3a2016', k: 1.45 } },
     stations: [],
     furniture: [
       // the directory stands between the ways to the cashier and to the pit, facing the doors: in
@@ -660,7 +660,7 @@ export const ROOMS: RoomSpec[] = [
     z0: 3,
     x1: -7,
     z1: 15,
-    style: { floor: 'marble-floor', floorUv: 2.4, wall: 'wall', wainscot: 'wainscot', rail: 'brass', ceiling: 3.4, ceilingMat: 'ceiling', kind: 'panels', downlights: 2.2, cove: null, ambient: { sky: '#ffe0b4', ground: '#34180e', k: 1.4 } },
+    style: { floor: 'marble-floor', floorUv: 2.4, wall: 'wall-lobby', wainscot: 'wainscot', rail: 'brass', ceiling: 3.4, ceilingMat: 'ceiling', kind: 'panels', downlights: 2.2, cove: null, ambient: { sky: '#ffe0b4', ground: '#34180e', k: 1.4 } },
     stations: [],
     furniture: [
       { kind: 'bench', x: -2.3, z: 5.35, yaw: Math.PI },

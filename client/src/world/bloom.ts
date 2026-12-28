@@ -9,6 +9,11 @@
 // that's lit a little past it gives almost none, so it stays crisp and readable instead of
 // vanishing into a white smear. The glow itself stays close to its source (a small radius).
 //
+// Before the glow, the frame's contact shading (ao.ts): what's close together darkens between.
+//
+// The picture is developed like film: AgX tone mapping (bright light rolls off to white instead of
+// clipping to a pure colour), then a touch of contrast and colour back (DEVELOP).
+//
 // The grade (v8): each room's own white balance and colour, eased in as you walk from one to the
 // next (warm in the pit and the bar, cool in the online lounge, the salon's green, the parlour's
 // pink), a soft vignette, and a fixed fine dither so the dark ceilings don't band. It never
@@ -31,6 +36,7 @@ import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import type { Engine3D } from '../render/engine3d.ts';
 import { followGraphicsPrefs, graphicsPrefs, type GraphicsPrefs } from '../render/graphics.ts';
 import { CALM_BLOOM, calmScale, onCalm } from '../app/comfort.ts';
+import { ContactShade } from './ao.ts';
 
 type Mode = 'probe' | 'hooks' | 'effects' | 'off';
 
@@ -48,14 +54,14 @@ export interface BloomLook {
  * machines' lamps, a specular glint on chrome. Kept modest and tight (v6.1): a sign reads lit at
  * night with a halo a hand wide, not a haze over the room.
  */
-export const FLOOR_BLOOM: BloomLook = { threshold: 1.75, knee: 0.3, strength: 0.46, radius: 0.12 };
+export const FLOOR_BLOOM: BloomLook = { threshold: 2.5, knee: 0.6, strength: 0.34, radius: 0.12 };
 /**
  * Seated at a table, a metre from felt, cards and chips under the pit's spots: lit white printing
  * reaches three or so, so nothing on the table glows at all; only the strongest light sources do.
  */
-export const TABLE_BLOOM: BloomLook = { threshold: 4.2, knee: 0.5, strength: 0.35, radius: 0.12 };
+export const TABLE_BLOOM: BloomLook = { threshold: 5, knee: 0.5, strength: 0.35, radius: 0.12 };
 /** Seated at a machine: its bulbs, candle and glass are the point, and glow a little. */
-export const MACHINE_BLOOM: BloomLook = { threshold: 2.6, knee: 0.4, strength: 0.3, radius: 0.12 };
+export const MACHINE_BLOOM: BloomLook = { threshold: 3, knee: 0.4, strength: 0.3, radius: 0.12 };
 /**
  * The dressing rooms under the floor (the look editor's, the boutique's): a white tuxedo or shirt
  * under their key and rim lights reaches two or so and must stay cloth; the podium's brass catches
@@ -87,8 +93,8 @@ const BASE: Grade = { balance: [1.01, 1, 0.98], saturation: 1.04, contrast: 0.04
  */
 export const GRADES: Record<string, Grade> = {
   lobby: { ...BASE, balance: [1.02, 1, 0.97] },
-  pit: { ...BASE, balance: [1.04, 1, 0.94], saturation: 1.07, contrast: 0.06 },
-  slots: { ...BASE, balance: [1.01, 0.98, 1.01], saturation: 1.1 },
+  pit: { ...BASE, balance: [1.04, 1, 0.94], saturation: 1, contrast: 0.06 },
+  slots: { ...BASE, balance: [1.01, 0.99, 1.0], saturation: 1.02 },
   bar: { ...BASE, balance: [1.05, 1, 0.92], saturation: 1.05, contrast: 0.06 },
   lounge: { ...BASE, balance: [1.05, 0.99, 0.91], saturation: 1.03, vignette: 0.18 },
   poker: { ...BASE, balance: [1.0, 1, 1.02], saturation: 1.04, contrast: 0.06 },
@@ -136,8 +142,10 @@ uniform float uDither;
 // interleaved gradient noise: a fine fixed pattern, the same every frame (nothing shimmers)
 float gradeNoise( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }
 vec3 gradeDisplay( vec3 c ) {
+  // AgX is a flat negative: the print's contrast and colour (its "punchy" look, gentler)
+  c = pow( max( c, 0.0 ), vec3( 1.16 ) );
   float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
-  return max( mix( vec3( l ), c, uSaturation ), 0.0 );
+  return max( mix( vec3( l ), c, uSaturation * 1.02 ), 0.0 );
 }
 vec4 gradeFinish( vec4 c, vec2 uv ) {
   vec3 s = clamp( c.rgb, 0.0, 1.0 );
@@ -171,7 +179,7 @@ varying vec2 vUv;
 void main() {
   vec4 c = texture2D( tDiffuse, vUv );
   c.rgb *= uBalance;
-  c.rgb = NeutralToneMapping( c.rgb );
+  c.rgb = AgXToneMapping( c.rgb );
   c.rgb = gradeDisplay( c.rgb );
   c = sRGBTransferOETF( c );
   gl_FragColor = gradeFinish( c, vUv );
@@ -199,7 +207,7 @@ ${src
     tap,
     `vec4 Sample( sampler2D tex2D, vec2 uv ) {
       vec4 c = texture( tex2D, uv );
-      c.rgb = gradeDisplay( NeutralToneMapping( c.rgb * uBalance ) );
+      c.rgb = gradeDisplay( AgXToneMapping( c.rgb * uBalance ) );
       return sRGBTransferOETF( c );
     }`,
   )
@@ -223,6 +231,8 @@ function gradeUniforms(): Record<string, THREE.IUniform> {
 export class Bloom {
   readonly pass: UnrealBloomPass;
   private copy = new ShaderPass(CopyShader);
+  /** High's contact shading, made the first time it's used. */
+  private shade: ContactShade | null = null;
   private readonly gradeMat: THREE.RawShaderMaterial;
   private readonly gradeQuad: FullScreenQuad;
   private sceneRT: THREE.WebGLRenderTarget;
@@ -255,7 +265,7 @@ export class Bloom {
     this.pass.materialHighPassFilter.fragmentShader = EXCESS_FRAGMENT;
     this.pass.materialHighPassFilter.needsUpdate = true;
     this.setLook(FLOOR_BLOOM);
-    this.sceneRT = new THREE.WebGLRenderTarget(this.size.x, this.size.y, { type: THREE.HalfFloatType, samples: 4 });
+    this.sceneRT = new THREE.WebGLRenderTarget(this.size.x, this.size.y, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(this.size.x, this.size.y) });
     this.postRT = new THREE.WebGLRenderTarget(this.size.x, this.size.y, { type: THREE.HalfFloatType, depthBuffer: false });
     this.gradeMat = new THREE.RawShaderMaterial({ name: 'FloorGrade', uniforms: gradeUniforms(), vertexShader: GRADE_VERTEX, fragmentShader: GRADE_FRAGMENT, depthTest: false, depthWrite: false });
     this.gradeQuad = new FullScreenQuad(this.gradeMat);
@@ -389,6 +399,7 @@ export class Bloom {
       this.sceneRT.setSize(this.size.x, this.size.y);
       this.postRT.setSize(this.size.x, this.size.y);
       this.pass.setSize(this.size.x, this.size.y);
+      this.shade?.setSize(this.size.x, this.size.y);
     }
     renderer.setRenderTarget(this.sceneRT);
     this.redirected = 'high';
@@ -420,13 +431,18 @@ export class Bloom {
       return;
     }
     let source = this.sceneRT.texture;
+    if (this.prefs.shade) {
+      this.shade ??= new ContactShade(this.size.x, this.size.y);
+      this.shade.render(renderer, this.engine.camera, this.sceneRT, this.postRT);
+      source = this.postRT.texture;
+    }
     if (this.pass.strength > 0) {
       // multisampled scene -> plain buffer (the bloom blends into its input) -> bloom
-      this.copy.render(renderer, this.postRT, this.sceneRT, this.dt, false);
+      if (!this.prefs.shade) this.copy.render(renderer, this.postRT, this.sceneRT, this.dt, false);
       this.pass.render(renderer, null as unknown as THREE.WebGLRenderTarget, this.postRT, this.dt, false);
       source = this.postRT.texture;
     }
-    // (no glow: the resolved scene goes straight to the grade, two passes and six blurs saved)
+    // (no glow, no shading: the resolved scene goes straight to the grade)
     renderer.setRenderTarget(null);
     this.paint(this.gradeMat.uniforms, renderer, source);
     this.gradeQuad.render(renderer);
@@ -438,7 +454,9 @@ export class Bloom {
     this.engine.scene.onBeforeRender = this.prevBefore;
     this.engine.scene.onAfterRender = this.prevAfter;
     if (this.mode === 'effects') this.engine.renderer.setEffects([]);
+    this.sceneRT.depthTexture?.dispose();
     this.sceneRT.dispose();
+    this.shade?.dispose();
     this.postRT.dispose();
     this.lowRT?.dispose();
     this.pass.dispose();

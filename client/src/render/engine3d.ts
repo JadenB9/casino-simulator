@@ -65,6 +65,9 @@ const SAVER_MS = 1000 / 30 - 4;
 const ENV_PANELS = 0.3;
 const ENV_INTENSITY = 0.45;
 
+/** How long the film is exposed: AgX keeps its middle greys a stop under where the scene has them. */
+export const EXPOSURE = 1.5;
+
 export class Engine3D {
   readonly renderer: THREE.WebGLRenderer;
   readonly labels: Labels;
@@ -106,8 +109,9 @@ export class Engine3D {
     const setPixelRatio = this.renderer.setPixelRatio.bind(this.renderer);
     this.renderer.setPixelRatio = (value: number) => setPixelRatio(Math.min(value, this.maxPixelRatio));
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, high ? 2 : 1));
-    this.renderer.toneMapping = THREE.NeutralToneMapping;
-    this.renderer.toneMappingExposure = 1;
+    // the film the game is shot on (world/bloom.ts develops it): bright light rolls off to white
+    this.renderer.toneMapping = THREE.AgXToneMapping;
+    this.renderer.toneMappingExposure = EXPOSURE;
     this.renderer.shadowMap.enabled = false;
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     // three's studio room with its light panels dimmed: at full strength a chrome trim or a brass

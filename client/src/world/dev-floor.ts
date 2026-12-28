@@ -121,16 +121,23 @@ export async function runDevFloor(params: URLSearchParams): Promise<FloorWorld> 
   // casino.gfx.set('glow', false), casino.gfx.prefs()
   const gfx = { prefs: graphicsPrefs, set: setGraphicsPref };
   // the light bake (scripts/bake-light.mjs): the whole floor at its real models, traced
-  const bake = async (samples: number) => {
-    const [{ bakeLight }, { packVolume }, { lightAtlas }] = await Promise.all([import('./light/bake.ts'), import('./light/load.ts'), import('./light/atlas.ts')]);
+  // (`live`: shown at once in this page as well, for trying lamps and materials: look.mjs BAKE=64)
+  const bake = async (samples: number, live = false) => {
+    const [{ bakeLight }, { packVolume, useLight }, { lightAtlas }] = await Promise.all([import('./light/bake.ts'), import('./light/load.ts'), import('./light/atlas.ts')]);
     engine.paused = true;
     world.rooms.showAll(true);
     const out = await bakeLight({ renderer: engine.renderer, scene: engine.scene, plan: world.plan, fixtures: world.fixtures, samples, log: (s) => console.log(s) });
     engine.paused = false;
+    world.rooms.showAll(false);
     const c = document.createElement('canvas');
     c.width = out.width;
     c.height = out.height;
     c.getContext('2d')!.putImageData(new ImageData(out.surface as Uint8ClampedArray<ArrayBuffer>, out.width, out.height), 0, 0);
+    if (live) {
+      useLight(world.plan, out.volume, c);
+      world.reflect();
+      return { levels: out.levels };
+    }
     const blob = await new Promise<Blob>((done) => c.toBlob((b) => done(b!), 'image/webp', 0.93));
     return { volume: await base64(new Blob([packVolume(out.volume, lightAtlas(world.plan).nx) as Uint8Array<ArrayBuffer>])), surface: await base64(blob), levels: out.levels };
   };

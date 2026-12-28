@@ -23,16 +23,22 @@ export interface Chandelier {
   room: string;
 }
 
+/** Where the wall washers stand: this far off the wall, about this far apart. */
+const WASH_OFF = 0.42;
+const WASH_PITCH = 1.7;
+
 export interface Downlight {
   x: number;
   z: number;
   room: string;
+  /** Close along a wall, to wash it with light. */
+  wash?: boolean;
 }
 
 /** The cove's glow for each kind of room. */
 const COVES = {
   warm: GLOW.warm,
-  amber: new THREE.Color('#ffab5a').multiplyScalar(2.3),
+  amber: new THREE.Color('#ffc88c').multiplyScalar(2.3),
   cool: new THREE.Color('#58d2ff').multiplyScalar(2.0),
   neon: new THREE.Color('#ff47b8').multiplyScalar(2.1),
 };
@@ -427,6 +433,30 @@ export function buildRoom(plan: FloorPlan, b: Batch, m: Mats, glow: GlowMerge): 
     }
   }
 
+  /** A row of small recessed lights close along the walls: each draws a scallop of light down it. */
+  function washers(r: PlannedRoom, y: number): void {
+    const disc = new THREE.CircleGeometry(0.035, 16);
+    const ring = new THREE.RingGeometry(0.035, 0.06, 16);
+    const I = r.inner;
+    const doors = plan.doors.filter((d) => d.a === r.id || d.b === r.id);
+    for (const e of edges(I, WASH_OFF)) {
+      const alongX = e.w > e.d;
+      const len = (alongX ? e.w : e.d) - 2 * WASH_OFF;
+      const n = Math.max(1, Math.round(len / WASH_PITCH));
+      for (let k = 0; k < n; k++) {
+        const t = ((k + 0.5) / n - 0.5) * len;
+        const x = e.x + (alongX ? t : 0);
+        const z = e.z + (alongX ? 0 : t);
+        // none over a doorway: it has no wall to wash
+        if (doors.some((d) => (d.axis === 'x') === alongX && Math.abs((alongX ? z : x) - d.c) < 1 && (alongX ? x : z) > d.a0 - 0.2 && (alongX ? x : z) < d.a1 + 0.2)) continue;
+        const at = new THREE.Matrix4().makeRotationX(Math.PI / 2).premultiply(new THREE.Matrix4().makeTranslation(x, y - 0.004, z));
+        glow.add(disc, GLOW.bulb, at);
+        b.add(ring, brass, at);
+        downlights.push({ x, z, room: r.id, wash: true });
+      }
+    }
+  }
+
   function ceiling(r: PlannedRoom): void {
     const s = r.style;
     const I = r.inner;
@@ -437,7 +467,8 @@ export function buildRoom(plan: FloorPlan, b: Batch, m: Mats, glow: GlowMerge): 
     if (s.kind === 'troffer') return troffers(r);
     if (s.kind === 'panels') {
       under(I, mat, s.ceiling);
-      if (s.downlights > 0) lights(r, { x0: I.x0 + 0.4, x1: I.x1 - 0.4, z0: I.z0 + 0.4, z1: I.z1 - 0.4 }, s.ceiling, s.downlights, null);
+      if (s.downlights > 0) lights(r, { x0: I.x0 + 1, x1: I.x1 - 1, z0: I.z0 + 1, z1: I.z1 - 1 }, s.ceiling, s.downlights, null);
+      if (s.wainscot || s.cove === null) washers(r, s.ceiling);
       // a glowing strip along the top of the walls, above the crown
       if (cove) for (const e of edges(I, 0.12)) glow.box(cove, e.x, s.ceiling - 0.21, e.z, e.w, 0.02, e.d);
       return;
@@ -471,6 +502,7 @@ export function buildRoom(plan: FloorPlan, b: Batch, m: Mats, glow: GlowMerge): 
       b.box(brass, sd.cx - sd.n[0] * 0.185, low - 0.04, sd.cz - sd.n[1] * 0.185, along ? sd.len + 0.37 : 0.02, 0.04, along ? 0.02 : sd.len + 0.37);
       if (cove) glow.box(cove, sd.cx - sd.n[0] * 0.08, low + 0.035, sd.cz - sd.n[1] * 0.08, along ? sd.len : 0.04, 0.03, along ? 0.04 : sd.len);
     }
+    if (r.id !== 'boutique') washers(r, low);
     if (s.downlights > 0) {
       // downlights in the band all round
       for (const e of edges({ x0: I.x0 + band / 2, x1: I.x1 - band / 2, z0: I.z0 + band / 2, z1: I.z1 - band / 2 }, 0)) {
@@ -514,7 +546,8 @@ export function buildRoom(plan: FloorPlan, b: Batch, m: Mats, glow: GlowMerge): 
     under({ x0: I.x0, x1: I.x1, z0: P.z1, z1: I.z1 }, ceil, H);
     under({ x0: I.x0, x1: P.x0, z0: P.z0, z1: P.z1 }, ceil, H);
     under({ x0: P.x1, x1: I.x1, z0: P.z0, z1: P.z1 }, ceil, H);
-    lights(r, { x0: I.x0 + 0.3, x1: I.x1 - 0.3, z0: I.z0 + 0.3, z1: I.z1 - 0.3 }, H, s.downlights || 2.4, P);
+    lights(r, { x0: I.x0 + 1, x1: I.x1 - 1, z0: I.z0 + 1, z1: I.z1 - 1 }, H, s.downlights || 2.4, P);
+    washers(r, H);
 
     const brassM = brass;
     const wood = m.get('beam');

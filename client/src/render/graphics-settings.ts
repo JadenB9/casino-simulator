@@ -13,8 +13,8 @@ import { segmented } from '../ui/menu/parts.ts';
 const LOADED_QUALITY = savedQuality();
 
 const QUALITY_NOTE: Record<Quality, string> = {
-  high: 'Bloom on lit signs and machines, antialiasing, up to twice the pixel density.',
-  low: 'No bloom, one pixel per screen pixel, simpler materials. For older machines.',
+  high: 'Real reflections, polished stone and wood, glowing signs, up to twice the pixel density.',
+  low: 'The same rooms and lighting with simpler materials, no glow or reflections. For older machines.',
 };
 
 const RESOLUTION_NOTE: Record<Resolution, string> = {
@@ -106,6 +106,8 @@ export function graphicsRows(opts: GraphicsSettingsOptions = {}): HTMLElement[] 
   if (running === 'high') {
     const glow = onOff('Glow', prefs.glow, (on) => setGraphicsPref('glow', on));
     rows.push(row('Glow', glow.root, el('p', 'set-note', 'The halo round neon, bulbs and lamps. Off is a little faster.')));
+    const shade = onOff('Contact shading', prefs.shade, (on) => setGraphicsPref('shade', on));
+    rows.push(row('Contact shading', shade.root, el('p', 'set-note', 'Soft shade where things meet: chips on felt, feet on carpet. Off is a little faster.')));
   } else {
     const smooth = onOff('Smooth edges', prefs.smooth, (on) => setGraphicsPref('smooth', on));
     rows.push(row('Smooth edges', smooth.root, el('p', 'set-note', 'Softens the jagged edges of tables and walls, at a small cost.')));

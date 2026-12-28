@@ -88,7 +88,8 @@ function averager(): (t: THREE.Texture | null) => THREE.Color {
 }
 
 /** How much brighter the game's glowing things are as lamps than as the camera sees them (their picture is held down so it doesn't glare). */
-const GLOW_GAIN = 7;
+const GLOW_GAIN = 22;
+const PANEL_GAIN = 5;
 const SCREEN_GAIN = 1.6;
 
 function gather(scene: THREE.Object3D, log: (s: string) => void): Tris {
@@ -113,7 +114,7 @@ function gather(scene: THREE.Object3D, log: (s: string) => void): Tris {
       const col = (mat.color?.clone() ?? new THREE.Color(0.5, 0.5, 0.5)).multiply(average(mat.map ?? null));
       if (tint) col.multiply(tint);
       const glow = basic ? col.clone() : (mat.emissive?.clone().multiplyScalar(mat.emissiveIntensity ?? 1).multiply(average(mat.emissiveMap ?? null)) ?? new THREE.Color(0, 0, 0));
-      const gain = mesh.name === 'floor:glow' ? GLOW_GAIN : SCREEN_GAIN;
+      const strips = mesh.name === 'floor:glow';
       const from = Math.max(start, grp.start);
       const to = Math.min(start + n, grp.start + grp.count);
       const out: number[] = [];
@@ -138,6 +139,9 @@ function gather(scene: THREE.Object3D, log: (s: string) => void): Tris {
         const h = [tri[6]! - tri[0]!, tri[7]! - tri[1]!, tri[8]! - tri[2]!];
         const area = 0.5 * Math.hypot(e[1]! * h[2]! - e[2]! * h[1]!, e[2]! * h[0]! - e[0]! * h[2]!, e[0]! * h[1]! - e[1]! * h[0]!);
         if (area < 1e-8) continue;
+        // a strip or a bulb is far brighter than it's drawn; a broad lit panel about as bright
+        const thin = (2 * area) / Math.max(Math.hypot(...e), Math.hypot(...h), Math.hypot(e[0]! - h[0]!, e[1]! - h[1]!, e[2]! - h[2]!));
+        const gain = strips ? (thin < 0.08 ? GLOW_GAIN : PANEL_GAIN) : SCREEN_GAIN;
         out.push(...tri);
         const lum = Math.max(glow.r * vr, glow.g * vg, glow.b * vb);
         const lit = lum > (basic ? 0.25 : 0.3);
@@ -686,7 +690,7 @@ export async function bakeLight(input: BakeInput): Promise<BakeOutput> {
     }
 
   // the surface map: a light smoothing that keeps the edges of the light's own shadows
-  const smooth = denoise(surf!, sp, W, H);
+  const smooth = denoise(surf!, sp, W, H, { x: atlas.w * TEXELS, y: atlas.d * TEXELS });
   const surface = new Uint8ClampedArray(W * H * 4);
   for (let i = 0; i < W * H; i++) {
     for (let c = 0; c < 3; c++) surface[i * 4 + c] = packLight(smooth[i * 4 + c]!) * 255 + 0.5;
@@ -710,14 +714,22 @@ export async function bakeLight(input: BakeInput): Promise<BakeOutput> {
 }
 
 /** Two passes of an edge-keeping blur over neighbouring texels of the same room and side. */
-function denoise(src: Float32Array, pts: Float32Array, w: number, h: number): Float32Array {
+function denoise(src: Float32Array, pts: Float32Array, w: number, h: number, ceilings: { x: number; y: number }): Float32Array {
   let a = src;
-  for (const step of [1, 2]) {
+  for (const step of [1, 2, 4, 8]) {
+    // the ceilings, lit by what comes back off the floor, are the noisiest and have no sharp
+    // shadows: smoothed over a metre; everywhere else, over a hand's width
+    const wide = step > 2;
     const b = new Float32Array(a.length);
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
         const i = (x + y * w) * 4;
         if (pts[i + 3]! < 0) continue;
+        const up = x >= ceilings.x && y < ceilings.y;
+        if (wide && !up) {
+          b.set(a.subarray(i, i + 3), i);
+          continue;
+        }
         const l = Math.log2(1 + 8 * (a[i]! + a[i + 1]! + a[i + 2]!));
         let sum = 0;
         let r = 0;
@@ -734,7 +746,7 @@ function denoise(src: Float32Array, pts: Float32Array, w: number, h: number): Fl
             const far = Math.abs(pts[j]! - pts[i]!) + Math.abs(pts[j + 1]! - pts[i + 1]!) + Math.abs(pts[j + 2]! - pts[i + 2]!);
             if (far > 0.5 * step) continue;
             const dl = Math.log2(1 + 8 * (a[j]! + a[j + 1]! + a[j + 2]!)) - l;
-            const k = Math.exp(-(dx * dx + dy * dy) / 3.2 - (dl * dl) / 0.12);
+            const k = Math.exp(-(dx * dx + dy * dy) / 3.2 - (dl * dl) / (up ? 0.6 : 0.12));
             sum += k;
             r += a[j]! * k;
             g += a[j + 1]! * k;

@@ -36,14 +36,17 @@ async function load(saved?: string | 'blocked') {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('graphics options', () => {
-  it('start at the way the game drew before them', async () => {
+  it('start with everything the quality can show', async () => {
     const g = await load();
-    expect(g.graphicsPrefs()).toEqual({ resolution: 'auto', glow: true, film: true, smooth: true, fps: 'full' });
+    expect(g.graphicsPrefs()).toEqual({ resolution: 'auto', glow: true, shade: true, film: true, smooth: true, fps: 'full' });
   });
 
   it('read a kept entry, and take the default for anything unknown or broken', async () => {
     expect((await load(JSON.stringify({ resolution: 'fast', glow: false, fps: 'saver' }))).graphicsPrefs()).toMatchObject({ resolution: 'fast', glow: false, film: true, fps: 'saver' });
-    expect((await load(JSON.stringify({ resolution: 'huge', glow: 'yes', film: 0 }))).graphicsPrefs()).toEqual({ resolution: 'auto', glow: true, film: true, smooth: true, fps: 'full' });
+    expect((await load(JSON.stringify({ resolution: 'huge', glow: 'yes', shade: 'no', film: 0 }))).graphicsPrefs()).toEqual({ resolution: 'auto', glow: true, shade: true, film: true, smooth: true, fps: 'full' });
+    // an entry kept before contact shading existed has it on; turned off, it stays off
+    expect((await load(JSON.stringify({ glow: false }))).graphicsPrefs().shade).toBe(true);
+    expect((await load(JSON.stringify({ shade: false }))).graphicsPrefs().shade).toBe(false);
     expect((await load('{not json')).graphicsPrefs().resolution).toBe('auto');
     expect((await load('null')).graphicsPrefs().glow).toBe(true);
     expect((await load('blocked')).graphicsPrefs().film).toBe(true);
@@ -116,7 +119,7 @@ describe("Low's smoothing pass", () => {
     const { fxaaFragment } = await import('../src/world/bloom.ts');
     const src = fxaaFragment();
     expect(src).not.toBeNull();
-    expect(src).toContain('NeutralToneMapping( c.rgb * uBalance )');
+    expect(src).toContain('AgXToneMapping( c.rgb * uBalance )');
     expect(src).toContain('gradeFinish( ApplyFXAA(');
     expect(src).toContain('#include <tonemapping_pars_fragment>');
     // only clear edges, and a lone bright pixel half blended: the carpet's fine pattern stays

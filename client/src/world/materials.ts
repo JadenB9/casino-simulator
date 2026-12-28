@@ -1,48 +1,79 @@
-// Every material the floor uses, by name, in a High and a Low version. High uses
-// MeshStandardMaterial where it shows (brass, marble, lacquer, mirrors) and Lambert for the big
-// matte surfaces, which cover most pixels (carpet, walls, ceilings). Low is Lambert and Basic
-// throughout. Lit signs, LED strips and lamps are Basic materials pushed past 1.0 so the bloom
+// Every material the floor uses, by name, in a High and a Low version: scanned stone, wood, metal
+// and leather, woven carpets and silk (carpet.ts). High uses MeshStandardMaterial where a surface
+// shines (brass, marble, lacquer, silk, polished wood) with its scanned relief, and Lambert for the
+// matte ones (carpet, plaster). Low is Lambert and Basic throughout, colour maps only. No surface
+// has light painted on it: what lights them is the bake (light/). Lit signs, LED strips and lamps are Basic materials pushed past 1.0 so the bloom
 // pass picks them up; on Low they just read as bright.
 //
 // Switching quality swaps each mesh's material for its counterpart; nothing is rebuilt.
 
 import * as THREE from 'three';
 import type { Quality } from '../render/engine3d.ts';
-import { canvasTexture, drawAisle, drawCarpet, PALETTES } from './carpet.ts';
-import { drawAcoustic, drawConcrete, drawCorrugated, drawPanels, drawPlanks, drawTiles } from './textures.ts';
-import { drawBingoCarpet, drawCeilingTile, drawLacquerCoffer, drawLandscape, drawSeigaiha, drawSlats, drawVendingFace } from './textures-themes.ts';
+import { canvasTexture, drawAisle, drawCarpet, drawDamask, PALETTES } from './carpet.ts';
+import { drawAcoustic, drawPanels, drawTiles } from './textures.ts';
+import { drawBingoCarpet, drawLacquerCoffer, drawLandscape, drawSeigaiha, drawSlats, drawVendingFace } from './textures-themes.ts';
 
-export type Tex = Partial<Record<'marbleTiles' | 'marbleBlack' | 'woodDark' | 'woodPanel' | 'velvet' | 'carpetNormal', THREE.Texture>>;
+/** The scanned maps (scripts/textures/build.py): what both qualities draw with, and the relief and
+ * polish only High shows. */
+const TEXTURES = {
+  marbleTiles: 'marble-tiles',
+  marbleBlack: 'marble-black',
+  woodDark: 'wood-dark',
+  woodPanel: 'wood-panel',
+  velvet: 'velvet',
+  parquet: 'parquet',
+  concrete: 'concrete',
+  rust: 'rust',
+  planks: 'planks',
+  ceilingTile: 'ceiling-tile',
+} as const;
+const DETAIL = {
+  pile: 'carpet-normal',
+  marbleTilesRough: 'marble-tiles-rough',
+  woodPanelNormal: 'wood-panel-normal',
+  parquetNormal: 'parquet-normal',
+  parquetRough: 'parquet-rough',
+  concreteNormal: 'concrete-normal',
+  rustNormal: 'rust-normal',
+  planksNormal: 'planks-normal',
+  leatherNormal: 'leather-normal',
+  plasterNormal: 'plaster-normal',
+  ceilingTileNormal: 'ceiling-tile-normal',
+} as const;
 
-const TEXTURES: Record<keyof Tex, string> = {
-  marbleTiles: 'marble-tiles.webp',
-  marbleBlack: 'marble-black.webp',
-  woodDark: 'wood-dark.webp',
-  woodPanel: 'wood-panel.webp',
-  velvet: 'velvet.webp',
-  carpetNormal: 'carpet-normal.webp',
-};
+export type Tex = Partial<Record<keyof typeof TEXTURES | keyof typeof DETAIL, THREE.Texture>>;
 
 export const TEXTURE_BASE = `${import.meta.env.BASE_URL}assets/textures/`;
 
-/** Load the floor's texture maps. A missing map leaves that material on its flat colour. */
-export async function loadTextures(anisotropy: number): Promise<Tex> {
+async function load(names: Record<string, string>, srgb: boolean, anisotropy: number, out: Tex): Promise<void> {
   const loader = new THREE.TextureLoader();
-  const out: Tex = {};
   await Promise.all(
-    (Object.keys(TEXTURES) as (keyof Tex)[]).map(async (k) => {
+    Object.entries(names).map(async ([k, file]) => {
       try {
-        const t = await loader.loadAsync(TEXTURE_BASE + TEXTURES[k]);
+        const t = await loader.loadAsync(`${TEXTURE_BASE}${file}.webp`);
         t.wrapS = t.wrapT = THREE.RepeatWrapping;
         t.anisotropy = anisotropy;
-        if (k !== 'carpetNormal') t.colorSpace = THREE.SRGBColorSpace;
-        out[k] = t;
+        if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+        out[k as keyof Tex] = t;
       } catch {
         /* keep the flat colour */
       }
     }),
   );
+}
+
+/** Load the floor's texture maps (`detail`: High's relief too). A missing map leaves that material on its flat colour. */
+export async function loadTextures(anisotropy: number, detail = true): Promise<Tex> {
+  const out: Tex = {};
+  await Promise.all([load(TEXTURES, true, anisotropy, out), detail ? load(DETAIL, false, anisotropy, out) : null]);
   return out;
+}
+
+/** High's relief, for a floor that opened on Low. */
+export async function loadDetail(tex: Tex, anisotropy: number): Promise<boolean> {
+  if (tex.pile) return false;
+  await load(DETAIL, false, anisotropy, tex);
+  return true;
 }
 
 type Make = (q: Quality) => THREE.Material;
@@ -104,6 +135,21 @@ export class Mats {
     });
   }
 
+  /** Make High's materials again, its relief maps having arrived after the floor opened on Low. */
+  remake(root: THREE.Object3D): void {
+    const old: THREE.Material[] = [];
+    for (const per of this.made.values()) {
+      if (per.high) old.push(per.high);
+      delete per.high;
+    }
+    root.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      const name = mesh.isMesh && this.owner.get(mesh.material as THREE.Material);
+      if (name) mesh.material = this.get(name);
+    });
+    for (const m of old) m.dispose();
+  }
+
   dispose(): void {
     for (const per of this.made.values()) for (const m of Object.values(per)) m?.dispose();
     for (const t of this.canvases) t.dispose();
@@ -116,6 +162,15 @@ export class Mats {
     return t;
   }
 
+  /** A map repeated `k` times for each repeat of the surface's own (a carpet's pile under its pattern). */
+  private every(t: THREE.Texture | undefined, k: number): THREE.Texture | null {
+    if (!t) return null;
+    const c = t.clone();
+    c.repeat.set(k, k);
+    this.canvases.push(c);
+    return c;
+  }
+
   private define(): void {
     const t = this.textures;
     const hi = (q: Quality) => q === 'high';
@@ -124,280 +179,256 @@ export class Mats {
     // v8: High's finishes that a plain standard material can't show: a lacquered clear coat over
     // the wood, the sheen velvet catches along its folds and edges
     const phys = (p: THREE.MeshPhysicalMaterialParameters) => new THREE.MeshPhysicalMaterial(p);
-    const size = this.quality === 'high' ? 2048 : 1024;
-
-    // carpets: canvases drawn once, shared by both qualities
-    const floorTex = this.canvasTex(drawCarpet(size, PALETTES.floor, 7));
-    const pokerTex = this.canvasTex(drawCarpet(size / 2, PALETTES.poker, 11));
-    const aisleTex = this.canvasTex(drawAisle(512, 3));
-    const wallTex = this.canvasTex(drawCarpet(512, WALL_PALETTE, 5));
-    const cofferTex = this.canvasTex(drawCoffer(256));
-    const washTex = this.canvasTex(drawWash(64, 256));
-    const ceilTex = this.canvasTex(drawCeiling(256));
-    const poolTex = this.canvasTex(drawRadial(128, [[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(255,255,255,0.55)'], [1, 'rgba(255,255,255,0)']]));
-    poolTex.wrapS = poolTex.wrapT = THREE.ClampToEdgeWrapping;
-    const blobTex = this.canvasTex(drawRadial(64, [[0, 'rgba(0,0,0,0.62)'], [0.55, 'rgba(0,0,0,0.3)'], [1, 'rgba(0,0,0,0)']]));
-    blobTex.wrapS = blobTex.wrapT = THREE.ClampToEdgeWrapping;
-
-    const carpet = (map: THREE.Texture) => (q: Quality) =>
-      lambert({ map, normalMap: hi(q) ? t.carpetNormal ?? null : null, normalScale: new THREE.Vector2(0.6, 0.6) });
-    this.makers.set('carpet', carpet(floorTex));
-    this.makers.set('carpet-poker', carpet(pokerTex));
-    this.makers.set('carpet-aisle', carpet(aisleTex));
-    // the new rooms' carpets, drawn only when a room asks for one (a second size down: they cover less)
+    const v2 = (k: number) => new THREE.Vector2(k, k);
+    const set = (name: string, make: Make) => this.makers.set(name, make);
+    // canvases drawn once, when a room first asks, shared by both qualities
     const lazy = (draw: () => HTMLCanvasElement) => {
       let tex: THREE.Texture | null = null;
       return () => (tex ??= this.canvasTex(draw()));
     };
+    const size = this.quality === 'high' ? 2048 : 1024;
     const small = size / 2;
-    const slotsTex = lazy(() => drawCarpet(small, PALETTES.slots, 13));
-    const salonTex = lazy(() => drawCarpet(small, PALETTES.salon, 17));
-    const loungeTex = lazy(() => drawCarpet(small, PALETTES.lounge, 19));
-    const tilesTex = lazy(() => drawTiles(512, 23));
-    this.makers.set('carpet-slots', (q) => carpet(slotsTex())(q));
-    this.makers.set('carpet-salon', (q) => carpet(salonTex())(q));
-    this.makers.set('carpet-lounge', (q) => carpet(loungeTex())(q));
-    this.makers.set('carpet-online', (q) => carpet(tilesTex())(q));
-    const concreteTex = lazy(() => drawConcrete(512, 29));
-    const rustTex = lazy(() => drawCorrugated(512, 512, 31));
-    const plankTex = lazy(() => drawPlanks(512, 37, false));
-    const roughTex = lazy(() => drawPlanks(512, 41, true));
+
+    // --- carpets: the woven pattern, over a scanned pile (about half a metre of it to a repeat)
+    const carpet = (name: string, draw: () => HTMLCanvasElement, pile = 6) => {
+      const map = lazy(draw);
+      set(name, (q) => lambert({ map: map(), normalMap: hi(q) ? this.every(t.pile, pile) : null, normalScale: v2(0.9) }));
+    };
+    carpet('carpet', () => drawCarpet(size, PALETTES.floor, 7));
+    carpet('carpet-poker', () => drawCarpet(small, PALETTES.poker, 11), 5);
+    carpet('carpet-aisle', () => drawAisle(512, 3), 3);
+    carpet('carpet-slots', () => drawCarpet(size, PALETTES.slots, 13));
+    carpet('carpet-salon', () => drawCarpet(small, PALETTES.salon, 17), 5);
+    carpet('carpet-lounge', () => drawCarpet(small, PALETTES.lounge, 19), 5);
+    carpet('carpet-online', () => drawTiles(512, 23), 4);
+    carpet('carpet-parlour', () => drawCarpet(small, PALETTES.parlour, 67), 5);
+    carpet('carpet-jade', () => drawCarpet(small, PALETTES.jade, 71), 5);
+    carpet('carpet-bingo', () => drawBingoCarpet(small, 83), 5);
+
+    // --- walls: silk damask, one weave in each room's colour, its motif a satin on a matt ground
+    let silk: { colour: THREE.Texture; rough: THREE.Texture } | null = null;
+    const damask = () => {
+      if (!silk) {
+        const d = drawDamask(small);
+        silk = { colour: this.canvasTex(d.colour), rough: this.canvasTex(d.rough) };
+        silk.rough.colorSpace = THREE.NoColorSpace;
+      }
+      return silk;
+    };
+    for (const [name, color] of Object.entries(SILKS))
+      set(name, (q) => (hi(q) ? std({ map: damask().colour, roughnessMap: damask().rough, roughness: 1, color }) : lambert({ map: damask().colour, color })));
     const acousticTex = lazy(() => drawAcoustic(256, 43));
     const panelTex = lazy(() => drawPanels(256, 47));
-    const navyTex = lazy(() => drawCarpet(512, NAVY_WALL, 53));
-    const emeraldTex = lazy(() => drawCarpet(512, EMERALD_WALL, 59));
-    const wineTex = lazy(() => drawCarpet(512, WINE_WALL, 61));
-    this.makers.set('concrete', (q) => (hi(q) ? std({ map: concreteTex(), roughness: 0.7, metalness: 0 }) : lambert({ map: concreteTex() })));
-    this.makers.set('corrugated', (q) => (hi(q) ? std({ map: rustTex(), color: '#9a8a7c', roughness: 0.78, metalness: 0.2 }) : lambert({ map: rustTex(), color: '#9a8a7c' })));
-    this.makers.set('floor-wood', (q) => (hi(q) ? std({ map: plankTex(), color: '#b08a70', roughness: 0.62 }) : lambert({ map: plankTex(), color: '#b08a70' })));
-    this.makers.set('planks', () => lambert({ map: roughTex() }));
-    this.makers.set('wall-dark', () => lambert({ map: acousticTex() }));
-    this.makers.set('wall-cream', () => lambert({ map: panelTex() }));
-    this.makers.set('wall-navy', () => lambert({ map: navyTex() }));
-    this.makers.set('wall-salon', () => lambert({ map: emeraldTex() }));
-    this.makers.set('wall-bar', () => lambert({ map: wineTex() }));
-    this.makers.set('marble-light', (q) =>
-      hi(q) ? std({ map: t.marbleTiles ?? null, color: '#e8e0d4', roughness: 0.2, metalness: 0 }) : lambert({ map: t.marbleTiles ?? null, color: '#e8e0d4' }),
-    );
-    // the north wing: the pachinko parlour, the Jade Room and the bingo hall
-    const parlourTex = lazy(() => drawCarpet(small, PALETTES.parlour, 67));
-    const jadeTex = lazy(() => drawCarpet(small, PALETTES.jade, 71));
-    const crimsonTex = lazy(() => drawCarpet(512, CRIMSON_WALL, 73));
     const waveTex = lazy(() => drawSeigaiha(512, 79));
-    const bingoTex = lazy(() => drawBingoCarpet(small, 83));
     const slatTex = lazy(() => drawSlats(512, 89));
-    const tileTex = lazy(() => drawCeilingTile(128, 97));
-    const cansTex = lazy(() => drawVendingFace(256, 320, 101));
-    const paintingTex = lazy(() => drawLandscape(512, 103));
-    const cofferRedTex = lazy(() => drawLacquerCoffer(256));
-    this.makers.set('carpet-parlour', (q) => carpet(parlourTex())(q));
-    this.makers.set('carpet-jade', (q) => carpet(jadeTex())(q));
-    this.makers.set('carpet-bingo', (q) => carpet(bingoTex())(q));
-    this.makers.set('wall-crimson', () => lambert({ map: crimsonTex() }));
-    this.makers.set('wall-parlour', () => lambert({ map: waveTex() }));
-    this.makers.set('wall-bingo', () => lambert({ map: slatTex() }));
-    this.makers.set('ceiling-parlour', () => lambert({ color: '#d8d0d4', emissive: '#2a2226' }));
-    this.makers.set('ceiling-bingo', () => lambert({ map: tileTex() }));
-    this.makers.set('vending-face', () => new THREE.MeshBasicMaterial({ map: cansTex(), color: hdr('#ffffff', 1.1) }));
-    this.makers.set('ceiling-jade', () => lambert({ map: cofferRedTex() }));
-    this.makers.set('painting', () => lambert({ map: paintingTex(), emissive: '#1a1206' }));
-    this.makers.set('enamel', (q) => (hi(q) ? std({ color: '#e8e4dc', roughness: 0.35 }) : lambert({ color: '#d8d4cc' })));
-    this.makers.set('vinyl', (q) => (hi(q) ? std({ color: '#7a1a22', roughness: 0.5 }) : lambert({ color: '#6a161c' })));
-    this.makers.set('porcelain', (q) => (hi(q) ? std({ color: '#eef0f4', roughness: 0.18 }) : lambert({ color: '#e0e4ea' })));
-    this.makers.set('jade', (q) => (hi(q) ? std({ color: '#3a9a78', roughness: 0.22 }) : lambert({ color: '#2e8a6a' })));
-    this.makers.set('lacquer-gold', (q) => (hi(q) ? std({ color: '#b8862e', metalness: 0.9, roughness: 0.38 }) : lambert({ color: '#8c6424', emissive: '#241806' })));
-    this.makers.set('silk-red', () => lambert({ color: '#b01e1e', emissive: '#5a0c08', side: THREE.DoubleSide }));
-    this.makers.set('ceiling-dark', () => lambert({ color: '#0c0c10' }));
-    this.makers.set('ceiling-light', () => lambert({ color: '#c8b69a', emissive: '#1e1710' }));
-    this.makers.set('steel', (q) => (hi(q) ? std({ color: '#3a3c40', metalness: 0.8, roughness: 0.45 }) : lambert({ color: '#34363a' })));
+    set('wall-dark', () => lambert({ map: acousticTex(), color: '#ffffff' }));
+    set('wall-cream', () => lambert({ map: panelTex() }));
+    set('wall-parlour', (q) => (hi(q) ? std({ map: waveTex(), roughness: 0.6 }) : lambert({ map: waveTex() })));
+    set('wall-bingo', (q) => (hi(q) ? std({ map: slatTex(), roughness: 0.55 }) : lambert({ map: slatTex() })));
+    set('wainscot', (q) =>
+      hi(q)
+        ? std({ map: t.woodPanel ?? null, color: t.woodPanel ? '#ffffff' : '#5a3a28', normalMap: t.woodPanelNormal ?? null, roughness: 0.42 })
+        : lambert({ map: t.woodPanel ?? null, color: t.woodPanel ? '#ffffff' : '#5a3a28' }),
+    );
+
+    // --- hard floors
+    const marble = (color: string) => (q: Quality) =>
+      hi(q)
+        ? // polished: a waxed stone gives back more of the room than bare stone would
+          phys({ map: t.marbleTiles ?? null, color, roughnessMap: t.marbleTilesRough ?? null, roughness: t.marbleTilesRough ? 0.75 : 0.15, ior: 1.9 })
+        : lambert({ map: t.marbleTiles ?? null, color });
+    set('marble-floor', marble('#d9d1c6'));
+    set('marble-light', marble('#f6f2ea'));
+    set('marble-black', (q) =>
+      hi(q) ? std({ map: t.marbleBlack ?? null, color: t.marbleBlack ? '#ffffff' : '#141213', roughness: 0.12 }) : lambert({ map: t.marbleBlack ?? null, color: t.marbleBlack ? '#ffffff' : '#141213' }),
+    );
+    set('floor-wood', (q) =>
+      hi(q)
+        ? std({ map: t.parquet ?? null, color: t.parquet ? '#ffffff' : '#6e4a31', normalMap: t.parquetNormal ?? null, normalScale: v2(0.5), roughness: 0.36 })
+        : lambert({ map: t.parquet ?? null, color: t.parquet ? '#ffffff' : '#6e4a31' }),
+    );
+    set('concrete', (q) =>
+      hi(q)
+        ? std({ map: t.concrete ?? null, color: t.concrete ? '#ffffff' : '#6f6a64', normalMap: t.concreteNormal ?? null, normalScale: v2(0.6), roughness: 0.62 })
+        : lambert({ map: t.concrete ?? null, color: t.concrete ? '#ffffff' : '#6f6a64' }),
+    );
+    set('planks', (q) => lambert({ map: t.planks ?? null, color: t.planks ? '#d8c4b0' : '#5a4a3a', normalMap: hi(q) ? t.planksNormal ?? null : null }));
     // the earth in the planters, under the palms and plants
-    this.makers.set('soil', () => lambert({ map: concreteTex(), color: '#4a3020' }));
-    this.makers.set('rust', (q) => (hi(q) ? std({ map: rustTex(), color: '#b8a090', metalness: 0.4, roughness: 0.7 }) : lambert({ map: rustTex(), color: '#b8a090' })));
-    this.makers.set('glass', (q) =>
+    set('soil', () => lambert({ map: t.concrete ?? null, color: '#6a4830' }));
+    // the yard's sheeting
+    const sheet = (color: string, metalness: number) => (q: Quality) =>
+      hi(q)
+        ? std({ map: t.rust ?? null, color, normalMap: t.rustNormal ?? null, metalness, roughness: 0.66 })
+        : lambert({ map: t.rust ?? null, color });
+    set('corrugated', sheet('#d8c8bc', 0.25));
+    set('rust', sheet('#f0dccb', 0.4));
+
+    // --- ceilings: plaster, so a lamp's light comes back off them
+    const cofferTex = lazy(() => drawCoffer(512));
+    const ceilTex = lazy(() => drawCeiling(512));
+    const cofferRedTex = lazy(() => drawLacquerCoffer(256));
+    const plaster = (color: string, map: (() => THREE.Texture) | null = null) => (q: Quality) =>
+      lambert({ color, map: map?.() ?? null, normalMap: hi(q) ? this.every(t.plasterNormal, 2) : null, normalScale: v2(0.12) });
+    set('ceiling', plaster('#ffffff', ceilTex));
+    set('ceiling-pit', () => lambert({ map: cofferTex() }));
+    set('fascia', plaster('#c9b799'));
+    set('ceiling-light', plaster('#ddd2bf'));
+    set('ceiling-parlour', plaster('#d8d0d4'));
+    set('ceiling-dark', () => lambert({ color: '#26262c' }));
+    set('ceiling-jade', (q) => (hi(q) ? std({ map: cofferRedTex(), color: '#ffffff', roughness: 0.35 }) : lambert({ map: cofferRedTex() })));
+    // mineral-fibre tiles, 60 cm (six to a repeat of the scan, over the ceilings' 2.4 m)
+    set('ceiling-bingo', (q) => lambert({ map: this.every(t.ceilingTile, 2 / 3), color: '#e2dccf', normalMap: hi(q) ? this.every(t.ceilingTileNormal, 2 / 3) : null }));
+
+    // --- wood
+    set('wood', (q) =>
+      hi(q)
+        ? phys({ map: t.woodDark ?? null, color: t.woodDark ? '#d8c8bc' : '#4a2616', roughness: 0.5, clearcoat: 0.6, clearcoatRoughness: 0.14 })
+        : lambert({ map: t.woodDark ?? null, color: t.woodDark ? '#d8c8bc' : '#4a2616' }),
+    );
+    set('beam', (q) => (hi(q) ? std({ map: t.woodDark ?? null, color: '#b8a498', roughness: 0.46 }) : lambert({ map: t.woodDark ?? null, color: '#b8a498' })));
+
+    // --- metal
+    // brass set flush into a floor (the runners' edging, the lobby's compass rose): rough and dull,
+    // so looking along it toward the lights it reads as an inlay, never as a strip of light
+    set('brass-inlay', (q) => (hi(q) ? std({ color: '#a5824a', metalness: 0.85, roughness: 0.5 }) : lambert({ color: '#8a6a30', emissive: '#1e1405' })));
+    set('brass', (q) => (hi(q) ? std({ color: '#cda763', metalness: 1, roughness: 0.3 }) : lambert({ color: '#9c7632', emissive: '#2b1c07' })));
+    set('cage', (q) => (hi(q) ? std({ color: '#c09a56', metalness: 1, roughness: 0.32 }) : lambert({ color: '#8c6a2c', emissive: '#1e1405' })));
+    set('lacquer-gold', (q) => (hi(q) ? std({ color: '#c49a50', metalness: 0.95, roughness: 0.36 }) : lambert({ color: '#8c6424', emissive: '#241806' })));
+    set('chrome', (q) => (hi(q) ? std({ color: '#d5d7db', metalness: 1, roughness: 0.14 }) : lambert({ color: '#8e8f96', emissive: '#1a1a1c' })));
+    set('steel', (q) => (hi(q) ? std({ color: '#5a5d62', metalness: 0.85, roughness: 0.42 }) : lambert({ color: '#34363a' })));
+    set('mirror', (q) => (hi(q) ? std({ color: '#b4b0ae', metalness: 1, roughness: 0.03 }) : new THREE.MeshBasicMaterial({ color: '#2a2224' })));
+
+    // --- lacquer, enamel, stone, glass
+    set('lacquer', (q) => (hi(q) ? std({ color: '#161211', roughness: 0.16 }) : lambert({ color: '#161211' })));
+    set('lacquer-red', (q) => (hi(q) ? std({ color: '#6e1a1e', roughness: 0.18 }) : lambert({ color: '#5e161a' })));
+    set('enamel', (q) => (hi(q) ? std({ color: '#e0dbd0', roughness: 0.3 }) : lambert({ color: '#d8d4cc' })));
+    set('porcelain', (q) => (hi(q) ? std({ color: '#e8eaec', roughness: 0.14 }) : lambert({ color: '#e0e4ea' })));
+    set('jade', (q) => (hi(q) ? std({ color: '#4c9377', roughness: 0.2 }) : lambert({ color: '#2e8a6a' })));
+    set('glass', (q) =>
       hi(q)
         ? std({ color: '#b8c8c8', metalness: 0.1, roughness: 0.04, transparent: true, opacity: 0.16, depthWrite: false })
         : new THREE.MeshBasicMaterial({ color: '#8a9a9a', transparent: true, opacity: 0.12, depthWrite: false }),
     );
-    this.makers.set('upholstery', (q) =>
+
+    // --- cloth and leather
+    set('upholstery', (q) =>
       hi(q)
-        ? phys({ map: t.velvet ?? null, color: t.velvet ? '#8a4048' : '#4a1018', roughness: 0.72, sheen: 1, sheenRoughness: 0.42, sheenColor: '#d0646e' })
-        : lambert({ map: t.velvet ?? null, color: t.velvet ? '#8a4048' : '#4a1018' }),
+        ? phys({ map: t.velvet ?? null, color: t.velvet ? '#8a4a50' : '#4a1018', roughness: 0.78, sheen: 1, sheenRoughness: 0.42, sheenColor: '#b0606a' })
+        : lambert({ map: t.velvet ?? null, color: t.velvet ? '#8a4a50' : '#4a1018' }),
     );
-    this.makers.set('velvet-green', (q) => (hi(q) ? phys({ color: '#1f5a3d', roughness: 0.8, sheen: 1, sheenRoughness: 0.4, sheenColor: '#5fae86' }) : lambert({ color: '#1f5a3d' })));
-    this.makers.set('fabric', () => lambert({ color: '#2a2622' }));
-    this.makers.set('case-light', () => new THREE.MeshBasicMaterial({ color: hdr('#fff2dc', 2.0) }));
-    this.makers.set('fire', () => new THREE.MeshBasicMaterial({ color: hdr('#ff8a2a', 3.0) }));
-    this.makers.set('marble-floor', (q) =>
-      hi(q) ? std({ map: t.marbleTiles ?? null, color: t.marbleTiles ? '#a89c8c' : '#a89c8c', roughness: 0.28, metalness: 0 }) : lambert({ map: t.marbleTiles ?? null, color: t.marbleTiles ? '#a89c8c' : '#a89c8c' }),
-    );
-    this.makers.set('wall', () => lambert({ map: wallTex }));
-    this.makers.set('wainscot', (q) =>
-      hi(q) ? std({ map: t.woodPanel ?? null, color: t.woodPanel ? '#b89a8a' : '#3a2016', roughness: 0.55 }) : lambert({ map: t.woodPanel ?? null, color: t.woodPanel ? '#b89a8a' : '#3a2016' }),
-    );
-    this.makers.set('ceiling', () => lambert({ map: ceilTex }));
-    this.makers.set('ceiling-pit', () => new THREE.MeshBasicMaterial({ map: cofferTex }));
-    this.makers.set('fascia', () => new THREE.MeshBasicMaterial({ map: washTex }));
-    this.makers.set('wood', (q) =>
+    set('velvet', (q) =>
       hi(q)
-        ? phys({ map: t.woodDark ?? null, color: t.woodDark ? '#c9a58f' : '#4a2616', roughness: 0.5, clearcoat: 0.55, clearcoatRoughness: 0.16 })
-        : lambert({ map: t.woodDark ?? null, color: t.woodDark ? '#c9a58f' : '#4a2616' }),
+        ? phys({ map: t.velvet ?? null, color: t.velvet ? '#a8484f' : '#7a1020', roughness: 0.82, sheen: 1, sheenRoughness: 0.4, sheenColor: '#c0606c' })
+        : lambert({ map: t.velvet ?? null, color: t.velvet ? '#a8484f' : '#7a1020' }),
     );
-    this.makers.set('beam', (q) => (hi(q) ? std({ map: t.woodDark ?? null, color: '#8a6a5a', roughness: 0.5 }) : lambert({ map: t.woodDark ?? null, color: '#8a6a5a' })));
-    // brass set flush into a floor (the runners' edging, the lobby's compass rose): rough and dull,
-    // so looking along it toward the lights it reads as an inlay, never as a strip of light
-    this.makers.set('brass-inlay', (q) => (hi(q) ? std({ color: '#9c7a3c', metalness: 0.7, roughness: 0.62, envMapIntensity: 0.35 }) : lambert({ color: '#8a6a30', emissive: '#1e1405' })));
-    this.makers.set('brass', (q) => (hi(q) ? std({ color: '#c9a24a', metalness: 1, roughness: 0.4 }) : lambert({ color: '#9c7632', emissive: '#2b1c07' })));
-    this.makers.set('chrome', (q) => (hi(q) ? std({ color: '#cfd0d6', metalness: 1, roughness: 0.18 }) : lambert({ color: '#8e8f96', emissive: '#1a1a1c' })));
-    this.makers.set('marble-black', (q) =>
-      hi(q) ? std({ map: t.marbleBlack ?? null, color: t.marbleBlack ? '#9a9a9a' : '#141213', roughness: 0.16 }) : lambert({ map: t.marbleBlack ?? null, color: t.marbleBlack ? '#9a9a9a' : '#141213' }),
-    );
-    this.makers.set('lacquer', (q) => (hi(q) ? std({ color: '#0d0b0b', roughness: 0.14 }) : lambert({ color: '#100d0c' })));
-    this.makers.set('lacquer-red', (q) => (hi(q) ? std({ color: '#5a0d16', roughness: 0.2 }) : lambert({ color: '#4a0c13' })));
+    set('velvet-green', (q) => (hi(q) ? phys({ color: '#2a5642', roughness: 0.82, sheen: 1, sheenRoughness: 0.4, sheenColor: '#6a9a80' }) : lambert({ color: '#2a5642' })));
+    set('fabric', () => lambert({ color: '#38322c' }));
+    set('silk-red', () => lambert({ color: '#a82a26', emissive: '#4a0c08', side: THREE.DoubleSide }));
+    const hide = (name: string, color: string, roughness: number, coat: number) =>
+      set(name, (q) => {
+        const m = hi(q)
+          ? phys({ color, normalMap: t.leatherNormal ?? null, normalScale: v2(0.55), roughness, clearcoat: coat, clearcoatRoughness: 0.4 })
+          : lambert({ color });
+        // (metres to a repeat of the grain, where the batch lays it)
+        m.userData.uv = 0.45;
+        return m;
+      });
     // leather: a soft waxed gloss over its grain
-    this.makers.set('leather', (q) => (hi(q) ? phys({ color: '#2c1410', roughness: 0.56, clearcoat: 0.3, clearcoatRoughness: 0.42 }) : lambert({ color: '#2c1410' })));
-    this.makers.set('velvet', (q) =>
-      hi(q)
-        ? phys({ map: t.velvet ?? null, color: t.velvet ? '#d04050' : '#7a1020', roughness: 0.78, sheen: 1, sheenRoughness: 0.4, sheenColor: '#ff7a86' })
-        : lambert({ map: t.velvet ?? null, color: t.velvet ? '#d04050' : '#7a1020' }),
-    );
-    this.makers.set('mirror', (q) => (hi(q) ? std({ color: '#40383a', metalness: 1, roughness: 0.06 }) : new THREE.MeshBasicMaterial({ color: '#2a2224' })));
-    this.makers.set('cage', (q) => (hi(q) ? std({ color: '#b38b3c', metalness: 1, roughness: 0.35 }) : lambert({ color: '#8c6a2c', emissive: '#1e1405' })));
-    this.makers.set('shade', () => lambert({ color: '#e8d2a8', emissive: '#6a4a22', side: THREE.DoubleSide }));
-    this.makers.set('glow-warm', () => new THREE.MeshBasicMaterial({ color: hdr('#ffd39a', 2.6) }));
-    this.makers.set('glow-soft', () => new THREE.MeshBasicMaterial({ color: hdr('#ffc98a', 1.25) }));
-    this.makers.set('glow-bulb', () => new THREE.MeshBasicMaterial({ color: hdr('#fff0d0', 1.12) }));
-    this.makers.set('glow-shelf', () => new THREE.MeshBasicMaterial({ color: hdr('#ffb266', 2.2) }));
-    this.makers.set('pool', () =>
-      new THREE.MeshBasicMaterial({ map: poolTex, color: new THREE.Color('#ffb46a').multiplyScalar(0.15), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
-    );
-    this.makers.set('blob', () => new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false }));
+    hide('leather', '#3d221a', 0.54, 0.25);
+    hide('vinyl', '#7c2a2e', 0.46, 0.2);
+
+    // --- lamps, lit faces, pictures
+    const cansTex = lazy(() => drawVendingFace(256, 320, 101));
+    const paintingTex = lazy(() => drawLandscape(512, 103));
+    const basic = (p: THREE.MeshBasicMaterialParameters) => new THREE.MeshBasicMaterial(p);
+    set('vending-face', () => basic({ map: cansTex(), color: hdr('#ffffff', 1.1) }));
+    set('painting', () => lambert({ map: paintingTex(), emissive: '#1a1206' }));
+    set('case-light', () => basic({ color: hdr('#fff2dc', 2.0) }));
+    set('fire', () => basic({ color: hdr('#ff8a2a', 3.0) }));
+    set('shade', () => lambert({ color: '#e8d2a8', emissive: '#6a4a22', side: THREE.DoubleSide }));
+    set('glow-warm', () => basic({ color: hdr('#ffd39a', 2.6) }));
+    set('glow-soft', () => basic({ color: hdr('#ffc98a', 1.25) }));
+    set('glow-bulb', () => basic({ color: hdr('#fff0d0', 1.12) }));
+    set('glow-shelf', () => basic({ color: hdr('#ffb266', 2.2) }));
+    const clamped = (draw: () => HTMLCanvasElement) => {
+      const tex = lazy(draw);
+      return () => {
+        const c = tex();
+        c.wrapS = c.wrapT = THREE.ClampToEdgeWrapping;
+        return c;
+      };
+    };
+    const poolTex = clamped(() => drawRadial(128, [[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(255,255,255,0.55)'], [1, 'rgba(255,255,255,0)']]));
+    const blobTex = clamped(() => drawRadial(64, [[0, 'rgba(0,0,0,0.62)'], [0.55, 'rgba(0,0,0,0.3)'], [1, 'rgba(0,0,0,0)']]));
+    set('pool', () => basic({ map: poolTex(), color: new THREE.Color('#ffb46a').multiplyScalar(0.15), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    set('blob', () => basic({ map: blobTex(), transparent: true, depthWrite: false }));
   }
 }
 
-/** The poker room's walls: navy damask. */
-const NAVY_WALL = {
-  ground: '#121a30',
-  groundDark: '#0d1426',
-  groundLight: '#172038',
-  gold: '#24304c',
-  goldDark: '#1c2640',
-  accent: '#1f2a46',
-  accentDark: '#18223a',
-  spark: '#2c3856',
-  cream: '#34405e',
-};
-/** The salon's: emerald silk damask. */
-const EMERALD_WALL = {
-  ground: '#0e2a1e',
-  groundDark: '#0a2016',
-  groundLight: '#123224',
-  gold: '#1c4030',
-  goldDark: '#16362a',
-  accent: '#183a2c',
-  accentDark: '#123024',
-  spark: '#24483a',
-  cream: '#2c5242',
-};
-/** The Jade Room's: lacquer-red silk damask. */
-const CRIMSON_WALL = {
-  ground: '#5a0e12',
-  groundDark: '#480a0e',
-  groundLight: '#661216',
-  gold: '#7a2a1c',
-  goldDark: '#6a2018',
-  accent: '#6e1c18',
-  accentDark: '#5e1414',
-  spark: '#8a3a22',
-  cream: '#9a4a2a',
-};
-/** The bar's and the lounge's: deep wine. */
-const WINE_WALL = {
-  ground: '#2c0f14',
-  groundDark: '#220b10',
-  groundLight: '#341218',
-  gold: '#3e1a1e',
-  goldDark: '#36161a',
-  accent: '#3a161c',
-  accentDark: '#301216',
-  spark: '#462024',
-  cream: '#4e262a',
+/** Each room's silk: what the damask is dyed. */
+const SILKS: Record<string, string> = {
+  /** The gaming floor and the slots hall: burgundy. */
+  wall: '#8a4644',
+  /** The lobby and the cashier: champagne. */
+  'wall-lobby': '#cdb48e',
+  'wall-navy': '#4a5f86',
+  'wall-salon': '#4b7a64',
+  'wall-bar': '#6f4238',
+  'wall-crimson': '#94393a',
 };
 
-const WALL_PALETTE = {
-  ground: '#3a1418',
-  groundDark: '#2e0f13',
-  groundLight: '#44181d',
-  gold: '#58222a',
-  goldDark: '#4a1c22',
-  accent: '#4f1d24',
-  accentDark: '#43181e',
-  spark: '#5c2830',
-  cream: '#6a3036',
-};
-
-/** One coffer, seen from below: dark panel, warm light spilling from the cove round its edge. */
+/** One coffer, seen from below: ivory plaster stepping up to a gilt rosette. (Its light is the bake's.) */
 function drawCoffer(size: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#2a1412';
-  ctx.fillRect(0, 0, size, size);
-  const g = ctx.createRadialGradient(size / 2, size / 2, size * 0.1, size / 2, size / 2, size * 0.72);
-  g.addColorStop(0, '#3a1c18');
-  g.addColorStop(0.62, '#5a2a1c');
-  g.addColorStop(0.86, '#b87a42');
-  g.addColorStop(1, '#f0c080');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, size, size);
-  // a gilt rosette in the middle of each coffer
-  ctx.strokeStyle = '#c8a050';
-  ctx.lineWidth = size * 0.012;
-  for (const r of [0.1, 0.16]) {
-    ctx.beginPath();
-    ctx.arc(size / 2, size / 2, size * r, 0, Math.PI * 2);
-    ctx.stroke();
+  const rect = (inset: number, col: string) => {
+    ctx.fillStyle = col;
+    ctx.fillRect(size * inset, size * inset, size * (1 - 2 * inset), size * (1 - 2 * inset));
+  };
+  // steps: a shade under each, a gilt bead on the inner one
+  rect(0, '#a8977b');
+  rect(0.07, '#8d7c62');
+  rect(0.078, '#c4b394');
+  rect(0.135, '#93743f');
+  rect(0.147, '#c6b596');
+  rect(0.155, '#d0c0a3');
+  ctx.translate(size / 2, size / 2);
+  for (const [n, len, wid, col] of [[8, 0.2, 0.05, '#7d6538'], [8, 0.185, 0.038, '#b0905a'], [8, 0.12, 0.034, '#8c7040'], [8, 0.105, 0.024, '#c4a56c']] as const) {
+    for (let i = 0; i < n; i++) {
+      ctx.save();
+      ctx.rotate(((i + (len < 0.15 ? 0.5 : 0)) * Math.PI * 2) / n);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(size * wid, size * len * 0.3, size * wid * 1.1, size * len * 0.8, 0, size * len);
+      ctx.bezierCurveTo(-size * wid * 1.1, size * len * 0.8, -size * wid, size * len * 0.3, 0, 0);
+      ctx.fillStyle = col;
+      ctx.fill();
+      ctx.restore();
+    }
   }
-  for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4;
-    ctx.beginPath();
-    ctx.moveTo(size / 2 + Math.cos(a) * size * 0.16, size / 2 + Math.sin(a) * size * 0.16);
-    ctx.lineTo(size / 2 + Math.cos(a) * size * 0.24, size / 2 + Math.sin(a) * size * 0.24);
-    ctx.stroke();
-  }
+  ctx.fillStyle = '#d2b67c';
+  ctx.beginPath();
+  ctx.arc(0, 0, size * 0.028, 0, Math.PI * 2);
+  ctx.fill();
   return c;
 }
 
-/** Low ceiling panels: dark, with a faint bronze reveal between them (one 1.2 m panel per tile). */
+/** Low ceilings: ivory plaster panels, a shadow gap and a thin gilt line round each (two 1.2 m panels a side). */
 function drawCeiling(size: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#1c1512';
-  ctx.fillRect(0, 0, size, size);
-  const g = ctx.createRadialGradient(size / 2, size / 2, size * 0.05, size / 2, size / 2, size * 0.7);
-  g.addColorStop(0, '#231a16');
-  g.addColorStop(1, '#17110f');
-  ctx.fillStyle = g;
-  ctx.fillRect(size * 0.04, size * 0.04, size * 0.92, size * 0.92);
-  ctx.strokeStyle = '#4a3522';
-  ctx.lineWidth = size * 0.012;
-  ctx.strokeRect(size * 0.04, size * 0.04, size * 0.92, size * 0.92);
-  return c;
-}
-
-/** The fascia under a cove: bright where the hidden LED strip washes it, fading upward. */
-function drawWash(w: number, h: number): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext('2d')!;
-  const g = ctx.createLinearGradient(0, h, 0, 0);
-  g.addColorStop(0, '#d9a060');
-  g.addColorStop(0.1, '#8a5530');
-  g.addColorStop(0.35, '#3a1c14');
-  g.addColorStop(1, '#1a0e0c');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, w, h);
+  const h = size / 2;
+  for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) {
+    ctx.fillStyle = '#4f4333';
+    ctx.fillRect(i * h, j * h, h, h);
+    ctx.fillStyle = (i + j) % 2 ? '#bfae90' : '#c4b395';
+    ctx.fillRect(i * h + 1.5, j * h + 1.5, h - 3, h - 3);
+    ctx.strokeStyle = '#9a7d4c';
+    ctx.lineWidth = size * 0.005;
+    ctx.strokeRect((i + 0.055) * h, (j + 0.055) * h, h * 0.89, h * 0.89);
+  }
   return c;
 }
 
