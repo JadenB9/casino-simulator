@@ -93,7 +93,8 @@ export const BODIES = {
 
 /**
  * The heads. One named for an outfit is the players' face in it; the staff deal round them all.
- * `earsUnder`: the hair covers the ears. `fringe`: it comes down to the eyes. `necklace`: one is painted on the neck, to take off.
+ * `necklace`: one is painted on the neck, to take off; `drop`: islands to leave out
+ * (`dropCards`: of the hair cards).
  */
 export const HEADS = {
   'm-suit': { from: 'Business_Male_03' },
@@ -114,8 +115,10 @@ export const HEADS = {
     // hair as fair as her skin: where it starts on the map, by how far from the middle
     hairline: [[0, 0.118], [0.1, 0.135], [0.17, 0.195], [0.21, 0.25], [0.3, 0.258], [0.325, 0.34], [0.4, 0.41], [0.5, 0.45]],
   },
-  'f-tail': { from: 'Business_Female_04', necklace: true },
-  'f-long': { from: 'Female_Adult_15', necklace: true },
-  'f-bob': { from: 'Business_Female_03', earsUnder: true, fringe: true },
+  // (her lashes are mapped onto a lock of hair)
+  'f-tail': { from: 'Business_Female_04', necklace: true, dropCards: [8, 9, 10, 11] },
+  // (23, 24: the beads of a necklace)
+  'f-long': { from: 'Female_Adult_15', necklace: true, drop: [23, 24] },
+  'f-updo': { from: 'Female_Adult_11' },
   'f-bun': { from: 'Pilot_Female_01' },
 };

@@ -37,9 +37,14 @@ export function makeTints(): Tints {
   return { skin: new THREE.Color(), hair: new THREE.Color(), top: new THREE.Color(), bottom: new THREE.Color(), shoes: new THREE.Color() };
 }
 
+const _grey = new THREE.Color();
+
 /** The Look's colours, written into `out`. */
 export function setTints(out: Tints, look: Look): Tints {
   out.skin.set(SKIN_TONES[look.skin] ?? SKIN_TONES[2]);
+  // (the tones were picked for flat colour: real skin in warm light needs less of its own orange)
+  const grey = out.skin.r * 0.2126 + out.skin.g * 0.7152 + out.skin.b * 0.0722;
+  out.skin.lerp(_grey.setRGB(grey, grey, grey), 0.2);
   out.hair.set(look.hair);
   out.top.set(look.top);
   out.bottom.set(look.bottom);
@@ -69,7 +74,7 @@ export interface Patch {
 
 /** How far light wraps round skin (a share of a quarter turn), and the colour it comes through. */
 const SKIN_WRAP = 0.42;
-const SKIN_THROUGH = 'vec3( 0.80, 0.30, 0.18 )';
+const SKIN_THROUGH = 'vec3( 0.66, 0.34, 0.26 )';
 /** How much of the room's light cloth and hair catch along their edges. */
 const CLOTH_EDGE = 0.55;
 const HAIR_EDGE = 0.35;
@@ -104,6 +109,17 @@ const MAP = {
 	vec2 pStep = max( abs( dFdx( vMapUv ) ), abs( dFdy( vMapUv ) ) ) * vec2( textureSize( map, 0 ) );
 	diffuseColor.a = min( 1.0, pTexel.a * ( 1.0 + 0.3 * max( 0.0, log2( max( max( pStep.x, pStep.y ), 1.0 ) ) ) ) );`,
 };
+
+/**
+ * A hair card is drawn from both sides with the outer side's normals, and a crease can point its
+ * normal past the edge: turned to just face the eye again, so neither shines like the rim of a glass.
+ */
+const FACING = /* glsl */ `
+	{
+		vec3 toEye = normalize( vViewPosition );
+		float away = dot( normal, toEye );
+		if ( away < 0.12 ) normal = normalize( normal + toEye * ( 0.12 - away ) );
+	}`;
 
 const NORMAL = /* glsl */ `
 	#ifdef USE_NORMALMAP_TANGENTSPACE
@@ -157,7 +173,7 @@ function shade(s: Shader, part: 'body' | 'head', full: boolean, relief: boolean)
   if (full && relief) {
     f = f
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\tpRelief = texture2D( normalMap, vNormalMapUv );\n\troughnessFactor = pRelief.b;')
-      .replace('#include <normal_fragment_maps>', NORMAL);
+      .replace('#include <normal_fragment_maps>', NORMAL + FACING);
   }
   s.fragmentShader = f;
 }
@@ -180,6 +196,8 @@ export function personMaterial(part: 'body' | 'head', maps: PieceMaps, quality: 
   const physical = patches.some((p) => p.physical);
   const m = full ? new (physical ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)({ map: maps.color, normalMap: maps.relief, metalness: 0, roughness: 0.75 }) : new THREE.MeshLambertMaterial({ map: maps.color });
   m.name = `person-${part}`;
+  // (a collar or a hem is one sheet of cloth: its inside shows)
+  if (part === 'body') m.side = THREE.DoubleSide;
   if (part === 'head') {
     // hair cut out strand by strand: with the scene multisampled, by how much of a pixel it covers
     m.alphaTest = high ? 0.35 : 0.5;

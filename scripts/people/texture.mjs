@@ -425,11 +425,9 @@ export async function headTextures(recipe, head, headIsl, cards, cardIsl, avatar
     const side = Math.abs(x - 0.5);
     let h = recipe.hairline ? step(-0.014, 0.014, lineAt(recipe.hairline, side) - y + (raw[i] - 0.5) * 0.004) : step(0.3, 0.8, soft[i] * 0.6 + raw[i] * 0.4);
     // the features (brows, eyes, lips, beard) stay part of the skin's detail, and so does the neck
-    const feature = recipe.fringe
-      ? Math.max(step(0.25, 0.262, y) * (1 - step(0.13, 0.145, side)), step(0.37, 0.42, y) * (1 - step(0.18, 0.2, side)), step(0.56, 0.58, y))
-      : Math.max(step(0.205, 0.235, y) * (1 - step(0.125, 0.155, side)), step(0.25, 0.3, y) * (1 - step(0.14, 0.17, side)), step(0.36, 0.44, y) * (1 - step(0.24, 0.28, side)), step(0.5, 0.56, y));
+    const feature = Math.max(step(0.205, 0.235, y) * (1 - step(0.125, 0.155, side)), step(0.25, 0.3, y) * (1 - step(0.14, 0.17, side)), step(0.36, 0.44, y) * (1 - step(0.24, 0.28, side)), step(0.5, 0.56, y));
     // the ear's own shadows
-    const ear = (1 - step(0.8, 1.05, Math.hypot((side - 0.255) / 0.05, (y - 0.345) / 0.08))) * (recipe.earsUnder ? 0 : 1);
+    const ear = (1 - step(0.8, 1.05, Math.hypot((side - 0.255) / 0.05, (y - 0.345) / 0.08)));
     h *= 1 - feature;
     // (the hair over an ear is darker than any shadow in it)
     h = h * (1 - ear) + ear * (recipe.hairline ? 0 : step(0.82, 0.95, soft[i]) * (1 - step(0.31, 0.35, y)));
@@ -439,11 +437,17 @@ export async function headTextures(recipe, head, headIsl, cards, cardIsl, avatar
   const deep = blur(hair, Uint8Array.from(kindAt, (k) => (k === 1 ? 1 : 0)), size, 9);
   if (recipe.necklace) {
     // a painted necklace: the neck's own skin over it (the game's chains are worn there)
-    for (let e = 0; e < 3; e++) {
-      const ch = Float32Array.from({ length: n }, (_, i) => col[i * 4 + e]);
-      const near = blur(ch, face, size, 14);
-      for (let i = 0; i < n; i++) if (face[i] && home[i * 2 + 1] > 0.52 && hair[i] < 0.1) col[i * 4 + e] = near[i] + (Math.abs(ch[i] - near[i]) > 5 ? 0 : ch[i] - near[i]);
-    }
+    const chans = [0, 1, 2].map((e) => Float32Array.from({ length: n }, (_, i) => col[i * 4 + e]));
+    const near = chans.map((ch) => blur(ch, face, size, 14));
+    const odd = new Float32Array(n);
+    for (let i = 0; i < n; i++) if (face[i] && home[i * 2 + 1] > 0.52 && hair[i] < 0.1 && chans.some((ch, e) => Math.abs(ch[i] - near[e][i]) > 5)) odd[i] = 1;
+    const wide = blur(odd, face, size, 3);
+    const clean = Uint8Array.from(face, (x, i) => (x && wide[i] < 0.04 ? 1 : 0));
+    const next = nearest(clean, size);
+    chans.forEach((ch, e) => {
+      const over = blur(Float32Array.from(next, (k, i) => (clean[i] ? ch[i] : ch[k])), face, size, 8);
+      for (let i = 0; i < n; i++) if (face[i] && !clean[i] && home[i * 2 + 1] > 0.52) col[i * 4 + e] = over[i];
+    });
   }
   // averages: the skin's from the face, the hair's from wherever it is hair alone
   const avg = (on) => {
@@ -464,17 +468,21 @@ export async function headTextures(recipe, head, headIsl, cards, cardIsl, avatar
     const l = LIN[col[i * 4 + 2]];
     img[i * 4 + 3] = col[i * 4 + 3];
     if (kindAt[i] === 2 || kindAt[i] === 5) {
-      for (let e = 0; e < 3; e++) img[i * 4 + e] = col[i * 4 + e];
+      // (the white of an eye is no lighter than the skin round it, and in the lids' shade)
+      const shade = kindAt[i] === 2 ? 1 - 0.62 * step(0.08, 0.5, lum(r, g, l)) : 1;
+      [r, g, l].forEach((x, e) => (img[i * 4 + e] = toSrgb(x * shade)));
       continue;
     }
     const h = hair[i];
     detail(r, g, l, skinMean, 0.85, a);
     detail(r, g, l, hairMean, 0.3, b);
     const inner = kindAt[i] === 1 ? step(0.72, 0.95, deep[i]) : 1;
+    // (hair thins out into the shade of its own roots)
+    const root = 1 - 1.5 * h * (1 - h);
     for (let e = 0; e < 3; e++) {
       const strand = Math.min(2, b[e]);
       a[e] = a[e] * (1 - step(0.1, 0.5, h)) + step(0.1, 0.5, h);
-      img[i * 4 + e] = toSrgb((a[e] * (1 - h) + (strand * inner + Math.min(1.05, strand) * (1 - inner)) * h) * 0.5);
+      img[i * 4 + e] = toSrgb((a[e] * (1 - h) + (strand * inner + Math.min(0.85, strand) * (1 - inner)) * h) * root * 0.5);
     }
     mask[i * 3] = Math.round((1 - h) * 255);
     mask[i * 3 + 1] = Math.round(h * 255);

@@ -18,7 +18,7 @@ import { INDEX, gamePose, toLocal } from './people/rig.mjs';
 import { readClip } from './people/clips.mjs';
 import { BODIES, HEADS } from './people/recipes.mjs';
 import { bodyTextures, encode, headTextures } from './people/texture.mjs';
-import { badge, bowTie, compact, frontAt, lighter, solid, weld, writePiece, writeRig } from './people/mesh.mjs';
+import { badge, bowTie, compact, frontAt, lighter, neckSkirt, solid, weld, writePiece, writeRig } from './people/mesh.mjs';
 import { cut, paint } from './people/waistcoat.mjs';
 
 const ROOT = resolve(fileURLToPath(import.meta.url), '../..');
@@ -50,6 +50,15 @@ const CLIPS = {
     ['f_sit_table_idle_neutral_02', { name: 'Sit', to: 18 }],
   ],
 };
+
+/** A part (and its list of islands) without the islands `gone` picks. */
+function without(p, isl, gone) {
+  const by = (a, w) => a.filter((_, i) => !gone(isl.of[Math.floor(i / w / 3)]));
+  const out = { ...p, pos: by(p.pos, 3), nor: by(p.nor, 3), uv: by(p.uv, 2), joint: by(p.joint, 4), weight: by(p.weight, 4) };
+  out.n = out.pos.length / 3;
+  isl.of = isl.of.filter((k) => !gone(k));
+  return out;
+}
 
 /** Where on a part the point (u, v) of its map is. */
 function placeAt(p, u, v) {
@@ -88,14 +97,7 @@ for (const [id, r] of Object.entries(BODIES)) {
   const av = readAvatar(avatars, r.from);
   let p = partOf(av, 'body');
   const isl = islands(p);
-  if (r.drop) {
-    const keep = (_, i) => !r.drop.includes(isl.of[(i / 3) | 0]);
-    const by = (a, w) => a.filter((_, i) => keep(_, Math.floor(i / w)));
-    const of = isl.of.filter((_, t) => !r.drop.includes(isl.of[t]));
-    p = { ...p, pos: by(p.pos, 3), nor: by(p.nor, 3), uv: by(p.uv, 2), joint: by(p.joint, 4), weight: by(p.weight, 4) };
-    p.n = p.pos.length / 3;
-    isl.of = of;
-  }
+  if (r.drop) p = without(p, isl, (k) => r.drop.includes(k));
   const over = r.waistcoat === undefined ? null : paint(p, isl, r.waistcoat);
   const t = await bodyTextures(r, p, isl, av, SIZE, over);
   if (over) p = cut(p, isl, r.waistcoat);
@@ -132,15 +134,14 @@ for (const [id, r] of Object.entries(HEADS)) {
   const mouth = placeAt(head, 0.5, 0.3985);
   // the inside of the mouth is never seen: the lips stay closed
   const teeth = isl.boxes.map((b) => (b.x0 + b.x1) / 2 < 0.19 && b.y0 > 0.58 && b.tris < 170 && (id.startsWith('f') ? b.y > 1.53 && b.y < 1.565 : b.y > 1.59 && b.y < 1.64));
-  const keep = (i) => !teeth[isl.of[(i / 3) | 0]];
-  const by = (a, w) => a.filter((_, i) => keep(Math.floor(i / w)));
-  const of = isl.of.filter((k) => !teeth[k]);
-  head = { ...head, pos: by(head.pos, 3), nor: by(head.nor, 3), uv: by(head.uv, 2), joint: by(head.joint, 4), weight: by(head.weight, 4) };
-  head.n = head.pos.length / 3;
-  isl.of = of;
-  const cards = av.parts.includes('opacity') ? partOf(av, 'opacity') : null;
-  const t = await headTextures({ ...r, eye }, head, isl, cards, cards ? islands(cards) : null, av, SIZE);
+  head = without(head, isl, (k) => teeth[k] || r.drop?.includes(k));
+  let cards = av.parts.includes('opacity') ? partOf(av, 'opacity') : null;
+  const cardIsl = cards && islands(cards);
+  if (r.dropCards) cards = without(cards, cardIsl, (k) => r.dropCards.includes(k));
+  const t = await headTextures({ ...r, eye }, head, isl, cards, cardIsl, av, SIZE);
   const parts = [head];
+  const skirt = neckSkirt(head, eye[1] - 0.13);
+  if (skirt.n > 900) console.warn(`${id}: ${skirt.n / 3} triangles under the neck`);
   if (cards) {
     // seen from both sides
     const back = { ...cards, pos: [], nor: [], uv: [], joint: [], weight: [] };
@@ -155,9 +156,9 @@ for (const [id, r] of Object.entries(HEADS)) {
     }
     parts.push(cards, back);
   }
-  const m = weld(parts, t.kindAt);
+  const m = weld([...parts, skirt], t.kindAt);
   // further off: the face simplified, the cards' outer sides only
-  const lite = (share, error) => Uint32Array.from([...lighter(m, share, error, m.ranges[0]), ...(cards ? lighter(m, share * 1.4, 0.3, m.ranges[1]) : [])]);
+  const lite = (share, error) => Uint32Array.from([...lighter(m, share, error, m.ranges[0]), ...(cards ? lighter(m, share * 1.4, 0.3, m.ranges[1]) : []), ...lighter(m, 1, 0, m.ranges[parts.length])]);
   const full = compact(m, m.index, [lite(0.34, 0.03)]);
   const gz = put(`person-${key}.glb`, await writePiece(full, [full.index, full.others[0]], await encode(t, { color: 82, normal: 76, relief: SIZE / 2 }), null, { mouth }));
   const small = compact(m, lite(0.28, 0.05));

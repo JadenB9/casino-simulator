@@ -220,3 +220,40 @@ export function badge(at, tilt) {
   g.rotateX(tilt[0]).rotateY(tilt[1]).translate(...at);
   return g;
 }
+
+/**
+ * The bottom edge of a head's neck carried on down inside whatever collar it is put in: heads and
+ * bodies are cut at different heights, and one from elsewhere would show a gap. `parts` as weld()
+ * takes them.
+ */
+export function neckSkirt(p, below, drop = 0.055, tuck = 0.86) {
+  const key = (c) => [0, 1, 2].map((e) => Math.round(p.pos[c * 3 + e] * 1e4)).join();
+  const edges = new Map();
+  for (let t = 0; t < p.n; t += 3) {
+    for (let q = 0; q < 3; q++) {
+      const a = t + q;
+      const b = t + ((q + 1) % 3);
+      const back = `${key(b)}|${key(a)}`;
+      if (edges.has(back)) edges.delete(back);
+      else edges.set(`${key(a)}|${key(b)}`, [a, b]);
+    }
+  }
+  const out = { ...p, pos: [], nor: [], uv: [], joint: [], weight: [] };
+  const rim = [...edges.values()].filter((e) => e.every((c) => p.pos[c * 3 + 1] < below));
+  let [x, z] = [0, 0];
+  for (const [a] of rim) {
+    x += p.pos[a * 3] / rim.length;
+    z += p.pos[a * 3 + 2] / rim.length;
+  }
+  const put = (c, down) => {
+    const [px, py, pz] = [0, 1, 2].map((e) => p.pos[c * 3 + e]);
+    out.pos.push(...(down ? [x + (px - x) * tuck, py - drop, z + (pz - z) * tuck] : [px, py, pz]));
+    out.nor.push(...p.nor.slice(c * 3, c * 3 + 3));
+    out.uv.push(...p.uv.slice(c * 2, c * 2 + 2));
+    out.joint.push(...p.joint.slice(c * 4, c * 4 + 4));
+    out.weight.push(...p.weight.slice(c * 4, c * 4 + 4));
+  };
+  for (const [a, b] of rim) for (const [c, d] of [[b, 0], [a, 0], [a, 1], [b, 0], [a, 1], [b, 1]]) put(c, d);
+  out.n = out.pos.length / 3;
+  return out;
+}
