@@ -13,6 +13,8 @@ below) is drawn or modelled in code in this repo; the furniture's own shapes are
 | Barlow Condensed font | `fonts/barlowcondensed/` | Jeremy Tribby | SIL Open Font License 1.1 | https://fonts.google.com/ |
 | Cinzel font | `fonts/cinzel/` | Natanael Gama | SIL Open Font License 1.1 | https://fonts.google.com/ |
 | DSEG7 Classic font | `fonts/dseg/` | Keshikan | SIL Open Font License 1.1 | https://fonts.google.com/ |
+| Rubik font | `fonts/rubik/` | The Rubik Project Authors | SIL Open Font License 1.1 | https://fonts.google.com/ |
+| Kanit font | `fonts/kanit/` | The Kanit Project Authors (Cadson Demak) | SIL Open Font License 1.1 | https://fonts.google.com/ |
 | Limelight font | `fonts/limelight/` | Nicole Fally / Sorkin Type | SIL Open Font License 1.1 | https://fonts.google.com/ |
 | Tilt Neon font | `fonts/tiltneon/` | Andy Clymer | SIL Open Font License 1.1 | https://fonts.google.com/ |
 | Casino and UI sound effects | `assets/sfx/` | Kenney (kenney.nl) | CC0 1.0 | https://kenney.nl/assets/casino-audio |

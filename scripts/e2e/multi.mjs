@@ -168,7 +168,9 @@ async function openLobby(p, station) {
 }
 
 async function sitDown(p) {
-  await p.page.click('.party-row .btn:has-text("Sit down")');
+  // the buy-in opens by itself on landing at a table; the row's button is for whoever closed it
+  const asked = await p.page.waitForSelector('.modal input[type=number]', { timeout: 4_000 }).catch(() => null);
+  if (!asked) await p.page.click('.party-row .btn:has-text("Sit down")');
   await p.page.waitForSelector('.modal input[type=number]', { timeout: 10_000 });
   await p.page.fill('.modal input[type=number]', '1000');
   await p.page.click('.modal .btn.primary');
