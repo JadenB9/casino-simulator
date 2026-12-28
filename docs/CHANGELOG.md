@@ -14,6 +14,8 @@ rules and their odds are the same.
   that light. They're made from openly licensed models, each credited in docs/CREDITS.md.
 - The valet's pictures are photographs of the cars themselves, and the showroom's light runs along
   their lines as it would in a dealer's.
+- Your garage is a new showroom: a honeycomb of light tubes over a polished floor, concrete and
+  graphite walls, steel-edged stands and a leather lounge.
 - You sit in the driver's seat, not on top of it, and C looks out over the dash of your own car.
 - Two people taking cars out of their garages at once come out one behind the other.
 
