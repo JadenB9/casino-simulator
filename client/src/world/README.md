@@ -255,13 +255,11 @@ edge, and the dealer stands as close as a standing body allows at each height (t
 thighs at table height, belly and chest above it) plus 4 cm, so a rebuilt table moves its dealer.
 The players' seated cameras look over the table at the dealer, who frames it from behind.
 
-- **Uniforms** (characters.ts, `uniformOutfit('vest' | 'blazer')` as `Look.outfit`): made in code
-  from the suit (men) and smart (women) outfits, no extra files. Bone weights say what each vertex
-  is: arms become white shirt sleeves under a vest (or stay the jacket's colour for the blazer), a
-  vest stops at the waist, bare neckline goes under a collar; a bow tie, a brass name badge and,
-  on the round-neck top, a shirt-front V are added as a few vertices skinned like the cloth under
-  them. Still one mesh and one draw call; the Look colours it (top = vest or jacket). Dealers wear
-  black vests, the bartender wine red, the cashier a navy blazer.
+- **Uniforms** (people/cast.ts, `uniformOutfit('vest' | 'blazer', face)` as `Look.outfit`): the vest
+  is a body of its own per sex (waistcoat, white shirt, bow tie and brass badge, made by
+  scripts/assets-people.mjs), the blazer the suit (men) or smart (women) body with the badge shown.
+  `face` deals one of the staff's heads (`STAFF_FACES`). The Look colours it (top = vest or
+  jacket): dealers wear black vests, the bartender wine red, the cashier a navy blazer.
 - **Faces**: `staffLooks()` gives every post a body, skin tone, hair colour and height; skin and
   height walk their lists at different strides, so no two of up to 56 staff match, and the same
   table keeps the same dealer every visit.
