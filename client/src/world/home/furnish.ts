@@ -607,9 +607,11 @@ export function showPiece(kit: Kit, col: Collider, slot: HomeSlot, style: string
     for (const m of meshes) live.group.add(m);
   };
   if (homePack(kit.mats.quality)) return stand();
-  // a stand-in with nothing to it, drawn when the piece would be: three calls it when it's in view
+  // a stand-in with nothing to it, there for three to call each frame the street is drawn, so the pieces
+  // are asked for as you come near and not when you first look round at them
   const near = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
   near.name = 'home:near';
+  near.frustumCulled = false;
   near.position.set(place.x, 1 + lift, place.z);
   const eye = new THREE.Vector3();
   let asked = false;
