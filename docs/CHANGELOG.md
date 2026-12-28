@@ -28,14 +28,21 @@ The same casino, the same games and the same odds, made to look real.
 
 ### People
 - Everyone is a lifelike person: the dealers, the bartender, waiters, guards, valets, celebrities,
-  other players and you. They walk and gesture from motion capture. Your saved look (body, outfit,
-  colours, hair) carries over.
+  other players and you, with a real face, hair and clothes. They stand, walk, run and sit from
+  motion capture, blink, and move their eyes. Your saved look (body, outfit and colours) carries
+  over, and the gold statues and the boutique's mannequins are cast from the same people.
 
 ### Rooms
 - Floors, walls and ceilings are real materials: marble, herringbone oak, worn concrete, rusted
   sheet, damask on silk, and carpets woven tuft by tuft.
-- Every chair, stool, sofa, table, lamp, plant, bottle and chandelier is modelled anew.
+- The casino's chairs, stools at the tables, slots and bar, sofas, lamps, plants, bottles and
+  chandeliers are modelled anew. (The street, the cars and the apartments' furniture are as they
+  were, under the new light.)
 - The shop signs across the street read the right way round.
+
+### Loading
+- There's more to download the first time: about 11 MB on High and 6 MB on Low and phones (it was 3).
+- High opens sooner than it did, as it builds only the shaders it draws with, side by side.
 
 ### Settings
 - Contact shading (High) turns the table lamp's shadows and the soft shade between things on or off.

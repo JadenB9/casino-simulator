@@ -380,9 +380,12 @@ statistical test checks the crypto source itself.
   where someone is drawn (an extrapolation that turned out wrong, or the newest sample's slope
   revised), the drawn pose carries on from where it was and the difference eases out over a few
   frames; one over 8 m is a real jump and is drawn at once.
-- **Quality**: High (bloom on emissive surfaces, MSAA, pixel ratio up to 2 with an adaptive
-  step-down) and Low (no bloom, pixel ratio 1, cheaper materials), suggested from a frame-time
-  probe and changeable in Settings.
+- **Quality**: High (bloom on emissive surfaces, contact shading, room reflections, MSAA, pixel
+  ratio up to 2 with an adaptive step-down) and Low (none of those, pixel ratio 1, cheaper
+  materials), suggested from a frame-time probe and changeable in Settings.
+- **Light**: the casino's is traced ahead of time from its own lamps (`npm run bake`, into
+  `client/public/assets/light/`) and read by every lit material on both qualities. Run it again
+  after moving a room, a big piece or a lamp; `client/src/world/README.md` says how it works.
 - **Reconnect** with full-jitter backoff (0.5 s doubling to 30 s). A reconnect to a table
   gets the whole table state, so nothing is replayed.
 - **Theme** (`app/theme.ts`, `styles/theme.css`): the 2D layer (login and menu, HUD, sheets, panels,

@@ -14,17 +14,17 @@
 //
 // Usage: node scripts/e2e/anim.mjs [port] [outDir] [part...]   (PORT_BASE=<port> npm run dev first)
 //   parts: roulette-american roulette-european craps sicbo bigsix bandit slots-<machine>
+//   NAME=<account> plays them all (the dev stack makes ten new names an hour).
 //   ROUNDS=n rounds per part (default 12); QUALITY=low|high (low); GPU=1 draws on the machine's GPU (much faster).
 
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 import { READ_MODEL } from './read-model.mjs';
+import { ROOT } from './root.mjs';
 
 const [port = '6110', out = '/tmp/casino-anim', ...only] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const ROUNDS = Number(process.env.ROUNDS ?? 12);
-// (as Vite's /@fs/ takes it: a drive's letter comes after a slash)
-const ROOT = process.cwd().replace(/\\/g, '/').replace(/^(?!\/)/, '/');
 const gpu = process.env.GPU === '1';
 const args = gpu ? [`--use-angle=${{ win32: 'd3d11', darwin: 'metal' }[process.platform] ?? 'gl'}`, '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 const browser = await chromium.launch({ channel: process.env.CHANNEL ?? (process.platform === 'win32' ? 'msedge' : 'chromium'), args });
@@ -54,7 +54,7 @@ async function open(part) {
   page.on('console', (m) => m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text()) && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.addInitScript((q) => localStorage.setItem('casino.quality', q), process.env.QUALITY ?? 'low');
-  const name = `qa_${part.replace(/[^a-z]/g, '').slice(0, 13)}`;
+  const name = process.env.NAME ?? `qa_${part.replace(/[^a-z]/g, '').slice(0, 13)}`;
   await page.goto(`http://localhost:${port}/casino/?dev=table&game=${spec.game}&variant=${spec.variant}&name=${name}`, { timeout: 300000 });
   await page.waitForFunction(() => document.getElementById('boot')?.classList.contains('done'), null, { timeout: 300000 });
   // buy in unless the table still has chips from an earlier run

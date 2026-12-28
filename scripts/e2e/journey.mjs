@@ -18,6 +18,7 @@ import { chromium } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { READ_MODEL } from './read-model.mjs';
+import { ROOT } from './root.mjs';
 
 const [port = '6110', out = '/tmp/casino-journey', ...only] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
@@ -25,7 +26,6 @@ const QUALITY = process.env.QUALITY ?? 'low';
 const ROUNDS = Number(process.env.ROUNDS ?? 3);
 const NAME = process.env.NAME ?? `qa_jr_${QUALITY}`;
 const gpu = process.env.GPU === '1';
-const ROOT = process.cwd();
 const args = gpu ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 const browser = await chromium.launch({ channel: 'chromium', args });
 const log = (s) => console.log(new Date().toISOString().slice(11, 19), s);
