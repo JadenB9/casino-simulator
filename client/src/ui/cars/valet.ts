@@ -6,6 +6,7 @@
 // at the curb shows at the top with the time it waits, and a button that sends it back. It holds the keyboard like the other
 // sheets: Esc closes it, the arrows move through the cards, Enter does the button, Q and E turn.
 
+import type * as THREE from 'three';
 import '../shop/shop.css';
 import './cars.css';
 import { CARS, carItem, type BuyResponse, type CarItem, type ShopResponse } from '../../../../shared/src/items.ts';
@@ -35,7 +36,8 @@ export interface ValetDeps {
   root: HTMLElement;
   api: ValetApi;
   session: SessionLike;
-  engine: EngineLike;
+  /** (its renderer: the showroom prefilters what the cars reflect) */
+  engine: EngineLike & { renderer: THREE.WebGLRenderer };
   mats: CarMaterials;
   sfx?: Pick<SfxLike, 'play'>;
   /** Your car at the curb now, if one is. */
@@ -151,6 +153,7 @@ export function openValet(deps: ValetDeps): Closable {
     scene: deps.engine.scene,
     camera: deps.engine.camera,
     onFrame: (fn) => deps.engine.onFrame(fn),
+    renderer: deps.engine.renderer,
     mats: deps.mats,
     area: () => {
       const r = panel.getBoundingClientRect();
@@ -174,7 +177,7 @@ export function openValet(deps: ValetDeps): Closable {
     row.setAttribute('role', 'option');
     row.dataset.id = c.id;
     const pic = el('span', 'bq-pic');
-    pic.append(carPicture(c.id, 200, 90));
+    pic.append(carPicture(c.id));
     const text = el('span', 'bq-text');
     const line = el('span', 'bq-line');
     const chip = el('span', 'bq-chip');
@@ -383,7 +386,7 @@ export function openValet(deps: ValetDeps): Closable {
       return r;
     };
     rows.append(row('Your balance', formatMoney(now)), row(`The ${c.name}`, `−${formatMoney(c.price)}`), row('Balance after: ', formatMoney(now - c.price), 'after'));
-    const pic = carPicture(c.id, 260, 117, 'bq-confirm-art');
+    const pic = carPicture(c.id, 260, 130, 'bq-confirm-art');
     const m = modal(
       `Buy the ${c.name}?`,
       [pic, el('p', 'bq-confirm-price money', formatMoney(c.price)), rows, el('p', 'bq-confirm-note', 'It comes out of your balance; chips on tables stay where they are. It goes straight to your garage across the street, and the valet can bring it round.')],

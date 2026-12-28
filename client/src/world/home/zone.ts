@@ -177,6 +177,8 @@ export function buildHome(mats: Mats, col: Collider, quality: Quality): HomeBuil
     get ready() {
       return dressing;
     },
+    // (the city waits for the pieces behind the dark, so the shaders are built for them too)
+    load: async () => void (await dressing),
     home,
     light(x, z) {
       return onTerrace(x, z) ? 'outside' : 'inside';

@@ -208,7 +208,7 @@ function ceiling(o, t, d) {
     u.quad([b[0], H - drop, b[1]], [b[0], H - 0.05, b[1]], [a[0], H - 0.05, a[1]], [a[0], H - drop, a[1]]);
     o.add('plaster', u, WHITE);
     const g = new Soup();
-    g.quad([b[0], H - 0.05, b[1]], [b[0], H - 0.012, b[1]], [a[0], H - 0.012, a[1]], [a[0], H - 0.05, a[1]]);
+    g.quad([b[0], H - 0.05, b[1]], [b[0], H + 0.004, b[1]], [a[0], H + 0.004, a[1]], [a[0], H - 0.05, a[1]]);
     o.add('matte', g, HUE.lamp, 0.62);
   }
 }

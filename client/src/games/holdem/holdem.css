@@ -25,7 +25,7 @@
 .he-plate.he-me { border-color: var(--line-strong); }
 /* whose turn it is, at a glance: the plate lifts a little and glows, the ring round the face runs
    down (red in the last quarter); `scale`, not transform, which the label renderer owns */
-.he-plate.he-turn { border-color: var(--brass-hi); scale: 1.06; box-shadow: 0 0 0 2px rgba(var(--brass-hi-rgb), 0.5), 0 0 22px rgba(var(--brass-hi-rgb), 0.32), 0 6px 22px rgba(0, 0, 0, 0.5); }
+.he-plate.he-turn { border-color: var(--accent-hi); scale: 1.06; box-shadow: 0 0 0 2px rgba(var(--accent-hi-rgb), 0.5), 0 0 22px rgba(var(--accent-hi-rgb), 0.32), 0 6px 22px rgba(0, 0, 0, 0.5); }
 .he-plate.he-turn.he-late { border-color: var(--lose); box-shadow: 0 0 0 2px rgba(var(--lose-rgb), 0.5), 0 0 22px rgba(var(--lose-rgb), 0.3), 0 6px 22px rgba(0, 0, 0, 0.5); }
 .he-late .he-ring-left { stroke: var(--lose); }
 .he-plate.he-folded { opacity: 0.5; }
@@ -40,28 +40,27 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #3b3026, #1a1410 70%);
+  background: radial-gradient(circle at 35% 30%, #35507f, #17233b 70%);
 }
-.he-initial { font-family: var(--serif); font-size: 17px; font-weight: 600; color: #f1d59a; }
+.he-initial { font-family: var(--display); font-size: 17px; font-weight: 700; color: #fff; }
 .he-ring { position: absolute; inset: -4px; width: 48px; height: 48px; transform: rotate(-90deg); }
 .he-ring circle { fill: none; stroke-width: 3.5; }
 .he-ring-track { stroke: transparent; }
 .he-turn .he-ring-track { stroke: rgba(var(--lift-rgb), 0.14); }
-.he-ring-left { stroke: var(--brass-hi); stroke-linecap: round; }
+.he-ring-left { stroke: var(--accent-hi); stroke-linecap: round; }
 .he-bank .he-ring-left { stroke: var(--lose); }
 
 .he-info { display: grid; gap: 0; line-height: 1.1; }
 .he-name-row { display: flex; align-items: center; gap: 6px; }
-.he-name { font-size: 15px; font-weight: 600; letter-spacing: 0.02em; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+.he-name { font-size: 15px; font-weight: 600; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
 .he-tag {
   font-size: 10px;
-  letter-spacing: 0.12em;
   color: var(--ink-3);
   border: 1px solid var(--line);
   border-radius: 3px;
   padding: 0 3px;
 }
-.he-stack { font-size: 16px; color: var(--brass-hi); font-variant-numeric: tabular-nums; }
+.he-stack { font-size: 16px; color: var(--accent-hi); font-variant-numeric: tabular-nums; }
 
 .he-status {
   position: absolute;
@@ -72,18 +71,16 @@
   border-radius: 3px;
   background: rgba(var(--glass-rgb), 0.92);
   border: 1px solid var(--line);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
   color: var(--ink-2);
 }
 .he-status[data-kind='bet'],
-.he-status[data-kind='raise'] { color: var(--brass-hi); border-color: var(--line-strong); }
+.he-status[data-kind='raise'] { color: var(--accent-hi); border-color: var(--line-strong); }
 .he-status[data-kind='allin'] { color: var(--lose); border-color: rgba(var(--lose-rgb), 0.6); }
 .he-status[data-kind='fold'] { color: var(--ink-3); }
 .he-status[data-kind='win'] { color: var(--win); border-color: rgba(var(--win-rgb), 0.6); }
-.he-status[data-kind='show'] { color: var(--ink); text-transform: none; letter-spacing: 0.02em; font-size: 13px; }
+.he-status[data-kind='show'] { color: var(--ink); text-transform: none; font-size: 13px; }
 
 .he-bet {
   position: absolute;
@@ -103,15 +100,12 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
   font-size: 18px;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--brass-hi);
+  color: var(--accent-hi);
   font-variant-numeric: tabular-nums;
 }
 .he-sidepot {
   position: absolute;
   font-size: 13px;
-  letter-spacing: 0.06em;
   color: var(--ink);
   background: rgba(var(--glass-rgb), 0.8);
   border: 1px solid var(--line);
@@ -132,19 +126,19 @@
 }
 .he-bar.he-idle { width: auto; min-width: 260px; }
 .he-bar-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 18px; }
-.he-bar-note { font-size: 15px; color: var(--ink-2); letter-spacing: 0.02em; }
-.he-bar-clock { font-size: 15px; color: var(--brass-hi); letter-spacing: 0.06em; }
+.he-bar-note { font-size: 15px; color: var(--ink-2); }
+.he-bar-clock { font-size: 15px; color: var(--accent-hi); }
 .he-bar-clock.he-bank { color: var(--lose); }
 .he-sizing { display: flex; align-items: center; gap: 6px; }
 .he-sizing .btn { height: 30px; padding: 0 10px; font-size: 14px; }
-.he-slider { flex: 1; min-width: 80px; accent-color: var(--brass); }
+.he-slider { flex: 1; min-width: 80px; accent-color: var(--accent); }
 .he-amount-wrap { display: flex; align-items: center; gap: 2px; height: 30px; padding: 0 6px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--field); }
 .he-dollar { color: var(--ink-3); font-size: 15px; }
 .he-amount { width: 76px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 16px; outline: none; }
 .he-acts { display: grid; grid-template-columns: 1fr 1.25fr 1.35fr 1fr; gap: 8px; }
 .he-acts .btn { height: 42px; font-size: 16px; }
 .he-fold:not(:disabled) { border-color: rgba(var(--lose-rgb), 0.55); }
-.he-allin:not(:disabled) { background: linear-gradient(#3a2c16, #231a0e); box-shadow: inset 0 0 0 1px rgba(var(--brass-hi-rgb), 0.35); }
+.he-allin:not(:disabled) { background: linear-gradient(#5b2230, #3a141e); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 120, 135, 0.4); }
 .he-allin.he-armed { background: linear-gradient(#7a2a22, #4e1a15); border-color: #e0766b; color: var(--ink); }
 .he-back { justify-self: center; }
 
@@ -161,27 +155,25 @@
   background: transparent;
   cursor: pointer;
   font-size: 14px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
   color: var(--ink-2);
 }
 .he-history-head .key { font-size: 11px; opacity: 0.6; border: 1px solid currentColor; border-radius: 3px; padding: 0 3px; }
 .he-history-body { display: none; max-height: 46vh; overflow-y: auto; padding: 0 12px 10px; }
 .he-history.he-open .he-history-body { display: block; }
-.he-hand h3 { margin: 8px 0 4px; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; color: var(--brass-hi); }
+.he-hand h3 { margin: 8px 0 4px; font-size: 13px; font-weight: 600; color: var(--accent-hi); }
 .he-hand ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 1px; }
 .he-hand li { font-size: 14px; color: var(--ink-2); line-height: 1.3; }
 
 /* sitting down, and out of chips */
 .he-seat { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 12px 16px; min-width: 300px; }
-.he-seat-title { font-family: var(--serif); font-size: 18px; letter-spacing: 0.06em; color: var(--brass-hi); }
+.he-seat-title { font-family: var(--display); font-size: 18px; color: var(--ink-hi); font-weight: 700; }
 .he-seat-note { margin: 4px 0 10px; font-size: 15px; color: var(--ink-2); }
 .he-seat .row { display: flex; gap: 8px; }
 
 /* Tips: the kit's line sits just above the action bar (its sizing row makes it taller than most). */
 .he-bar.he-live ~ .tip-line { bottom: 158px; }
 /* The kit's ring hugs the button; on the gold Raise button it all but disappears, so stand it off a little. */
-.he-acts .btn.tip-pick { outline: 2px solid var(--brass-hi); outline-offset: 3px; }
+.he-acts .btn.tip-pick { outline: 2px solid var(--accent-hi); outline-offset: 3px; }
 
 /* Touch screens: the history drawer's key hint means nothing without a keyboard. */
 @media (pointer: coarse) {

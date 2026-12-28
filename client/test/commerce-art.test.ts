@@ -1,7 +1,8 @@
-// Every picture the boutique and the valet draw (shop/art.ts, cars/art.ts), drawn into a stand-in
+// Every picture the boutique draws (shop/art.ts) and the valet shows (cars/art.ts): drawn into a stand-in
 // canvas that keeps what it was asked to do: each piece for sale and each car draws something of
 // its own, with no NaN in a coordinate or a colour, and without throwing.
 
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CARS } from '../../shared/src/items.ts';
 import { allEntries } from '../src/ui/shop/catalog.ts';
@@ -84,18 +85,16 @@ describe('the boutique pictures', () => {
 describe('the valet pictures', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('draw every car side on, each its own', () => {
-    const seen = new Map<string, string>();
+  it('show every car, each its own photograph, sized for the card', () => {
+    vi.stubGlobal('document', { createElement: () => ({}) });
+    const seen = new Set<string>();
     for (const c of CARS) {
-      const s = standIn();
-      vi.stubGlobal('document', { createElement: () => s.canvas });
-      expect(() => carPicture(c.id, 200, 90), c.id).not.toThrow();
-      expect(s.bad, c.id).toEqual([]);
-      expect(s.marks(), c.id).toBeGreaterThan(4);
-      const drawing = s.log.join(';');
-      const twin = [...seen].find(([, d]) => d === drawing)?.[0];
-      expect(twin, `${c.id} draws the same as ${twin}`).toBeUndefined();
-      seen.set(c.id, drawing);
+      const img = carPicture(c.id, 260, 130, 'bq-confirm-art');
+      expect(img.src, c.id).toContain(`assets/cars/${c.id}.webp`);
+      expect([img.width, img.height, img.className, img.alt]).toEqual([260, 130, 'bq-confirm-art', '']);
+      const file = readFileSync(new URL(`../public/assets/cars/${c.id}.webp`, import.meta.url)).toString('base64');
+      expect(seen.has(file), c.id).toBe(false);
+      seen.add(file);
     }
   });
 });

@@ -12,6 +12,7 @@
 
 import * as THREE from 'three';
 import { LAYERS, PACK_GAIN, PACK_STOPS, PER_M, TEXELS, WALL_PAD } from '../world/light/atlas.ts';
+import { CITY_PARS, cityLitUniforms } from './city-light.ts';
 
 /** The reflections' octahedral map: the sharp level's side, and how many levels go beside it. */
 export const ENV_SIZE = 256;
@@ -189,7 +190,7 @@ export function installGI(): void {
     if (out === src) throw new Error(`three's ${chunk} no longer has what the baked light extends`);
     C[chunk] = out;
   };
-  C.lights_pars_begin += PARS;
+  C.lights_pars_begin += PARS + CITY_PARS;
 
   // the ambient light: the bake's instead of the hemisphere's, inside the casino
   patch(
@@ -208,6 +209,8 @@ export function installGI(): void {
     'lights_fragment_begin',
     '#if NUM_LIGHT_PROBE_GRIDS > 0',
     /* glsl */ `if ( giIn ) irradiance += giIrradiance( giPos, normalize( ( vec4( geometryNormal, 0.0 ) * viewMatrix ).xyz ), normalize( ( vec4( nonPerturbedNormal, 0.0 ) * viewMatrix ).xyz ), giRoom, giCell );
+	// out in the city: its lamps' (render/city-light.ts)
+	if ( cityOn > 0.5 && ! giIn ) irradiance += cityIrradiance( giPos, normalize( ( vec4( geometryNormal, 0.0 ) * viewMatrix ).xyz ) );
 
 	#if NUM_LIGHT_PROBE_GRIDS > 0`,
   );
@@ -228,14 +231,15 @@ export function installGI(): void {
 		clearcoatRadiance += giIn && giShine > 0.5 ? giRadiance( giPos, normalize( ( vec4( geometryClearcoatNormal, 0.0 ) * viewMatrix ).xyz ), giView, material.clearcoatRoughness, giRoom, giCell ) : getIBLRadiance( geometryViewDir, geometryClearcoatNormal, material.clearcoatRoughness );`,
   );
 
+  const shared: Record<string, THREE.IUniform> = { ...giUniforms, ...cityLitUniforms };
   const lib = THREE.ShaderLib as unknown as Record<string, { uniforms: Record<string, THREE.IUniform> }>;
-  for (const name of ['lambert', 'phong', 'toon', 'standard', 'physical']) Object.assign(lib[name]!.uniforms, giUniforms);
+  for (const name of ['lambert', 'phong', 'toon', 'standard', 'physical']) Object.assign(lib[name]!.uniforms, shared);
   const utils = THREE.UniformsUtils as unknown as { clone(src: Record<string, THREE.IUniform>): Record<string, THREE.IUniform> };
   const clone = utils.clone;
   utils.clone = (src) => {
     if (!('giOn' in src)) return clone(src);
     const own: Record<string, THREE.IUniform> = {};
-    for (const [k, u] of Object.entries(src)) if (!(k in giUniforms)) own[k] = u;
-    return Object.assign(clone(own), giUniforms);
+    for (const [k, u] of Object.entries(src)) if (!(k in shared)) own[k] = u;
+    return Object.assign(clone(own), shared);
   };
 }

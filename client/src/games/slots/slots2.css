@@ -2,15 +2,15 @@
    machine's own colours, for the feature banners, the count-up meter and the tags on the glass. */
 
 .slots-banner.skin-diamonds { background: rgba(6, 14, 38, 0.9); border-color: rgba(143, 194, 255, 0.8); }
-.slots-banner.skin-diamonds .tier { font-family: var(--serif); letter-spacing: 0.12em; color: #eef7ff; text-shadow: 0 0 12px #5aa2e6, 0 0 26px #2f73c9; }
+.slots-banner.skin-diamonds .tier { font-family: var(--display); color: #eef7ff; text-shadow: 0 0 12px #5aa2e6, 0 0 26px #2f73c9; font-weight: 700; }
 .slots-banner.skin-diamonds .amount { font-family: var(--ui); color: #bfe4ff; }
 
 .slots-banner.skin-cherries { background: rgba(62, 6, 12, 0.9); border-color: rgba(242, 193, 74, 0.85); }
-.slots-banner.skin-cherries .tier { font-family: 'Limelight', var(--serif); letter-spacing: 0.06em; color: #fbf1dc; text-shadow: 0 0 12px #d62a36, 0 0 26px #f2c14a; }
+.slots-banner.skin-cherries .tier { font-family: 'Limelight', var(--display); letter-spacing: 0.06em; color: #fbf1dc; text-shadow: 0 0 12px #d62a36, 0 0 26px #f2c14a; font-weight: 700; }
 .slots-banner.skin-cherries .amount { font-family: var(--ui); text-transform: none; color: #ffe3a6; }
 
 .slots-banner.skin-goldrush { background: rgba(26, 16, 8, 0.92); border-color: rgba(192, 145, 63, 0.9); }
-.slots-banner.skin-goldrush .tier { font-family: 'Limelight', var(--serif); letter-spacing: 0.06em; color: #f2c14a; text-shadow: 0 0 12px rgba(242, 193, 74, 0.7), 0 0 26px rgba(255, 159, 46, 0.5); }
+.slots-banner.skin-goldrush .tier { font-family: 'Limelight', var(--display); letter-spacing: 0.06em; color: #f2c14a; text-shadow: 0 0 12px rgba(242, 193, 74, 0.7), 0 0 26px rgba(255, 159, 46, 0.5); font-weight: 700; }
 .slots-banner.skin-goldrush .amount { font-family: var(--ui); text-transform: none; color: #fbe9c2; }
 
 .slots-countup.skin-diamonds { border-color: rgba(143, 194, 255, 0.55); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45), 0 0 18px rgba(99, 198, 255, 0.18); }

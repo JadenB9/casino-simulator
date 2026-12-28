@@ -2,12 +2,12 @@
 
 .craps-hud { position: fixed; top: var(--below-hud, 82px); left: 16px; width: 236px; padding: 12px 14px; display: grid; gap: 8px; }
 .craps-puck-line { display: flex; align-items: center; gap: 10px; }
-.craps-puck { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-family: var(--ui); font-weight: 600; font-size: 13px; letter-spacing: 0.08em; flex: none; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); }
+.craps-puck { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-family: var(--ui); font-weight: 600; font-size: 13px; flex: none; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); }
 .craps-puck.off { background: #111; color: #f4efe4; border: 2px solid #3a3a3a; }
 .craps-puck.on { background: #f4efe4; color: #111; border: 2px solid #cfc6b2; }
-.craps-phase { font-family: var(--serif); font-size: 16px; letter-spacing: 0.04em; color: var(--brass-hi); }
+.craps-phase { font-family: var(--display); font-size: 16px; color: var(--ink-hi); font-weight: 700; }
 .craps-who { font-size: 15px; color: var(--ink-2); }
-.craps-clock { font-family: var(--ui); font-size: 16px; letter-spacing: 0.06em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.craps-clock { font-family: var(--ui); font-size: 16px; color: var(--ink); font-variant-numeric: tabular-nums; }
 .craps-history { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 10px; border-top: 1px solid var(--line); padding-top: 8px; }
 .craps-history:empty { display: none; }
 .craps-roll { display: flex; align-items: center; gap: 3px; opacity: 0.9; }
@@ -15,33 +15,33 @@
 .craps-die { width: 20px; height: 20px; display: block; }
 .craps-total { font-family: var(--ui); font-size: 15px; color: var(--ink-2); margin-left: 4px; font-variant-numeric: tabular-nums; }
 .craps-roll.seven .craps-total { color: var(--lose); }
-.craps-net { font-family: var(--ui); font-size: 15px; letter-spacing: 0.04em; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.craps-net { font-family: var(--ui); font-size: 15px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .craps-net:empty { display: none; }
 .craps-net.win { color: var(--win); }
 .craps-net.lose { color: var(--lose); }
-.craps-note { font-size: 14px; color: var(--brass-hi); }
+.craps-note { font-size: 14px; color: var(--accent-hi); }
 
 /* The quick calls: three small buttons along the foot of the panel. */
 .craps-quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
-.craps-quick .btn { height: 30px; padding: 0 6px; font-size: 14px; letter-spacing: 0.04em; }
+.craps-quick .btn { height: 30px; padding: 0 6px; font-size: 14px; }
 
 .craps-tip { position: fixed; pointer-events: none; padding: 7px 10px; max-width: 250px; z-index: var(--z-tooltip, 20); }
 #ui .craps-tip { pointer-events: none; }
-.craps-tip-head { font-family: var(--serif); font-size: 15px; color: var(--brass-hi); letter-spacing: 0.03em; }
+.craps-tip-head { font-family: var(--display); font-size: 15px; color: var(--ink-hi); font-weight: 700; }
 .craps-tip-line { font-size: 14px; color: var(--ink-2); }
-.craps-tip-edge { font-size: 14px; color: var(--brass-hi); font-variant-numeric: tabular-nums; }
+.craps-tip-edge { font-size: 14px; color: var(--accent-hi); font-variant-numeric: tabular-nums; }
 
 /* The roll's plaque, as roulette's and the wheels': the dice and their total, the call, the puck, your net. */
 .craps-result { position: absolute; display: flex; align-items: center; gap: 12px; padding: 9px 16px 9px 10px; pointer-events: none; animation: craps-rise 0.4s var(--ease); white-space: nowrap; }
 .craps-result-badge { display: grid; justify-items: center; gap: 3px; }
 .craps-result-dice { display: flex; gap: 4px; }
 .craps-result-dice .craps-die { width: 26px; height: 26px; }
-.craps-result-total { font-family: var(--serif); font-size: 22px; font-weight: 700; line-height: 1; color: var(--brass-hi); font-variant-numeric: tabular-nums; }
+.craps-result-total { font-family: var(--display); font-size: 22px; font-weight: 700; line-height: 1; color: var(--ink-hi); font-variant-numeric: tabular-nums; }
 .craps-result.seven .craps-result-total { color: var(--lose); }
 .craps-result-words { display: grid; gap: 1px; }
-.craps-result-call { font-family: var(--serif); font-size: 21px; font-weight: 700; letter-spacing: 0.05em; color: var(--brass-hi); }
-.craps-result-detail { font-size: 15px; letter-spacing: 0.08em; color: var(--ink-2); }
-.craps-result-net { font-size: 16px; font-weight: 600; letter-spacing: 0.04em; }
+.craps-result-call { font-family: var(--display); font-size: 21px; font-weight: 700; color: var(--ink-hi); }
+.craps-result-detail { font-size: 15px; color: var(--ink-2); }
+.craps-result-net { font-size: 16px; font-weight: 600; }
 .craps-result-net.win { color: var(--win); }
 .craps-result-net.lose { color: var(--lose); }
 .craps-result-net.quiet { color: var(--ink-3); }

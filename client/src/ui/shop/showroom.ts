@@ -65,7 +65,7 @@ function canvasTexture(w: number, h: number, paint: (g: CanvasRenderingContext2D
 }
 
 /**
- * A jeweller's room: a black lacquered plinth with a brass edge, a deep oxblood backdrop with
+ * A jeweller's room: a black lacquered plinth with a brass edge, a midnight blue backdrop with
  * out-of-focus lights, and spotlights with a short reach (60 m down, they never touch the floor).
  */
 function room(at: THREE.Vector3): { group: THREE.Group; pivot: THREE.Group; vitrine: THREE.Group; mood(m: Mood, t: number): void; dispose(): void } {
@@ -75,10 +75,10 @@ function room(at: THREE.Vector3): { group: THREE.Group; pivot: THREE.Group; vitr
 
   const floorTex = canvasTexture(512, 512, (g) => {
     const r = g.createRadialGradient(256, 256, 0, 256, 256, 256);
-    r.addColorStop(0, '#2c1a14');
-    r.addColorStop(0.2, '#1c110d');
-    r.addColorStop(0.6, '#0b0706');
-    r.addColorStop(1, '#050303');
+    r.addColorStop(0, '#26345a');
+    r.addColorStop(0.2, '#18223a');
+    r.addColorStop(0.6, '#0a0f1b');
+    r.addColorStop(1, '#05080f');
     g.fillStyle = r;
     g.fillRect(0, 0, 512, 512);
   });
@@ -87,11 +87,11 @@ function room(at: THREE.Vector3): { group: THREE.Group; pivot: THREE.Group; vitr
 
   const wallTex = canvasTexture(1024, 512, (g) => {
     const v = g.createLinearGradient(0, 0, 0, 512);
-    v.addColorStop(0, '#040202');
-    v.addColorStop(0.4, '#170709');
-    v.addColorStop(0.52, '#22090c');
-    v.addColorStop(0.66, '#0e0506');
-    v.addColorStop(1, '#040303');
+    v.addColorStop(0, '#04060c');
+    v.addColorStop(0.4, '#0d1530');
+    v.addColorStop(0.52, '#172450');
+    v.addColorStop(0.66, '#0a1022');
+    v.addColorStop(1, '#04060c');
     g.fillStyle = v;
     g.fillRect(0, 0, 1024, 512);
     // the shop's lights, far off and out of focus
@@ -102,7 +102,7 @@ function room(at: THREE.Vector3): { group: THREE.Group; pivot: THREE.Group; vitr
       const x = rnd() * 1024;
       const y = 190 + rnd() * 110;
       const rad = 5 + rnd() * 18;
-      const col = rnd() < 0.85 ? '255,196,120' : '255,236,210';
+      const col = rnd() < 0.75 ? '110,150,255' : '255,220,170';
       const a = 0.04 + rnd() * 0.13;
       const gr = g.createRadialGradient(x, y, 0, x, y, rad);
       gr.addColorStop(0, `rgba(${col},${a})`);

@@ -1,6 +1,6 @@
 /* The online games' website, as it shows on the lounge's monitors: a dense dark page in the
    manner of the big crypto-casino sites (bet panel down the left, the board filling the rest, a
-   bright green action button), not the casino floor's brass-and-felt look. Built at 1280 x 800
+   bright green action button), not the casino floor's blue-and-felt look. Built at 1280 x 800
    and mapped onto the monitor by screen.ts; everything here is sized in design pixels. On a phone
    or a tablet upright it lies flat over the scene instead (.flat, at the end), at the screen's own
    size. It is a screen in the world, so it keeps its own colours in both themes. */
@@ -46,14 +46,14 @@
   padding: 0 22px; background: var(--os-panel); border-bottom: 1px solid var(--os-line); min-width: 0;
 }
 .os-brand { display: flex; align-items: baseline; gap: 6px; }
-.os-brand-mark { font-weight: 800; font-size: 20px; letter-spacing: 0.06em; }
-.os-brand-sub { font-weight: 600; font-size: 12px; letter-spacing: 0.16em; color: var(--os-ink-3); }
+.os-brand-mark { font-weight: 800; font-size: 20px; }
+.os-brand-sub { font-weight: 600; font-size: 12px; color: var(--os-ink-3); }
 .os-title { font-weight: 700; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .os-stack {
   display: flex; align-items: center; gap: 10px; padding: 8px 14px; min-width: 0;
   background: var(--os-field); border: 1px solid var(--os-line); border-radius: 6px;
 }
-.os-stack-label { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--os-ink-3); }
+.os-stack-label { font-size: 13px; font-weight: 600; color: var(--os-ink-3); }
 .os-stack-value { font-family: var(--os-num); font-size: 22px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Body: the bet panel and the board */
@@ -126,7 +126,7 @@
 .os-seg button:disabled { cursor: default; opacity: 0.5; }
 .os-seg button.on:disabled { opacity: 0.75; }
 .os-seg button:hover:not(:disabled):not(.on) { color: var(--os-ink); background: rgba(47, 69, 83, 0.6); }
-.os-seg button.tip-pick { box-shadow: inset 0 0 0 2px var(--focus, #f1d59a); }
+.os-seg button.tip-pick { box-shadow: inset 0 0 0 2px var(--focus); }
 .os-seg.dense button { font-size: 13px; padding: 0; font-variant-numeric: tabular-nums; }
 
 /* Manual or Auto at the top of the panel: a pill pair */
@@ -135,7 +135,7 @@
 
 /* The main action */
 .os-action {
-  height: 54px; border: 0; border-radius: 6px; font-weight: 800; font-size: 17px; letter-spacing: 0.02em;
+  height: 54px; border: 0; border-radius: 6px; font-weight: 800; font-size: 17px;
   display: flex; align-items: center; justify-content: center; gap: 10px;
   cursor: pointer; transition: filter 0.12s, transform 0.08s, background-color 0.15s;
 }
@@ -145,13 +145,13 @@
 .os-action:hover:not(:disabled) { filter: brightness(1.08); }
 .os-action:active:not(:disabled) { transform: translateY(1px); }
 .os-action:disabled { filter: grayscale(0.6) brightness(0.7); cursor: default; }
-.os-action.tip-pick { outline: 3px solid var(--focus, #f1d59a); outline-offset: 2px; }
+.os-action.tip-pick { outline: 3px solid var(--focus); outline-offset: 2px; }
 .os-action[hidden] { display: none; }
 
 /* A control's key, printed on it as a keycap (data-key; a touch screen has none to press) */
 .os-screen [data-key]::after {
   content: attr(data-key); flex: none; display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px;
-  border: 1.5px solid currentColor; border-radius: 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.02em;
+  border: 1.5px solid currentColor; border-radius: 4px; font-size: 11px; font-weight: 700;
   line-height: 1; opacity: 0.55; box-sizing: border-box;
 }
 .os-seg button[data-key]::after { position: absolute; right: 5px; top: 50%; translate: 0 -50%; min-width: 16px; height: 16px; padding: 0 3px; font-size: 10px; opacity: 0.45; }
@@ -205,7 +205,7 @@
 .os-num-btn:disabled { color: var(--os-ink-3); cursor: default; }
 
 /* A small caption over a panel block: THIS BOARD, THIS SESSION */
-.os-caption { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--os-ink-3); }
+.os-caption { font-size: 13px; font-weight: 700; color: var(--os-ink-3); }
 
 /* Key-value rows under the bet panel */
 .os-infobox { display: grid; gap: 8px; }
@@ -320,11 +320,11 @@
 /* Crash's table of everyone's bets */
 .os-players { display: grid; grid-template-rows: auto auto 1fr; min-height: 0; background: var(--os-field); border-radius: 6px; overflow: hidden; }
 .os-players-head { display: flex; justify-content: space-between; align-items: baseline; padding: 9px 12px 6px; }
-.os-players-count { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--os-ink-3); }
+.os-players-count { font-size: 13px; font-weight: 700; color: var(--os-ink-3); }
 .os-players-total { font-family: var(--os-num); font-size: 17px; color: var(--os-ink); font-variant-numeric: tabular-nums; }
 .os-players-list { display: grid; align-content: start; overflow: hidden; }
 .os-players-row { display: grid; grid-template-columns: minmax(0, 1fr) 56px 58px 62px; align-items: center; gap: 6px; padding: 0 12px; height: 30px; font-size: 14px; }
-.os-players-cols { height: 24px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--os-ink-3); border-bottom: 1px solid var(--os-panel); }
+.os-players-cols { height: 24px; font-size: 12.5px; font-weight: 700; color: var(--os-ink-3); border-bottom: 1px solid var(--os-panel); }
 .os-players-cols span:not(:first-child), .os-players-row span:not(.os-players-name) { text-align: right; }
 .os-players-row:nth-child(even):not(.os-players-cols) { background: rgba(33, 55, 67, 0.45); }
 .os-players-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--os-ink); }

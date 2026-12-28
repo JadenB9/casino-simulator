@@ -1,13 +1,15 @@
 /* Casino Simulator — base theme.
-   Dark glass panels with a brass hairline over the 3D scene; numbers in a condensed face, felt
-   and signage in Cinzel. Games add their own stylesheet next to their view. The site's back chip
-   sits in the bottom-left corner, so nothing here is anchored there.
+   An online casino's look: solid ink-blue panels, white headings in a heavy sans, one green button
+   that does the thing, yellow for chips and money won, blue for what is chosen. Words are in
+   sentence case; borders are faint, and depth comes from the panels' own steps of blue. Signs and
+   machines in the 3D rooms keep their own faces. The site's back chip sits in the bottom-left
+   corner, so nothing here is anchored there. Games add their own stylesheet next to their view.
 
    Light and dark (app/theme.ts): every colour the 2D layer uses is a token here, in two sets, and
-   the sheets write `rgba(var(--brass-rgb), 0.16)` for a tint so each alpha keeps its meaning in
-   both. The light set is ivory glass with the brass gone dark so it still reads on cream; the 3D
-   casino behind it keeps its own lights either way. Anything that is a thing in the world (a
-   machine's screen, the elevator's panel, a photo) keeps its own colours and isn't tokenised.
+   the sheets write `rgba(var(--accent-rgb), 0.16)` for a tint so each alpha keeps its meaning in
+   both. The light set is white panels on cool grey; the 3D casino behind it keeps its own lights
+   either way. Anything that is a thing in the world (a machine's screen, the elevator's panel, a
+   photo) keeps its own colours and isn't tokenised.
 
    The contract for everything placed over the scene (#ui):
 
@@ -48,70 +50,86 @@
 @font-face { font-family: 'Limelight'; src: url('/casino/fonts/limelight/Limelight-Regular.full.woff2') format('woff2'); font-display: swap; }
 @font-face { font-family: 'Tilt Neon'; src: url('/casino/fonts/tiltneon/TiltNeon-Static.latin.woff2') format('woff2'); font-display: swap; }
 
+/* The menus' face. (size-adjust: set to the width of the condensed face the layouts were measured in) */
+@font-face { font-family: 'Rubik'; src: url('/casino/fonts/rubik/Rubik-wght.latin.woff2') format('woff2'); font-weight: 400 900; font-display: swap; size-adjust: 89%; }
+/* the name on the door, and the big wins */
+@font-face { font-family: 'Kanit'; src: url('/casino/fonts/kanit/Kanit-ExtraBoldItalic.latin.woff2') format('woff2'); font-weight: 800; font-style: italic; font-display: swap; }
+
 :root {
   /* The HUD owns the top of the screen; game panels start below it (the party panel, in a
      lobby, sits under the HUD's right-hand buttons). */
   --below-hud: 82px;
   --below-party: var(--below-hud);
   /* the page behind everything, and the loading screen's glow (and their triplets, for a veil) */
-  --bg: #0b0908;
-  --boot-glow: #2a1c12;
-  --bg-rgb: 11, 9, 8;
-  --glow-rgb: 42, 28, 18;
-  /* text: three weights, a brighter one for a hovered name, and the triplet for tints of it */
-  --ink: #f4efe4;
-  --ink-2: #c9c0ad;
-  --ink-3: #8f8676;
-  --ink-hi: #fff6e6;
-  --ink-rgb: 244, 239, 228;
-  /* glass: the panels over the scene (--glass-rgb for other alphas), the sheets over the game */
-  --glass: rgba(14, 12, 10, 0.78);
-  --glass-2: rgba(28, 24, 20, 0.86);
-  --glass-rgb: 14, 12, 10;
-  --sheet-rgb: 17, 14, 11;
-  --sheet-solid: #110e0b;
+  --bg: #0b111c;
+  --boot-glow: #1b2a45;
+  --bg-rgb: 11, 17, 28;
+  --glow-rgb: 27, 42, 69;
+  /* text: three weights, a brighter one for headings and hovered names, and the triplet for tints */
+  --ink: #e9eef7;
+  --ink-2: #b4c1d8;
+  --ink-3: #8797b4;
+  --ink-hi: #ffffff;
+  --ink-rgb: 233, 238, 247;
+  /* panels: over the scene (--glass-rgb for other alphas), and the sheets over the game */
+  --glass: rgba(18, 26, 41, 0.92);
+  --glass-2: rgba(32, 45, 68, 0.95);
+  --glass-rgb: 18, 26, 41;
+  --sheet-rgb: 21, 30, 47;
+  --sheet-solid: #151e2f;
   /* fields and buttons */
-  --field: #120f0c;
-  --btn: linear-gradient(#2b241c, #1c1712);
-  --btn-flat: #1c1712;
-  --btn-flat-hi: #2a2016;
-  /* brass: the hairlines, the titles, and the two triplets every tint of it is mixed from */
-  --line: rgba(214, 178, 110, 0.28);
-  --line-strong: rgba(226, 190, 118, 0.62);
-  --brass: #d8b06a;
-  --brass-hi: #f1d59a;
-  --brass-rgb: 226, 190, 118;
-  --brass-hi-rgb: 241, 213, 154;
-  /* the gold button: its edge, and the ink on it (the same in both themes: gold is gold) */
-  --gold-line: #f1d59a;
-  --on-gold: #1d140a;
+  --field: #0d1422;
+  --btn: #2c3d5b;
+  --btn-hi: #384d72;
+  --btn-flat: #1e2a40;
+  --btn-flat-hi: #293855;
+  /* faint edges between the steps of blue */
+  --line: rgba(150, 178, 224, 0.13);
+  --line-strong: rgba(150, 178, 224, 0.26);
+  /* what is chosen, lit or linked, and the two triplets every tint of it is mixed from */
+  --accent: #3d8bff;
+  --accent-hi: #8fc0ff;
+  --accent-rgb: 61, 139, 255;
+  --accent-hi-rgb: 143, 192, 255;
+  /* the green button: its fill, hovered, its edge, and the ink on it (the same in both themes) */
+  --cta: linear-gradient(#32e97f, #14cc60);
+  --cta-hi: linear-gradient(#4bf592, #1bdd6b);
+  --cta-rgb: 32, 219, 110;
+  --cta-line: #4df090;
+  --on-cta: #03240f;
+  /* chips, money won, the pick a tip recommends */
+  --coin: #ffcb45;
+  --coin-rgb: 255, 203, 69;
   /* a lift (white on dark) for raised surfaces and tracks; a well (dark on dark) for lists */
-  --lift-rgb: 255, 255, 255;
-  --well: rgba(0, 0, 0, 0.18);
+  --lift-rgb: 200, 220, 255;
+  --well: rgba(5, 9, 17, 0.32);
   /* the dimming behind a modal, the shade under the front's title, a halo behind text over the scene */
-  --scrim-rgb: 6, 5, 4;
-  --shade-rgb: 8, 6, 5;
+  --scrim-rgb: 5, 8, 15;
+  --shade-rgb: 7, 11, 19;
   --halo: rgba(0, 0, 0, 0.85);
-  /* seven-segment readouts (PINs, LED captions): the amber, and the triplet for its glow */
-  --led: #ffb347;
-  --led-hi: #ffd28a;
-  --led-rgb: 255, 150, 40;
+  /* seven-segment readouts (PINs, LED captions) and the triplet for their glow */
+  --led: #ffcb45;
+  --led-hi: #ffe08c;
+  --led-rgb: 255, 190, 50;
   --felt: #1f6b43;
-  --win: #7fd18b;
-  --lose: #e0766b;
-  --push: #c9c0ad;
-  --win-rgb: 127, 209, 139;
-  --lose-rgb: 224, 118, 107;
-  --focus: #f1d59a;
+  --win: #34e07f;
+  --lose: #ff6680;
+  --push: #b4c1d8;
+  --win-rgb: 52, 224, 127;
+  --lose-rgb: 255, 102, 128;
+  --focus: #8fc0ff;
   /* shadows: under the HUD's bars, under a panel, under something lifted over everything */
-  --shadow-1: 0 8px 28px rgba(0, 0, 0, 0.35);
-  --shadow-2: 0 10px 40px rgba(0, 0, 0, 0.45);
-  --shadow-3: 0 22px 70px rgba(0, 0, 0, 0.6);
-  --radius: 6px;
-  --radius-sm: 4px;
-  --radius-lg: 8px;
-  --ui: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
-  --serif: 'Cinzel', Georgia, serif;
+  --shadow-1: 0 4px 16px rgba(3, 6, 14, 0.32);
+  --shadow-2: 0 10px 36px rgba(3, 6, 14, 0.46);
+  --shadow-3: 0 22px 70px rgba(3, 6, 14, 0.62);
+  /* a button's lower edge, so it reads as something to press */
+  --press: inset 0 -2px 0 rgba(4, 8, 18, 0.24);
+  --radius: 10px;
+  --radius-sm: 7px;
+  --radius-lg: 14px;
+  --ui: 'Rubik', system-ui, sans-serif;
+  --display: 'Rubik', system-ui, sans-serif;
+  --brand: 'Kanit', 'Rubik', system-ui, sans-serif;
   --meter: 'DSEG7', ui-monospace, monospace;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-fast: 0.15s;
@@ -148,51 +166,56 @@
   :root { --tap: 44px; --hud-btn: 48px; }
 }
 
-/* Light: ivory glass, dark brass (AA on cream for every text weight), the same gold button. */
+/* Light: white panels on cool grey, the blue and the money gone deeper (AA for every text weight),
+   the same green button. */
 :root[data-theme='light'] {
-  --bg: #ece4d4;
-  --boot-glow: #f9f4ea;
-  --bg-rgb: 236, 228, 212;
-  --glow-rgb: 249, 244, 234;
-  --ink: #221c15;
-  --ink-2: #514639;
-  --ink-3: #75695a;
+  --bg: #e4eaf3;
+  --boot-glow: #ffffff;
+  --bg-rgb: 228, 234, 243;
+  --glow-rgb: 255, 255, 255;
+  --ink: #131c2d;
+  --ink-2: #3c4a63;
+  --ink-3: #5a6883;
   --ink-hi: #000;
-  --ink-rgb: 34, 28, 21;
-  --glass: rgba(250, 246, 238, 0.86);
-  --glass-2: rgba(255, 252, 246, 0.94);
-  --glass-rgb: 250, 246, 238;
-  --sheet-rgb: 253, 250, 244;
-  --sheet-solid: #fdfaf4;
-  --field: #fffdf8;
-  --btn: linear-gradient(#fffdf8, #ede4d3);
-  --btn-flat: #f3ecde;
-  --btn-flat-hi: #e9dfcc;
-  --line: rgba(122, 88, 34, 0.3);
-  --line-strong: rgba(122, 88, 34, 0.62);
-  --brass: #a8792a;
-  --brass-hi: #7d5a1f;
-  --brass-rgb: 166, 124, 46;
-  --brass-hi-rgb: 125, 90, 31;
-  --gold-line: #a8792a;
-  --lift-rgb: 60, 40, 10;
-  --well: rgba(90, 65, 25, 0.07);
-  --scrim-rgb: 50, 38, 22;
-  --shade-rgb: 244, 238, 226;
-  --halo: rgba(255, 250, 240, 0.9);
-  --led: #b85c0a;
-  --led-hi: #8f4505;
-  --led-rgb: 184, 92, 10;
-  --win: #1e7a3a;
-  --lose: #b23a2b;
-  --push: #514639;
-  --win-rgb: 30, 122, 58;
-  --lose-rgb: 178, 58, 43;
-  --focus: #7d5a1f;
-  /* softer, warmer shadows: black at the dark set's strength is a smudge on ivory */
-  --shadow-1: 0 6px 22px rgba(60, 42, 15, 0.16);
-  --shadow-2: 0 10px 36px rgba(60, 42, 15, 0.22);
-  --shadow-3: 0 22px 64px rgba(60, 42, 15, 0.3);
+  --ink-rgb: 19, 28, 45;
+  --glass: rgba(255, 255, 255, 0.94);
+  --glass-2: rgba(255, 255, 255, 0.97);
+  --glass-rgb: 255, 255, 255;
+  --sheet-rgb: 255, 255, 255;
+  --sheet-solid: #ffffff;
+  --field: #eff3f9;
+  --btn: #dfe6f1;
+  --btn-hi: #d0daea;
+  --btn-flat: #e9eef6;
+  --btn-flat-hi: #dbe3ef;
+  --line: rgba(24, 44, 84, 0.13);
+  --line-strong: rgba(24, 44, 84, 0.28);
+  --accent: #1d6bf0;
+  --accent-hi: #1450b4;
+  --accent-rgb: 29, 107, 240;
+  --accent-hi-rgb: 20, 80, 180;
+  --cta-line: #0fae50;
+  --coin: #8f5d00;
+  --coin-rgb: 214, 150, 0;
+  --lift-rgb: 24, 44, 84;
+  --well: rgba(24, 44, 84, 0.05);
+  --scrim-rgb: 24, 34, 54;
+  --shade-rgb: 228, 234, 243;
+  --halo: rgba(255, 255, 255, 0.9);
+  --led: #a35a00;
+  --led-hi: #834700;
+  --led-rgb: 200, 120, 0;
+  --win: #0a7a37;
+  --lose: #c8213f;
+  --push: #3c4a63;
+  --win-rgb: 10, 122, 55;
+  --lose-rgb: 200, 33, 63;
+  --focus: #1450b4;
+  /* softer, cooler shadows: black at the dark set's strength is a smudge on white */
+  --shadow-1: 0 3px 12px rgba(24, 40, 74, 0.14);
+  --shadow-2: 0 10px 34px rgba(24, 40, 74, 0.2);
+  --shadow-3: 0 22px 60px rgba(24, 40, 74, 0.28);
+  --press: inset 0 -2px 0 rgba(24, 44, 84, 0.1);
   color-scheme: light;
 }
 
@@ -201,7 +224,7 @@
 [hidden] { display: none !important; }
 /* A lobby's party panel sits under the HUD's right-hand buttons; the game's right panels go below it. */
 :root:has(.party:not([hidden])) { --below-party: 116px; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--ui); letter-spacing: 0.01em; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--ui); font-weight: 500; }
 button { font: inherit; color: inherit; }
 #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #labels { position: fixed; inset: 0; pointer-events: none; }
@@ -211,15 +234,23 @@ button { font: inherit; color: inherit; }
 #ui .pass { pointer-events: none; }
 :where(#ui .pass) > * { pointer-events: auto; }
 
-/* The loading screen (index.html): the name, a brass rule, the bar and what it's doing. It fades
+/* The loading screen (index.html): the name, the bar and what it's doing. It fades
    out once the floor is drawn and then leaves the compositor (visibility), so nothing is painted
    under the game for the rest of the visit. */
 .boot { position: fixed; inset: 0; z-index: var(--z-boot); display: grid; place-content: center; justify-items: center; gap: 16px; padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); background: radial-gradient(120% 90% at 50% 40%, var(--boot-glow) 0%, var(--bg) 70%); transition: opacity 0.6s var(--ease), visibility 0s linear 0.6s; }
 .boot.done { opacity: 0; visibility: hidden; pointer-events: none; }
-.boot-mark { font-family: var(--serif); font-size: 30px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--brass-hi); text-align: center; margin-right: -0.18em; /* the last letter's spacing: the bar lines up with the letters themselves */ text-shadow: 0 2px 24px rgba(var(--brass-rgb), 0.25); animation: boot-rise 0.7s var(--ease) both; }
-.boot-bar { position: relative; justify-self: stretch; height: 2px; border-radius: 1px; background: rgba(var(--lift-rgb), 0.08); overflow: hidden; animation: boot-rise 0.7s var(--ease) 0.08s both; }
-.boot-fill { height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--brass), var(--brass-hi)); box-shadow: 0 0 10px rgba(var(--brass-hi-rgb), 0.55); transition: width 0.35s var(--ease); }
-.boot-note { min-height: 1.3em; font-size: 13px; color: var(--ink-3); text-align: center; letter-spacing: 0.12em; text-transform: uppercase; margin-right: -0.12em; font-variant-numeric: tabular-nums; animation: boot-rise 0.7s var(--ease) 0.16s both; }
+.boot-mark { display: flex; align-items: center; gap: 14px; animation: boot-rise 0.7s var(--ease) both; }
+.boot-bar { position: relative; justify-self: stretch; height: 6px; border-radius: 3px; background: rgba(var(--lift-rgb), 0.1); overflow: hidden; animation: boot-rise 0.7s var(--ease) 0.08s both; }
+.boot-fill { height: 100%; width: 0; border-radius: inherit; background: var(--cta); transition: width 0.35s var(--ease); }
+.boot-note { min-height: 1.3em; font-size: 14px; color: var(--ink-3); text-align: center; font-variant-numeric: tabular-nums; animation: boot-rise 0.7s var(--ease) 0.16s both; }
+
+/* The name: a chip and two words in the heavy slant every sign over an online casino leans on.
+   (the loading screen, the login and the menu) */
+.brand-chip { display: block; flex: none; width: 56px; height: 56px; }
+.brand-words { display: grid; font-family: var(--brand); font-weight: 800; font-style: italic; line-height: 0.92; text-align: left; }
+.brand-casino { font-size: 40px; letter-spacing: -0.01em; color: var(--ink-hi); }
+.brand-simulator { font-size: 21px; color: rgb(var(--cta-rgb)); }
+:root[data-theme='light'] .brand-simulator { color: var(--win); }
 @keyframes boot-rise { from { opacity: 0; transform: translateY(6px); } }
 body.calm .boot-mark, body.calm .boot-bar, body.calm .boot-note { animation-name: calm-fade-in; }
 
@@ -228,27 +259,29 @@ body.calm .boot-mark, body.calm .boot-bar, body.calm .boot-note { animation-name
 /* A blur over the running 3D canvas is a full-screen pass every frame: on Low quality (and so on
    most phones, which start on Low) the glass is a denser fill instead (boot.ts marks <html>). */
 html.gfx-low .panel { backdrop-filter: none; background: rgba(var(--glass-rgb), 0.9); }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--btn); color: var(--ink); font-size: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; transition: border-color var(--dur-fast), background var(--dur-fast), transform 0.08s; }
-.btn:hover:not(:disabled) { border-color: var(--brass-hi); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: var(--radius-sm); border: 1px solid transparent; background: var(--btn); box-shadow: var(--press); color: var(--ink); font-size: 16px; font-weight: 600; cursor: pointer; transition: border-color var(--dur-fast), background-color var(--dur-fast), filter var(--dur-fast), transform 0.08s; }
+.btn:hover:not(:disabled) { background: var(--btn-hi); }
 .btn:active:not(:disabled) { transform: translateY(1px); }
 .btn:disabled { opacity: 0.4; cursor: default; }
 .btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.btn.primary { background: linear-gradient(#e2bf7c, #b98d45); color: var(--on-gold); border-color: var(--gold-line); }
-.btn.ghost { background: transparent; }
-.btn .key { font-size: 11px; opacity: 0.6; border: 1px solid currentColor; border-radius: 3px; padding: 0 3px; }
+.btn.primary { background: var(--cta); color: var(--on-cta); box-shadow: var(--press), 0 4px 16px rgba(var(--cta-rgb), 0.22); }
+.btn.primary:hover:not(:disabled) { background: var(--cta-hi); }
+.btn.ghost { background: transparent; border-color: var(--line-strong); box-shadow: none; }
+.btn.ghost:hover:not(:disabled) { background: rgba(var(--lift-rgb), 0.08); }
+.btn .key { font-size: 11px; font-weight: 500; opacity: 0.65; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; }
 .meter { font-family: var(--meter); color: var(--led); text-shadow: 0 0 6px rgba(var(--led-rgb), 0.5); }
-.label { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-3); }
+.label { font-size: 13px; color: var(--ink-3); }
 .money { font-variant-numeric: tabular-nums; }
 
 /* The sun and moon button (app/theme.ts): in the HUD's right-hand bar and the corner of the
    login and menu screens. Looks like the HUD's other buttons wherever it sits. */
-.theme-btn { display: grid; place-items: center; width: var(--hud-btn); height: var(--hud-btn); padding: 0; background: rgba(var(--glass-rgb), 0.84); border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink-2); cursor: pointer; transition: color var(--dur-fast), border-color var(--dur-fast); }
-.theme-btn:hover { color: var(--ink); border-color: var(--line-strong); }
+.theme-btn { display: grid; place-items: center; width: var(--hud-btn); height: var(--hud-btn); padding: 0; background: rgba(var(--glass-rgb), 0.94); border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink-2); cursor: pointer; transition: color var(--dur-fast), background-color var(--dur-fast); }
+.theme-btn:hover { color: var(--ink-hi); background: var(--btn); }
 .theme-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .front-theme { position: absolute; top: 16px; right: 16px; z-index: 1; }
 
 /* Toasts (kit toast(), the floor's big wins): one column under the HUD, ui/feed/stack.ts. A
-   toast is a glass pill with a brass edge on its left (red for an error), newest at the bottom,
+   toast is a panel with a blue edge on its left (red for an error), newest at the bottom,
    at most a few at a time; it never reaches the HUD, the chat dock or a table's bottom bar. At a
    table the column starts a row lower, below the dealer's line. */
 .notice-stack { position: fixed; top: calc(var(--below-hud) + 2px); left: 50%; z-index: var(--z-toast); display: flex; flex-direction: column; align-items: center; gap: 8px; width: max-content; max-width: min(560px, calc(100vw - 32px)); transform: translateX(-50%); pointer-events: none; }
@@ -256,7 +289,7 @@ html.gfx-low .panel { backdrop-filter: none; background: rgba(var(--glass-rgb), 
 .notice-stack > * { pointer-events: none; }
 .notice-zoom { display: contents; }
 .toast { position: relative; max-width: 100%; padding: 9px 16px 10px 18px; overflow: hidden; border-color: var(--line-strong); font-size: 16px; line-height: 1.3; text-align: center; text-wrap: balance; zoom: var(--ui-zoom); animation: toast-in var(--dur) var(--ease); }
-.toast::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: linear-gradient(var(--brass-hi), var(--brass)); }
+.toast::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--accent); }
 .toast.err { border-color: rgba(var(--lose-rgb), 0.6); }
 .toast.err::before { background: var(--lose); }
 .toast.out { opacity: 0; transform: translateY(-4px); transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease); }
@@ -265,8 +298,8 @@ body.calm .toast { animation-name: calm-fade-in; }
 body.calm .toast.out { transform: none; }
 
 /* result pills attach to a hand or spot on the table */
-.pill { position: absolute; transform: translate(-50%, -50%); padding: 3px 10px; border-radius: 999px; font-size: 15px; font-weight: 600; letter-spacing: 0.06em; white-space: nowrap; background: var(--glass-2); border: 1px solid var(--line-strong); animation: pill-in 0.35s var(--ease); }
-.pill.win { color: var(--win); border-color: rgba(var(--win-rgb), 0.6); }
+.pill { position: absolute; transform: translate(-50%, -50%); padding: 3px 11px; border-radius: 999px; font-size: 15px; font-weight: 700; white-space: nowrap; background: var(--glass-2); border: 1px solid var(--line-strong); animation: pill-in 0.35s var(--ease); }
+.pill.win { background: var(--cta); color: var(--on-cta); border-color: transparent; }
 .pill.lose { color: var(--lose); }
 .pill.push { color: var(--push); }
 /* translate/scale, not transform: the label renderer positions pills with transform. */
@@ -274,19 +307,19 @@ body.calm .toast.out { transform: none; }
 
 /* dealer call line */
 /* Under the HUD, between the game's left and right panels. */
-.dealer-line { position: fixed; top: var(--below-hud); left: 50%; transform: translateX(-50%); max-width: min(520px, calc(100vw - 32px)); padding: 7px 16px; font-family: var(--serif); font-size: 17px; letter-spacing: 0.04em; text-align: center; text-wrap: balance; }
+.dealer-line { position: fixed; top: var(--below-hud); left: 50%; transform: translateX(-50%); max-width: min(520px, calc(100vw - 32px)); padding: 7px 16px; font-family: var(--display); font-size: 17px; text-align: center; text-wrap: balance; font-weight: 700; }
 
 /* chip tray */
 .tray { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
 .tray .chips { display: flex; gap: 6px; }
 .chip-btn { width: 50px; height: 50px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; background-size: cover; transition: transform 0.15s var(--ease); }
 .chip-btn canvas { display: block; width: 100%; height: 100%; border-radius: 50%; }
-.chip-btn[aria-pressed='true'] { transform: translateY(-6px); box-shadow: 0 0 0 2px var(--brass-hi), 0 6px 14px rgba(0, 0, 0, 0.5); }
+.chip-btn[aria-pressed='true'] { transform: translateY(-6px); box-shadow: 0 0 0 3px var(--coin), 0 6px 14px rgba(0, 0, 0, 0.5); }
 .tray .acts { display: flex; gap: 6px; }
-/* Max: gold, beside the chips; picked (at a layout of many spots) it rises like a chip */
-.max-btn { color: var(--brass-hi); border-color: var(--brass); letter-spacing: 0.1em; }
+/* Max: beside the chips; picked (at a layout of many spots) it rises like a chip */
+.max-btn { color: var(--coin); }
 .tray .chips .max-btn { align-self: center; height: 40px; margin-left: 4px; padding: 0 12px; transition: transform 0.15s var(--ease), border-color 0.15s, background 0.15s; }
-.max-btn[aria-pressed='true'] { transform: translateY(-6px); background: linear-gradient(#e2bf7c, #b98d45); color: var(--on-gold); border-color: var(--gold-line); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5); }
+.max-btn[aria-pressed='true'] { transform: translateY(-6px); background: var(--cta); color: var(--on-cta); border-color: var(--cta-line); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5); }
 .tray .sep { width: 1px; align-self: stretch; background: var(--line); }
 
 /* modal (kit modal(), the buy-in): a short fade and rise in; calm, the fade alone */
@@ -295,31 +328,31 @@ body.calm .toast.out { transform: none; }
 .scrim.halt { z-index: 61; }
 .modal { min-width: 320px; max-width: 460px; padding: 18px 20px; animation: modal-in 0.26s var(--ease); }
 .modal:focus { outline: none; }
-.modal h2 { margin: 0 0 6px; font-family: var(--serif); font-size: 20px; font-weight: 600; letter-spacing: 0.06em; color: var(--brass-hi); }
+.modal h2 { margin: 0 0 6px; font-family: var(--display); font-size: 20px; font-weight: 700; color: var(--ink-hi); }
 @keyframes scrim-fade { from { opacity: 0; } }
 @keyframes modal-in { from { opacity: 0; transform: translateY(8px) scale(0.985); } }
 body.calm .modal { animation-name: calm-fade-in; }
 .modal p { margin: 6px 0; color: var(--ink-2); font-size: 16px; }
 .modal .row { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
-.modal input[type='number'], .modal input[type='text'] { height: 36px; padding: 0 10px; border-radius: 4px; border: 1px solid var(--line-strong); background: var(--field); color: var(--ink); font: inherit; font-size: 17px; width: 100%; }
+.modal input[type='number'], .modal input[type='text'] { height: 36px; padding: 0 12px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--field); color: var(--ink); font: inherit; font-size: 17px; width: 100%; }
 
 /* timer ring */
 .timer { position: absolute; width: 44px; height: 44px; transform: translate(-50%, -50%); }
 .timer circle { fill: none; stroke-width: 3; }
 .timer .track { stroke: rgba(var(--lift-rgb), 0.12); }
-.timer .left { stroke: var(--brass-hi); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; }
+.timer .left { stroke: var(--coin); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; }
 
 /* Tips: one line above the table's controls, and a ring on the control it recommends. */
 .tip-line { position: fixed; left: 50%; bottom: var(--tip-bottom, 104px); transform: translateX(-50%); max-width: min(560px, calc(100vw - 32px)); display: flex; gap: 10px; align-items: baseline; padding: 7px 14px; font-size: 15px; color: var(--ink); text-wrap: balance; pointer-events: none; }
-.tip-label { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--brass-hi); }
-.tip-pick { box-shadow: 0 0 0 2px var(--brass-hi), 0 0 16px rgba(var(--brass-hi-rgb), 0.45) !important; }
+.tip-label { font-size: 13px; color: var(--accent-hi); }
+.tip-pick { box-shadow: 0 0 0 3px var(--coin), 0 0 18px rgba(var(--coin-rgb), 0.45) !important; }
 
 /* Celebrations: the hand's name over the table, sized to the win. */
 .celebrate { position: fixed; left: 50%; top: max(22%, 180px); transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 4px; padding: 14px 34px; pointer-events: none; z-index: var(--z-banner); animation: celebrate-in 0.45s var(--ease) both; text-align: center; }
 .celebrate.out { opacity: 0; transform: translate(-50%, -58%); transition: opacity 0.35s var(--ease), transform 0.35s var(--ease); }
-.celebrate-title { font-family: var(--serif); font-size: 30px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--brass-hi); text-shadow: 0 0 18px rgba(var(--brass-hi-rgb), 0.45); }
+.celebrate-title { font-family: var(--brand); font-size: 38px; font-weight: 800; font-style: italic; line-height: 1; color: var(--coin); text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25); }
 .celebrate-sub { font-size: 17px; color: var(--ink); }
-.celebrate.tier-nice .celebrate-title { font-size: 24px; }
-.celebrate.tier-huge { padding: 20px 48px; border-color: var(--brass-hi); box-shadow: 0 0 40px rgba(var(--brass-hi-rgb), 0.35); }
-.celebrate.tier-huge .celebrate-title { font-size: 40px; }
+.celebrate.tier-nice .celebrate-title { font-size: 29px; }
+.celebrate.tier-huge { padding: 20px 48px; border-color: var(--coin); box-shadow: 0 0 48px rgba(var(--coin-rgb), 0.35); }
+.celebrate.tier-huge .celebrate-title { font-size: 54px; }
 @keyframes celebrate-in { from { opacity: 0; transform: translate(-50%, -40%) scale(0.92); } }

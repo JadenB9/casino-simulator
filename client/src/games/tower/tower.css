@@ -24,7 +24,7 @@
   border-radius: 8px; background: #0f1e29; border: 1px solid #1f3442;
 }
 .tw-crest .tw-egg { height: 28px; }
-.tw-crest-label { font-size: 13px; font-weight: 600; letter-spacing: 0.04em; color: var(--os-ink-3); }
+.tw-crest-label { font-size: 13px; font-weight: 600; color: var(--os-ink-3); }
 .tw-crest-value { font-family: var(--os-num); font-size: 24px; color: #ffc93f; font-variant-numeric: tabular-nums; }
 
 /* Rows, the first at the bottom */
@@ -53,16 +53,16 @@
   animation: tw-breathe 1.8s ease-in-out infinite;
 }
 @keyframes tw-breathe { 50% { opacity: 1; } }
-.tw-row.active.tip-pick .tw-tile.open { box-shadow: 0 4px 0 #182a36, 0 0 0 2px var(--focus, #f1d59a); }
+.tw-row.active.tip-pick .tw-tile.open { box-shadow: 0 4px 0 #182a36, 0 0 0 2px var(--focus); }
 .tw-row.active.tip-pick .tw-tile.open::before { display: none; }
 .tw-tile-mult { font-family: var(--os-num); font-size: 20px; font-variant-numeric: tabular-nums; color: var(--os-ink); }
-.tw-tile.egg.lit { background: #3b2d0f; box-shadow: 0 4px 0 #1e1606, inset 0 0 0 2px #f5b93b, 0 0 24px rgba(245, 185, 59, 0.3); }
+.tw-tile.egg.lit { background: #1f4468; box-shadow: 0 4px 0 #112a42, inset 0 0 0 2px #f5b93b, 0 0 24px rgba(245, 185, 59, 0.3); }
 .tw-tile.dragon.lit { background: #4a121b; box-shadow: 0 4px 0 #210609, inset 0 0 0 2px #ff5a5f, 0 0 28px rgba(255, 90, 95, 0.4); }
 .tw-tile.dim { opacity: 0.42; }
 .tw-tile.dim.egg, .tw-tile.dim.dragon { background: #112330; box-shadow: 0 4px 0 #0a151d; }
 .tw-row.ahead .tw-tile { background: #172834; box-shadow: 0 4px 0 #0a151d; }
-/* Auto's path, ringed in gold on the rows it hasn't climbed yet */
-.tw-tile.chosen, .tw-row.ahead .tw-tile.chosen { background: #3a3322; box-shadow: 0 4px 0 #221c10, inset 0 0 0 3px #f5b93b; }
+/* Auto's path, ringed in yellow on the rows it hasn't climbed yet */
+.tw-tile.chosen, .tw-row.ahead .tw-tile.chosen { background: #2b4560; box-shadow: 0 4px 0 #172838, inset 0 0 0 3px #f5b93b; }
 .tw-tile.chosen::after { content: ''; position: absolute; left: 10px; top: 50%; width: 10px; height: 10px; translate: 0 -50%; border-radius: 50%; background: #f5b93b; }
 .tw-tower.choosing .tw-tile:not(:disabled) { cursor: pointer; }
 .tw-tower.choosing .tw-tile:hover:not(:disabled):not(.chosen) { background: #2b4150; }

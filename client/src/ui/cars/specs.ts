@@ -1,10 +1,11 @@
 // How each car drives, for the valet's card: its top speed and its pull from the same handling
-// the city's driving uses (world/drive/physics.ts), and its size from its shape (world/cars/
-// specs.ts). Each is a share of the line-up's best, so the bars compare the cars with each other;
+// the city's driving uses (world/drive/physics.ts), and its size from its model (world/cars/
+// sizes.ts). Each is a share of the line-up's best, so the bars compare the cars with each other;
 // the dealer's sticker ("211 mph flat out") is the car's own story, these are how it goes here.
 
 import { CARS } from '../../../../shared/src/items.ts';
-import { CAR_SPECS, type CarSpec } from '../../world/cars/specs.ts';
+import { CAR_SIZES } from '../../world/cars/sizes.ts';
+import { CAR_SPECS } from '../../world/cars/specs.ts';
 import { handlingOf } from '../../world/drive/physics.ts';
 
 export interface CarFacts {
@@ -20,16 +21,12 @@ export interface CarFacts {
   pullWord: string;
 }
 
-/** The shape's top: the body or the glasshouse, whichever is higher (the model kit's height, near enough). */
-const heightOf = (s: CarSpec) => Math.max(...s.body.map((p) => p[1]), ...(s.cabin ?? []).map((p) => p[1]));
-const lengthOf = (s: CarSpec) => Math.max(...s.body.map((p) => p[0])) - Math.min(...s.body.map((p) => p[0]));
-
 const raw = new Map<string, { top: number; accel: number; length: number; seats: number | null }>();
 for (const c of CARS) {
-  const s = CAR_SPECS[c.id];
+  const s = CAR_SIZES[c.id];
   if (!s) continue;
-  const h = handlingOf(c.id, { wheelbase: s.front - s.rear, height: heightOf(s) });
-  raw.set(c.id, { top: h.top, accel: h.accel, length: lengthOf(s), seats: s.open?.seats ?? null });
+  const h = handlingOf(c.id, { wheelbase: s.wheels[0]![2] - s.wheels[2]![2], height: s.height });
+  raw.set(c.id, { top: h.top, accel: h.accel, length: s.length, seats: CAR_SPECS[c.id]?.open ?? null });
 }
 const best = (f: (v: { top: number; accel: number; length: number }) => number) => Math.max(...[...raw.values()].map(f));
 const TOP = best((v) => v.top);

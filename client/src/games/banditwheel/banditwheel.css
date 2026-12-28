@@ -15,7 +15,7 @@
   color: var(--bw-ink); font-family: var(--ui); letter-spacing: 0.01em;
 }
 .bw-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0 2px 2px; }
-.bw-title { font-size: 27px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.02em; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7); }
+.bw-title { font-size: 27px; font-weight: 600; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7); }
 .bw-seat { font-size: 15px; color: var(--bw-ink-2); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); }
 .bw-box { background: var(--bw-box); border-radius: 2px; padding: 9px 12px; }
 .bw-row { display: grid; grid-template-columns: 1fr 104px; gap: 4px; }
@@ -51,17 +51,17 @@
 .bw-slot-all { min-height: 15px; font-size: 13px; color: var(--bw-ink-3); }
 .bw-hint { margin-top: 6px; min-height: 18px; font-size: 14px; color: var(--bw-ink-2); }
 .bw-slot.tip-pick { box-shadow: none !important; }
-.bw-slot.tip-pick .bw-slot-face { box-shadow: 0 0 0 2px var(--brass-hi), 0 0 14px rgba(241, 213, 154, 0.5); }
+.bw-slot.tip-pick .bw-slot-face { box-shadow: 0 0 0 2px var(--accent-hi), 0 0 14px rgba(var(--accent-hi-rgb), 0.5); }
 
 .bw-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .bw-chip { width: 40px; height: 40px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; background: none; transition: transform 0.12s var(--ease); }
 .bw-chip .bw-chip-face { display: block; width: 100%; height: 100%; border-radius: 50%; }
 .bw-chip[aria-pressed='true'] { transform: translateY(-4px); box-shadow: 0 0 0 2px var(--bw-ink), 0 5px 10px rgba(0, 0, 0, 0.5); }
-.bw-max { margin-left: auto; width: auto; min-width: 58px; padding: 0 12px; border-radius: 3px; background: #7a2f1c; color: #f7e6d8; font-size: 16px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.3); }
+.bw-max { margin-left: auto; width: auto; min-width: 58px; padding: 0 12px; border-radius: 3px; background: #7a2f1c; color: #f7e6d8; font-size: 16px; font-weight: 600; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.3); }
 .bw-max[aria-pressed='true'] { background: #a13d22; box-shadow: 0 0 0 2px var(--bw-ink), inset 0 -3px 0 rgba(0, 0, 0, 0.3); }
 
 .bw-acts { display: flex; gap: 4px; }
-.bw-acts .btn { flex: 1; height: 36px; padding: 0 8px; border: 0; border-radius: 2px; background: var(--bw-box); color: var(--bw-ink); font-size: 15px; letter-spacing: 0.04em; white-space: nowrap; }
+.bw-acts .btn { flex: 1; height: 36px; padding: 0 8px; border: 0; border-radius: 2px; background: var(--bw-box); color: var(--bw-ink); font-size: 15px; white-space: nowrap; }
 .bw-acts .btn:hover:not(:disabled) { background: rgba(62, 59, 54, 0.95); }
 .bw-acts .bw-go { flex: 1.5; background: var(--bw-go); color: var(--bw-go-ink); }
 .bw-acts .bw-go:hover:not(:disabled) { background: #5c7f2f; }
@@ -73,13 +73,13 @@
 .bw-win-value.quiet { color: var(--bw-ink-2); }
 .bw-win-note { font-size: 14px; color: var(--bw-ink-2); line-height: 1.25; }
 .bw-meters { display: grid; align-content: center; gap: 6px; }
-.bw-meter-label { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--bw-ink-3); }
+.bw-meter-label { font-size: 13px; color: var(--bw-ink-3); }
 .bw-meter-value { font-size: 19px; font-weight: 600; }
 
 /* the results strip top left, the players under it (one see-through column, so neither guesses the other's height) */
 .bw-left { position: fixed; top: var(--below-hud, 82px); left: 16px; display: grid; justify-items: start; gap: 8px; }
 .bw-history { padding: 8px 10px 10px; background: rgba(36, 34, 31, 0.92); border-radius: 2px; color: #ebe6dc; }
-.bw-history-label, .bw-players-label { margin-bottom: 6px; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: #857d70; }
+.bw-history-label, .bw-players-label { margin-bottom: 6px; font-size: 14px; color: #857d70; }
 /* the latest spin large on the left, the eleven before it on top and eleven more under them */
 .bw-history-row { display: grid; grid-template-columns: 52px repeat(11, 24px); grid-auto-rows: 24px; gap: 4px; align-items: center; }
 .bw-hist { display: block; width: 24px; height: 24px; }
@@ -91,7 +91,7 @@
 .bw-tally-item { display: inline-flex; align-items: center; gap: 5px; }
 .bw-tally-sq { display: block; width: 18px; height: 18px; }
 .bw-tally-n { font-size: 14px; font-weight: 600; color: #d6cfc2; }
-.bw-tally-of { font-size: 12px; letter-spacing: 0.08em; color: #857d70; }
+.bw-tally-of { font-size: 12px; color: #857d70; }
 
 /* the players at the wheel, under the strip */
 .bw-players { width: 330px; display: grid; gap: 5px; padding: 8px 10px; background: rgba(38, 36, 33, 0.88); border-radius: 2px; color: #ebe6dc; }

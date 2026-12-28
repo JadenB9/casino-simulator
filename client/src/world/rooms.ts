@@ -269,12 +269,11 @@ export const ROOMS: RoomSpec[] = [
     style: { floor: 'marble-floor', floorUv: 2.4, wall: 'wall-lobby', wainscot: 'wainscot', rail: 'brass', ceiling: 5.0, ceilingMat: 'ceiling', kind: 'tray', downlights: 0, cove: 'warm', ambient: { sky: '#ffe2b8', ground: '#3a2016', k: 1.45 } },
     stations: [],
     furniture: [
-      // the directory stands between the ways to the cashier and to the pit, facing the doors: in
-      // view as you come in, clear of the palms' fronds and of anyone's path
-      { kind: 'directory', x: -3.6, z: -0.3, yaw: 0.72 },
-      // 1.3: the notice board beside it, what's new (bulletin.ts), in line with its face (the lobby's
-      // guard walks round it: patrol.ts g4)
-      { kind: 'bulletin', x: -4.91, z: 0.85, yaw: 0.72 },
+      // the directory and the notice board (what's new, bulletin.ts) stand against the piers either
+      // side of the way on to the pit, facing the doors: in view as you come in, and off the floor
+      // people cross to the cashier and the boutique
+      { kind: 'directory', x: -5.98, z: -5.5, yaw: 0 },
+      { kind: 'bulletin', x: 5.98, z: -5.5, yaw: 0 },
       { kind: 'bench', x: -6.2, z: -3.3, yaw: Math.PI / 2 },
       { kind: 'bench', x: 6.2, z: -3.3, yaw: -Math.PI / 2 },
       // two palms flank the way on to the pit

@@ -26,7 +26,7 @@ import type { Sfx } from '../../audio/sfx.ts';
 import type { FloorWorld } from '../index.ts';
 import { Collider } from '../collision.ts';
 import { carKit } from '../cars/models.ts';
-import { CAR_SPECS } from '../cars/specs.ts';
+import { CAR_SPECS, CUSHION, driverSeen, seated } from '../cars/specs.ts';
 import { GARAGE, collection } from '../cars/layout.ts';
 import { Rig } from '../cars/valet.ts';
 import type { CarMaterials } from '../cars/materials.ts';
@@ -51,8 +51,10 @@ export interface DrivingDeps {
   free: () => boolean;
 }
 
-/** Where a garage car comes out: the street's inner lane by the garage's door, facing up it. */
+/** Where a garage car comes out: the street's inner lane by the garage's door, facing up it; and
+ * the places in the lane it comes out at instead when somebody's car is standing there. */
 const OUT_OF_GARAGE = { x: 162.2, z: 18, yaw: Math.PI };
+const OUT_PLACES = [18, 25, 11, 32, 39];
 /** v1.2.1: inside the garage's door, where the cars that don't fit in the bays are asked for. */
 const BACK_ROOM = { x: 171.2, z: 15.2 };
 /** How near a car's middle you must be to get in (m). */
@@ -76,8 +78,9 @@ interface Mine {
   /** Asked the floor a second time (no word after a while). */
   asked: boolean;
   confirmed: boolean;
-  /** The seat (car-local) and whether you're seen in it (an open car). */
+  /** Where you sit and where your eyes are (car-local), and whether you're seen in it (an open car). */
   seat: THREE.Vector3;
+  eye: THREE.Vector3;
   shown: boolean;
 }
 
@@ -182,7 +185,7 @@ export class Driving {
       const shown = collection(this.d.owned()).filter((c) => c.owned);
       for (const c of shown) {
         const d = Math.hypot(p.x - c.bay.x, p.z - c.bay.z);
-        if (d < REACH + 0.6) yield { key: `drive:garage:${c.car}`, x: c.bay.x, z: c.bay.z, d: Math.max(0, d - 2), label: `Take the ${carItem(c.car)?.name ?? 'car'} out`, any: true, use: () => this.getIn(c.car, OUT_OF_GARAGE.x, OUT_OF_GARAGE.z, OUT_OF_GARAGE.yaw) };
+        if (d < REACH + 0.6) yield { key: `drive:garage:${c.car}`, x: c.bay.x, z: c.bay.z, d: Math.max(0, d - 2), label: `Take the ${carItem(c.car)?.name ?? 'car'} out`, any: true, use: () => this.takeOut(c.car) };
       }
       // v1.2.1: more cars than bays: the rest wait in the back, taken out from beside the door
       const back = CARS.filter((c) => this.d.owned().includes(c.id) && !shown.some((s) => s.car === c.id));
@@ -199,9 +202,18 @@ export class Driving {
       subtitle: 'Kept in the back: the bays show your dearest',
       rows: [...back].reverse().map((c) => ({ id: c.id, name: c.name })),
       pick: (id) => {
-        if (this.d.free()) this.getIn(id, OUT_OF_GARAGE.x, OUT_OF_GARAGE.z, OUT_OF_GARAGE.yaw);
+        if (this.d.free()) this.takeOut(id);
       },
     });
+  }
+
+  /** One of your garage's cars out onto the street, at the first place in the lane that's clear. */
+  private takeOut(car: string): boolean {
+    const me = this.d.link()?.you?.id;
+    const half = carKit(car, true).length / 2;
+    const there = [...this.others.values(), ...[...this.parked].filter(([id]) => id !== me).map(([, p]) => p)].filter((o) => Math.abs(o.x - OUT_OF_GARAGE.x) < 3.2);
+    const clear = (z: number) => there.every((o) => Math.abs(o.z - z) > half + carKit(o.car, true).length / 2 + 0.5);
+    return this.getIn(car, OUT_OF_GARAGE.x, OUT_PLACES.find(clear) ?? OUT_OF_GARAGE.z, OUT_OF_GARAGE.yaw);
   }
 
   /** Into `car`, standing at (x, z) facing `yaw`. */
@@ -212,8 +224,7 @@ export class Driving {
     const spec = CAR_SPECS[car]!;
     const rig = new Rig(car, this.d.mats);
     this.group.add(rig.root);
-    const wheelbase = spec.front - spec.rear;
-    const cabin = spec.cabin ? (spec.cabin[0]![0] + spec.cabin.at(-1)![0]) / 2 : spec.open ? (spec.open.cockpit[0] + spec.open.cockpit[1]) / 2 : 0;
+    const wheelbase = kit.wheels[0]!.z - kit.wheels[2]!.z;
     this.mine = {
       car,
       rig,
@@ -224,15 +235,16 @@ export class Driving {
       sentAt: performance.now(),
       asked: false,
       confirmed: false,
-      seat: new THREE.Vector3(0.36, spec.sill + 0.02, cabin - 0.15),
-      shown: !!spec.open || spec.sill > 0.7,
+      seat: new THREE.Vector3(...seated(spec)),
+      eye: new THREE.Vector3(spec.seat[0], ...spec.eye),
+      shown: driverSeen(spec),
     };
     // your parked one is the car now
     const me = link.you.id;
     this.unpark(me);
     const w = this.d.world;
     w.walker.setEnabled(false);
-    w.player.character.sit?.(0.34);
+    w.player.character.sit?.(CUSHION);
     link.send({ t: 'drive', car });
     this.cam.set = false;
     (this.hud.querySelector('.drive-name') as HTMLElement).textContent = carItem(car)?.name ?? '';
@@ -340,6 +352,7 @@ export class Driving {
     ch.root.position.copy(this._v.copy(m.seat).applyMatrix4(m.rig.root.matrixWorld));
     ch.root.rotation.y = m.s.yaw;
     ch.root.visible = m.shown && this.view === 'chase';
+    m.rig.lookOut(this.view === 'seat');
     ch.setMotion(0);
   }
 
@@ -427,8 +440,8 @@ export class Driving {
     let pos: THREE.Vector3;
     let look: THREE.Vector3;
     if (this.view === 'seat') {
-      pos = this._v.copy(m.seat).setY(m.seat.y + 0.95).applyMatrix4(m.rig.root.matrixWorld);
-      look = this._w.set(m.s.x + fx * 20, 1.0, m.s.z + fz * 20);
+      pos = this._v.copy(m.eye).applyMatrix4(m.rig.root.matrixWorld);
+      look = this._w.set(m.s.x + fx * 20, pos.y - 0.7, m.s.z + fz * 20);
       cam.position.copy(pos);
       cam.lookAt(look);
     } else {
@@ -534,12 +547,11 @@ export class Driving {
       const ch = this.remoteCharacter(id);
       if (ch) {
         const spec = CAR_SPECS[p.info.car]!;
-        const cabin = spec.cabin ? (spec.cabin[0]![0] + spec.cabin.at(-1)![0]) / 2 : spec.open ? (spec.open.cockpit[0] + spec.open.cockpit[1]) / 2 : 0;
         d.rig.root.updateMatrixWorld(true);
-        ch.root.position.copy(this._v.set(0.36, spec.sill + 0.02, cabin - 0.15).applyMatrix4(d.rig.root.matrixWorld));
+        ch.root.position.copy(this._v.set(...seated(spec)).applyMatrix4(d.rig.root.matrixWorld));
         ch.root.rotation.y = d.yaw;
-        ch.root.visible = onGround && (!!spec.open || spec.sill > 0.7);
-        ch.sit?.(0.34);
+        ch.root.visible = onGround && driverSeen(spec);
+        ch.sit?.(CUSHION);
       }
     }
     const you = link.you;

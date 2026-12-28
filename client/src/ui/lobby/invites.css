@@ -1,17 +1,17 @@
 /* v6 invite6: invite cards under the HUD on the left, the picker beside the party panel, and the
-   fade a join goes through. The lobby's glass and brass hairlines; names in the ink, games in
-   brass, the clock tabular. */
+   fade a join goes through. The lobby's glass and faint lines; names in the ink, games in
+   blue, the clock tabular. */
 
 /* ---- the cards ---- */
 
 .inv-cards { position: fixed; top: var(--below-hud); left: 16px; z-index: 18; display: grid; gap: 8px; width: min(340px, calc(100vw - 32px)); pointer-events: none; }
 .inv-card { position: relative; overflow: hidden; padding: 10px 12px 12px; border-color: var(--line-strong); pointer-events: auto; animation: inv-in 0.34s var(--ease); }
-/* a brass edge down the left, like the unlock card's */
-.inv-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: linear-gradient(var(--brass-hi), var(--brass)); }
+/* a blue edge down the left, like the unlock card's */
+.inv-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: linear-gradient(var(--accent-hi), var(--accent)); }
 @keyframes inv-in { from { opacity: 0; transform: translateX(-12px); } }
 .inv-card + .inv-card { opacity: 0.86; }
 .inv-card-top { display: flex; align-items: center; gap: 8px; }
-.inv-card-tag { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--brass); }
+.inv-card-tag { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--accent); }
 .inv-card-tag .lb-icon { width: 15px; height: 15px; }
 .inv-clock { margin-left: auto; font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .inv-close { display: grid; place-items: center; width: 26px; height: 26px; margin: -4px -6px -4px 0; border: 0; border-radius: 3px; background: none; color: var(--ink-3); cursor: pointer; }
@@ -19,21 +19,21 @@
 .inv-close:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .inv-card-line { margin: 6px 0 0; font-size: 18px; line-height: 1.25; color: var(--ink-2); }
 .inv-from { font-weight: 600; color: var(--ink); }
-.inv-game { font-weight: 600; color: var(--brass-hi); }
+.inv-game { font-weight: 600; color: var(--accent-hi); }
 .inv-card-detail { display: flex; align-items: center; gap: 6px; margin: 3px 0 0; font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.inv-card-detail .lb-icon { width: 12px; height: 12px; color: var(--brass); }
+.inv-card-detail .lb-icon { width: 12px; height: 12px; color: var(--accent); }
 .inv-card-actions { display: flex; gap: 8px; margin-top: 10px; }
 .inv-card-actions .btn { height: 34px; }
 .inv-card-actions .btn.primary { flex: 1; }
 /* Do not disturb, under the buttons: small, but there on every card */
-.inv-dnd { display: inline-flex; align-items: center; gap: 6px; margin: 8px 0 0; padding: 2px 0; border: 0; background: none; font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); cursor: pointer; }
+.inv-dnd { display: inline-flex; align-items: center; gap: 6px; margin: 8px 0 0; padding: 2px 0; border: 0; background: none; font-size: 13px; font-weight: 600; color: var(--ink-3); cursor: pointer; }
 .inv-dnd .lb-icon { width: 13px; height: 13px; }
 .inv-dnd:hover { color: var(--ink); }
 .inv-dnd:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
 .inv-card-error { margin: 9px 0 0; font-size: 14px; color: var(--lose); }
 /* the time left, draining along the bottom edge; red for the last fifteen seconds */
-.inv-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(var(--brass-rgb), 0.14); }
-.inv-bar-fill { display: block; height: 100%; background: linear-gradient(90deg, var(--brass), var(--brass-hi)); transform-origin: left; transition: transform 1s linear, background-color 0.3s; }
+.inv-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(var(--accent-rgb), 0.14); }
+.inv-bar-fill { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-hi)); transform-origin: left; transition: transform 1s linear, background-color 0.3s; }
 .inv-card.ending .inv-bar-fill { background: var(--lose); }
 .inv-card.ending .inv-clock { color: var(--lose); }
 
@@ -48,11 +48,11 @@
 .inv-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px 6px; }
 .inv-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .inv-title .label { color: var(--ink-3); }
-.inv-title-game { overflow: hidden; font-family: var(--serif); font-size: 16px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; text-overflow: ellipsis; white-space: nowrap; color: var(--brass-hi); }
+.inv-title-game { overflow: hidden; font-family: var(--display); font-size: 16px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-hi); }
 .inv-head .inv-close { margin-left: auto; }
 .inv-facts { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 0 12px 8px; }
 .inv-fact { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.inv-fact .lb-icon { width: 12px; height: 12px; color: var(--brass); }
+.inv-fact .lb-icon { width: 12px; height: 12px; color: var(--accent); }
 
 .inv-search { display: flex; align-items: center; gap: 8px; height: 36px; margin: 0 12px 8px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--field); color: var(--ink-3); cursor: text; }
 .inv-search:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
@@ -62,18 +62,18 @@
 
 .inv-list { flex: 0 1 auto; min-height: 0; max-height: 300px; margin: 0 12px; overflow-y: auto; border: 1px solid var(--line); border-radius: 4px; background: var(--well); }
 .inv-section { position: sticky; top: 0; z-index: 1; padding: 5px 10px 4px; border-bottom: 1px solid var(--line); background: var(--glass-2); font-size: 11px; }
-.inv-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; height: 44px; padding: 0 10px; border: 0; border-bottom: 1px solid rgba(var(--brass-rgb), 0.12); background: none; text-align: left; cursor: pointer; }
+.inv-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; height: 44px; padding: 0 10px; border: 0; border-bottom: 1px solid rgba(var(--accent-rgb), 0.12); background: none; text-align: left; cursor: pointer; }
 .inv-row:last-child { border-bottom: 0; }
-.inv-row:hover, .inv-row:focus-visible { background: rgba(var(--brass-rgb), 0.09); outline: none; box-shadow: inset 2px 0 0 var(--brass); }
-.inv-box { display: grid; place-items: center; width: 16px; height: 16px; border: 1px solid var(--line-strong); border-radius: 3px; color: var(--on-gold); }
-.inv-row.on .inv-box { border-color: var(--brass-hi); background: var(--brass); }
+.inv-row:hover, .inv-row:focus-visible { background: rgba(var(--accent-rgb), 0.09); outline: none; box-shadow: inset 2px 0 0 var(--accent); }
+.inv-box { display: grid; place-items: center; width: 16px; height: 16px; border: 1px solid var(--line-strong); border-radius: 3px; color: #fff; }
+.inv-row.on .inv-box { border-color: var(--accent-hi); background: var(--accent); }
 .inv-box .lb-icon { width: 13px; height: 13px; }
 .inv-box .lb-s { stroke-width: 2.2; }
 .inv-who { display: grid; min-width: 0; }
 .inv-name { overflow: hidden; font-size: 16px; text-overflow: ellipsis; white-space: nowrap; }
-.inv-row.on .inv-name { color: var(--brass-hi); }
+.inv-row.on .inv-name { color: var(--accent-hi); }
 .inv-where { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); }
-.inv-status { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.inv-status { font-size: 13px; white-space: nowrap; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .inv-status.sent { color: var(--win); }
 .inv-empty { padding: 14px 12px; font-size: 15px; color: var(--ink-2); }
 .inv-empty span { display: block; margin-top: 2px; font-size: 13px; color: var(--ink-3); }
@@ -83,19 +83,19 @@
 .inv-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 12px 10px; }
 .inv-foot .btn { padding: 0 10px; font-size: 14px; white-space: nowrap; }
 .inv-foot .btn .lb-icon { width: 15px; height: 15px; }
-.inv-keys { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); }
+.inv-keys { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-3); }
 .inv-keys .lb-key { min-width: 0; height: 20px; font-size: 11px; }
 .inv-keys .lb-key:not(:first-child) { margin-left: 6px; }
 
 /* the party panel's Invite button, and the people you've played with as one-click invites */
-.party-invite .lb-icon { width: 15px; height: 15px; color: var(--brass); }
+.party-invite .lb-icon { width: 15px; height: 15px; color: var(--accent); }
 .party-alone { margin: 0; font-size: 14px; color: var(--ink-2); }
 .party-recent { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .party-recent .label { flex: 1 0 100%; }
 .party-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 28px; padding: 0 10px 0 8px; border: 1px solid var(--line-strong); border-radius: 14px; background: none; font-size: 14px; color: var(--ink); cursor: pointer; transition: border-color 0.15s, background-color 0.15s; }
-.party-chip:hover:not(:disabled) { border-color: var(--brass-hi); background: rgba(var(--brass-rgb), 0.1); }
+.party-chip:hover:not(:disabled) { border-color: var(--accent-hi); background: rgba(var(--accent-rgb), 0.1); }
 .party-chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.party-chip .lb-icon { width: 13px; height: 13px; color: var(--brass); }
+.party-chip .lb-icon { width: 13px; height: 13px; color: var(--accent); }
 .party-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .party-chip.sent { border-color: rgba(var(--win-rgb), 0.5); color: var(--win); cursor: default; }
 .party-chip.sent .lb-icon { color: var(--win); }

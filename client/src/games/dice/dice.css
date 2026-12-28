@@ -62,7 +62,7 @@
   position: absolute; left: 24px; right: 24px; bottom: 24px;
   display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; padding: 16px 18px 18px; border-radius: 8px; background: var(--os-panel);
 }
-.dc-fields .os-num.tip-pick .os-field { border-color: var(--focus, #f1d59a); }
+.dc-fields .os-num.tip-pick .os-field { border-color: var(--focus); }
 
 /* calm: the tag lands without the hop */
 body.calm .dc-marker.win, body.calm .dc-marker.lose { animation: none; }

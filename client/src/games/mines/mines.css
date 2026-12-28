@@ -25,8 +25,8 @@
 .mn-grid.live .mn-tile.closed:not(:disabled) { cursor: pointer; }
 .mn-grid.live .mn-tile.closed:hover:not(:disabled) { background: #3e5b6e; transform: translateY(-3px); box-shadow: 0 8px 0 #1a2c38; }
 .mn-grid.live .mn-tile.closed:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 #1a2c38; }
-/* Auto's picks, ringed in gold (and marked with a dot) */
-.mn-tile.closed.chosen { background: #3a3322; box-shadow: 0 5px 0 #221c10, inset 0 0 0 3px #f5b93b; }
+/* Auto's picks, ringed in yellow (and marked with a dot) */
+.mn-tile.closed.chosen { background: #2b4560; box-shadow: 0 5px 0 #172838, inset 0 0 0 3px #f5b93b; }
 .mn-tile.closed.chosen::after { content: ''; width: 14px; height: 14px; border-radius: 50%; background: #f5b93b; box-shadow: 0 0 12px rgba(245, 185, 59, 0.7); }
 .mn-grid.choosing .mn-tile.closed:hover:not(:disabled) { background: #3e4f5c; }
 

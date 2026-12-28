@@ -65,7 +65,7 @@ const BLACK = new THREE.Color(0, 0, 0);
 
 /** The water moves, the fires flicker. Calm mode holds both nearly still. */
 export function stirFlat(dt: number, calm: boolean): void {
-  U.hTime.value = (U.hTime.value + dt * (calm ? 0.25 : 1)) % 3600;
+  U.hTime.value = (U.hTime.value + dt * (calm ? 0.08 : 1)) % 3600;
   const t = U.hTime.value;
   lamps.forEach((l, i) => {
     if (l.fire) U.hLampHue.value[i]!.copy(l.color).multiplyScalar(calm ? 1 : 1 + 0.07 * Math.sin(t * 7.3) + 0.05 * Math.sin(t * 11.9 + 1) + 0.04 * Math.sin(t * 17.1 + 2));

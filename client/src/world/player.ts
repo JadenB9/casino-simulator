@@ -34,9 +34,10 @@ import { ridePace } from './rides.ts';
 import { EMOTES } from '../../../shared/src/protocol.ts';
 
 const RADIUS = 0.3;
-// A brisk default pace (the floor is 40 m across), and Shift for a run.
-const WALK = 2.6;
-const RUN = 4.8;
+// A brisk walk (the floor is 40 m across), and Ctrl for a run: each about the pace one of the
+// character's clips was recorded at (characters.ts GAITS).
+const WALK = 2.2;
+const RUN = 5;
 /** A factor on walking and running speed from outside the walker (an espresso at the bar, consumables/); 1 = none. */
 export const paceBoost = { k: 1, /** v7.4: drunk, 0-1: the walk weaves */ stagger: 0, /** v7.4: crouched: a slow creep, no running */ crouch: false, /** v7.4: aiming down a gun: a steady walk, no running */ aim: false };
 /** Nothing the walker does goes faster than this (m/s): the floor server allows 9. */

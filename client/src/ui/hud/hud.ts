@@ -128,7 +128,7 @@ function roller(target: HTMLElement): (to: Cents) => void {
       target.textContent = formatMoney(to);
       return;
     }
-    // the brass tick starts over on the next frame (no layout read to restart it now)
+    // the lit tick starts over on the next frame (no layout read to restart it now)
     target.classList.remove('tick');
     cancelAnimationFrame(flash);
     flash = requestAnimationFrame(() => target.classList.add('tick'));
