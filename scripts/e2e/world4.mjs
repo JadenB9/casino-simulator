@@ -80,8 +80,12 @@ if (checks.includes('layout')) {
   const { page, errors } = await openFloor('quality=high&view=overview');
   const r = await page.evaluate(async () => {
     const L = await import('/casino/src/world/layout.ts');
+    const { BUILT_IN } = await import('/casino/src/world/furniture-spec.ts');
     const { THREE, world, engine } = window.casino;
     const plan = world.plan;
+    // a machine's own seat stands inside the machine's footprint rather than in a solid of its own
+    const seats = plan.stations.filter((s) => BUILT_IN[s.game]).map((s) => ({ id: `seat-${s.id}`, group: `seat-${s.id}`, x: s.x, z: s.z, yaw: s.yaw, w: s.fp.width, d: s.fp.depth, y0: 0, y1: L.STATION_H[s.zone] }));
+    const solids = [...plan.solids, ...seats];
     // every room drawn, so every instance is there to measure
     world.rooms.showAll(true);
     const TOL = 0.03;
@@ -125,7 +129,7 @@ if (checks.includes('layout')) {
         if (!pts.length) continue;
         const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length;
         const cz = pts.reduce((a, p) => a + p[2], 0) / pts.length;
-        const cands = plan.solids.filter((s) => pattern.test(s.id));
+        const cands = solids.filter((s) => pattern.test(s.id));
         let best = null;
         for (const s of cands) {
           const d = Math.hypot(s.x - cx, s.z - cz);
@@ -135,7 +139,7 @@ if (checks.includes('layout')) {
           problems.push(`${label} #${i} has no solid in the plan`);
           continue;
         }
-        const group = plan.solids.filter((s) => s.group === best.s.group);
+        const group = solids.filter((s) => s.group === best.s.group);
         let worst = 0;
         let at = null;
         for (const [x, y, z] of pts) {
@@ -155,7 +159,7 @@ if (checks.includes('layout')) {
       const meshes = g.children.filter((c) => c.isInstancedMesh);
       audit(kind, meshes, kinds[kind], meshes[0]?.count ?? 0);
     }
-    // the furniture drawn in code: each kind's meshes share their instances
+    // the furniture: each kind's meshes share their instances
     const fur = engine.scene.getObjectByName('furniture');
     world.rooms.showAll(true);
     const byKind = {};
@@ -163,7 +167,7 @@ if (checks.includes('layout')) {
       const kind = mesh.name.split(':')[1];
       (byKind[kind] ??= []).push(mesh);
     }
-    const furPattern = (kind) => (['chair', 'plush', 'stool', 'velvet-stool', 'folding', 'parlour-stool'].includes(kind) ? /^chair-/ : kind === 'directory' ? /-directory-/ : new RegExp(`-${kind}-\\d+$`));
+    const furPattern = (kind) => (kind === 'gaming-chair' ? /^seat-/ : ['chair', 'plush', 'stool', 'velvet-stool', 'folding', 'parlour-stool'].includes(kind) ? /^chair-|^seat-/ : kind === 'directory' ? /-directory-/ : new RegExp(`-${kind}-\\d+$`));
     for (const [kind, meshes] of Object.entries(byKind)) audit(`furniture ${kind}`, meshes, furPattern(kind), meshes[0].count);
     // stations: the model inside its footprint (in the station's own frame) and under its height
     const stations = [];

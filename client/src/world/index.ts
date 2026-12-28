@@ -31,6 +31,7 @@ import { giUniforms } from '../render/gi.ts';
 import { TableLight } from './table-light.ts';
 import { Grounding, floorShadows, stationShadows, wallStrips } from './grounding.ts';
 import { Props } from './props.ts';
+import { loadPieces } from './pieces.ts';
 import { Characters } from './characters.ts';
 import { Player } from './player.ts';
 import { Interact, type SpotProvider } from './interact.ts';
@@ -222,7 +223,7 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
   // the floors at a low angle stay crisp toward the far wall (free on a desktop card; Low keeps 8)
   const aniso = Math.min(quality === 'high' ? 16 : 8, renderer.capabilities.getMaxAnisotropy());
   progress(0.05);
-  const [tex] = await Promise.all([loadTextures(aniso, quality === 'high'), loadSignFonts(), ...Object.values(GAMES).map((g) => g.preload?.().catch(() => {}))]);
+  const [tex] = await Promise.all([loadTextures(aniso, quality === 'high'), loadSignFonts(), loadPieces(quality, aniso).catch((err) => console.warn('furniture failed to load', err)), ...Object.values(GAMES).map((g) => g.preload?.().catch(() => {}))]);
   progress(0.35);
 
   const root = new THREE.Group();
@@ -502,7 +503,7 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
       city.setQuality(q);
       characters.setQuality(q);
       fx.setQuality(q);
-      void props.setQuality(q).then(() => reflect());
+      void Promise.all([loadPieces(q).then(() => furniture.setQuality(q)), props.setQuality(q)]).then(() => reflect());
       applyQuality(q);
     },
     update(dt) {

@@ -1,6 +1,6 @@
 // The poker table's surfaces, painted in code once and shared by every Hold'em table: the felt's
-// weave, walnut for the racetrack and frame, the rail's black leather with its stitched seams,
-// the chairs' hide, and a plain red card back for the dealer's deck and the muck.
+// weave, walnut for the racetrack and frame, the rail's black leather with its stitched seams, and
+// a plain red card back for the dealer's deck and the muck.
 
 import * as THREE from 'three';
 import { glass, leather, wood } from '../../table/surfaces.ts';
@@ -128,7 +128,6 @@ function cardBack(): THREE.CanvasTexture {
 export interface PokerMaterials {
   walnut: THREE.Material;
   leather: THREE.Material;
-  hide: THREE.Material;
   chrome: THREE.Material;
   brass: THREE.Material;
   recess: THREE.Material;
@@ -150,7 +149,6 @@ export function pokerMaterials(quality: Quality, seams: RailSeams): PokerMateria
   const m: PokerMaterials = {
     walnut: wood('#432712'),
     leather: leather('#ffffff', { map: railLeather(seams), roughness: 0.55, sheenColor: '#2b2826', clearcoat: 0.12 }),
-    hide: leather('#1f1916', { roughness: 0.6 }),
     // brushed stainless, not a mirror: it catches the light without reading as a white ring
     chrome: new THREE.MeshStandardMaterial({ color: '#8f9296', metalness: 1, roughness: 0.38 }),
     brass: new THREE.MeshStandardMaterial({ color: '#b8904a', metalness: 0.85, roughness: 0.3 }),

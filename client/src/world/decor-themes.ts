@@ -19,6 +19,31 @@ import type { Decor } from './decor.ts';
 /** The pachinko machines' own colours, for their islands' trim. */
 const SAKURA = '#ff5fa8';
 
+/** What a lantern's paper turns toward where the lamp is right behind it. */
+const LAMP = new THREE.Color('#ffc070');
+
+/**
+ * A paper lantern's skin, r across its middle and h tall, drawn in to `neck` of that at its ends:
+ * paper stretched over `ribs` hoops, puffed a little between them. In bands from one hoop to the
+ * next, each as bright as the lamp makes it (brightest a little under the middle, a dark line at
+ * every hoop), since the glow merge colours a piece at a time.
+ */
+function paperLantern(r: number, h: number, neck: number, ribs: number, seg: number): { geo: THREE.BufferGeometry; light: number }[] {
+  const radius = (t: number) => r * (neck + (1 - neck) * Math.pow(Math.sin(Math.PI * t), 0.62));
+  const out: { geo: THREE.BufferGeometry; light: number }[] = [];
+  for (let i = 0; i < ribs; i++) {
+    const at = (k: number) => {
+      const t = (i + k) / ribs;
+      return new THREE.Vector2(radius(t) + 0.014 * r * Math.sin(Math.PI * k), (t - 0.5) * h);
+    };
+    const mid = (i + 0.5) / ribs;
+    const light = 0.34 + 0.72 * Math.exp(-(((mid - 0.44) / 0.27) ** 2));
+    out.push({ geo: new THREE.LatheGeometry([at(0), at(0.14)], seg), light: light * 0.62 });
+    out.push({ geo: new THREE.LatheGeometry([at(0.14), at(0.55), at(1)], seg), light });
+  }
+  return out;
+}
+
 export function buildThemes(plan: FloorPlan, b: Batch, m: Mats, glow: GlowMerge, out: Decor): void {
   const brass = m.get('brass');
   const chrome = m.get('chrome');
@@ -182,12 +207,11 @@ export function buildThemes(plan: FloorPlan, b: Batch, m: Mats, glow: GlowMerge,
   }
 
   // --- paper lanterns on their cords ----------------------------------------------------------
-  const lantern = new THREE.SphereGeometry(LANTERN.r, 16, 10);
-  lantern.scale(1, LANTERN.h / (2 * LANTERN.r), 1);
+  const lantern = paperLantern(LANTERN.r, LANTERN.h, 0.42, 11, 20);
   const cap = new THREE.CylinderGeometry(LANTERN.r * 0.42, LANTERN.r * 0.46, 0.05, 14);
   for (const l of plan.lanterns) {
     into(l.room);
-    glow.add(lantern, hdr(l.color, 1.8), { x: l.x, y: l.y, z: l.z });
+    for (const { geo, light } of lantern) glow.add(geo, hdr(l.color, 1.8).multiplyScalar(light), { x: l.x, y: l.y, z: l.z });
     b.add(cap, lacquer, { x: l.x, y: l.y + LANTERN.h / 2 - 0.012, z: l.z });
     b.add(cap, lacquer, { x: l.x, y: l.y - LANTERN.h / 2 + 0.012, z: l.z });
     // its hanger up to the cord
@@ -210,24 +234,13 @@ export function buildThemes(plan: FloorPlan, b: Batch, m: Mats, glow: GlowMerge,
   }
 
   // --- the Jade Room's big lanterns, low over each table -----------------------------------------
-  const silk = new THREE.LatheGeometry(
-    [
-      [0.001, -TABLE_LANTERN.h / 2],
-      [TABLE_LANTERN.r * 0.5, -TABLE_LANTERN.h / 2],
-      [TABLE_LANTERN.r * 0.9, -TABLE_LANTERN.h * 0.3],
-      [TABLE_LANTERN.r, 0],
-      [TABLE_LANTERN.r * 0.9, TABLE_LANTERN.h * 0.3],
-      [TABLE_LANTERN.r * 0.5, TABLE_LANTERN.h / 2],
-      [0.001, TABLE_LANTERN.h / 2],
-    ].map(([x, y]) => new THREE.Vector2(x, y)),
-    24,
-  );
+  const silk = paperLantern(TABLE_LANTERN.r, TABLE_LANTERN.h, 0.5, 13, 32);
   const rib = new THREE.TorusGeometry(TABLE_LANTERN.r * 0.5 + 0.004, 0.012, 6, 28);
   for (const l of plan.tableLanterns) {
     into(l.room);
     const y = TABLE_LANTERN.y;
     const top = ceilingAt(plan, l.x, l.z);
-    glow.add(silk, new THREE.Color('#ff4a2a').multiplyScalar(1.5), { x: l.x, y, z: l.z });
+    for (const { geo, light } of silk) glow.add(geo, new THREE.Color('#ff4a2a').lerp(LAMP, 0.45 * Math.max(0, light - 0.55)).multiplyScalar(1.5 * light), { x: l.x, y, z: l.z });
     // gold rings at its shoulders, a black crown and foot, the rod to the ceiling, a tassel
     for (const e of [-1, 1]) b.add(rib, m.get('lacquer-gold'), new THREE.Matrix4().makeRotationX(Math.PI / 2).premultiply(new THREE.Matrix4().makeTranslation(l.x, y + e * (TABLE_LANTERN.h / 2 - 0.004), l.z)));
     b.add(new THREE.CylinderGeometry(0.1, 0.16, 0.08, 16), lacquer, { x: l.x, y: y + TABLE_LANTERN.h / 2 + 0.03, z: l.z });
