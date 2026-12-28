@@ -7,9 +7,10 @@
 // Writes client/public/assets/models/person-*.glb: two rigs (the men's and the women's skeleton
 // and clips), a body per outfit and a set of heads that fit any body of their sex, each in a full
 // version and a `-low` one for phones. How the pieces are put together again is world/people/ in
-// the client. Each piece is made on its own, so several runs can share the work.
+// the client. Each piece is made on its own, so several runs can share the work; the piece called
+// `credits` is their lines in models/credits.json.
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
@@ -170,6 +171,19 @@ for (const [id, r] of Object.entries(HEADS)) {
     await sharp(img.color).flatten({ background: '#f0f' }).toFile(join(process.env.PEEK, `${key}-color.png`));
     await sharp(img.mask).toFile(join(process.env.PEEK, `${key}-mask.png`));
   }
+}
+
+if (wanted('credits')) {
+  const list = join(OUT, 'credits.json');
+  const rest = existsSync(list) ? JSON.parse(readFileSync(list, 'utf8')).filter((c) => !c.file.startsWith('person-')) : [];
+  const from = 'https://github.com/microsoft/Microsoft-Rocketbox';
+  const line = (file, avatar) => ({ file, from: avatar, author: 'Microsoft (Rocketbox)', license: 'MIT', url: from });
+  const people = [
+    ...['m', 'f'].map((s) => line(`person-rig-${s}.glb`, `Animations: ${CLIPS[s].map(([f]) => f).join(', ')}`)),
+    ...Object.entries(BODIES).map(([id, r]) => line(`person-${id}.glb`, r.from)),
+    ...Object.entries(HEADS).map(([id, r]) => line(`person-head-${id}.glb`, r.from)),
+  ];
+  writeFileSync(list, JSON.stringify([...people, ...rest], null, 1) + '\n');
 }
 
 const sum = (l, k) => l.reduce((s, x) => s + x[k], 0);

@@ -476,12 +476,14 @@ renderer, the heap and the DOM hold.
   render/model-bytes.ts unpacks it: the site's CDN sends .glb files uncompressed.
 
 ## Assets
-`node scripts/assets-world.mjs [staging]` rebuilds `client/public/assets/models` (characters,
-props, `outfits.json`, `credits.json`) and `client/public/assets/textures` from the research
-staging folder. Characters are the CC0 Quaternius Ultimate Modular Men/Women (never the CC-BY
-women's suit): Idle/Walk/Run only, one skinned mesh per outfit, `--compress quantize`.
-`outfits.json` maps each outfit's mesh/material pairs to the Look's slots; the dev floor's
-`&lineup=1` shows every outfit in debug colours to check it.
+`node scripts/assets-world.mjs [staging]` rebuilds the props in `client/public/assets/models` and
+`client/public/assets/textures` from the research staging folder.
+
+`node scripts/assets-people.mjs <avatars> <animations> [pieces...]` rebuilds the people
+(`person-*.glb`) from Microsoft's Rocketbox avatars and mocap (MIT; the notice ships beside them as
+`LICENSE-rocketbox.txt`). `scripts/people/recipes.mjs` says which avatar each piece comes from and
+which parts of its texture are cloth, skin or hair; name pieces (`m-suit`, `head-f-punk`, `rig-m`,
+`credits`) to make only those. How the client puts them together is under People.
 
 ## Dev floor
 `/casino/src/world/dev-floor.html` (or `/casino/?dev=floor` once main.ts routes it): walk with

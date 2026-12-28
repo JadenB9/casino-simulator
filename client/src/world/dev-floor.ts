@@ -6,7 +6,7 @@
 // Options: &quality=high|low, &view=entrance|overview|lobby|pit|slots|bar|lounge|poker|salon|online|
 // yard|cashier|boutique|bigsix|table
 // (a fixed camera for screenshots), &stats=1 (draw calls and frame time), &lineup=1 (every outfit
-// side by side in debug colours, to check outfits.json), &slots=sevens,neon,... (the slot islands
+// side by side in debug colours, to check what each part is taken for), &slots=sevens,neon,... (the slot islands
 // to lay out, instead of the catalogue's variants), &fx=fx-disco,... (play the shop's effects round
 // you as the floor opens), &statues=3 (sample statues in the lobby; fx/dev.ts has the console hooks).
 // v8: casino.gfx.set(key, value) changes a graphics option at once (render/graphics.ts), and

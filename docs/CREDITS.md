@@ -18,14 +18,7 @@ street, the jail and the skyline) is drawn in code in this repo.
 | The room's sound: room tone, crowd murmur, slot chimes, big-win bells | synthesized in `client/src/audio/ambience.ts` (no files) | this repo | MIT, with the code | |
 | Everything else heard: the dances' beats, claps, the shop's effects, the elevator's chime and hum, rides, punches and the jail's buzzer, the bar's cork pops and clinks, a celebrity photo's shutter, the gift box chime, pachinko | synthesized in `client/src/audio/` (beat, claps, fx), `client/src/world/` (city, law, consumables, celebs sound files, rides.ts) and `client/src/games/*/sound.ts` (no files) | this repo | MIT, with the code | |
 | Distant chips in the room's sound | the chip sounds above, played again from the tables' spots | Kenney (kenney.nl) | CC0 1.0 | https://kenney.nl/assets/casino-audio |
-| Character (men): suit | `assets/models/char-m-suit.glb` | Quaternius | CC0 1.0 | https://poly.pizza/m/JFrLIKqvCH |
-| Character (men): casual | `assets/models/char-m-casual.glb` | Quaternius | CC0 1.0 | https://poly.pizza/m/kZ3DmIoGip |
-| Character (men): hoodie | `assets/models/char-m-hoodie.glb` | Quaternius | CC0 1.0 | https://poly.pizza/m/gKLBoRsyKe |
-| Character (men): punk | `assets/models/char-m-punk.glb` | Quaternius | CC0 1.0 | https://poly.pizza/m/BTALZymknF |
-| Character (men): beach | `assets/models/char-m-beach.glb` | Quaternius | CC0 1.0 | https://poly.pizza/m/DojKLcO34E |
-| Character (women): dress | `assets/models/char-f-dress.glb` | Quaternius | CC0 1.0 | https://poly.pizza/m/nIItLV9nxS |
-| Character (women): smart | `assets/models/char-f-smart.glb` | Quaternius | CC0 1.0 | https://poly.pizza/m/qJ2gsTUBHL |
-| Character (women): punk | `assets/models/char-f-punk.glb` | Quaternius | CC0 1.0 | https://poly.pizza/m/djXoqejw6w |
+| People: bodies, heads and mocap (each file's avatar is in `assets/models/credits.json`) | `assets/models/person-*.glb` | Microsoft (Rocketbox) | MIT (notice below, and in `assets/models/LICENSE-rocketbox.txt`) | https://github.com/microsoft/Microsoft-Rocketbox |
 | palm | `assets/models/palm.glb` | Quaternius | CC0 1.0 | https://poly.pizza/m/A6cKJYFsIb |
 | plant a | `assets/models/plant-a.glb` | Quaternius | CC0 1.0 | https://poly.pizza/m/IBLX2Jz90O |
 | plant b | `assets/models/plant-b.glb` | Quaternius | CC0 1.0 | https://poly.pizza/m/bfLOqIV5uP |
@@ -46,5 +39,32 @@ street, the jail and the skyline) is drawn in code in this repo.
 | velvet | `assets/textures/velvet.webp` | Poly Haven | CC0 1.0 | https://polyhaven.com/a/velour_velvet |
 | carpet normal | `assets/textures/carpet-normal.webp` | ambientCG | CC0 1.0 | https://ambientcg.com/view?id=Carpet013 |
 
-The floor's staff (dealers, the bartender, the cashier) are the Quaternius suit and smart characters
-above, restyled in code into uniforms (client/src/world/characters.ts); they add no files.
+The staff's uniforms, badges and bow ties, the hats, chains and special clothes are made in code on
+the people above (scripts/people/, client/src/world/wearables.ts); they add no files.
+
+## Microsoft Rocketbox
+
+The people in this folder (person-*.glb) are made from the Microsoft Rocketbox avatar library,
+https://github.com/microsoft/Microsoft-Rocketbox, used under this licence:
+
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
