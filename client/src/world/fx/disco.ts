@@ -130,8 +130,8 @@ export function disco(w: FxWorld, stock: Stock, ev: FxEvent, late: boolean, hang
       const down = late ? 1 : Math.min(1, t / DOWN);
       const up = Math.min(1, left / UP);
       const y = high + (low - high) * ease(Math.min(down, up));
-      spin += dt * 0.55 * calmScale(1 / 3);
-      sweep += dt * calmScale(1 / 3);
+      spin += dt * 0.55 * calmScale(1 / 5);
+      sweep += dt * calmScale(1 / 5);
       ball.position.set(spot.x, y, spot.z);
       ball.rotation.y = spin;
       cable.position.set(spot.x, ceiling, spot.z);
