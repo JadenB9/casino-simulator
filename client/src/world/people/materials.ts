@@ -87,7 +87,7 @@ const HAIR_EDGE = 0.35;
 
 const PARS = /* glsl */ `
 uniform sampler2D uMask;
-#ifdef USE_INSTANCING
+#ifdef PERSON_COPIES
   varying vec3 tSkin; varying vec3 tHair; varying vec3 tTop; varying vec3 tBottom; varying vec3 tShoes;
 #else
   uniform vec3 tSkin; uniform vec3 tHair; uniform vec3 tTop; uniform vec3 tBottom; uniform vec3 tShoes;
@@ -152,7 +152,7 @@ function shade(s: Shader, part: 'body' | 'head', full: boolean, relief: boolean)
     .replace(
       '#include <common>',
       `#include <common>
-#ifdef USE_INSTANCING
+#ifdef PERSON_COPIES
   attribute vec3 iSkin; attribute vec3 iHair; attribute vec3 iTop; attribute vec3 iBottom; attribute vec3 iShoes;
   varying vec3 tSkin; varying vec3 tHair; varying vec3 tTop; varying vec3 tBottom; varying vec3 tShoes;
 #endif`,
@@ -160,7 +160,7 @@ function shade(s: Shader, part: 'body' | 'head', full: boolean, relief: boolean)
     .replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
-#ifdef USE_INSTANCING
+#ifdef PERSON_COPIES
   tSkin = iSkin; tHair = iHair; tTop = iTop; tBottom = iBottom; tShoes = iShoes;
 #endif`,
     );
@@ -209,6 +209,9 @@ export function personMaterial(part: 'body' | 'head', maps: PieceMaps, quality: 
     m.alphaTest = high ? 0.35 : 0.5;
     m.alphaToCoverage = high;
   }
+  // (copies read their colours per instance. A define of our own: three tells only the vertex shader
+  // that a mesh is instanced, and the colours are used in the other one)
+  if (!tints) m.defines = { ...m.defines, PERSON_COPIES: '' };
   for (const p of patches) p.setup?.(m);
   const rest = patches.some((p) => p.rest);
   m.onBeforeCompile = (shader) => {
