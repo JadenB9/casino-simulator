@@ -20,8 +20,8 @@ import { along, arrivalPath, departurePath, pathLength } from './layout.ts';
 
 /** The valets' uniform: a black vest over a white shirt, a red tie's worth of colour in the vest. */
 const VALET_LOOKS: Look[] = [
-  { v: 1, body: 'm', outfit: uniformOutfit('vest'), skin: 2, hair: '#1b1512', top: '#5c1a1f', bottom: '#15161a', shoes: '#0c0c0e' },
-  { v: 1, body: 'f', outfit: uniformOutfit('vest'), skin: 5, hair: '#0e0c0b', top: '#5c1a1f', bottom: '#15161a', shoes: '#0c0c0e' },
+  { v: 1, body: 'm', outfit: uniformOutfit('vest', 4), skin: 2, hair: '#1b1512', top: '#5c1a1f', bottom: '#15161a', shoes: '#0c0c0e' },
+  { v: 1, body: 'f', outfit: uniformOutfit('vest', 3), skin: 5, hair: '#0e0c0b', top: '#5c1a1f', bottom: '#15161a', shoes: '#0c0c0e' },
 ];
 
 /** The attendant faces the guest's side of the podium. */

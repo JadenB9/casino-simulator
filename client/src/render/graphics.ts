@@ -15,6 +15,8 @@ export interface GraphicsPrefs {
   resolution: Resolution;
   /** High: the glow round neon, bulbs and lamps (bloom). */
   glow: boolean;
+  /** High: soft shading where things meet (ambient occlusion, world/ao.ts). */
+  shade: boolean;
   /** High and Low: each room's colour grade and a soft vignette. */
   film: boolean;
   /** Low: smoothing the jagged edges (FXAA) where the graphics card can. */
@@ -25,7 +27,7 @@ export interface GraphicsPrefs {
 
 export const GRAPHICS_KEY = 'casino.graphics';
 
-export const DEFAULT_GRAPHICS: Readonly<GraphicsPrefs> = { resolution: 'auto', glow: true, film: true, smooth: true, fps: 'full' };
+export const DEFAULT_GRAPHICS: Readonly<GraphicsPrefs> = { resolution: 'auto', glow: true, shade: true, film: true, smooth: true, fps: 'full' };
 
 /** Whatever was stored, made safe: an unknown value is the default. */
 export function parseGraphics(raw: string | null): GraphicsPrefs {
@@ -41,6 +43,7 @@ export function parseGraphics(raw: string | null): GraphicsPrefs {
   const v = o as Record<string, unknown>;
   if (v.resolution === 'auto' || v.resolution === 'sharp' || v.resolution === 'fast') out.resolution = v.resolution;
   if (typeof v.glow === 'boolean') out.glow = v.glow;
+  if (typeof v.shade === 'boolean') out.shade = v.shade;
   if (typeof v.film === 'boolean') out.film = v.film;
   if (typeof v.smooth === 'boolean') out.smooth = v.smooth;
   if (v.fps === 'full' || v.fps === 'saver') out.fps = v.fps;

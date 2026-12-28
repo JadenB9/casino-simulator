@@ -2,7 +2,8 @@
 // racetrack round the felt, a padded black leather rail with stitched seams (broken at the middle
 // of the far side for the dealer), the dealer's chip tray with the deck on their left and the
 // muck on their right, a steel cup holder in the rail at every seat, a walnut apron on two
-// turned pedestals, and nine chairs pulled up to it. Built in code; the textures are shared.
+// turned pedestals, and nine chairs pulled up to it. Built in code (the chairs are the furniture
+// pack's, world/pieces.ts); the textures are shared.
 //
 // Heights and radii are from the felt's oval (table.ts): everything is swept round the same two
 // centres, so the rail, the racetrack and the felt can never drift apart.
@@ -11,10 +12,11 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { CHIPS } from '../../../../shared/src/money.ts';
-import { CHIP_R, CHIP_H } from '../../table/chips.ts';
+import { CHIP_R, chipRoll } from '../../table/chips.ts';
 import { CARD_W, CARD_H } from '../../table/cards.ts';
 import type { Quality } from '../../render/engine3d.ts';
 import { oval, SL, RR, TOP_Y, TRIM, RAIL_IN, RAIL_W, RAIL_OUT, DEALER_GAP, CHAIR_R, chairSpots, nearestOnOval, feltGeometry, floorFelt } from './table.ts';
+import { piece, pieceMaterial } from '../../world/pieces.ts';
 import { pokerMaterials, type PokerMaterials, type RailSeams } from './art.ts';
 
 /** The rail's cross-section: a padded pillow, flatter on top (so the cup holders sit in it). */
@@ -163,8 +165,7 @@ export function hideNearChairs(station: THREE.Object3D): () => void {
   const m = new THREE.Matrix4();
   const p = new THREE.Vector3();
   const gone = new THREE.Matrix4().makeScale(0, 0, 0);
-  for (const name of ['holdem-chairs-wood', 'holdem-chairs-leather']) {
-    const mesh = station.getObjectByName(name);
+  for (const mesh of station.getObjectByName('holdem-chairs')?.children ?? []) {
     if (!(mesh instanceof THREE.InstancedMesh)) continue;
     for (let i = 0; i < mesh.count; i++) {
       mesh.getMatrixAt(i, m);
@@ -215,7 +216,7 @@ export function tableModel(quality: Quality): THREE.Group {
   const under = ovalDisc(APRON_R - 0.02, TOP_Y + APRON_BOTTOM, true);
   g.add(new THREE.Mesh(mergeGeometries([apron, plain(under)], false)!, mats.walnut));
 
-  g.add(dealerStation(mats), pedestals(mats, high), cupHolders(mats, high), chairs(mats));
+  g.add(dealerStation(mats), pedestals(mats, high), cupHolders(mats, high), chairs(quality));
   return g;
 }
 
@@ -283,28 +284,14 @@ function dealerStation(mats: PokerMaterials): THREE.Group {
   const tray = new THREE.Mesh(new RoundedBoxGeometry(TRAY_W + 0.016, 0.022, TRAY_D + 0.014, 2, 0.005), mats.tray);
   tray.position.set(0, trayTop - 0.011, trayZ);
   g.add(tray);
-  const per = 22;
-  const chipGeo = new THREE.CylinderGeometry(CHIP_R, CHIP_R, CHIP_H * 0.94, 20);
-  chipGeo.rotateX(Math.PI / 2); // lying on edge, axis along z (toward the dealer)
-  const chips = new THREE.InstancedMesh(chipGeo, mats.chip, TRAY_ROLLS.length * per);
-  const m = new THREE.Matrix4();
-  const colour = new THREE.Color();
   const pitch = TRAY_W / TRAY_ROLLS.length;
   TRAY_ROLLS.forEach((value, k) => {
-    const spec = CHIPS.find((c) => c.value === value * 100) ?? CHIPS[0]!;
-    // left to right for the dealer, who looks toward +z: their left is +x
-    const x = TRAY_W / 2 - pitch * (k + 0.5);
-    for (let i = 0; i < per; i++) {
-      const z = trayZ - (per / 2 - 0.5 - i) * CHIP_H;
-      // sunk 12 mm into their channel
-      m.makeTranslation(x, trayTop - 0.012 + CHIP_R, z);
-      chips.setMatrixAt(k * per + i, m);
-      chips.setColorAt(k * per + i, colour.set(spec.body));
-    }
+    const roll = chipRoll(CHIPS.find((c) => c.value === value * 100) ?? CHIPS[0]!, 22);
+    roll.rotation.x = Math.PI / 2;
+    // left to right for the dealer, who looks toward +z: their left is +x; sunk 12 mm into its channel
+    roll.position.set(TRAY_W / 2 - pitch * (k + 0.5), trayTop - 0.012 + CHIP_R, trayZ);
+    g.add(roll);
   });
-  chips.computeBoundingSphere();
-  chips.name = 'holdem-tray-chips';
-  g.add(chips);
 
   // the deck, face down in a low walnut holder, on the dealer's left; the muck in a clear one on
   // their right. Merged by material: a handful of draw calls, not a dozen boxes.
@@ -429,71 +416,26 @@ function cupHolders(mats: PokerMaterials, high: boolean): THREE.Group {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Chairs: walnut frame, black leather seat and back, at every seat the world seats people in
-// (chairSpots, the same points as the module's seats()). Built facing +z (the sitter's front),
-// turned to face the table. Seat top 0.48 m; the back leans 8 degrees.
+// Chairs: the pit's own (world/pieces.ts), lower and in black leather, at every seat the world
+// seats people in (chairSpots, the same points as the module's seats()). Built facing +z (the
+// sitter's front), turned to face the table. Seat top 0.48 m.
 
-const SEAT_TOP = 0.48;
-const SEAT_W = 0.46;
-const SEAT_D = 0.42;
-const LEAN = (8 * Math.PI) / 180;
-
-function chairParts(): { wood: THREE.BufferGeometry; leather: THREE.BufferGeometry } {
-  const wood: THREE.BufferGeometry[] = [];
-  const leather: THREE.BufferGeometry[] = [];
-  const frameTop = SEAT_TOP - 0.07;
-  // legs, a little tapered
-  for (const [x, z] of [[-0.19, 0.17], [0.19, 0.17], [-0.19, -0.17], [0.19, -0.17]] as const) {
-    const leg = new THREE.CylinderGeometry(0.017, 0.013, frameTop, 10);
-    leg.translate(x, frameTop / 2, z);
-    wood.push(leg);
-  }
-  // the seat frame under the cushion
-  const frame = new THREE.BoxGeometry(SEAT_W - 0.02, 0.05, SEAT_D - 0.02);
-  frame.translate(0, frameTop - 0.025, 0);
-  wood.push(frame);
-  const cushion = new RoundedBoxGeometry(SEAT_W, 0.075, SEAT_D + 0.02, 3, 0.024);
-  cushion.translate(0, SEAT_TOP - 0.0375, 0.01);
-  leather.push(cushion);
-  // back: two posts and a top rail leaning back from the seat's rear edge, the pad between them
-  const lean = (geo: THREE.BufferGeometry, y: number, z: number) => {
-    geo.rotateX(-LEAN);
-    geo.translate(0, frameTop + y * Math.cos(LEAN), -SEAT_D / 2 + z - y * Math.sin(LEAN));
-    return geo;
-  };
-  for (const x of [-0.205, 0.205]) {
-    const post = new THREE.BoxGeometry(0.034, 0.5, 0.034);
-    post.translate(x, 0, 0);
-    wood.push(lean(post, 0.25, 0.005));
-  }
-  const topRail = new RoundedBoxGeometry(0.46, 0.045, 0.04, 2, 0.012);
-  wood.push(lean(topRail, 0.5, 0.005));
-  const pad = new RoundedBoxGeometry(0.39, 0.31, 0.055, 3, 0.022);
-  leather.push(lean(pad, 0.27, 0.012));
-  return { wood: mergeGeometries(wood.map((g) => plain(g, true)), false)!, leather: mergeGeometries(leather.map((g) => plain(g, true)), false)! };
-}
-
-let chairGeo: { wood: THREE.BufferGeometry; leather: THREE.BufferGeometry } | null = null;
-
-function chairs(mats: PokerMaterials): THREE.Group {
-  chairGeo ??= chairParts();
+function chairs(quality: Quality): THREE.Group {
   const spots = chairSpots();
-  const wood = new THREE.InstancedMesh(chairGeo.wood, mats.walnut, spots.length);
-  const leather = new THREE.InstancedMesh(chairGeo.leather, mats.hide, spots.length);
-  const m = new THREE.Matrix4();
-  const q = new THREE.Quaternion();
-  const one = new THREE.Vector3(1, 1, 1);
-  spots.forEach((s, i) => {
-    m.compose(new THREE.Vector3(s.x, 0, s.z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.yaw), one);
-    wood.setMatrixAt(i, m);
-    leather.setMatrixAt(i, m);
-  });
-  wood.computeBoundingSphere();
-  leather.computeBoundingSphere();
-  wood.name = 'holdem-chairs-wood';
-  leather.name = 'holdem-chairs-leather';
   const g = new THREE.Group();
   g.name = 'holdem-chairs';
-  g.add(wood, leather);
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const up = new THREE.Vector3(0, 1, 0);
+  const one = new THREE.Vector3(1, 1, 1);
+  // (none when the furniture didn't load: the table still plays)
+  for (const part of piece('poker-chair', quality) ?? []) {
+    const mesh = new THREE.InstancedMesh(part.geo, pieceMaterial(part.mat, quality), spots.length);
+    spots.forEach((s, i) => mesh.setMatrixAt(i, m.compose(new THREE.Vector3(s.x, 0, s.z), q.setFromAxisAngle(up, s.yaw), one).multiply(part.matrix)));
+    mesh.computeBoundingSphere();
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.name = `holdem-chairs-${part.mat}`;
+    g.add(mesh);
+  }
   return g;
 }

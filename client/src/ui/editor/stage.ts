@@ -93,12 +93,23 @@ export function dressingRoom(at: THREE.Vector3): DressingRoom {
   wall.position.y = 1.2;
   group.add(wall);
 
-  // a warm glow behind the figure (the camera only ever looks at it from the front)
+  // a warm glow behind the figure (the camera only ever looks at it from the front), down to the
+  // floor. The picture is the whole range from black to white and the colour makes it faint: a
+  // faint picture would show its few steps.
+  const haloTex = canvasTexture(256, 256, (g) => {
+    const r = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    for (let i = 0; i <= 16; i++) {
+      const v = Math.round(255 * (0.5 + 0.5 * Math.cos((Math.PI * i) / 16)));
+      r.addColorStop(i / 16, `rgb(${v},${v},${v})`);
+    }
+    g.fillStyle = r;
+    g.fillRect(0, 0, 256, 256);
+  });
   const halo = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.4, 3.4),
-    new THREE.MeshBasicMaterial({ map: radial(256, '255,196,128', [[0, 0.3], [0.35, 0.16], [0.7, 0.04], [1, 0]]), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+    new THREE.PlaneGeometry(3.2, 2.6),
+    new THREE.MeshBasicMaterial({ map: haloTex, color: new THREE.Color('#ffc480').multiplyScalar(0.075), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
   );
-  halo.position.set(0, 1.25, -1.7);
+  halo.position.set(0, 1.3, -1.7);
   group.add(halo);
 
   const leather = new THREE.MeshStandardMaterial({ color: '#1d140e', roughness: 0.5 });
@@ -131,19 +142,19 @@ export function dressingRoom(at: THREE.Vector3): DressingRoom {
   group.add(podium, inlay, ring, shadow);
 
   // Lights with a short reach: 60 m down, they never touch the floor above.
-  const key = new THREE.SpotLight('#ffe8cc', 30, 9, 0.55, 0.8, 1.4);
+  const key = new THREE.SpotLight('#ffe8cc', 13, 9, 0.55, 0.8, 1.4);
   key.position.set(1.5, 3.0, 2.3);
   key.target.position.set(0, 1.0, 0);
-  const rim = new THREE.SpotLight('#d6e4ff', 34, 8, 0.6, 0.8, 1.4);
+  const rim = new THREE.SpotLight('#d6e4ff', 11, 8, 0.6, 0.8, 1.4);
   rim.position.set(-1.7, 2.5, -1.9);
   rim.target.position.set(0, 1.25, 0);
-  const kicker = new THREE.SpotLight('#ffc98f', 16, 8, 0.6, 0.85, 1.4);
+  const kicker = new THREE.SpotLight('#ffc98f', 7, 8, 0.6, 0.85, 1.4);
   kicker.position.set(1.9, 1.9, -1.6);
   kicker.target.position.set(0, 1.1, 0);
-  const fill = new THREE.PointLight('#f3e2cf', 7, 7, 1.6);
+  const fill = new THREE.PointLight('#f3e2cf', 2, 7, 1.6);
   fill.position.set(-1.9, 1.3, 2.4);
   // the floor's warm bounce under the chin and the hands
-  const bounce = new THREE.PointLight('#c48a5a', 2.2, 4, 1.8);
+  const bounce = new THREE.PointLight('#c48a5a', 1.1, 4, 1.8);
   bounce.position.set(0.3, 0.25, 1.4);
   group.add(key, key.target, rim, rim.target, kicker, kicker.target, fill, bounce);
 

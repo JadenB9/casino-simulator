@@ -319,7 +319,7 @@ for (const key of list) {
     if (ask) {
       await sleep(400);
       await shot(`${game}-buyin`);
-      await tap('.modal .row .btn >> nth=1');
+      await tap('.buyin-quick button >> nth=1');
       await tap('.modal .btn.primary');
     }
     await page.waitForFunction(() => window.casino.app.table?.seated === true, null, { timeout: 20_000 });

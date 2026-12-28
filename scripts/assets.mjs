@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Import the chosen third-party assets from a local staging folder into client/public, and write
-// docs/CREDITS.md from the same list. Everything shipped is CC0 or SIL OFL; see CREDITS.md.
+// docs/CREDITS.md from the same list. Everything shipped is CC0, SIL OFL or MIT; see CREDITS.md.
 //
 //   node scripts/assets.mjs <staging folder>
 //
@@ -89,9 +89,14 @@ credits.push({ what: 'Casino and UI sound effects', file: 'assets/sfx/', author:
 // The world's models and textures come from scripts/assets-world.mjs, which leaves its own list.
 const worldCredits = join(out, 'assets/models/credits.json');
 if (existsSync(worldCredits)) {
-  for (const c of JSON.parse(readFileSync(worldCredits, 'utf8'))) {
+  const all = JSON.parse(readFileSync(worldCredits, 'utf8'));
+  // the people are many files from one place (scripts/assets-people.mjs): one line for them all
+  const person = all.find((c) => c.file.startsWith('person-'));
+  if (person) credits.push({ what: 'People: bodies, heads and mocap (each file\'s avatar is in `assets/models/credits.json`)', file: 'assets/models/person-*.glb', author: person.author, license: `${person.license} (notice below, and in \`assets/models/LICENSE-rocketbox.txt\`)`, url: person.url });
+  for (const c of all) {
+    if (c.file.startsWith('person-')) continue;
     const file = join('assets/models', c.file).replace(/\\/g, '/');
-    const what = basename(c.file).replace(/\.(glb|webp)$/, '').replace(/^char-([mf])-/, (_, b) => `Character (${b === 'm' ? 'men' : 'women'}): `).replace(/-/g, ' ');
+    const what = c.what ?? basename(c.file).replace(/\.(glb|webp)$/, '').replace(/-/g, ' ');
     credits.push({ what, file, author: c.author, license: c.license, url: c.url });
   }
 }
@@ -107,6 +112,10 @@ const lines = [
   '| What | Where | By | Licence | Source |',
   '|---|---|---|---|---|',
   ...credits.map((c) => `| ${c.what} | \`${c.file}\` | ${c.author} | ${c.license} | ${c.url} |`),
+  '',
+  '## Microsoft Rocketbox',
+  '',
+  readFileSync(join(out, 'assets/models/LICENSE-rocketbox.txt'), 'utf8').trim(),
   '',
 ];
 writeFileSync('docs/CREDITS.md', lines.join('\n'));

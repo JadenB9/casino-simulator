@@ -6,6 +6,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Labels } from './labels.ts';
 import { framePass } from './matrices.ts';
 import { followGraphicsPrefs } from './graphics.ts';
+import { installGI } from './gi.ts';
+import { installSoftShadows } from './softshadow.ts';
 
 export type Quality = 'high' | 'low';
 
@@ -64,6 +66,9 @@ const SAVER_MS = 1000 / 30 - 4;
 const ENV_PANELS = 0.3;
 const ENV_INTENSITY = 0.45;
 
+/** How long the film is exposed: AgX keeps its middle greys a stop under where the scene has them. */
+export const EXPOSURE = 1.5;
+
 export class Engine3D {
   readonly renderer: THREE.WebGLRenderer;
   readonly labels: Labels;
@@ -82,6 +87,10 @@ export class Engine3D {
   /** The ceiling on the pixel ratio: 1.5 on phones and tablets, 2 elsewhere. */
   readonly maxPixelRatio: number;
 
+  /** Whether the scene is drawn into a picture that is then graded onto the canvas (world/bloom.ts sets it). */
+  offscreen: () => boolean = () => false;
+  private compileRT: THREE.WebGLRenderTarget | null = null;
+
   /** The battery saver (render/graphics.ts): the least time between two drawn frames (ms), 0 for every frame. */
   private minFrameMs = 0;
   /** When the last frame was drawn (the animation loop's clock, ms). */
@@ -96,15 +105,29 @@ export class Engine3D {
    */
   constructor(canvas: HTMLCanvasElement, labelRoot: HTMLElement, readonly quality: Quality, opts: { antialias?: boolean } = {}) {
     const high = quality === 'high';
+    // every lit material can read the casino's baked light (off until the floor loads it)
+    installGI();
+    installSoftShadows();
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: opts.antialias ?? high, powerPreference: 'high-performance' });
     this.maxPixelRatio = isMobile() ? MOBILE_MAX_PIXEL_RATIO : 2;
+    // A shader drawn into a picture of ours is not the one drawn to the canvas (that one tone-maps
+    // and encodes as well), and three compiles for whichever it is set to draw to.
+    const compileAsync = this.renderer.compileAsync.bind(this.renderer);
+    this.renderer.compileAsync = (scene, camera, target) => {
+      const before = this.renderer.getRenderTarget();
+      if (this.offscreen() && !before) this.renderer.setRenderTarget((this.compileRT ??= new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })));
+      const done = compileAsync(scene, camera, target);
+      this.renderer.setRenderTarget(before);
+      return done;
+    };
     // Everything that sets the ratio later (the floor's adaptive step-down on High) goes through
     // the same ceiling, so a phone never renders at its full 3x.
     const setPixelRatio = this.renderer.setPixelRatio.bind(this.renderer);
     this.renderer.setPixelRatio = (value: number) => setPixelRatio(Math.min(value, this.maxPixelRatio));
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, high ? 2 : 1));
-    this.renderer.toneMapping = THREE.NeutralToneMapping;
-    this.renderer.toneMappingExposure = 1;
+    // the film the game is shot on (world/bloom.ts develops it): bright light rolls off to white
+    this.renderer.toneMapping = THREE.AgXToneMapping;
+    this.renderer.toneMappingExposure = EXPOSURE;
     this.renderer.shadowMap.enabled = false;
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     // three's studio room with its light panels dimmed: at full strength a chrome trim or a brass

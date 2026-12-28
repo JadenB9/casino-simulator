@@ -9,6 +9,11 @@
 // that's lit a little past it gives almost none, so it stays crisp and readable instead of
 // vanishing into a white smear. The glow itself stays close to its source (a small radius).
 //
+// Before the glow, the frame's contact shading (ao.ts): what's close together darkens between.
+//
+// The picture is developed like film: AgX tone mapping (bright light rolls off to white instead of
+// clipping to a pure colour), then a touch of contrast and colour back (DEVELOP).
+//
 // The grade (v8): each room's own white balance and colour, eased in as you walk from one to the
 // next (warm in the pit and the bar, cool in the online lounge, the salon's green, the parlour's
 // pink), a soft vignette, and a fixed fine dither so the dark ceilings don't band. It never
@@ -31,6 +36,7 @@ import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import type { Engine3D } from '../render/engine3d.ts';
 import { followGraphicsPrefs, graphicsPrefs, type GraphicsPrefs } from '../render/graphics.ts';
 import { CALM_BLOOM, calmScale, onCalm } from '../app/comfort.ts';
+import { ContactShade } from './ao.ts';
 
 type Mode = 'probe' | 'hooks' | 'effects' | 'off';
 
@@ -40,7 +46,17 @@ export interface BloomLook {
   knee: number;
   strength: number;
   radius: number;
+  /** How far the camera stops down (1: the floor's exposure): a lamplit table is bright. */
+  exposure?: number;
+  /**
+   * How the film is printed: contrast (a power on the tone-mapped colour) and colour. AgX is a flat
+   * negative, and bright paint on it goes pale; close over a lamplit felt it's printed richer.
+   */
+  print?: readonly [contrast: number, colour: number];
 }
+
+/** The floor's print (AgX's "punchy" look, gentler). */
+const PRINT: readonly [number, number] = [1.16, 1.02];
 
 /**
  * Walking the floor: past the brightest lit surface (white printing and chips under the pit's
@@ -48,14 +64,16 @@ export interface BloomLook {
  * machines' lamps, a specular glint on chrome. Kept modest and tight (v6.1): a sign reads lit at
  * night with a halo a hand wide, not a haze over the room.
  */
-export const FLOOR_BLOOM: BloomLook = { threshold: 1.75, knee: 0.3, strength: 0.46, radius: 0.12 };
+export const FLOOR_BLOOM: BloomLook = { threshold: 2.5, knee: 0.6, strength: 0.34, radius: 0.12 };
 /**
  * Seated at a table, a metre from felt, cards and chips under the pit's spots: lit white printing
  * reaches three or so, so nothing on the table glows at all; only the strongest light sources do.
  */
-export const TABLE_BLOOM: BloomLook = { threshold: 4.2, knee: 0.5, strength: 0.35, radius: 0.12 };
+export const TABLE_BLOOM: BloomLook = { threshold: 12, knee: 0.5, strength: 0.3, radius: 0.12, exposure: 0.5, print: [1.3, 1.22] };
+/** At a wheel that stands on the wall, or a computer: the room as it's lit, printed a little richer. */
+export const UPRIGHT_BLOOM: BloomLook = { threshold: 3.4, knee: 0.4, strength: 0.3, radius: 0.12, exposure: 1.1, print: [1.2, 1.1] };
 /** Seated at a machine: its bulbs, candle and glass are the point, and glow a little. */
-export const MACHINE_BLOOM: BloomLook = { threshold: 2.6, knee: 0.4, strength: 0.3, radius: 0.12 };
+export const MACHINE_BLOOM: BloomLook = { threshold: 2.6, knee: 0.4, strength: 0.32, radius: 0.12, exposure: 1.5, print: [1.18, 1.12] };
 /**
  * The dressing rooms under the floor (the look editor's, the boutique's): a white tuxedo or shirt
  * under their key and rim lights reaches two or so and must stay cloth; the podium's brass catches
@@ -87,8 +105,8 @@ const BASE: Grade = { balance: [1.01, 1, 0.98], saturation: 1.04, contrast: 0.04
  */
 export const GRADES: Record<string, Grade> = {
   lobby: { ...BASE, balance: [1.02, 1, 0.97] },
-  pit: { ...BASE, balance: [1.04, 1, 0.94], saturation: 1.07, contrast: 0.06 },
-  slots: { ...BASE, balance: [1.01, 0.98, 1.01], saturation: 1.1 },
+  pit: { ...BASE, balance: [1.04, 1, 0.94], saturation: 1, contrast: 0.06 },
+  slots: { ...BASE, balance: [1.01, 0.99, 1.0], saturation: 1.02 },
   bar: { ...BASE, balance: [1.05, 1, 0.92], saturation: 1.05, contrast: 0.06 },
   lounge: { ...BASE, balance: [1.05, 0.99, 0.91], saturation: 1.03, vignette: 0.18 },
   poker: { ...BASE, balance: [1.0, 1, 1.02], saturation: 1.04, contrast: 0.06 },
@@ -133,11 +151,14 @@ uniform float uContrast;
 uniform float uVignette;
 uniform vec2 uAspect;
 uniform float uDither;
+uniform vec2 uPrint;
 // interleaved gradient noise: a fine fixed pattern, the same every frame (nothing shimmers)
 float gradeNoise( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }
 vec3 gradeDisplay( vec3 c ) {
+  // the print's contrast and colour (BloomLook.print)
+  c = pow( max( c, 0.0 ), vec3( uPrint.x ) );
   float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
-  return max( mix( vec3( l ), c, uSaturation ), 0.0 );
+  return max( mix( vec3( l ), c, uSaturation * uPrint.y ), 0.0 );
 }
 vec4 gradeFinish( vec4 c, vec2 uv ) {
   vec3 s = clamp( c.rgb, 0.0, 1.0 );
@@ -171,7 +192,7 @@ varying vec2 vUv;
 void main() {
   vec4 c = texture2D( tDiffuse, vUv );
   c.rgb *= uBalance;
-  c.rgb = NeutralToneMapping( c.rgb );
+  c.rgb = AgXToneMapping( c.rgb );
   c.rgb = gradeDisplay( c.rgb );
   c = sRGBTransferOETF( c );
   gl_FragColor = gradeFinish( c, vUv );
@@ -199,7 +220,7 @@ ${src
     tap,
     `vec4 Sample( sampler2D tex2D, vec2 uv ) {
       vec4 c = texture( tex2D, uv );
-      c.rgb = gradeDisplay( NeutralToneMapping( c.rgb * uBalance ) );
+      c.rgb = gradeDisplay( AgXToneMapping( c.rgb * uBalance ) );
       return sRGBTransferOETF( c );
     }`,
   )
@@ -217,12 +238,15 @@ function gradeUniforms(): Record<string, THREE.IUniform> {
     uVignette: { value: 0 },
     uAspect: { value: new THREE.Vector2(1, 1) },
     uDither: { value: 1 / 255 },
+    uPrint: { value: new THREE.Vector2(...PRINT) },
   };
 }
 
 export class Bloom {
   readonly pass: UnrealBloomPass;
   private copy = new ShaderPass(CopyShader);
+  /** High's contact shading, made the first time it's used. */
+  private shade: ContactShade | null = null;
   private readonly gradeMat: THREE.RawShaderMaterial;
   private readonly gradeQuad: FullScreenQuad;
   private sceneRT: THREE.WebGLRenderTarget;
@@ -255,7 +279,7 @@ export class Bloom {
     this.pass.materialHighPassFilter.fragmentShader = EXCESS_FRAGMENT;
     this.pass.materialHighPassFilter.needsUpdate = true;
     this.setLook(FLOOR_BLOOM);
-    this.sceneRT = new THREE.WebGLRenderTarget(this.size.x, this.size.y, { type: THREE.HalfFloatType, samples: 4 });
+    this.sceneRT = new THREE.WebGLRenderTarget(this.size.x, this.size.y, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(this.size.x, this.size.y) });
     this.postRT = new THREE.WebGLRenderTarget(this.size.x, this.size.y, { type: THREE.HalfFloatType, depthBuffer: false });
     this.gradeMat = new THREE.RawShaderMaterial({ name: 'FloorGrade', uniforms: gradeUniforms(), vertexShader: GRADE_VERTEX, fragmentShader: GRADE_FRAGMENT, depthTest: false, depthWrite: false });
     this.gradeQuad = new FullScreenQuad(this.gradeMat);
@@ -285,6 +309,7 @@ export class Bloom {
     };
     scene.onBeforeRender = before;
     scene.onAfterRender = after;
+    engine.offscreen = () => this.enabled || this.smoothing;
     this.offPrefs = followGraphicsPrefs((p) => {
       this.prefs = p;
       this.mute(this.muted);
@@ -318,8 +343,16 @@ export class Bloom {
     this.strength = l.strength;
     this.mute(this.muted);
     this.pass.radius = l.radius;
+    this.stop = l.exposure ?? 1;
+    this.print = l.print ?? PRINT;
     (this.pass.highPassUniforms as { smoothWidth: { value: number } }).smoothWidth.value = l.knee;
   }
+
+  /** The camera's stop now, and the one it's opening or closing to (as eyes get used to a lamp). */
+  private stopped = 1;
+  private stop = 1;
+  private readonly printed = new THREE.Vector2(...PRINT);
+  private print: readonly [number, number] = PRINT;
 
   private room = '';
 
@@ -351,6 +384,10 @@ export class Bloom {
   /** Per frame, before the engine renders. */
   update(dt: number): void {
     this.dt = dt;
+    const e = 1 - Math.exp(-dt * 2.6);
+    this.stopped += (this.stop - this.stopped) * e;
+    this.printed.x += (this.print[0] - this.printed.x) * e;
+    this.printed.y += (this.print[1] - this.printed.y) * e;
     // the grade eases toward the room's: no step as you cross a doorway
     const k = 1 - Math.exp(-dt * 1.6);
     const g = this.grade;
@@ -389,6 +426,7 @@ export class Bloom {
       this.sceneRT.setSize(this.size.x, this.size.y);
       this.postRT.setSize(this.size.x, this.size.y);
       this.pass.setSize(this.size.x, this.size.y);
+      this.shade?.setSize(this.size.x, this.size.y);
     }
     renderer.setRenderTarget(this.sceneRT);
     this.redirected = 'high';
@@ -398,9 +436,10 @@ export class Bloom {
   private paint(u: Record<string, THREE.IUniform>, renderer: THREE.WebGLRenderer, source: THREE.Texture): void {
     const g = this.grade;
     u.tDiffuse!.value = source;
-    u.toneMappingExposure!.value = renderer.toneMappingExposure;
+    u.toneMappingExposure!.value = renderer.toneMappingExposure * this.stopped;
     (u.uBalance!.value as THREE.Vector3).set(g.balance[0], g.balance[1], g.balance[2]);
     u.uSaturation!.value = g.saturation;
+    (u.uPrint!.value as THREE.Vector2).copy(this.printed);
     u.uContrast!.value = g.contrast;
     u.uVignette!.value = g.vignette;
     const aspect = this.size.y > 0 ? this.size.x / this.size.y : 1;
@@ -420,13 +459,18 @@ export class Bloom {
       return;
     }
     let source = this.sceneRT.texture;
+    if (this.prefs.shade) {
+      this.shade ??= new ContactShade(this.size.x, this.size.y);
+      this.shade.render(renderer, this.engine.camera, this.sceneRT, this.postRT);
+      source = this.postRT.texture;
+    }
     if (this.pass.strength > 0) {
       // multisampled scene -> plain buffer (the bloom blends into its input) -> bloom
-      this.copy.render(renderer, this.postRT, this.sceneRT, this.dt, false);
+      if (!this.prefs.shade) this.copy.render(renderer, this.postRT, this.sceneRT, this.dt, false);
       this.pass.render(renderer, null as unknown as THREE.WebGLRenderTarget, this.postRT, this.dt, false);
       source = this.postRT.texture;
     }
-    // (no glow: the resolved scene goes straight to the grade, two passes and six blurs saved)
+    // (no glow, no shading: the resolved scene goes straight to the grade)
     renderer.setRenderTarget(null);
     this.paint(this.gradeMat.uniforms, renderer, source);
     this.gradeQuad.render(renderer);
@@ -438,7 +482,9 @@ export class Bloom {
     this.engine.scene.onBeforeRender = this.prevBefore;
     this.engine.scene.onAfterRender = this.prevAfter;
     if (this.mode === 'effects') this.engine.renderer.setEffects([]);
+    this.sceneRT.depthTexture?.dispose();
     this.sceneRT.dispose();
+    this.shade?.dispose();
     this.postRT.dispose();
     this.lowRT?.dispose();
     this.pass.dispose();
@@ -462,10 +508,13 @@ function tail(n: number): number {
   return n - Math.floor(n * 0.9);
 }
 
+/** The fewest pixels (a screen pixel's share, each way) High draws on a card that can't keep up. */
+const LEAST = 0.75;
+
 /**
- * Pixel ratio on High: start at min(devicePixelRatio, 2); step down 0.25 (not below 1.25) when the
- * 90th-percentile frame is over 17 ms for two seconds, back up when under 12 ms for eight, but
- * never within half a minute of stepping down. Every step resizes the canvas, which stalls the page
+ * Pixel ratio on High: start at min(devicePixelRatio, 2); step down 0.25 when the
+ * 90th-percentile frame is over 17 ms for two seconds (to 1.25; on to LEAST when it's over 23), back
+ * up when under 12 ms for eight, but never within half a minute of stepping down. Every step resizes the canvas, which stalls the page
  * while the GPU catches up (a fifth of a second or more on a busy machine), so a frame rate hovering
  * near the line mustn't see-saw. The Resolution option (render/graphics.ts) can hold it instead:
  * Sharp at the screen's own, Fast at one (three quarters on Low); and the battery saver's thirty
@@ -518,10 +567,12 @@ export class PixelRatio {
     if (this.count < 30) return;
     const m = tail(this.count);
     let over = 0;
+    let far = 0;
     let notFast = 0;
     for (let i = 0; i < this.count; i++) {
       const s = this.samples[i]!;
       if (s > 17) over++;
+      if (s > 23) far++;
       if (s >= 12) notFast++;
     }
     if (over >= m) {
@@ -534,8 +585,10 @@ export class PixelRatio {
       this.slow = this.fast = 0;
     }
     this.since += dt;
-    if (this.slow > 2 && this.current > 1.25) {
-      this.apply(Math.max(1.25, this.current - 0.25));
+    // under a pixel and a quarter it shows, so only for a card that's well behind (under 45 a second)
+    const next = this.current > 1.25 ? Math.max(1.25, this.current - 0.25) : far >= m && this.current > LEAST ? Math.max(LEAST, this.current - 0.25) : this.current;
+    if (this.slow > 2 && next < this.current) {
+      this.apply(next);
       this.since = 0;
     } else if (this.fast > 8 && this.current < this.max && this.since > 30) this.apply(Math.min(this.max, this.current + 0.25));
   }

@@ -23,6 +23,7 @@
 import * as THREE from 'three';
 import type { GameId } from '../../../shared/src/engine.ts';
 import { SKIN_TONES, type Body, type Look } from '../../../shared/src/look.ts';
+import { StandIns } from './people/far.ts';
 import { uniformOutfit, type Characters, type Person, type StaffGesture, type UniformId } from './characters.ts';
 import type { Collider, Post as CollisionPost } from './collision.ts';
 import { roomAt, type FloorPlan } from './layout.ts';
@@ -275,10 +276,11 @@ function rng(seed: number): () => number {
  * through their lists at different strides, so the pair differs for every one of up to 56 staff
  * (hair and body vary on top of that).
  */
-export function staffLooks(posts: StaffPost[], seed = 7): { look: Look; scale: number }[] {
+export function staffLooks(posts: StaffPost[], seed = 7): { look: Look; scale: number; face: number }[] {
   const r = rng(seed);
   const skinStart = Math.floor(r() * SKIN_TONES.length);
   const heightStart = Math.floor(r() * HEIGHTS.length);
+  const faces: Record<Body, number> = { f: 0, m: 0 };
   return posts.map((p, i) => {
     const body: Body = r() < 0.45 ? 'f' : 'm';
     const skin = (skinStart + i * 3) % SKIN_TONES.length;
@@ -287,7 +289,8 @@ export function staffLooks(posts: StaffPost[], seed = 7): { look: Look; scale: n
     const u = UNIFORM[p.role];
     const look: Look = { v: 1, body, outfit: uniformOutfit(u.uniform), skin, hair, top: u.top, bottom: '#1a1b20', shoes: '#0c0c0e' };
     const scale = HEIGHTS[(heightStart + i) % HEIGHTS.length]! * (body === 'f' ? 0.975 : 1);
-    return { look, scale };
+    // (the faces in turn, so the ones who work side by side differ)
+    return { look, scale, face: faces[body]++ };
   });
 }
 
@@ -315,16 +318,6 @@ interface Member {
   /** The bartender's stroll: where to, and the pause before the next one. */
   walkTo: number | null;
   rest: number;
-  /** The still copy that stands in past CULL_M, and whether it is standing in now. */
-  far: FarGroup | null;
-  farShown: boolean;
-}
-
-/** Still copies of everyone in one uniform and colour, as one instanced mesh. */
-interface FarGroup {
-  mesh: THREE.InstancedMesh;
-  members: Member[];
-  dirty: boolean;
 }
 
 export class Staff {
@@ -332,7 +325,8 @@ export class Staff {
   readonly posts: StaffPost[];
   private readonly members: Member[] = [];
   private readonly blobs: THREE.InstancedMesh;
-  private readonly far: FarGroup[] = [];
+  /** Still copies that stand in past CULL_M. */
+  private readonly far: StandIns;
   private readonly frustum = new THREE.Frustum();
   private readonly viewProj = new THREE.Matrix4();
   private readonly sphere = new THREE.Sphere(new THREE.Vector3(), 1.1);
@@ -355,13 +349,14 @@ export class Staff {
     opts: { skip?: StaffRole[] } = {},
   ) {
     this.group.name = 'staff';
+    this.far = new StandIns(characters, this.group, 'staff-far');
     this.posts = staffPosts(stations, plan).filter((p) => !opts.skip?.includes(p.role));
     const looks = staffLooks(this.posts);
     const stools = plan.bar.stools;
     this.bar = stools.length ? { z0: stools[0]!, z1: stools[stools.length - 1]! } : { z0: plan.bar.z0 + 1, z1: plan.bar.z1 - 1 };
     this.posts.forEach((post, i) => {
-      const { look, scale } = looks[i]!;
-      const ch = characters.create(look, '', { blob: false, staff: true });
+      const { look, scale, face } = looks[i]!;
+      const ch = characters.create({ ...look, outfit: uniformOutfit(UNIFORM[post.role].uniform, face) }, '', { blob: false, staff: true });
       ch.root.position.set(post.x, post.y ?? 0, post.z);
       ch.root.rotation.y = post.yaw;
       ch.root.scale.setScalar(scale);
@@ -383,8 +378,6 @@ export class Staff {
         gazeUntil: 0,
         walkTo: null,
         rest: 6 + r() * 10,
-        far: null,
-        farShown: false,
       });
     });
     this.blobs = new THREE.InstancedMesh(characters.blobGeometry, characters.blob, this.members.length);
@@ -406,7 +399,7 @@ export class Staff {
       waits.push(this.characters.load(look));
     }
     await Promise.all(waits.map((w) => w.catch((err) => console.warn('uniform failed to load', err))));
-    this.buildFar();
+    this.far.build(this.members.map((m) => m.ch));
   }
 
   /** The staff member posted at a station (its dealer or stickman). */
@@ -446,10 +439,7 @@ export class Staff {
       const show = mine || (seen && near && this.frustum.intersectsSphere(this.sphere));
       // past CULL_M (not merely out of view) the still copy stands in, if its room can be seen
       const farShow = !show && !near && seen;
-      if (m.far && farShow !== m.farShown) {
-        m.farShown = farShow;
-        m.far.dirty = true;
-      }
+      this.far.show(m.ch, farShow);
       if (show !== m.shown) {
         m.shown = show;
         root.visible = show;
@@ -461,20 +451,13 @@ export class Staff {
       m.ch.update(dt);
     }
     if (this.blobsDirty) this.placeBlobs();
-    const mat = this.characters.material();
-    for (const g of this.far) {
-      if (g.mesh.material !== mat) g.mesh.material = mat;
-      if (g.dirty) this.placeFar(g);
-    }
+    this.far.update();
   }
 
   dispose(): void {
     for (const m of this.members) m.ch.dispose();
     this.blobs.dispose();
-    for (const g of this.far) {
-      g.mesh.geometry.dispose();
-      g.mesh.dispose();
-    }
+    this.far.dispose();
     this.group.removeFromParent();
   }
 
@@ -590,54 +573,6 @@ export class Staff {
       m.rest = 8 + this.rand() * 14;
       m.turn = Math.atan2(Math.sin(root.rotation.y - m.post.yaw), Math.cos(root.rotation.y - m.post.yaw));
     }
-  }
-
-  /** One baked copy per uniform and colour, posed at rest, shared by everyone wearing it. */
-  private buildFar(): void {
-    const groups = new Map<string, Member[]>();
-    for (const m of this.members) {
-      const l = m.ch.currentLook;
-      const key = `${l.body}|${l.outfit}|${l.top}`;
-      groups.set(key, [...(groups.get(key) ?? []), m]);
-    }
-    for (const members of groups.values()) {
-      const first = members[0]!;
-      const root = first.ch.root;
-      // bake at the origin, facing +z, unscaled: each copy's own matrix places it
-      const saved = { p: root.position.clone(), r: root.rotation.y, s: root.scale.x, v: root.visible };
-      root.position.set(0, 0, 0);
-      root.rotation.y = 0;
-      root.scale.setScalar(1);
-      first.ch.update(0);
-      const geo = first.ch.bake();
-      root.position.copy(saved.p);
-      root.rotation.y = saved.r;
-      root.scale.setScalar(saved.s);
-      root.visible = saved.v;
-      if (!geo) continue;
-      const mesh = new THREE.InstancedMesh(geo, this.characters.material(), members.length);
-      mesh.name = 'staff-far';
-      mesh.count = 0;
-      mesh.visible = false;
-      this.group.add(mesh);
-      const g: FarGroup = { mesh, members, dirty: true };
-      for (const m of members) m.far = g;
-      this.far.push(g);
-    }
-  }
-
-  private placeFar(g: FarGroup): void {
-    g.dirty = false;
-    let n = 0;
-    for (const m of g.members) {
-      if (!m.farShown) continue;
-      m.ch.root.updateMatrix();
-      g.mesh.setMatrixAt(n++, m.ch.root.matrix);
-    }
-    g.mesh.count = n;
-    g.mesh.visible = n > 0;
-    g.mesh.instanceMatrix.needsUpdate = true;
-    if (n > 0) g.mesh.computeBoundingSphere();
   }
 
   private placeBlobs(): void {

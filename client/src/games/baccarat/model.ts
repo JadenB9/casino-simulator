@@ -5,9 +5,10 @@
 // shared by every baccarat table on the floor.
 
 import * as THREE from 'three';
+import { glass, leather as hide, wood as veneer } from '../../table/surfaces.ts';
 import type { Quality } from '../../render/engine3d.ts';
 import { Felt } from '../../table/felt.ts';
-import { CHIP_R, chipFaceCanvas } from '../../table/chips.ts';
+import { CHIP_H, CHIP_R, chipRoll } from '../../table/chips.ts';
 import { CHIPS, formatMoney } from '../../../../shared/src/money.ts';
 import { tableConfig } from '../../../../shared/src/table-configs.ts';
 import type { TableConfig } from '../../../../shared/src/engine.ts';
@@ -57,33 +58,13 @@ function floorFelt(quality: Quality): THREE.MeshStandardMaterial {
 }
 
 function wood(): THREE.MeshStandardMaterial {
-  if (woodMat) return woodMat;
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 64;
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#3a2314';
-  g.fillRect(0, 0, 512, 64);
-  // long grain lines with a slow wave, a few darker streaks
-  for (let i = 0; i < 70; i++) {
-    const y0 = (i * 64) / 70 + ((i * 37) % 5) * 0.3;
-    g.strokeStyle = i % 7 === 0 ? 'rgba(20, 10, 4, 0.5)' : i % 3 === 0 ? 'rgba(120, 72, 40, 0.28)' : 'rgba(26, 14, 6, 0.22)';
-    g.lineWidth = i % 7 === 0 ? 1.4 : 0.8;
-    g.beginPath();
-    for (let x = 0; x <= 512; x += 16) g.lineTo(x, y0 + Math.sin(x / 70 + i) * 1.6);
-    g.stroke();
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(4, 1);
-  woodMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0.05 });
+  woodMat ??= veneer('#4a2a18');
   return woodMat;
 }
 
-const leather = new THREE.MeshStandardMaterial({ color: '#1c1310', roughness: 0.48, metalness: 0.02 });
+const leather = hide('#20150f');
 const blackAcrylic = new THREE.MeshStandardMaterial({ color: '#0d0c0d', roughness: 0.22, metalness: 0.1 });
-const clearAcrylic = new THREE.MeshStandardMaterial({ color: '#dfe8ee', roughness: 0.08, metalness: 0, transparent: true, opacity: 0.2, depthWrite: false });
+const clearAcrylic = glass();
 const brass = new THREE.MeshStandardMaterial({ color: '#b8904a', roughness: 0.35, metalness: 0.85 });
 const cardEdges = new THREE.MeshStandardMaterial({ color: '#efe9dc', roughness: 0.8 });
 const cardBack = new THREE.MeshStandardMaterial({ color: '#8e1f27', roughness: 0.6 });
@@ -215,40 +196,13 @@ function rack(): THREE.Object3D {
   const step = (RACK.w - 0.03) / order.length;
   order.forEach((value, i) => {
     const spec = CHIPS.find((c) => c.value === value)!;
-    const roll = new THREE.Mesh(new THREE.CylinderGeometry(CHIP_R, CHIP_R, len, 24), rollMaterials(spec.value, spec.body, spec.spots, Math.round(len / 0.0033)));
+    const roll = chipRoll(spec, Math.round(len / CHIP_H), 24);
     roll.rotation.x = Math.PI / 2;
     roll.position.set(-RACK.w / 2 + 0.015 + step * (i + 0.5), 0.028 + CHIP_R * 0.55, 0);
     g.add(roll);
   });
   g.position.set(RACK.x, TOP_Y, RACK.z);
   return g;
-}
-
-const rollCache = new Map<number, THREE.Material[]>();
-
-function rollMaterials(value: number, body: string, spots: string, chips: number): THREE.Material[] {
-  const hit = rollCache.get(value);
-  if (hit) return hit;
-  // one chip's edge, repeated along the roll: body colour, an edge-spot insert, a thin seam
-  const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = 16;
-  const g = c.getContext('2d')!;
-  g.fillStyle = body;
-  g.fillRect(0, 0, 64, 16);
-  g.fillStyle = spots;
-  for (let i = 0; i < 4; i++) g.fillRect(i * 16 + 4, 2, 6, 12);
-  g.fillStyle = 'rgba(0,0,0,0.35)';
-  g.fillRect(0, 0, 64, 1);
-  const side = new THREE.CanvasTexture(c);
-  side.colorSpace = THREE.SRGBColorSpace;
-  side.wrapS = side.wrapT = THREE.RepeatWrapping;
-  side.repeat.set(3, chips);
-  const face = new THREE.CanvasTexture(chipFaceCanvas(CHIPS.find((x) => x.value === value)!, 128));
-  face.colorSpace = THREE.SRGBColorSpace;
-  const mats = [new THREE.MeshStandardMaterial({ map: side, roughness: 0.45 }), new THREE.MeshStandardMaterial({ map: face, roughness: 0.4 }), new THREE.MeshStandardMaterial({ map: face, roughness: 0.4 })];
-  rollCache.set(value, mats);
-  return mats;
 }
 
 /** The lit limit placard standing on the felt at the dealer's left, beside the shoe. */

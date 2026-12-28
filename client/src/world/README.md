@@ -89,6 +89,16 @@ way the camera looks (walk along a counter and look at it with the mouse: the bo
 the way you walked). Big things offer their nearest point, not one spot in their middle: the
 boutique's counter, each teller window's stretch of the cage, the bar's front, a directory board.
 
+### People (people/, characters.ts)
+Everyone is a body and a head (`person-<body>.glb`, `person-head-<head>.glb`) on one skeleton per
+sex (`person-rig-m|f.glb`, with the mocap clips: three idles, walk, run, sit), each with a `-low`
+file for the Low quality. `cast.ts` says which pieces an outfit id means, players' and staff's
+(`uniformOutfit('vest', face)`, `withHead('suit', 'bald')`); neither special id is ever stored or
+sent. `pieces.ts` loads and merges the two into one skinned mesh of two groups (two draw calls).
+`materials.ts` tints: the images hold detail over an average of one half, a mask says what is
+skin, hair, top, bottom or shoes, and the Look's colours multiply it. `Patch`es add cloth, gloss or
+gold to those materials. `far.ts` draws people far off as instanced stand-ins, one mesh per piece.
+
 ### Wearables
 `wearables.ts` puts the boutique's pieces on any character the factory makes, from the look:
 chains fitted to each outfit's neck and chest, grills, watches, aviators and hats skinned to
@@ -166,8 +176,11 @@ Every table game shows its seats: a chair or stool at each `seats()` position (f
 Six and the slots, chairs at Let It Ride and Pai Gow, narrow stacking chairs at bingo's long
 tables, a parlour stool with a low back at each pachinko machine; craps is played standing at its
 rail). The salon's tables get plush chairs.
-Hold'em's chairs, the Yard Wheel's stools and the desks' gaming chairs are the modules' own. The
-seat tops sit a fifth of a metre under each table's rail, inside what npcs' downward ray counts
+The seats that go with a machine (video poker's stool, the gaming chair at each online desk, its
+trim in that game's colour) are `BUILT_IN` in furniture-spec.ts: drawn with the rest of the
+furniture but standing inside the machine's own footprint, so they have no solid of their own.
+Hold'em's chairs and the Yard Wheel's stools are the modules' own (Hold'em takes the pack's
+`poker-chair` through `piece()`, pieces.ts). The seat tops sit a fifth of a metre under each table's rail, inside what npcs' downward ray counts
 (0.3-0.95 m), so other players sit on them. The chair you're sitting in is left out while you play.
 
 ### How to add a station
@@ -245,13 +258,11 @@ edge, and the dealer stands as close as a standing body allows at each height (t
 thighs at table height, belly and chest above it) plus 4 cm, so a rebuilt table moves its dealer.
 The players' seated cameras look over the table at the dealer, who frames it from behind.
 
-- **Uniforms** (characters.ts, `uniformOutfit('vest' | 'blazer')` as `Look.outfit`): made in code
-  from the suit (men) and smart (women) outfits, no extra files. Bone weights say what each vertex
-  is: arms become white shirt sleeves under a vest (or stay the jacket's colour for the blazer), a
-  vest stops at the waist, bare neckline goes under a collar; a bow tie, a brass name badge and,
-  on the round-neck top, a shirt-front V are added as a few vertices skinned like the cloth under
-  them. Still one mesh and one draw call; the Look colours it (top = vest or jacket). Dealers wear
-  black vests, the bartender wine red, the cashier a navy blazer.
+- **Uniforms** (people/cast.ts, `uniformOutfit('vest' | 'blazer', face)` as `Look.outfit`): the vest
+  is a body of its own per sex (waistcoat, white shirt, bow tie and brass badge, made by
+  scripts/assets-people.mjs), the blazer the suit (men) or smart (women) body with the badge shown.
+  `face` deals one of the staff's heads (`STAFF_FACES`). The Look colours it (top = vest or
+  jacket): dealers wear black vests, the bartender wine red, the cashier a navy blazer.
 - **Faces**: `staffLooks()` gives every post a body, skin tone, hair colour and height; skin and
   height walk their lists at different strides, so no two of up to 56 staff match, and the same
   table keeps the same dealer every visit.
@@ -335,13 +346,12 @@ bar over the bartender's Order, a computer over its own desk chair).
   building (across the pachinko parlour's twelve machines, and into the slots hall from the online
   lounge's door) are under 200 draw calls on High. Pachinko machines are machines to the far
   stand-ins (8 m) and to the bloom (the 'parlour' zone), and bingo's hall is one station ('hall').
-- The light rig follows you (lighting.ts): three spots light the room you're in (the pit's two
-  rows, the poker room, the salon), and the hemisphere takes that room's colours.
 - Static architecture is merged per material (batch.ts), kept per room: one BatchedMesh per
   material, one instance per room, so hiding a room costs nothing and showing six costs one draw
-  call per material; procedural furniture (furniture.ts) is instanced per kind and part; the floor's glowing strips and discs (LED
-  underglow, the cove, downlights, shelf lights) are one vertex-coloured mesh (`GlowMerge`); props
-  are instanced; all signs are one atlas mesh.
+  call per material; the furniture (furniture.ts) and the props (props.ts) are instanced, one mesh
+  per kind and material, holding only the pieces in rooms that can be seen; the floor's glowing strips
+  and discs (LED underglow, the cove, downlights, shelf lights) are one vertex-coloured mesh
+  (`GlowMerge`); all signs are one atlas mesh.
 - Stations swap to baked stand-ins past 11 m (machines past 8 m): small textured parts and reel
   strips bake to their texture's average colour, and every part keeps its metalness and roughness
   per vertex (the stand-in material reads them from a `pbr` attribute), so chrome and brass stay
@@ -350,17 +360,9 @@ bar over the bartender's Order, a computer over its own desk chair).
   stand-ins, nearest first, a little hysteresis): the pit's busiest poses stay near 220 calls on
   High. `world3.mjs lod` compares every station's stand-in with its model (and poker felts must
   read green); `world3.mjs calls` sweeps the busiest poses with the big-win sign and meter up.
-- Fixed lights: hemisphere + directional always; four spots on High (two pit rows, poker, and a
-  focus spot that follows the table you're at). Warm pools on the carpet (under tables, banks and
-  lamps, and a small scallop under each downlight over the aisles) are additive decals.
-- High: glow only from light sources. The pit's spots are set so the brightest lit surface (white
-  printing, a white chip in a rack) peaks near 1.5, and the floor's bloom threshold sits above
-  that (1.65, soft knee): neon, LED strips, the cove, bulbs, lamp shades, the machines' lamps and
-  specular glints on chrome all run past 2 and glow; cards, printing and chips never do. The high
-  pass keeps only the light past the threshold, so a sign gives most of its light to its halo and
-  the halo is tight (radius 0.2). Seated at a table the threshold is 4.2 (nothing on the table
-  glows); at a machine 2.2 (its own lamps do, a little). `world.glow(on)` turns it off and on for
-  the checks: `world3.mjs read` draws every table and machine, seated and from 6-10 m, idle and
+- The light is baked, and the glow is only from light sources: see The light below. Seated, the
+  bloom's threshold rises so that nothing on the table glows. `world.glow(on)` turns it off and on
+  for the checks: `world3.mjs read` draws every table and machine, seated and from 6-10 m, idle and
   with a celebration's light, with the glow on and off and compares the cards' and the layout's
   own pixels (and the cards' contrast on Low). MSAA, pixel ratio up to 2 with step-down at
   p90 > 17 ms. Engine3D's renderer has no HalfFloat output buffer, so `renderer.setEffects()`
@@ -368,16 +370,47 @@ bar over the bartender's Order, a computer over its own desk chair).
   instead, and switches to `setEffects([bloom])` automatically if the renderer is ever created
   with `outputBufferType: HalfFloatType`. `renderer.info.autoReset` is off while the world lives;
   `update()` resets it once per frame.
-- High: the marble, lacquer and wood reflect the casino itself (a PMREM capture from inside the
-  doors, taken once at load); the metals keep the studio environment. The chandeliers glint (one
-  point cloud, one draw call).
 - High (v8): the wood has a lacquered clear coat and the leather a soft waxed one, the velvet and
   upholstery a sheen along their edges (MeshPhysicalMaterial); Low keeps them Lambert.
-- Low: no bloom, pixel ratio 1, Lambert/Basic materials, no spots, Quaternius chandeliers.
+- Low: no bloom, pixel ratio 1, Lambert/Basic materials, the same baked light, and the furniture's
+  light pack (a third of High's triangles or less, colour maps only).
 - The canvas itself isn't multisampled (the app and the dev floor make the engine with
   `antialias: false`): on High the bloom draws the scene into its own 4x target, and a
   multisampled canvas would only cost memory and make each pixel-ratio step stall. The pixel ratio
   steps back up only after eight fast seconds and never within 30 s of stepping down.
+
+### The light
+The casino's light is worked out ahead of time, by following it round the real floor, and shipped
+as two files. Nothing is lit by a flat ambient colour any more: a ceiling is lit by what its room's
+lamps and carpet throw back at it, a wall by the lamp that grazes it.
+
+- **Lamps** (light/fixtures.ts): every downlight, wall washer, spot over a table, chandelier, floor
+  lamp and bulb on a string, as a real lamp with a beam, a colour and a size. What glows on the
+  floor (signs, LED strips, panels, screens) lights it too.
+- **The bake** (light/bake.ts, `npm run bake`): a path tracer on the graphics card, over the floor's
+  own models. It writes `public/assets/light/surface.webp` (the light on every floor, wall and
+  ceiling) and `light.bin` (the light at every point of the air, with its direction: tables,
+  chairs, people and cards are lit from it), and the version in light/version.ts. Run it again
+  after anything big on the floor moves or changes colour, with `npm run dev` up: about two
+  minutes at 512 passes. `look.mjs` with `BAKE=96` tries a change without writing anything.
+- **Reading it** (render/gi.ts): three's own light chunks are extended once at start-up, so every
+  lit material reads the bake at its own place, on both qualities, with nothing to set on a mesh.
+  The other zones, the dressing rooms and the showroom keep the lamps they bring.
+- **Reflections** (light/reflections.ts, High): each room captured once from its middle at load;
+  marble, brass and lacquer mirror the room they stand in, corrected for where they stand in it.
+- **The camera**: AgX tone mapping at `EXPOSURE` (render/engine3d.ts), then a print step
+  (bloom.ts `PRINT`) for contrast and colour. Each `BloomLook` can carry its own exposure and
+  print: sitting down at a table stops the camera down for the lamp over it, less in a dim room
+  (lighting.ts `tableStop`).
+- **The table's lamp** (table-light.ts and render/softshadow.ts, High): the one live light on the
+  floor. Seated at a table, a spot over it casts the shadows of the cards, chips, dice, the
+  dealer's hands and the table itself, soft in proportion to how far off the cloth they are. Only
+  the seated table and the people round it are drawn into its map.
+- **Contact shading** (ao.ts, High): ambient occlusion over the finished frame, for what moves and
+  what is too small for the bake. The Contact shading option turns off both this and the table
+  lamp's shadows.
+- **Surfaces** (materials.ts, scripts/textures/build.py): scanned stone, wood, concrete, metal and
+  leather; carpets drawn as their patterns and woven tuft by tuft; damask on silk.
 
 ### Contact shadows (v8)
 Nothing on the floor floats: everything that stands on it sits in a soft shadow of its own shape,
@@ -476,12 +509,36 @@ renderer, the heap and the DOM hold.
   render/model-bytes.ts unpacks it: the site's CDN sends .glb files uncompressed.
 
 ## Assets
-`node scripts/assets-world.mjs [staging]` rebuilds `client/public/assets/models` (characters,
-props, `outfits.json`, `credits.json`) and `client/public/assets/textures` from the research
-staging folder. Characters are the CC0 Quaternius Ultimate Modular Men/Women (never the CC-BY
-women's suit): Idle/Walk/Run only, one skinned mesh per outfit, `--compress quantize`.
-`outfits.json` maps each outfit's mesh/material pairs to the Look's slots; the dev floor's
-`&lineup=1` shows every outfit in debug colours to check it.
+`node scripts/assets-world.mjs [staging]` rebuilds the props in `client/public/assets/models` and
+`client/public/assets/textures` from the research staging folder.
+
+`node scripts/assets-people.mjs <avatars> <animations> [pieces...]` rebuilds the people
+(`person-*.glb`) from Microsoft's Rocketbox avatars and mocap (MIT; the notice ships beside them as
+`LICENSE-rocketbox.txt`). `scripts/people/recipes.mjs` says which avatar each piece comes from and
+which parts of its texture are cloth, skin or hair; name pieces (`m-suit`, `head-f-punk`, `rig-m`,
+`credits`) to make only those. How the client puts them together is under People.
+
+### The furniture pack
+Everything that stands in the rooms (chairs, stools, sofas, tables, lamps, palms and plants, the
+bar's bottles and glasses, chandeliers, planters, cases, stands, the yard's crates and drums) comes
+from two files: `furniture-high.glb` and `furniture-low.glb`, one node per piece, one primitive per
+material. pieces.ts loads the one for the quality in use and dresses it (`FINISHES`: leather,
+velvet, wood, brass, glass, leaves...); furniture.ts, props.ts and Hold'em draw from it, and
+`piece(name)` hands out a piece's parts to anything else. Vertex colours carry the ambient
+occlusion baked into each piece, and its tint.
+
+- `node scripts/assets-furniture.mjs <staging>` builds both packs and `textures/furniture/`;
+  `node scripts/furniture/fetch.mjs <staging>` fills the staging folder first (Poly Haven, CC0;
+  sources.mjs is the list, and the credits come from it). The shapes are code in
+  `scripts/furniture/`: kit.mjs (lathes, sweeps, lofted cushions, piping, tacks, the occlusion),
+  then seats, tables, bar, green (the palm), yard, and found.mjs for the few found models.
+  pieces.mjs lists every piece at the size furniture-spec.ts gives it, so a footprint or a seat
+  height is still changed in one place: change it there and rebuild.
+- Two faces of a piece nearer than 2 mm fight across a room: `world6.mjs zfight` finds them.
+  `world4.mjs layout seats` checks every piece against its solid and every seat's top.
+- `/casino/src/world/dev-props.html` shows the pieces on their own under a studio light
+  (`?show=chair,stool&quality=low`); `--only=chair` builds just those to a preview pack, which the
+  page shows with `&pack=preview` (delete it afterwards: it isn't shipped).
 
 ## Dev floor
 `/casino/src/world/dev-floor.html` (or `/casino/?dev=floor` once main.ts routes it): walk with

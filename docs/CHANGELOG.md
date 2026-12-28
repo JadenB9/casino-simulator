@@ -3,6 +3,50 @@
 What changed in each numbered release of the casino. Older releases are described by their
 merge commits in the site repo.
 
+## 1.6 (2026-12-28)
+
+The same casino, the same games and the same odds, made to look real.
+
+### Light
+- Every room is lit by its own lamps. The light is worked out ahead of time by following it from
+  each downlight, chandelier, sign and LED strip round the room, so ceilings take the colour of the
+  carpet, walls are grazed by the lamps above them, and it's darker under a table than beside it.
+  It is the same on High and Low, and on a phone.
+- On High, marble, brass and lacquer mirror the room they stand in.
+- The picture is developed as film is: lamps roll off to white instead of clipping, and colours stay
+  true in the dark.
+- Sit at a table and the lamp over it casts real shadows: of the chips, the cards, the dealer's
+  hands. They are sharp where things touch the cloth and soft further off.
+
+### Tables
+- Cards are sheets that bend: they slide in low from the shoe with a little bow, and curl over
+  their edge when they're turned.
+- Chips are moulded clay with their edge spots, dropping onto the pile one by one; the racks hold
+  rolls of real chips.
+- Dice fall, bounce, tumble and settle as solid things do, and still land on what the server drew.
+- Felt has a nap, rails are hide, and the wood is walnut.
+
+### People
+- Everyone is a lifelike person: the dealers, the bartender, waiters, guards, valets, celebrities,
+  other players and you, with a real face, hair and clothes. They stand, walk, run and sit from
+  motion capture, blink, and move their eyes. Your saved look (body, outfit and colours) carries
+  over, and the gold statues and the boutique's mannequins are cast from the same people.
+
+### Rooms
+- Floors, walls and ceilings are real materials: marble, herringbone oak, worn concrete, rusted
+  sheet, damask on silk, and carpets woven tuft by tuft.
+- The casino's chairs, stools at the tables, slots and bar, sofas, lamps, plants, bottles and
+  chandeliers are modelled anew. (The street, the cars and the apartments' furniture are as they
+  were, under the new light.)
+- The shop signs across the street read the right way round.
+
+### Loading
+- There's more to download the first time: about 11 MB on High and 6 MB on Low and phones (it was 3).
+- High opens sooner than it did, as it builds only the shaders it draws with, side by side.
+
+### Settings
+- Contact shading (High) turns the table lamp's shadows and the soft shade between things on or off.
+
 ## 1.5.1 (2026-12-27)
 
 - The login screen says that this is play money and for adults, with a link to the terms.

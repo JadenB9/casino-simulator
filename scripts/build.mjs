@@ -11,19 +11,19 @@
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
+import { bin } from './bin.mjs';
 
 const args = process.argv.slice(2);
 const outIdx = args.indexOf('--out');
 const site = outIdx >= 0 ? resolve(args[outIdx + 1] ?? '') : null;
 const root = process.cwd();
 const dist = join(root, 'dist');
-const bin = (n) => join(root, 'node_modules/.bin', n);
 const env = { ...process.env, CASINO_API_ORIGIN: process.env.CASINO_API_ORIGIN ?? 'https://api.j4den.com' };
 
 rmSync(dist, { recursive: true, force: true });
-execFileSync(bin('vite'), ['build', '--config', 'client/vite.config.ts'], { stdio: 'inherit', env });
+execFileSync(...bin('vite', ['build', '--config', 'client/vite.config.ts']), { stdio: 'inherit', env });
 // wrangler writes the bundle next to the config when --outdir is relative, so pass it absolute.
-execFileSync(bin('wrangler'), ['deploy', '--dry-run', '--outdir', join(dist, 'worker'), '-c', 'server/wrangler.toml'], { stdio: 'inherit', env });
+execFileSync(...bin('wrangler', ['deploy', '--dry-run', '--outdir', join(dist, 'worker'), '-c', 'server/wrangler.toml']), { stdio: 'inherit', env });
 
 if (!site) {
   console.log('\nbuilt dist/casino and dist/worker');

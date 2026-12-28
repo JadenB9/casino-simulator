@@ -21,6 +21,7 @@
 
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
+import { ROOT } from './root.mjs';
 
 const [port = '6200', out = '/tmp/world6', ...wanted] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
@@ -220,7 +221,7 @@ if (checks.includes('zfight')) {
       // a stand-in against its live model or itself: lod.ts shows one or the other, never both
       swaps: fights.filter((f) => ((kind(f.a) === 'station' || kind(f.b) === 'station') && (kind(f.a) === 'far' || kind(f.b) === 'far')) || ownCopy(f)).length,
     };
-  }, [zone, process.cwd()]);
+  }, [zone, ROOT]);
   console.log(`zfight ${zone}: ${r.surfaces} surfaces, ${r.tris} triangles (${r.skinned} skinned meshes left out), ${r.ms} ms`);
   for (const f of r.building) fail(`z-fight ${f}`);
   for (const f of r.own) fail(`z-fight inside a prop's own model ${f}`);

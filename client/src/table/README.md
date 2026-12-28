@@ -102,6 +102,17 @@ can become `new BetBar(...)` at any table; `betbar.css` styles every tray's disa
   round settles; `RoundLog` gathers a round of several hands. A drawer at the top right, O.
 - `rise.ts`: `riseWin(stage, at, amount)`, a win's amount rising off its chips (calm: it fades).
 - `celebrate.ts`: `glowWin(stage, [cards])` lights a win that isn't a moment.
+- `surfaces.ts`: what the tables are made of. `wood(colour, look)` and `leather(colour, look)` lay a
+  scanned walnut and a scanned hide on a part by its own position, so nothing needs texture
+  coordinates; `plastic()` and `glass()` (only what it reflects, over what's behind it). Plain
+  materials on Low.
+- `chips.ts`: moulded clay chips (`ChipStack`, whose added chips drop onto the pile), and
+  `chipRoll(spec, count)` for the rolls on edge in every dealer's rack.
+- `dice.ts`: `throwDie()` throws a die as a rigid body (it falls, bounces, tumbles and settles) and
+  works out beforehand which way up it must leave the hand to land on the server's number.
+- Cards bend: `CardMesh.bend(m)` curls the sheet. `dealCard` slides one in low with a little bow and
+  spin, `flipCard` lifts an edge, rolls it over and lays it down. The faces are printed so that
+  white paper stays white and ink stays black through the camera (`PAPER_PEAK`).
 - `cards.ts`: rounded cards with a shadow on the felt (`shadow.ts`, which chip piles use too), the
   faces from one of two decks (`deck()`, `setDeck()`, `onDeck()`, `cardFaceUrl()` for DOM faces);
   `settings.ts` has the Card deck row for the Settings sheet (`...cardSettings(row)`).

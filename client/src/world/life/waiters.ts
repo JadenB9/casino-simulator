@@ -545,7 +545,7 @@ export class Waiters {
 /** Trays are drawn out to here from the camera (m). */
 const TRAY_M = 12;
 /** Where the tray sits from the wrist bone: ahead along the hand, out from it, and up on the palm. */
-const TRAY_AHEAD = 0.07;
+const TRAY_AHEAD = 0.1;
 const TRAY_OUT = 0.0;
 const TRAY_UP = 0.045;
 

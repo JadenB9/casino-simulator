@@ -36,14 +36,17 @@ async function load(saved?: string | 'blocked') {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('graphics options', () => {
-  it('start at the way the game drew before them', async () => {
+  it('start with everything the quality can show', async () => {
     const g = await load();
-    expect(g.graphicsPrefs()).toEqual({ resolution: 'auto', glow: true, film: true, smooth: true, fps: 'full' });
+    expect(g.graphicsPrefs()).toEqual({ resolution: 'auto', glow: true, shade: true, film: true, smooth: true, fps: 'full' });
   });
 
   it('read a kept entry, and take the default for anything unknown or broken', async () => {
     expect((await load(JSON.stringify({ resolution: 'fast', glow: false, fps: 'saver' }))).graphicsPrefs()).toMatchObject({ resolution: 'fast', glow: false, film: true, fps: 'saver' });
-    expect((await load(JSON.stringify({ resolution: 'huge', glow: 'yes', film: 0 }))).graphicsPrefs()).toEqual({ resolution: 'auto', glow: true, film: true, smooth: true, fps: 'full' });
+    expect((await load(JSON.stringify({ resolution: 'huge', glow: 'yes', shade: 'no', film: 0 }))).graphicsPrefs()).toEqual({ resolution: 'auto', glow: true, shade: true, film: true, smooth: true, fps: 'full' });
+    // an entry kept before contact shading existed has it on; turned off, it stays off
+    expect((await load(JSON.stringify({ glow: false }))).graphicsPrefs().shade).toBe(true);
+    expect((await load(JSON.stringify({ shade: false }))).graphicsPrefs().shade).toBe(false);
     expect((await load('{not json')).graphicsPrefs().resolution).toBe('auto');
     expect((await load('null')).graphicsPrefs().glow).toBe(true);
     expect((await load('blocked')).graphicsPrefs().film).toBe(true);
@@ -85,8 +88,11 @@ describe("the floor's pixel ratio", () => {
     // a step about every three slow seconds (a second of frames to judge by, two over the line)
     for (let i = 0; i < 120; i++) pr.update(0.03);
     expect(get()).toBe(1.75);
-    for (let i = 0; i < 400; i++) pr.update(0.03);
+    // a little slow (50 a second) it stays sharp; well behind it goes on down, to three quarters
+    for (let i = 0; i < 600; i++) pr.update(0.02);
     expect(get()).toBe(1.25);
+    for (let i = 0; i < 600; i++) pr.update(0.03);
+    expect(get()).toBe(0.75);
     pr.set(false);
     expect(get()).toBe(1);
   });
@@ -116,7 +122,7 @@ describe("Low's smoothing pass", () => {
     const { fxaaFragment } = await import('../src/world/bloom.ts');
     const src = fxaaFragment();
     expect(src).not.toBeNull();
-    expect(src).toContain('NeutralToneMapping( c.rgb * uBalance )');
+    expect(src).toContain('AgXToneMapping( c.rgb * uBalance )');
     expect(src).toContain('gradeFinish( ApplyFXAA(');
     expect(src).toContain('#include <tonemapping_pars_fragment>');
     // only clear edges, and a lone bright pixel half blended: the carpet's fine pattern stays

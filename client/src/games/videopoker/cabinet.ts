@@ -1,6 +1,6 @@
 // The machine as it stands on the floor, built from boxes and printed glass: a slant-top upright
 // whose 4:3 screen tips back toward a seated player, a lit button deck and padded armrest in front,
-// belly glass below, a lit sign and candle on top, and a stool. The screen and the buttons are
+// belly glass below, a lit sign and candle on top. The screen and the buttons are
 // named so the play view can find them, and the screen's geometry is exported so the play camera
 // and the DOM screen line up with it exactly.
 
@@ -277,7 +277,7 @@ function part(geo: THREE.BufferGeometry, mat: THREE.Material, size: [number, num
   return m;
 }
 
-/** The machine and its stool, facing +z. */
+/** The machine, facing +z (its stool is furniture: world/furniture-spec.ts BUILT_IN). */
 export function cabinetModel(): THREE.Group {
   glassTex ??= bellyGlass();
   topperTex ??= topperSign();
@@ -347,11 +347,6 @@ export function cabinetModel(): THREE.Group {
   // Bill acceptor on the deck's right, with its green bezel.
   g.add(part(box, rubber, [0.07, 0.05, 0.05], [0.25, DECK_TOP + 0.025, 0.08]));
   g.add(part(box, new THREE.MeshStandardMaterial({ color: '#1b8f3a', emissive: '#1b8f3a', emissiveIntensity: 0.6 }), [0.05, 0.004, 0.002], [0.25, DECK_TOP + 0.03, 0.106]));
-
-  // Stool.
-  g.add(part(cyl, trim, [0.2, 0.02, 0.2], [0, 0.01, 0.78]));
-  g.add(part(cyl, trim, [0.03, 0.62, 0.03], [0, 0.33, 0.78]));
-  g.add(part(cyl, leather, [0.2, 0.08, 0.2], [0, 0.66, 0.78]));
 
   g.traverse((o) => {
     if (o instanceof THREE.Mesh) {

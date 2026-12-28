@@ -10,14 +10,15 @@ import { pathLength, type NavGrid, type Pt } from '../life/nav.ts';
 import { DEFAULT_LOOK, type Look } from '../../../../shared/src/look.ts';
 import { uniformOutfit, type Characters, type LawGesture, type Person } from '../characters.ts';
 import { motionOf } from '../contract.ts';
-import { earpiece, guardCap, hangOn, radio, tablet } from './gear.ts';
+import { earpiece, guardCap, hangOn, radio, tablet, wearCap, type Hang } from './gear.ts';
 
 const LOOKS: Record<'boss' | 'guard' | 'officer', Look> = {
-  boss: { ...DEFAULT_LOOK, outfit: uniformOutfit('blazer'), top: '#26262b', bottom: '#1e1e22', shoes: '#0d0d0d', hair: '#6f6c68', skin: 1 },
-  guard: { ...DEFAULT_LOOK, outfit: uniformOutfit('blazer'), top: '#1b2233', bottom: '#161b28', shoes: '#0b0b0b', hair: '#1b1512', skin: 3 },
-  officer: { ...DEFAULT_LOOK, outfit: uniformOutfit('blazer'), top: '#46503c', bottom: '#2e3328', shoes: '#0b0b0b', hair: '#2b1d14', skin: 4 },
+  boss: { ...DEFAULT_LOOK, outfit: uniformOutfit('blazer', 1), top: '#26262b', bottom: '#1e1e22', shoes: '#0d0d0d', hair: '#6f6c68', skin: 1 },
+  guard: { ...DEFAULT_LOOK, outfit: uniformOutfit('blazer', 3), top: '#1b2233', bottom: '#161b28', shoes: '#0b0b0b', hair: '#1b1512', skin: 3 },
+  officer: { ...DEFAULT_LOOK, outfit: uniformOutfit('blazer', 4), top: '#46503c', bottom: '#2e3328', shoes: '#0b0b0b', hair: '#2b1d14', skin: 4 },
 };
-/** Each guard a little different: skin and hair. */
+/** Each guard someone else: a face, skin and hair. */
+const GUARD_FACE = [3, 5, 2, 6];
 const GUARD_SKIN = [3, 5, 1, 6];
 const GUARD_HAIR = ['#1b1512', '#0e0c0b', '#4a3020', '#2b1d14'];
 
@@ -28,8 +29,8 @@ export interface StaffMember {
   id: StaffId | string;
   kind: 'boss' | 'guard' | 'officer';
   person: Person;
-  /** Still to hang: gear waiting for the model. */
-  gear: (() => boolean)[];
+  /** What they wear and carry, hung on the model once it's in. */
+  gear: Hang[];
   yaw: number;
   /** A fixed post (the jail's officers); patrol staff have none. */
   post: { x: number; z: number; yaw: number } | null;
@@ -59,27 +60,28 @@ export class LawStaff {
     this.group.name = 'law-staff';
     STAFF.forEach((s, i) => {
       const kind = s.kind === 'boss' ? 'boss' : 'guard';
-      const look = kind === 'boss' ? LOOKS.boss : { ...LOOKS.guard, skin: GUARD_SKIN[i % 4]!, hair: GUARD_HAIR[i % 4]! };
+      const look = kind === 'boss' ? LOOKS.boss : { ...LOOKS.guard, outfit: uniformOutfit('blazer', GUARD_FACE[i % 4]!), skin: GUARD_SKIN[i % 4]!, hair: GUARD_HAIR[i % 4]! };
       this.add(s.id, kind, look, null);
     });
   }
 
   /** One of the jail's officers at a fixed post. */
   addOfficer(id: string, x: number, z: number, yaw: number, skin: number): StaffMember {
-    return this.add(id, 'officer', { ...LOOKS.officer, skin }, { x, z, yaw });
+    // (their skin says which of them it is, so it picks the face too)
+    return this.add(id, 'officer', { ...LOOKS.officer, outfit: uniformOutfit('blazer', 1 + (skin % 6)), skin }, { x, z, yaw });
   }
 
   private add(id: string, kind: StaffMember['kind'], look: Look, post: StaffMember['post']): StaffMember {
     const person = this.characters.create(look, '', { staff: true });
     person.setPace(0.9 + ((id.charCodeAt(id.length - 1) * 7) % 20) / 100, (id.length * 0.37) % 1);
     this.group.add(person.root);
-    const gear: (() => boolean)[] = [];
+    const gear: Hang[] = [];
     if (kind === 'boss') {
       // the earpiece in his right ear (-x), the tablet in his left hand (+x)
       gear.push(hangOn(person, 'Head', earpiece(), (at) => at.add(new THREE.Vector3(-0.078, 0.07, 0.0))));
       gear.push(hangOn(person, 'Wrist.L', tablet(), (at) => at.add(new THREE.Vector3(0.035, -0.12, 0.03))));
     } else {
-      gear.push(hangOn(person, 'Head', guardCap(), (at) => at.add(new THREE.Vector3(0, 0.222, 0.005))));
+      gear.push(wearCap(person, guardCap()));
       gear.push(hangOn(person, 'Chest', radio(), (at) => at.add(new THREE.Vector3(0.1, 0.1, 0.125)), new THREE.Euler(-0.15, 0, 0)));
     }
     const m: StaffMember = { id, kind, person, gear, yaw: post?.yaw ?? 0, post };
@@ -157,7 +159,7 @@ export class LawStaff {
         m.person.lookAt(dist < 6 && ahead > 0.3 ? this._p.copy(watch) : null);
       }
       m.person.update(dt);
-      if (m.gear.length) m.gear = m.gear.filter((hang) => !hang());
+      for (const hang of m.gear) hang();
     }
   }
 

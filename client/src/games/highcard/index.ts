@@ -4,6 +4,7 @@
 // already decided and then settled on the view it sent.
 
 import * as THREE from 'three';
+import { leather as hide, wood as veneer } from '../../table/surfaces.ts';
 import type { GameClientModule, TableView } from '../contract.ts';
 import type { HighCardView } from '../../../../shared/src/games/highcard/engine.ts';
 import type { GameEvent } from '../../../../shared/src/engine.ts';
@@ -23,8 +24,8 @@ const BET = new THREE.Vector3(0, TOP_Y, 0.38);
 
 function tableModel(): THREE.Group {
   const g = new THREE.Group();
-  const wood = new THREE.MeshStandardMaterial({ color: '#3a2415', roughness: 0.6 });
-  const rail = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.045, 12, 64), new THREE.MeshStandardMaterial({ color: '#2b1a12', roughness: 0.5 }));
+  const wood = veneer('#4a2a16');
+  const rail = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.045, 12, 64), hide('#2b1a12'));
   rail.rotation.x = Math.PI / 2;
   rail.position.y = TOP_Y + 0.02;
   const body = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.7, 0.1, 48), wood);

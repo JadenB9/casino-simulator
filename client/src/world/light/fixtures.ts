@@ -1,0 +1,101 @@
+// The casino's light fittings as real lamps, for the light bake (bake.ts): the downlights in every
+// ceiling, a spot over each table, bank and lounge group, the chandeliers and the standing lamps.
+// In the game they're a glowing disc or a lampshade; what they give the room is baked.
+
+import type { Decor } from '../decor.ts';
+import type { FloorPlan } from '../layout.ts';
+import type { Chandelier, Downlight } from '../room.ts';
+import { ceilingHeight } from './atlas.ts';
+
+export interface Fixture {
+  at: [number, number, number];
+  aim: [number, number, number];
+  /** Half the beam's angle (radians; past PI it shines every way), and how much of it is soft edge (0-1). */
+  angle: number;
+  soft: number;
+  candela: number;
+  color: string;
+  /** The lamp's own radius: how soft its shadows are. */
+  size: number;
+}
+
+/**
+ * Each room's lamp colour as a camera balanced for the casino sees it (a warm lamp is a few percent
+ * off white, never orange: the materials bring the colour), how bright its downlights, its spots
+ * and its wall washers are, against the pit's.
+ */
+const ROOMS: Record<string, { color: string; down: number; spot: number; wash: number }> = {
+  lobby: { color: '#fff0dc', down: 1.2, spot: 1.3, wash: 1.3 },
+  pit: { color: '#ffebd0', down: 0.8, spot: 1.05, wash: 1 },
+  slots: { color: '#ffe6d2', down: 0.8, spot: 0.5, wash: 0.8 },
+  bar: { color: '#ffdfba', down: 0.95, spot: 1.1, wash: 1.2 },
+  lounge: { color: '#ffdcb4', down: 1, spot: 1.2, wash: 1.1 },
+  poker: { color: '#ffeed8', down: 0.6, spot: 1.1, wash: 1.6 },
+  salon: { color: '#fff0de', down: 0.8, spot: 0.85, wash: 0.8 },
+  online: { color: '#dbe2ff', down: 1, spot: 2.2, wash: 1 },
+  yard: { color: '#ffdcb6', down: 1.2, spot: 2.4, wash: 0.8 },
+  bank: { color: '#fff2e2', down: 0.8, spot: 0.8, wash: 0.8 },
+  boutique: { color: '#fff8ee', down: 0.7, spot: 0.7, wash: 0.8 },
+  parlour: { color: '#fff2f4', down: 0.45, spot: 0.35, wash: 0.5 },
+  cardroom: { color: '#ffe9cc', down: 1, spot: 1.2, wash: 1.1 },
+  bingo: { color: '#f8f9ff', down: 0.3, spot: 0.3, wash: 0.4 },
+};
+
+/** The light a downlight and a spot put on what's under them (as the shaders count it), at 1. */
+const DOWN_LIGHT = 3.4;
+const WASH_LIGHT = 3;
+const SPOT_LIGHT = 9;
+
+export function fixtures(plan: FloorPlan, chandeliers: Chandelier[], downlights: Downlight[], decor: Pick<Decor, 'pools' | 'props'>): Fixture[] {
+  const out: Fixture[] = [];
+  const room = new Map(plan.rooms.map((r) => [r.id as string, r]));
+  const over = (id: string, x: number, z: number) => ceilingHeight(plan, room.get(id)!, x, z);
+  for (const d of downlights) {
+    const R = ROOMS[d.room]!;
+    const y = over(d.room, d.x, d.z) - 0.03;
+    if (d.wash) {
+      out.push({ at: [d.x, y, d.z], aim: [d.x, 0, d.z], angle: 0.62, soft: 0.85, candela: WASH_LIGHT * R.wash * y * y, color: R.color, size: 0.035 });
+      continue;
+    }
+    out.push({ at: [d.x, y, d.z], aim: [d.x, 0, d.z], angle: 0.72, soft: 0.8, candela: DOWN_LIGHT * R.down * y * y, color: R.color, size: 0.05 });
+  }
+  for (const p of decor.pools) {
+    // the poker tables' own lamps hang under where a spot would be, and shine by themselves
+    if (plan.tableLamps.some((l) => Math.hypot(l.x - p.x, l.z - p.z) < 0.6)) continue;
+    const R = ROOMS[p.room]!;
+    const y = over(p.room, p.x, p.z) - 0.03;
+    const drop = y - 0.8;
+    out.push({ at: [p.x, y, p.z], aim: [p.x, 0.8, p.z], angle: Math.min(1.1, Math.atan((p.r * 1.05) / drop)), soft: 0.75, candela: SPOT_LIGHT * R.spot * drop * drop, color: R.color, size: 0.07 });
+  }
+  // the poker tables' lamps: a wide soft pool on the felt and the chairs round it, from under the shade
+  for (const l of plan.tableLamps) {
+    const R = ROOMS[l.room] ?? ROOMS.poker!;
+    // (just under the lamp's diffuser: decor.ts hangs it with its foot at 2.1 m)
+    const y = 2.09;
+    for (const k of [-0.6, 0, 0.6]) {
+      const x = l.x + Math.cos(l.yaw) * k;
+      const z = l.z - Math.sin(l.yaw) * k;
+      out.push({ at: [x, y, z], aim: [x, 0, z], angle: 1.12, soft: 0.9, candela: 4.4 * (y - 0.8) ** 2, color: R.color, size: 0.1 });
+    }
+  }
+  // the yard's strings of bulbs, a lamp for every metre and a half of cord
+  for (const f of plan.festoons) {
+    const len = Math.hypot(f.x1 - f.x0, f.z1 - f.z0);
+    const n = Math.max(1, Math.round(len / 1.5));
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) / n;
+      const x = f.x0 + (f.x1 - f.x0) * t;
+      const z = f.z0 + (f.z1 - f.z0) * t;
+      out.push({ at: [x, f.y - 0.35, z], aim: [x, 0, z], angle: 4, soft: 0, candela: 9, color: '#ffd8a4', size: 0.05 });
+    }
+  }
+  for (const c of chandeliers) {
+    const R = ROOMS[c.room]!;
+    out.push({ at: [c.x, c.y - c.size * 0.62, c.z], aim: [c.x, 0, c.z], angle: 4, soft: 0, candela: 20 * c.size, color: '#ffecd2', size: 0.22 * c.size });
+    void R;
+  }
+  for (const p of decor.props) {
+    if (p.kind === 'lamp-floor') out.push({ at: [p.x, p.size * 0.88, p.z], aim: [p.x, 0, p.z], angle: 4, soft: 0, candela: 9, color: '#ffe0b8', size: 0.12 });
+  }
+  return out;
+}

@@ -6,7 +6,7 @@
 // Options: &quality=high|low, &view=entrance|overview|lobby|pit|slots|bar|lounge|poker|salon|online|
 // yard|cashier|boutique|bigsix|table
 // (a fixed camera for screenshots), &stats=1 (draw calls and frame time), &lineup=1 (every outfit
-// side by side in debug colours, to check outfits.json), &slots=sevens,neon,... (the slot islands
+// side by side in debug colours, to check what each part is taken for), &slots=sevens,neon,... (the slot islands
 // to lay out, instead of the catalogue's variants), &fx=fx-disco,... (play the shop's effects round
 // you as the floor opens), &statues=3 (sample statues in the lobby; fx/dev.ts has the console hooks).
 // v8: casino.gfx.set(key, value) changes a graphics option at once (render/graphics.ts), and
@@ -120,8 +120,37 @@ export async function runDevFloor(params: URLSearchParams): Promise<FloorWorld> 
   // v8: the graphics options that apply at once (render/graphics.ts), from the console or a check:
   // casino.gfx.set('glow', false), casino.gfx.prefs()
   const gfx = { prefs: graphicsPrefs, set: setGraphicsPref };
-  (window as unknown as { casino: unknown }).casino = { engine, world, THREE, fx, gfx };
+  // the light bake (scripts/bake-light.mjs): the whole floor at its real models, traced
+  // (`live`: shown at once in this page as well, for trying lamps and materials: look.mjs BAKE=64)
+  const bake = async (samples: number, live = false) => {
+    const [{ bakeLight }, { packVolume, useLight }, { lightAtlas }] = await Promise.all([import('./light/bake.ts'), import('./light/load.ts'), import('./light/atlas.ts')]);
+    engine.paused = true;
+    world.rooms.showAll(true);
+    const out = await bakeLight({ renderer: engine.renderer, scene: engine.scene, plan: world.plan, fixtures: world.fixtures, samples, log: (s) => console.log(s) });
+    engine.paused = false;
+    world.rooms.showAll(false);
+    const c = document.createElement('canvas');
+    c.width = out.width;
+    c.height = out.height;
+    c.getContext('2d')!.putImageData(new ImageData(out.surface as Uint8ClampedArray<ArrayBuffer>, out.width, out.height), 0, 0);
+    if (live) {
+      useLight(world.plan, out.volume, c);
+      world.reflect();
+      return { levels: out.levels };
+    }
+    const blob = await new Promise<Blob>((done) => c.toBlob((b) => done(b!), 'image/webp', 0.93));
+    return { volume: await base64(new Blob([packVolume(out.volume, lightAtlas(world.plan).nx) as Uint8Array<ArrayBuffer>])), surface: await base64(blob), levels: out.levels };
+  };
+  (window as unknown as { casino: unknown }).casino = { engine, world, THREE, fx, gfx, bake, views: views(world) };
   return world;
+}
+
+function base64(b: Blob): Promise<string> {
+  return new Promise((done) => {
+    const r = new FileReader();
+    r.onload = () => done((r.result as string).split(',')[1]!);
+    r.readAsDataURL(b);
+  });
 }
 
 /** Every outfit in a row: top red, bottom blue, shoes green, hair yellow (then natural colours). */

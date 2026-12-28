@@ -21,12 +21,30 @@ import type { Mats } from './materials.ts';
 import { PIT_CEILING, inRect, type FloorPlan, type PlannedRoom } from './layout.ts';
 import type { SpotItem } from './rooms.ts';
 import { canvasTexture } from './carpet.ts';
+import { giUniforms } from '../render/gi.ts';
+import { LAMP } from '../render/softshadow.ts';
 
 /** How many spots light the room you're in. */
 const SPOTS = 3;
 /** Candela of the pit's two wide spots and the focus spot (the other rooms' spots are in rooms.ts). */
 const PIT_SPOT = 50;
 const FOCUS_SPOT = 11;
+/**
+ * The same lamp once you sit at the table: brighter, so it models the cards and chips and throws
+ * their shadows (the camera's exposure comes down to match, bloom.ts TABLE_BLOOM). It hangs over
+ * the dealer's right, high and a little behind the felt, where its glints fall toward you.
+ */
+const TABLE_LAMP = 30;
+/**
+ * How brightly each room is lit on the whole (the bake's mean, scripts/bake-light.mjs prints it),
+ * against the pit's: in a dim room the lamp comes down and the camera opens up, so the cloth is as
+ * bright on the screen but the room behind it isn't lost in the dark.
+ */
+const LEVEL: Record<string, number> = { poker: 0.8, yard: 0.5, cardroom: 0.48, salon: 0.72, online: 0.26, lounge: 0.5 };
+/** How far the camera opens over the pit's stop at a table in `room`. */
+export const tableStop = (room: string): number => (LEVEL[room] ?? 1) ** -0.5;
+const LAMP_AT = new THREE.Vector3(-0.62, 3.05, -0.3);
+
 /** The rooms' spots, unless a room asks for its own colour. */
 const SPOT_COLOR = '#ffcf94';
 /** A follow spot (fx/spotlight.ts) on the focus light: a tight beam, bright on the one it follows. */
@@ -43,6 +61,8 @@ export interface Tint {
 }
 
 const _c = new THREE.Color();
+const _at = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
 const NO_SPOTS: SpotItem[] = [];
 const _sky = new THREE.Color();
 const _ground = new THREE.Color();
@@ -55,7 +75,10 @@ export class Lighting {
   readonly focus: THREE.SpotLight;
   private focusTo = new THREE.Vector3();
   private focusFrom = new THREE.Vector3();
+  private readonly lampAt = new THREE.Vector3(0.3, 3.2, 0.9);
   private focusOn = false;
+  /** The table you sit at (its anchor), whose lamp the focus spot is. */
+  private table: THREE.Object3D | null = null;
   private quality: Quality;
   /** Each room's spots (the pit's from its rows), and where the rig is heading. */
   private readonly roomSpots = new Map<string, SpotItem[]>();
@@ -70,6 +93,12 @@ export class Lighting {
   /** Where a follow spot wants the focus light (its fixture and its target), while no table has it. */
   private followAt: { from: THREE.Vector3; to: THREE.Vector3 } | null = null;
   private followOn = false;
+  /**
+   * The casino's light is baked (world/light/): inside it the hemisphere, the sun and the rooms'
+   * spots stand down, and the effects' tint goes to the bake. The focus spot stays, for the table
+   * you're at. The other zones keep the hemisphere and the sun (city.light sets them).
+   */
+  baked = false;
 
   constructor(plan: FloorPlan, quality: Quality) {
     this.group.name = 'lights';
@@ -86,7 +115,7 @@ export class Lighting {
       const s = new THREE.SpotLight(SPOT_COLOR, 0, 16, 1, 0.7, 1.6);
       this.spots.push(s);
     }
-    this.focus = new THREE.SpotLight('#ffd9a3', 0, 9, 0.62, 0.55, 1.5);
+    this.focus = new THREE.SpotLight('#fff0dc', 0, 9, 0.62, 0.55, 1.5);
     this.focus.position.set(0, 3.2, 0);
     this.spots.push(this.focus);
     this.setQuality(quality);
@@ -159,6 +188,11 @@ export class Lighting {
     this.focusTo.copy(p);
   }
 
+  /** The table you sit at, or null: the focus spot becomes its lamp (setFocus still aims it). */
+  sitAt(table: THREE.Object3D | null): void {
+    this.table = table;
+  }
+
   update(dt: number): void {
     const k = 1 - Math.exp(-dt * 3);
     // the effects' tints, eased: several blend one over the other
@@ -194,14 +228,17 @@ export class Lighting {
     } else {
       this.focusFrom.lerp(this.focusTo, k);
       this.focus.target.position.set(this.focusFrom.x, 0.78, this.focusFrom.z);
-      this.focus.position.set(this.focusFrom.x + 0.3, 3.2, this.focusFrom.z + 0.9);
-      this.focus.angle = 0.62;
+      _at.set(0.3, 3.2, 0.9);
+      if (this.table) _at.copy(LAMP_AT).applyAxisAngle(UP, this.table.rotation.y);
+      this.lampAt.lerp(_at, k);
+      this.focus.position.set(this.focusFrom.x + this.lampAt.x, this.lampAt.y, this.focusFrom.z + this.lampAt.z);
+      this.focus.angle = LAMP.angle;
       this.focus.penumbra = 0.55;
       this.focus.distance = 9;
     }
     // Bright enough to lift the table out of the room, not so bright that gold felt printing and
     // brass pass the bloom threshold when the camera is a metre away.
-    const want = this.focusOn ? FOCUS_SPOT : following ? FOLLOW_SPOT : 0;
+    const want = this.focusOn ? (this.table ? TABLE_LAMP / tableStop(this.room) : FOCUS_SPOT) : following ? FOLLOW_SPOT : 0;
     this.focus.intensity += (want - this.focus.intensity) * (1 - Math.exp(-dt * 4));
 
     // the room's spots: fade out, move to the new room, fade up
@@ -216,7 +253,10 @@ export class Lighting {
       this.fade = Math.min(1, this.fade + dt / 0.35);
     }
     const list = this.roomSpots.get(this.room) ?? NO_SPOTS;
-    for (let i = 0; i < SPOTS; i++) this.spots[i]!.intensity = (list[i]?.k ?? 0) * this.fade * now.dim;
+    for (let i = 0; i < SPOTS; i++) this.spots[i]!.intensity = this.baked ? 0 : (list[i]?.k ?? 0) * this.fade * now.dim;
+    // the bake under an effect's tint: pulled toward its colour at the same brightness, and dimmed
+    const lum = Math.max(0.2, 0.2126 * now.color.r + 0.7152 * now.color.g + 0.0722 * now.color.b);
+    giUniforms.giTint.value.setRGB(1, 1, 1).lerp(_c.copy(now.color).multiplyScalar(0.8 / lum), now.k).multiplyScalar(now.dim);
     // the ambient drifts to the room's colour (and whatever an effect has tinted it)
     const a = this.ambient.get(this.pending ?? this.room);
     if (a) {
@@ -226,7 +266,7 @@ export class Lighting {
       const target = a.k * (this.quality === 'high' ? 1 : 1.4) * now.dim;
       this.hemi.intensity += (target - this.hemi.intensity) * t;
     }
-    this.sun.intensity = (this.quality === 'high' ? 0.55 : 0.8) * Math.min(1, now.dim);
+    this.sun.intensity = this.baked ? 0 : (this.quality === 'high' ? 0.55 : 0.8) * Math.min(1, now.dim);
   }
 
   /** How far an effect's tint has got (0: none), for the checks. */
@@ -314,13 +354,13 @@ function poolCanvas(size: number): HTMLCanvasElement {
 /** The glows' colours, pushed past 1 so they bloom (and still read bright without bloom). */
 export const GLOW = {
   /** The pit's cove strip, washing the fascia. */
-  warm: new THREE.Color('#ffd39a').multiplyScalar(3.0),
+  warm: new THREE.Color('#ffe2bb').multiplyScalar(3.0),
   /** Pendant diffusers and the cashier's window lights. */
-  soft: new THREE.Color('#ffc98a').multiplyScalar(2.2),
+  soft: new THREE.Color('#ffdcb2').multiplyScalar(2.2),
   /** The low ceiling's downlights. */
-  bulb: new THREE.Color('#fff0d0').multiplyScalar(2.0),
+  bulb: new THREE.Color('#fff4e2').multiplyScalar(3.4),
   /** Shelf and counter light strips. */
-  shelf: new THREE.Color('#ffb266').multiplyScalar(2.8),
+  shelf: new THREE.Color('#ffcf98').multiplyScalar(2.8),
 };
 
 type GlowPlace = THREE.Matrix4 | { x?: number; y?: number; z?: number; rx?: number; ry?: number };

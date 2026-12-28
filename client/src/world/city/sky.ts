@@ -409,8 +409,9 @@ function mergeBoxes(list: Box[]): THREE.BufferGeometry {
       const nx = Math.abs(nor.getX(i));
       const ny = Math.abs(nor.getY(i));
       if (b.uv) {
-        // world-projected: along the face and up it; roofs take the tile's corner (a pier)
-        const u = ny > 0.5 ? 0 : nx > 0.5 ? pos.getZ(i) : pos.getX(i);
+        // world-projected: along the face (left to right as you look at it, so a shop's name reads)
+        // and up it; roofs take the tile's corner (a pier)
+        const u = ny > 0.5 ? 0 : nx > 0.5 ? -Math.sign(nor.getX(i)) * pos.getZ(i) : Math.sign(nor.getZ(i)) * pos.getX(i);
         const v = ny > 0.5 ? 0 : pos.getY(i) - (b.lift === undefined ? y0 : 0);
         uv.setXY(i, ny > 0.5 ? 0.001 : u * b.uv.su + b.uv.ou, ny > 0.5 ? 0.001 : v * b.uv.sv + b.uv.ov);
       } else uv.setXY(i, 0, 0);

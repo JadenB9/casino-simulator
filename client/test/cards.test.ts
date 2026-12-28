@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { holdContrast, PAPER_PEAK } from '../src/table/cards.ts';
+import { EXPOSURE } from '../src/render/engine3d.ts';
+import { TABLE_BLOOM } from '../src/world/bloom.ts';
 
 // Card faces hold their paper's brightness under the tone mapping's shoulder (a spotlit table on
 // High washed the ink out to grey). The hold is a patch on three's own standard shader, so these
@@ -30,11 +32,23 @@ describe('card faces keep their contrast', () => {
     expect(src.indexOf('totalSpecular *= cardHold;')).toBeLessThan(src.indexOf('vec3 outgoingLight = totalDiffuse + totalSpecular + totalEmissiveRadiance;'));
   });
 
-  it('holds the paper under the point where the tone mapping starts to squeeze', () => {
-    // NeutralToneMapping passes a colour through unchanged while its brightest channel, less the
-    // 0.04 toe, stays under 0.76
-    expect(PAPER_PEAK - 0.04).toBeLessThanOrEqual(0.76);
-    expect(PAPER_PEAK).toBeGreaterThan(0.6);
+  it('holds the paper where the film prints it near white, short of where AgX runs out', () => {
+    // AgX's range ends 4 stops and a half over middle grey after the exposure (16.3 in linear
+    // light); at a table the camera is stopped down (TABLE_BLOOM.exposure)
+    const seen = PAPER_PEAK * EXPOSURE * TABLE_BLOOM.exposure!;
+    expect(seen).toBeGreaterThan(1.5);
+    expect(seen).toBeLessThan(8);
+  });
+
+  it('bends with its own bend, in the same shader as the edge and the back', () => {
+    const m = new THREE.MeshStandardMaterial();
+    const bend = { value: new THREE.Vector2(0.002, 0) };
+    holdContrast(m, bend);
+    const shader = { fragmentShader: THREE.ShaderLib.standard.fragmentShader, vertexShader: THREE.ShaderLib.standard.vertexShader, uniforms: {} as Record<string, THREE.IUniform> };
+    m.onBeforeCompile(shader as unknown as THREE.WebGLProgramParametersWithUniforms, {} as THREE.WebGLRenderer);
+    expect(shader.uniforms.cardBend).toBe(bend);
+    expect(shader.vertexShader).toContain('transformed.y += cardCurl()');
+    expect(shader.vertexShader).toContain('objectNormal = normalize( objectNormal - vec3( 2.0 * cardCurl()');
   });
 
   it('shares one program between every face', () => {

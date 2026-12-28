@@ -4,6 +4,7 @@
 // call and small; the surfaces come from textures.ts.
 
 import * as THREE from 'three';
+import { wood } from '../../table/surfaces.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Quality } from '../../render/engine3d.ts';
 import { CHIP_R, CHIP_H } from '../../table/chips.ts';
@@ -155,6 +156,7 @@ export function paddedRail(w: number, d: number, gap: [number, number], quality:
  * rack; `across` turns the grain to run along v (legs).
  */
 export function woodMaterial(quality: Quality, tint = '#ffffff', across = false): THREE.MeshStandardMaterial {
+  if (quality === 'high') return wood(new THREE.Color('#5c3018').multiply(new THREE.Color(tint)));
   const maps = plainWood(quality);
   const map = maps.map.clone();
   const surface = maps.surface.clone();

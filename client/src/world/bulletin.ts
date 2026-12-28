@@ -24,7 +24,14 @@ interface News {
 /** Newest first. */
 export const NEWS: readonly News[] = [
   {
-    title: 'New this week',
+    title: 'A new look',
+    where: 'Casino 1.6',
+    short: 'Real people, real light, and cards, chips and dice that move like them',
+    long: () =>
+      'The same casino and the same games, looking like the real thing. The dealers, the staff and you are lifelike people. Every room is lit by its own lamps, with marble, walnut, brass and silk that catch them. Sit down and the table lamp throws real shadows from your chips, the cards bend as they are dealt and turned, and the dice bounce and tumble. If it runs slowly, Settings has Quality and Contact shading.',
+  },
+  {
+    title: 'The new HUD',
     where: 'Casino 1.5',
     short: 'A new HUD with More and Ctrl K, Find a game, photo mode, Auto online',
     long: () =>

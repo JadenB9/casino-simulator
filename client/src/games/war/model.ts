@@ -4,13 +4,14 @@
 // table view lays its own full-resolution felt and the discard stack over it.
 
 import * as THREE from 'three';
+import { glass, leather, plastic, wood } from '../../table/surfaces.ts';
 import { CHIPS, formatMoney } from '../../../../shared/src/money.ts';
 import { DEFAULT_RULES, DECKS } from '../../../../shared/src/games/war/rules.ts';
 import { tableConfig } from '../../../../shared/src/table-configs.ts';
 import type { TableConfig } from '../../../../shared/src/engine.ts';
 import { repaintable } from '../../table/limit-sign.ts';
 import type { Quality } from '../../render/engine3d.ts';
-import { CHIP_R } from '../../table/chips.ts';
+import { CHIP_R, CHIP_H, chipRoll } from '../../table/chips.ts';
 import { CARD_H, CARD_W } from '../../table/cards.ts';
 import { TOP_Y, CENTER_Z, DEALER_Z, RAIL_R, RACK, SHOE, DISCARD, dShape, makeFelt } from './layout.ts';
 
@@ -58,12 +59,12 @@ function materials() {
     }
   });
   shared = {
-    wood: new THREE.MeshPhysicalMaterial({ color: '#43220f', roughness: 0.42, clearcoat: 0.6, clearcoatRoughness: 0.3 }),
-    leather: new THREE.MeshPhysicalMaterial({ color: '#1c1310', roughness: 0.55, sheen: 0.3, sheenColor: new THREE.Color('#4a3024') }),
+    wood: wood('#4f2811'),
+    leather: leather('#1f1511', { sheenColor: '#4a3024' }),
     metal: new THREE.MeshStandardMaterial({ color: '#1c1b1d', roughness: 0.35, metalness: 0.7 }),
     brass: new THREE.MeshStandardMaterial({ color: '#b8904a', metalness: 0.85, roughness: 0.32 }),
-    smoke: new THREE.MeshPhysicalMaterial({ color: '#16110e', roughness: 0.22, clearcoat: 0.9, clearcoatRoughness: 0.1 }),
-    acrylic: new THREE.MeshPhysicalMaterial({ color: '#dfe6ea', roughness: 0.08, transparent: true, opacity: 0.28, clearcoat: 1 }),
+    smoke: plastic('#16110e', 0.24),
+    acrylic: glass({ opacity: 0.28 }),
     back: new THREE.MeshStandardMaterial({ map: back, roughness: 0.6 }),
     edge: new THREE.MeshStandardMaterial({ color: '#ece6d8', roughness: 0.8 }),
   };
@@ -91,14 +92,12 @@ function rack(): THREE.Group {
   tray.position.set(RACK.x, TOP_Y + 0.004, RACK.z);
   g.add(tray);
   const specs = CHIPS.filter((c) => !c.payoutOnly).slice(0, 7);
-  const len = RACK.d * 0.8;
-  const geo = new THREE.CylinderGeometry(CHIP_R, CHIP_R, len, 28);
+  const count = Math.round((RACK.d * 0.8) / CHIP_H);
   const gap = RACK.w / (specs.length * 2);
   // two tubes of each colour, lowest denomination at the dealer's right
   specs.forEach((spec, i) => {
-    const mat = new THREE.MeshStandardMaterial({ color: spec.body, roughness: 0.45 });
     for (let k = 0; k < 2; k++) {
-      const m = new THREE.Mesh(geo, mat);
+      const m = chipRoll(spec, count);
       m.rotation.x = Math.PI / 2;
       m.position.set(RACK.x - RACK.w / 2 + gap * (i * 2 + k + 0.5), TOP_Y + 0.002 + CHIP_R * 0.55, RACK.z);
       g.add(m);

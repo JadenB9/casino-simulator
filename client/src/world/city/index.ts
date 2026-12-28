@@ -84,8 +84,8 @@ type Ride =
 /** The zones' own light while you're out there: the hemisphere's sky, ground and strength, and the sun. */
 const LIGHT = {
   ground: {
-    outside: { sky: new THREE.Color('#40507e'), ground: new THREE.Color('#2a1c14'), k: 1.05, sun: new THREE.Color('#8ea4d8'), sunK: 0.3, dir: new THREE.Vector3(0.35, 0.62, -0.7) },
-    inside: { sky: new THREE.Color('#fff0dc'), ground: new THREE.Color('#4a3020'), k: 1.75, sun: new THREE.Color('#ffe8cc'), sunK: 0.5, dir: new THREE.Vector3(-0.4, 0.8, 0.5) },
+    outside: { sky: new THREE.Color('#34446e'), ground: new THREE.Color('#4a3422'), k: 0.78, sun: new THREE.Color('#8ea4d8'), sunK: 0.22, dir: new THREE.Vector3(0.35, 0.62, -0.7) },
+    inside: { sky: new THREE.Color('#ffe6c8'), ground: new THREE.Color('#a07c5a'), k: 1.25, sun: new THREE.Color('#ffe2be'), sunK: 0.75, dir: new THREE.Vector3(-0.4, 0.8, 0.5) },
   },
   roof: {
     outside: { sky: new THREE.Color('#ffc8a4'), ground: new THREE.Color('#5a3a4a'), k: 1.3, sun: new THREE.Color('#ffa860'), sunK: 1.7, dir: SUN_DIR },
@@ -94,7 +94,7 @@ const LIGHT = {
   // v7: the apartment at night: warm lamps inside, the city's blue on the terrace
   home: {
     outside: { sky: new THREE.Color('#4a5a88'), ground: new THREE.Color('#2a2030'), k: 1.1, sun: new THREE.Color('#9fb0e0'), sunK: 0.35, dir: new THREE.Vector3(0.4, 0.7, 0.5) },
-    inside: { sky: new THREE.Color('#fff0dc'), ground: new THREE.Color('#5a4030'), k: 1.6, sun: new THREE.Color('#ffe2c0'), sunK: 0.45, dir: new THREE.Vector3(-0.3, 0.8, 0.4) },
+    inside: { sky: new THREE.Color('#ffe8cc'), ground: new THREE.Color('#8a6448'), k: 1.25, sun: new THREE.Color('#ffdcb4'), sunK: 0.7, dir: new THREE.Vector3(-0.3, 0.8, 0.4) },
   },
 };
 
