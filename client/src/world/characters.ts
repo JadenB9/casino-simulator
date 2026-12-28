@@ -378,6 +378,8 @@ export class Person implements Character {
   private sitK = 0;
   private sitAt = 0.45;
   private sitEase = false;
+  /** Sat on a seat of the floor's own, no table before it: the hands rest on the thighs. */
+  private lap = false;
   /** v7.4: crouched (wanted), and how far down it is now (0-1, eased). */
   private crouchOn = false;
   private crouchK = 0;
@@ -675,11 +677,15 @@ export class Person implements Character {
    * Sit on a seat whose top is `seatTop` above the feet (the root's own units: metres unless the
    * root is scaled): hips and knees bend until the shins hang onto the floor, the character drops
    * onto the seat (its name tag and bubbles with it) and the forearms come forward onto the
-   * table's rail. Null stands up again.
+   * table's rail, or the hands to the lap on a seat got onto by itself (`ease`). Null stands up
+   * again.
    */
   sit(seatTop: number | null, ease = false): void {
     this.seatTop = seatTop;
-    if (seatTop !== null) this.sitAt = seatTop;
+    if (seatTop !== null) {
+      this.sitAt = seatTop;
+      this.lap = ease;
+    }
     this.sitEase = ease;
   }
 
@@ -1466,6 +1472,14 @@ export class Person implements Character {
     SEATED.footR!.at = [-0.125 * m.scale.x, drop + foot - ankle, z];
     SEATED.footL!.at = [-0.115 * m.scale.x, drop + foot - ankle, z + 0.045];
     this.plant(SEATED, k, lens);
+    if (this.lap && this.look.body === 'm') {
+      // (the men's clip has its hands on a table; the women's are in the lap already)
+      for (const s of ['R', 'L'] as const) {
+        const turn = (t: Turn) => (s === 'R' ? t : mirror(t));
+        this.turn(`upper${s}`, turn(LAP_UPPER), k);
+        this.turn(`lower${s}`, turn(LAP_LOWER), k);
+      }
+    }
     return drop * k;
   }
 
@@ -1833,6 +1847,9 @@ const SIT_S = 0.35;
 const HIP_OVER_SEAT = 0.1;
 const SIT_BEND_MIN = 1.2;
 const SIT_BEND_MAX = 1.62;
+/** From hands on a table to hands on the thighs. */
+const LAP_UPPER: Turn = [0.2, 0, 0];
+const LAP_LOWER: Turn = [0.22, 0, 0];
 /** Sitting: the feet flat, a little apart (sitPose puts them under the knees), knees out over the toes. */
 const SEATED: Pose = { footR: { at: [-0.12, 0, 0.4], toe: 0.16, knee: [-0.16, 0.7, 1] }, footL: { at: [-0.12, 0, 0.4], toe: 0.2, knee: [-0.16, 0.7, 1] } };
 /** Nearer than this (m) a person is drawn with all their triangles, and casts a real shadow within SHADOW_M. */
