@@ -223,6 +223,7 @@ export const CARS = {
     ],
   },
   'lumen-lm': {
+    fine: true,
     from: '8f711f4d',
     turn: 90,
     length: 4.7,
@@ -253,6 +254,7 @@ export const CARS = {
   },
   'ombra-hyper': { ...selva },
   'ombra-oro': {
+    fine: true,
     ...selva,
     map: [[/^(paint|metal|chrome|brake_disk)$/, 'gold'], [/^leather$/, 'leather', '#0f0f11'], [/^stich$/, 'trim', '#c99a36'], ...selva.map],
   },
@@ -282,6 +284,7 @@ export const CARS = {
     ],
   },
   'halden-boattail': {
+    fine: true,
     from: '0f46c24f',
     length: 4.7,
     tyre: /^tire$/,

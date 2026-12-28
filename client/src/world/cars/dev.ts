@@ -34,7 +34,7 @@ const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI
 scene.add(ground);
 
 const light = q.has('lite');
-await Promise.all([loadLiteCars(), loadCarSheet(quality, 8), ...(light ? [] : (q.get('car') ? [q.get('car')!] : CARS.map((c) => c.id)).map(loadCar))]);
+await Promise.all([loadLiteCars(q.get('lite') === 'mini' ? 'mini' : 'lite'), loadCarSheet(quality, 8), ...(light ? [] : (q.get('car') ? [q.get('car')!] : CARS.map((c) => c.id)).map(loadCar))]);
 const mats = new CarMaterials(quality, scene.environment);
 const show = (placed: Parameters<typeof mergeCars>[0]) => {
   const b = new MatBatch();

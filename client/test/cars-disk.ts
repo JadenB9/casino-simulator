@@ -13,6 +13,11 @@ const read = (name: string) => {
 
 /** Every car's light model, and (unless told not to) every full one. */
 export async function carsFromDisk(full = true): Promise<void> {
-  takeCars(await unpack(read('lite.bin')), false);
-  if (full) await Promise.all(CARS.map(async (c) => takeCars(await unpack(read(`${c.id}.bin`)), true)));
+  takeCars(await unpack(read('lite.bin')), 'lite');
+  if (full) await Promise.all(CARS.map(async (c) => takeCars(await unpack(read(`${c.id}.bin`)), 'full')));
+}
+
+/** The cars in a file, as they're packed. */
+export function packed(name: string): ReturnType<typeof unpack> {
+  return unpack(read(`${name}.bin`));
 }

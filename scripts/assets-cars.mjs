@@ -9,7 +9,8 @@
 //
 //   node scripts/assets-cars.mjs <staging> [car...]     staging/<uid8>/model.glb per source
 //
-// Writes client/public/assets/models/cars/: <id>.bin (full), lite.bin (every light one), sheet.webp
+// Writes client/public/assets/models/cars/: <id>.bin (full), lite.bin and mini.bin (every light one, and
+// every lightest), sheet.webp
 // and sheet-pbr.webp (and half-size ones for Low). The files' layout is in client/src/world/cars/pack.ts, which reads them.
 // (sharp comes with @gltf-transform/cli, meshoptimizer too.)
 
@@ -316,6 +317,134 @@ function thin(m, tris, error, whole = false) {
   }
   return compact({ v: m.v, idx });
 }
+/** The same, giving up as much shape as it takes to come near `tris` (seen from a distance). */
+function thinTo(m, tris, error) {
+  let out = m;
+  for (let e = error; e < 0.4; e *= 1.7) {
+    out = thin(m, tris, e);
+    if (out.idx.length / 3 <= tris * 1.35) break;
+  }
+  return out;
+}
+
+/**
+ * For the lightest cars: thinned as one closed skin (its points joined whatever way they face, the
+ * small loose pieces dropped), and the way each point faces worked out again from what's left. A
+ * panel thinned with its old directions looks torn.
+ */
+function husk(m, tris, error) {
+  const n = m.v.length / 11;
+  const at = new Map();
+  const to = new Uint32Array(n);
+  const v = [];
+  for (let i = 0; i < n; i++) {
+    const r = m.v.subarray(i * 11, i * 11 + 11);
+    const key = [r[0] * 400, r[1] * 400, r[2] * 400, r[6] * 64, r[7] * 64, r[8] * 64, r[9] * 512, r[10] * 512].map(Math.round).join();
+    let k = at.get(key);
+    if (k === undefined) {
+      at.set(key, (k = v.length / 11));
+      v.push(...r);
+    }
+    to[i] = k;
+  }
+  const idx = [];
+  for (let i = 0; i < m.idx.length; i += 3) {
+    const [a, b, c] = [to[m.idx[i]], to[m.idx[i + 1]], to[m.idx[i + 2]]];
+    if (a !== b && b !== c && a !== c) idx.push(a, b, c);
+  }
+  const pos = new Float32Array((v.length / 11) * 3);
+  const attr = new Float32Array((v.length / 11) * 5);
+  for (let i = 0; i < v.length / 11; i++) {
+    pos.set(v.slice(i * 11, i * 11 + 3), i * 3);
+    attr.set(v.slice(i * 11 + 6, i * 11 + 11), i * 5);
+  }
+  let out = new Uint32Array(idx);
+  const from = out;
+  for (let e = error; e < 0.5 && out.length / 3 > tris * 1.15; e *= 1.5)
+    [out] = MeshoptSimplifier.simplifyWithAttributes(from, pos, 3, attr, 5, [0.2, 0.2, 0.2, 0.5, 0.5], null, Math.floor(tris) * 3, e, ['ErrorAbsolute', 'Prune', 'Permissive']);
+  // (a body whose panels are all doubled won't thin that way: by shape alone, then)
+  if (out.length / 3 > tris * 1.6) [out] = MeshoptSimplifier.simplifySloppy(from, pos, 3, null, Math.floor(tris * 1.25) * 3, 0.2, ['ErrorAbsolute']);
+  // facing: each corner the average of the faces at its point that lie within 50 degrees of its own
+  const faces = [];
+  const round = new Map();
+  for (let i = 0; i < out.length; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => pos.subarray(out[i + k] * 3, out[i + k] * 3 + 3));
+    const [e, f] = [b.map((x, k) => x - a[k]), c.map((x, k) => x - a[k])];
+    const x = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
+    const size = Math.hypot(...x);
+    if (size < 1e-9) continue;
+    const face = { at: i, x, u: x.map((q) => q / size) };
+    faces.push(face);
+    for (const p of [a, b, c]) {
+      const key = [...p].map((q) => Math.round(q * 400)).join();
+      round.set(key, [...(round.get(key) ?? []), face]);
+    }
+  }
+  const nv = [];
+  const ni = [];
+  const seen = new Map();
+  for (const face of faces) for (let k = 0; k < 3; k++) {
+    const o = out[face.at + k];
+    const near = round.get([...pos.subarray(o * 3, o * 3 + 3)].map((q) => Math.round(q * 400)).join()).filter((g) => g.u.reduce((q, x, j) => q + x * face.u[j], 0) > 0.64);
+    const sum = near.reduce((q, g) => q.map((x, j) => x + g.x[j]), [0, 0, 0]);
+    const l = Math.hypot(...sum);
+    const dir = sum.map((x) => x / l);
+    const key = `${o},${dir.map((x) => Math.round(x * 40)).join()}`;
+    let i = seen.get(key);
+    if (i === undefined) {
+      seen.set(key, (i = nv.length / 11));
+      nv.push(...v.slice(o * 11, o * 11 + 3), ...dir, ...v.slice(o * 11 + 6, o * 11 + 11));
+    }
+    ni.push(i);
+  }
+  return { v: new Float32Array(nv), idx: new Uint32Array(ni) };
+}
+
+/** A thinned wheel, as big round as it was: its corners back out on its radius, so it meets the road. */
+function round(wheel, r) {
+  let far = 0;
+  for (const g of wheel.values()) for (let i = 0; i < g.v.length; i += 11) far = Math.max(far, Math.hypot(g.v[i + 1], g.v[i + 2]));
+  const k = (r * 1.012) / far;
+  for (const g of wheel.values()) for (let i = 0; i < g.v.length; i += 11) {
+    g.v[i + 1] *= k;
+    g.v[i + 2] *= k;
+  }
+  return wheel;
+}
+
+/**
+ * A wheel for the lightest cars: a tyre and a dished face in the colour of the real one's rim (axle
+ * along x, its face to +x), 72 triangles.
+ */
+function plainWheel(wheel, r, half) {
+  const rim = [0, 0, 0, 0];
+  for (const [kind, g] of wheel) {
+    if (kind === 'trim') continue;
+    for (const i of g.idx) {
+      const o = i * 11;
+      if (g.v[o + 3] < 0.3) continue;
+      for (let k = 0; k < 3; k++) rim[k] += g.v[o + 6 + k];
+      rim[3]++;
+    }
+  }
+  const metal = rim[3] ? rim.slice(0, 3).map((c) => (c / rim[3]) * 0.8) : hex('#9a9ea4');
+  const N = 12;
+  const make = () => ({ v: [], idx: [] });
+  const [tyre, face] = [make(), make()];
+  const ring = (to, color, x0, r0, x1, r1, nx, nr) => {
+    const base = to.v.length / 11;
+    for (let i = 0; i <= N; i++) {
+      const [c, s] = [Math.cos((i / N) * Math.PI * 2), Math.sin((i / N) * Math.PI * 2)];
+      for (const [x, q] of [[x0, r0], [x1, r1]]) to.v.push(x, c * q, s * q, nx, c * nr, s * nr, ...color, 0, 0);
+      if (i < N) to.idx.push(base + i * 2, base + i * 2 + 1, base + i * 2 + 2, base + i * 2 + 1, base + i * 2 + 3, base + i * 2 + 2);
+    }
+  };
+  ring(tyre, hex('#17181a'), -half, r, half * 0.86, r, 0, 1);
+  ring(tyre, hex('#1b1c1f'), half * 0.86, r, half, r * 0.7, 0.9, 0.44);
+  ring(face, metal, half * 0.96, r * 0.7, half * 0.45, 0, 0.85, -0.5);
+  const done = (g) => ({ v: new Float32Array(g.v), idx: new Uint32Array(g.idx) });
+  return new Map([['trim', done(tyre)], ['satin', done(face)]]);
+}
 function compact(m) {
   const to = new Map();
   const v = [];
@@ -617,6 +746,7 @@ for (const b of built) if (b.car.extra) {
 }
 await sheet.pack(Number(process.env.SHEET ?? 4096));
 const lites = [];
+const minis = [];
 for (const b of built) {
   const mesh = { body: new Map(), wheel: new Map() };
   // the light car: nothing you'd only see through a window, and its windows dark
@@ -631,11 +761,11 @@ for (const b of built) {
   }
   const outside = new Map([...shell].filter(([, p]) => p.length > 0).map(([kind, p]) => [kind, weld(p)]));
   const total = (m) => [...m.values()].reduce((s, g) => s + g.idx.length / 3, 0);
-  const share = (m, budget, error, weights = {}) => {
+  const share = (m, budget, error, weights = {}, how = thin) => {
     // each material's part of the budget by its size, the paint's counting for more
     const w = [...m].map(([kind, g]) => [kind, g, (g.idx.length / 3) * (weights[kind] ?? 1)]);
     const sum = w.reduce((s, x) => s + x[2], 0);
-    return new Map(w.map(([kind, g, x]) => [kind, thin(g, Math.max(40, (budget * x) / sum), error, budget > 6000 && (kind === 'paint' || kind === 'accent'))]).filter(([, g]) => g.idx.length > 0));
+    return new Map(w.map(([kind, g, x]) => [kind, how(g, Math.max(40, (budget * x) / sum), error, budget > 6000 && (kind === 'paint' || kind === 'accent'))]).filter(([, g]) => g.idx.length > 0));
   };
   const f = b.tyres[0];
   const meta = {
@@ -658,14 +788,20 @@ for (const b of built) {
   const drawn = { meta, body: fold(full.body, false), wheel: fold(full.wheel, true) };
   const gz = encode([drawn]);
   writeFileSync(`${OUT}/${b.id}.bin`, gz);
-  const lite = { meta, body: share(outside, b.car.liteTris ?? 3600, 0.03, { paint: 2.4, accent: 2, window: 2, lens: 2, skin: 0.45, trim: 0.6, leather: 0.25 }), wheel: share(mesh.wheel, 190, 0.02) };
+  const lite = { meta, body: share(outside, b.car.liteTris ?? 3600, 0.03, { paint: 2.4, accent: 2, window: 2, lens: 2, skin: 0.45, trim: 0.6, leather: 0.25 }), wheel: round(share(mesh.wheel, 300, 0.008, {}, thinTo), b.wheel.r) };
   lites.push({ meta, body: fold(lite.body, true), wheel: fold(lite.wheel, true) });
-  console.log(`${b.id.padEnd(20)} ${meta.length} x ${meta.width} x ${meta.height}  source ${total(mesh.body) | 0} + ${total(mesh.wheel) | 0}, full ${total(full.body) | 0} + ${total(full.wheel) | 0} (${(gz.length / 1024) | 0} KB), light ${total(lite.body) | 0} + ${total(lite.wheel) | 0}; wheels r ${b.tyres.map((t) => t.r.toFixed(3)).join(' ')} turned ${b.tyres.map((t) => ((t.steer * 180) / Math.PI).toFixed(0)).join(' ')}; ${[...full.body].map(([m, g]) => `${m} ${(g.idx.length / 3) | 0}`).join(', ')}`);
+  // and lighter still, for a phone's car park and traffic
+  const mini = { meta, body: share(outside, 1150, 0.02, { paint: 2.6, accent: 2, window: 2, glass: 2, lens: 1.6, skin: 0.4, trim: 0.5, leather: 0.2 }, husk), wheel: plainWheel(mesh.wheel, b.wheel.r, b.wheel.half) };
+  // (`fine`: one that falls to pieces that small, and is never one of a crowd)
+  minis.push({ meta, body: fold(b.car.fine ? lite.body : mini.body, true), wheel: fold(mini.wheel, true) });
+  console.log(`${b.id.padEnd(20)} ${meta.length} x ${meta.width} x ${meta.height}  source ${total(mesh.body) | 0} + ${total(mesh.wheel) | 0}, full ${total(full.body) | 0} + ${total(full.wheel) | 0} (${(gz.length / 1024) | 0} KB), light ${total(lite.body) | 0} + ${total(lite.wheel) | 0}, lightest ${total(mini.body) | 0} + ${total(mini.wheel) | 0}; wheels r ${b.tyres.map((t) => t.r.toFixed(3)).join(' ')} turned ${b.tyres.map((t) => ((t.steer * 180) / Math.PI).toFixed(0)).join(' ')}; ${[...full.body].map(([m, g]) => `${m} ${(g.idx.length / 3) | 0}`).join(', ')}`);
 }
 if (only.length === 0 || process.env.LITE) {
-  const gz = encode(lites);
-  writeFileSync(`${OUT}/lite.bin`, gz);
-  console.log(`lite.bin ${(gz.length / 1024) | 0} KB, ${lites.length} cars`);
+  for (const [name, cars] of [['lite', lites], ['mini', minis]]) {
+    const gz = encode(cars);
+    writeFileSync(`${OUT}/${name}.bin`, gz);
+    console.log(`${name}.bin ${(gz.length / 1024) | 0} KB, ${cars.length} cars`);
+  }
   if (only.length === 0) {
     // the sizes, which the game knows before any model is in (collisions, handling, the garage's bays)
     const rows = lites.map(({ meta: { id, length, width, height, wheels } }) => `  '${id}': { length: ${length}, width: ${width}, height: ${height}, wheels: [${wheels.map((w) => `[${w.join(', ')}]`).join(', ')}] },`);

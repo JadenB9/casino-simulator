@@ -1,6 +1,7 @@
 // The car models: made from openly licensed ones by scripts/assets-cars.mjs (docs/CREDITS.md says
-// whose), each in two weights. The light ones, all in one file, come in with the floor: parked
-// cars, traffic, and what a car is until its own file is here. The full one of a car you look at
+// whose), each in three weights. The light ones, all in one file, come in with the floor: parked
+// cars, traffic, and what a car is until its own file is here (on Low the lightest do, and the
+// light ones when you first walk into the garage). The full one of a car you look at
 // (the showroom, the curb, your garage, your own on the road) is fetched when it's first wanted:
 // loadCar(). A car's size is known from the start (sizes.ts), so nothing that places, parks or
 // steers one waits for a file.
@@ -38,6 +39,9 @@ export interface CarKit {
 }
 
 const NONE: ReadonlyMap<CarPart, THREE.BufferGeometry> = new Map();
+/** The weights of a car's model (scripts/assets-cars.mjs). */
+export type CarWeight = 'mini' | 'lite' | 'full';
+const mini = new Map<string, CarKit>();
 const lite = new Map<string, CarKit>();
 const full = new Map<string, CarKit>();
 
@@ -57,8 +61,8 @@ function kitOf(id: string, from: PackedCar | null, isFull: boolean): CarKit {
 }
 
 /** Cars out of a file, ready to use (the loaders below; the tests, from disk). */
-export function takeCars(cars: readonly PackedCar[], isFull: boolean): void {
-  for (const c of cars) (isFull ? full : lite).set(c.id, kitOf(c.id, c, isFull));
+export function takeCars(cars: readonly PackedCar[], weight: CarWeight): void {
+  for (const c of cars) ({ mini, lite, full })[weight].set(c.id, kitOf(c.id, c, weight === 'full'));
 }
 
 async function fetchCars(file: string): Promise<PackedCar[]> {
@@ -67,13 +71,16 @@ async function fetchCars(file: string): Promise<PackedCar[]> {
   return unpack(await res.arrayBuffer());
 }
 
-let lites: Promise<void> | null = null;
-/** Every car's light model (once; the floor waits for it). */
-export function loadLiteCars(): Promise<void> {
-  return (lites ??= fetchCars('lite').then((cars) => takeCars(cars, false)).catch((err) => {
-    lites = null;
-    throw err;
-  }));
+const packs = new Map<CarWeight, Promise<void>>();
+/** Every car's light model, or its lightest (each once; the floor waits for the one it uses). */
+export function loadLiteCars(weight: 'lite' | 'mini' = 'lite'): Promise<void> {
+  let p = packs.get(weight);
+  if (!p) {
+    p = fetchCars(weight).then((cars) => takeCars(cars, weight));
+    packs.set(weight, p);
+    p.catch(() => packs.delete(weight));
+  }
+  return p;
 }
 
 const coming = new Map<string, Promise<boolean>>();
@@ -85,7 +92,7 @@ export function loadCar(id: string): Promise<boolean> {
   if (!p) {
     p = fetchCars(id).then(
       (cars) => {
-        takeCars(cars, true);
+        takeCars(cars, 'full');
         return true;
       },
       (err) => {
@@ -101,11 +108,11 @@ export function loadCar(id: string): Promise<boolean> {
 
 const bare = new Map<string, CarKit>();
 /**
- * The car's pieces: the full model if it's here (and `light` isn't asked for), else the light one;
- * before either is in, only its sizes.
+ * The car's pieces: the best model that's here, or with `light` the one the floor came with (one
+ * of many, seen from a distance); before any is in, only its sizes.
  */
 export function carKit(id: string, light = false): CarKit {
-  const kit = (light ? null : full.get(id)) ?? lite.get(id) ?? bare.get(id);
+  const kit = (light ? mini.get(id) : full.get(id)) ?? lite.get(id) ?? mini.get(id) ?? bare.get(id);
   if (kit) return kit;
   const b = kitOf(id, null, false);
   bare.set(id, b);

@@ -16,7 +16,7 @@ import { CarMaterials } from '../src/world/cars/materials.ts';
 import { Collider } from '../src/world/collision.ts';
 import * as THREE from 'three';
 import { existsSync, readFileSync } from 'node:fs';
-import { carsFromDisk } from './cars-disk.ts';
+import { carsFromDisk, packed } from './cars-disk.ts';
 
 beforeAll(() => carsFromDisk());
 
@@ -155,6 +155,22 @@ describe('car models', () => {
       const tris = [...carKit(c.id, true).body.values()].reduce((n, g) => n + g.index!.count / 3, 0);
       expect(tris, c.id).toBeLessThan(6000);
     }
+  });
+
+  it("has a lightest model of every car for Low, light enough for a phone's car park", async () => {
+    const minis = new Map((await packed('mini')).map((c) => [c.id, c]));
+    expect([...minis.keys()].sort()).toEqual(CARS.map((c) => c.id).sort());
+    const count = (m: ReadonlyMap<string, THREE.BufferGeometry>) => [...m.values()].reduce((n, g) => n + g.index!.count / 3, 0);
+    for (const [id, c] of minis) {
+      expect(count(c.wheel), id).toBeLessThan(100);
+      expect(count(c.body), id).toBeGreaterThan(900);
+      expect(count(c.body), id).toBeLessThan(4000);
+      const box = boxOf(c.body.values());
+      expect(box.min.y, id).toBeGreaterThan(-0.05);
+      expect(box.max.z - box.min.z, id).toBeGreaterThan(CAR_SIZES[id]!.length * 0.93);
+      expect(box.max.z - box.min.z, id).toBeLessThan(CAR_SIZES[id]!.length + 0.08);
+    }
+    for (const p of parked()) expect(count(minis.get(p.id)!.body), p.id).toBeLessThan(1500);
   });
 
   it('knows no car it has no size or picture for, and credits every model', () => {

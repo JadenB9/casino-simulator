@@ -16,7 +16,7 @@ import { formatMoney } from '../../../../shared/src/money.ts';
 import type { Quality } from '../../render/engine3d.ts';
 import type { Box, Collider, Post } from '../collision.ts';
 import { CarMaterials } from './materials.ts';
-import { MatBatch, carKit, loadCar } from './models.ts';
+import { MatBatch, carKit, loadCar, loadLiteCars } from './models.ts';
 import { showroomEnv } from './env.ts';
 import { piece, pieceMaterial } from '../pieces.ts';
 import { shadowMesh } from './lot.ts';
@@ -637,8 +637,7 @@ export class Garage {
     this.fetched = true;
     const key = this.key;
     const want = this.standing.filter((s) => this.quality === 'high' || s.bay.hero).map((s) => s.car);
-    if (want.every((id) => carKit(id).full)) return;
-    void Promise.all(want.map(loadCar)).then(() => {
+    void Promise.all([loadLiteCars().catch(() => {}), ...want.map(loadCar)]).then(() => {
       if (this.key === key && !this.gone) this.park();
     });
   }

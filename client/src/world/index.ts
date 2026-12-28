@@ -225,7 +225,7 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
   // the floors at a low angle stay crisp toward the far wall (free on a desktop card; Low keeps 8)
   const aniso = Math.min(quality === 'high' ? 16 : 8, renderer.capabilities.getMaxAnisotropy());
   progress(0.05);
-  const [tex] = await Promise.all([loadTextures(aniso, quality === 'high'), loadSignFonts(), loadPieces(quality, aniso).catch((err) => console.warn('furniture failed to load', err)), Promise.all([loadLiteCars(), loadCarSheet(quality, aniso)]).catch((err) => console.warn('the cars failed to load', err)), ...Object.values(GAMES).map((g) => g.preload?.().catch(() => {}))]);
+  const [tex] = await Promise.all([loadTextures(aniso, quality === 'high'), loadSignFonts(), loadPieces(quality, aniso).catch((err) => console.warn('furniture failed to load', err)), Promise.all([loadLiteCars(quality === 'low' ? 'mini' : 'lite'), loadCarSheet(quality, aniso)]).catch((err) => console.warn('the cars failed to load', err)), ...Object.values(GAMES).map((g) => g.preload?.().catch(() => {}))]);
   progress(0.35);
 
   const root = new THREE.Group();
