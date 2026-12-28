@@ -78,6 +78,8 @@ interface Finish {
   glow?: [string, number];
   /** Coloured glass, full: dark where it's seen edge on, and this much light coming through its middle. */
   through?: number;
+  /** Clear glass: next to nothing seen square on, the light gathered along its edges. */
+  rim?: boolean;
   /** Paper on glass: drawn pulled a little toward the eye, so the two never fight across a room. */
   decal?: boolean;
   double?: boolean;
@@ -124,9 +126,9 @@ const FINISHES: Record<string, Finish> = {
   // the bar: wine and spirits in their glass, the see-through ones, their labels
   bottle: { color: '#ffffff', rough: 0.07, through: 0.3 },
   cap: { color: '#ffffff', rough: 0.35 },
-  'bottle-clear': { color: '#ffffff', rough: 0.04, clear: 0.34 },
+  'bottle-clear': { color: '#ffffff', rough: 0.04, clear: 0.42, rim: true },
   label: { surface: 'label', color: '#ffffff', rough: 0.7, decal: true },
-  'glass-clear': { color: '#ffffff', rough: 0.03, clear: 0.2, double: true },
+  'glass-clear': { color: '#ffffff', rough: 0.03, clear: 0.3, rim: true, double: true },
   drink: { color: '#ffffff', rough: 0.08 },
   // the yard
   timber: { surface: 'timber', color: '#d8c2a4', rough: 0.85 },
@@ -200,6 +202,17 @@ export function pieceMaterial(name: string, q: Quality): THREE.Material {
         ...(f.sheen ? { sheen: 1, sheenColor: new THREE.Color(f.sheen[0]), sheenRoughness: f.sheen[1] } : {}),
       });
     } else m = new THREE.MeshStandardMaterial(std);
+    if (f.rim) {
+      m.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <emissivemap_fragment>',
+          `#include <emissivemap_fragment>
+          float facing = abs(dot(normalize(vViewPosition), normal));
+          diffuseColor.a *= mix(1.8, 0.3, smoothstep(0.1, 0.85, facing));`,
+        );
+      };
+      m.customProgramCacheKey = () => 'rim';
+    }
     if (f.through !== undefined) {
       const through = f.through.toFixed(2);
       m.onBeforeCompile = (shader) => {

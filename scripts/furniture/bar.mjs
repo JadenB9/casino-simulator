@@ -90,7 +90,7 @@ function round(name, d, { glass, clear = null, body, low, cap, capColor, fill = 
     out.add('bottle', shape.paint(([, y]) => a.map((v, i) => lerp(v, b[i], y > top * 0.72 ? 1 : 0.15))));
   }
   // (on Low the cap goes with the glass: a draw call less)
-  out.add(d ? 'cap' : 'bottle', lathe(cap, pick(d, 12, 6), { crease: 40 }).paint(() => linear(capColor)));
+  out.add(d ? 'cap' : 'bottle', lathe(cap, pick(d, 16, 6), { crease: 50 }).paint(() => linear(capColor)));
   if (tag) out.add('label', label(tag.k, tag.r + 0.0006, tag.y0, tag.y1, tag.round ?? 2.7, pick(d, 9, 4)));
   return out.shade({ reach: 0.06, rays: pick(d, 40, 24), least: 0.55, floor: true, skip: ['bottle-clear', 'drink'] });
 }
@@ -130,7 +130,7 @@ export const BOTTLES = {
     glass: '#4c1e0a',
     body: [[0.036, 0], [0.052, 0.003], [0.061, 0.016], [0.0635, 0.036], [0.06, 0.062], [0.049, 0.088], [0.034, 0.108], [0.0225, 0.124], [0.017, 0.142], [0.0155, 0.176]],
     low: [[0.05, 0], [0.0635, 0.036], [0.034, 0.108], [0.0155, 0.176]],
-    cap: [[0.0165, 0.168], [0.0175, 0.17], [0.0175, 0.182], [0.0215, 0.184], [0.024, 0.194], [0.0225, 0.206], [0.013, 0.214], [0, 0.216]], capColor: '#caa04a',
+    cap: [[0.0165, 0.168], [0.0175, 0.17], [0.0175, 0.182], [0.0215, 0.184], [0.024, 0.194], [0.0225, 0.206], [0.013, 0.214], [0, 0.216]], capColor: '#7d5a1c',
     tag: { k: 4, r: 0.0628, y0: 0.022, y1: 0.05, round: 1.15 },
   }),
   'bottle-liqueur': (d, n) => round(n, d, {
