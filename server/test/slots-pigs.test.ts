@@ -109,7 +109,9 @@ describe('Straw, Sticks & Bricks on the server', () => {
     c.send({ t: 'cashout', aid: 'out1' });
     await c.next<any>((m) => m.t === 'seat' && m.status === 'watching', 5000);
     const after = await me(p.token);
-    expect(after.balance - start).toBe(credit);
+    // a daily challenge can finish on the last spin and pays its comp beside the play
+    const comps = (await env.DB.prepare(`SELECT COALESCE(SUM(amount), 0) AS n FROM casino_ledger WHERE account_id = ?1 AND op_id LIKE 'feat:%'`).bind(p.id).first<{ n: number }>())!.n;
+    expect(after.balance - start - comps).toBe(credit);
     expect(after.inPlay).toBe(0);
     await books(p.id);
     c.ws.close();
