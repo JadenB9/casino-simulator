@@ -197,7 +197,7 @@ class App {
       ui,
       sfx,
       character: (id) => this.remotes?.character(id) as Person | undefined,
-      canPunch: () => this.hud !== null && this.table === null && world.seated === null && !this.v7?.busy,
+      canPunch: () => this.hud !== null && this.table === null && world.seated === null && !this.v7?.busy && !this.v7?.arms.drawn,
       leaveTable: () => void this.leaveTable(),
       afterTable: (fn) => (this.table ? this.table.session.afterShown(fn) : fn()),
       openBank: () => this.openCashier(),

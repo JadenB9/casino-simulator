@@ -18,12 +18,27 @@
 .arms-fire { bottom: 282px; width: 92px; height: 92px; }
 @media (max-width: 520px) { .arms-gun { bottom: 226px; } .arms-fire { bottom: 318px; } }
 @media (max-height: 480px) { .arms-gun { bottom: 90px; right: 280px; } .arms-fire { bottom: 84px; right: 374px; } }
-/* v7.4: aiming in: a tight cross with a dot */
-.arms-cross.aiming { width: 12px; height: 12px; margin: -6px 0 0 -6px; }
-.arms-cross.aiming::before { left: 5px; width: 2px; height: 12px; opacity: 0.55; }
-.arms-cross.aiming::after { top: 5px; width: 12px; height: 2px; opacity: 0.55; }
+/* v7.4: aiming in. 1.8: the gun's own sights are on the middle of the view then, and the cross goes */
+.arms-cross { transition: opacity 0.14s; }
+.arms-cross.aiming { opacity: 0; }
+/* 1.8: through a scope: a round view, its edge soft, a thin cross with heavier ends */
+.arms-scope { position: fixed; inset: 0; z-index: 10; pointer-events: none; background: radial-gradient(circle at 50% 50%, transparent 0, transparent 37vmin, rgba(0, 0, 0, 0.55) 40vmin, #050506 41.5vmin); }
+.arms-scope::before, .arms-scope::after { content: ''; position: absolute; }
+.arms-scope::before { left: calc(50% - 41vmin); right: calc(50% - 41vmin); top: calc(50% - 1.5px); height: 3px; background: linear-gradient(90deg, #08080a 34%, transparent 34%, transparent 66%, #08080a 66%), linear-gradient(#08080a, #08080a) center / 100% 1px no-repeat; }
+.arms-scope::after { top: calc(50% - 41vmin); bottom: calc(50% - 41vmin); left: calc(50% - 1.5px); width: 3px; background: linear-gradient(#08080a 34%, transparent 34%, transparent 66%, #08080a 66%), linear-gradient(#08080a, #08080a) center / 1px 100% no-repeat; }
 /* v1.1: touch: Aim beside Fire (a tap aims in, another comes back out) */
 .arms-aim { bottom: 290px; right: 128px; width: 72px; height: 72px; }
 .arms-aim.on { background: var(--cta); color: var(--on-cta); border-color: var(--cta-line); }
-@media (max-width: 520px) { .arms-aim { bottom: 326px; } }
+/* (1.8: on a narrow screen above Fire: beside it, it covered the sights) */
+@media (max-width: 520px) { .arms-aim { bottom: 424px; right: 32px; } }
 @media (max-height: 480px) { .arms-aim { bottom: 180px; right: 374px; } }
+/* 1.8: a phone on its side: Fire where Punch was (it's gone while a gun is out), Aim over it and
+   Holster over the ride button, all by the right thumb and none over the sights in the middle; the
+   rounds beside the chat, and what you're standing at told at the top */
+@media (max-height: 480px) {
+  .arms-fire { right: 122px; bottom: 80px; width: 80px; height: 80px; }
+  .arms-aim { right: 126px; bottom: 168px; }
+  html.touch-ui .arms-ammo { right: 172px; bottom: 22px; }
+  body:has(.arms-fire:not([hidden])) .arms-gun { right: 206px; bottom: 162px; width: 66px; height: 66px; font-size: 13px; }
+  body:has(.arms-fire:not([hidden])) .touch-caption { top: 62px; right: auto; bottom: auto; left: 50%; transform: translateX(-50%); }
+}

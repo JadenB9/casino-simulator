@@ -558,10 +558,19 @@ function gunRack(guns: readonly GunItem[], w: { x0: number; x1: number; z: numbe
  * merged into one mesh per material (the materials are the models' own, shared: not disposed with
  * the meshes). For a wall of them: the apartment's rack, the gun store's board.
  */
-export function mergedGuns(guns: readonly GunItem[], name: string, place: (model: THREE.Group, i: number) => void): THREE.Mesh[] {
+export function mergedGuns(guns: readonly GunItem[], name: string, place: (model: THREE.Group, i: number) => void, light = false): THREE.Mesh[] {
+  const steps = gunsInTurn(guns, name, place, light);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** 1.8: the same, a gun at each step (each is a few milliseconds' modelling), the meshes at the end. */
+export function* gunsInTurn(guns: readonly GunItem[], name: string, place: (model: THREE.Group, i: number) => void, light = false): Generator<void, THREE.Mesh[]> {
   const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
-  guns.forEach((g, i) => {
-    const model = gunModel(g);
+  for (const [i, g] of guns.entries()) {
+    const model = gunModel(g, light);
     place(model, i);
     model.updateMatrixWorld(true);
     model.traverse((o) => {
@@ -573,7 +582,8 @@ export function mergedGuns(guns: readonly GunItem[], name: string, place: (model
       byMat.set(m.material as THREE.Material, list);
     });
     disposeGun(model);
-  });
+    yield;
+  }
   const out: THREE.Mesh[] = [];
   for (const [mat, list] of byMat) {
     const merged = mergeGeometries(list, false);

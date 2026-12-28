@@ -46,7 +46,18 @@ rules and their odds are the same.
 - Pieces keep their places, sizes and seats, and moving or swapping one is instant.
 - The furniture is downloaded the first time you go up to an apartment or near the furniture store.
 
+### The guns
+- All eleven are modelled again: slides, cylinders, magazines and sights where the real ones have
+  them, walnut and stippled grips, engraving on the gold one.
+- They work: slides and bolts go back, the revolver's cylinder turns, the shotgun is pumped (your
+  left hand goes with it), the rotary's barrels spin up and run down, and spent cases fly out.
+- Both hands hold them, in your own eyes and everyone else's. Aiming brings the sights up to your eye;
+  the marksman rifle has a real scope to look through.
+- Ace Arms has them on its board and on trays along the counter.
+- On a phone, Punch goes away while a gun is out, so it no longer sits on Chat.
+
 ### Menus
+- A Credits link beside Terms: who made the cars, fonts and textures.
 - The last brown and gold panels, at Hold'em, Mines, Tower, the bandit wheel, the map and the
   elevator, are in the menus' blue.
 
