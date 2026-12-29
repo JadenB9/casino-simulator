@@ -1501,7 +1501,7 @@ export class Person implements Character {
    * Put the feet where the pose wants them and bend the legs to reach: each thigh points at a
    * knee found where both bones' lengths meet (out toward Foot.knee), turned about its length so
    * the knee's own hinge lies square to the bend; the shin then points at the foot. A foot out of
-   * reach comes up to the leg instead. Each foot keeps its roll, turns to its toe angle and rocks
+   * reach comes up to the leg instead. Each foot is laid flat, turned to its toe angle and rocked
    * onto its ball for a raised heel.
    */
   private plant(pose: Pose, k: number, lens: Record<'R' | 'L', [number, number]>): void {
@@ -1552,8 +1552,11 @@ export class Person implements Character {
       this.rotate(leg.thigh, frame(dir1, _h1.crossVectors(out, u), _qa).multiply(_qb.invert()));
       // the shin onto the foot
       this.point(leg.shin, _d0.subVectors(T, local(leg.shin, _el)).normalize());
-      // the foot: to the ankle, turned to face its way and rocked onto its ball
+      // the foot: to the ankle, laid flat (the idle may have its heel up just now), turned to face its
+      // way and rocked onto its ball
       this.shift(leg.foot, T);
+      _qc.setFromUnitVectors(_h0.copy(leg.sole).applyQuaternion(spin(leg.foot, _qa)).normalize(), _y.set(0, 1, 0));
+      this.rotate(leg.foot, _qb.identity().slerp(_qc, k));
       const f0 = _dir.set(0, 1, 0).applyQuaternion(spin(leg.foot, _qa)).setY(0);
       if (f0.lengthSq() < 1e-6) continue;
       _qb.setFromUnitVectors(f0.normalize(), fwd);
@@ -1796,7 +1799,8 @@ export class Person implements Character {
       hinge.y = 0;
       if (hinge.lengthSq() < 1e-8) continue;
       const at = this.root.worldToLocal(foot.getWorldPosition(new THREE.Vector3()));
-      this.legsIK[side] = { thigh, shin, foot, hinge: hinge.normalize(), footY: at.y };
+      const sole = new THREE.Vector3(0, 1, 0).applyQuaternion(rootQ).applyQuaternion(foot.getWorldQuaternion(new THREE.Quaternion()).invert());
+      this.legsIK[side] = { thigh, shin, foot, hinge: hinge.normalize(), footY: at.y, sole };
     }
   }
 
@@ -1993,12 +1997,13 @@ export class Person implements Character {
     // (idle alone: every action starts at full weight until update() eases them)
     this.actions.forEach((a, i) => a.setEffectiveWeight(this.weights[i]!));
     this.spare.clear();
-    this.applyPace();
-    // the arms are measured in the idle pose, before anything else has turned them
+    // the arms and legs are measured in the idle pose, before anything else has turned them, and at its
+    // start, where both feet stand flat (further on it shifts its weight and lifts a heel)
     this.mixer.update(0);
     this.root.updateMatrixWorld(true);
     this.measureArms(model);
     this.measureStance(model);
+    this.applyPace();
     this.paint();
     this.update(0);
   }
@@ -2403,6 +2408,8 @@ interface Leg {
   hinge: THREE.Vector3;
   /** The foot's height off the floor standing. */
   footY: number;
+  /** Straight up from the sole as it stands flat, in the foot's own frame. */
+  sole: THREE.Vector3;
 }
 
 /** What an emote does to the whole body this frame: its hop and glide, flip and spin. */

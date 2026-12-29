@@ -122,7 +122,14 @@ for (const car of all) {
     await p.waitForTimeout(700);
     await p.keyboard.up('KeyW');
     await p.screenshot({ path: `${out}/getin-${car}.png` });
-    const moved = await p.evaluate(() => window.casino.app.v7.driving.state?.v ?? 0);
+    let moved = await p.evaluate(() => window.casino.app.v7.driving.state?.v ?? 0);
+    if (Math.abs(moved) <= 0.2) {
+      // (nose to tail behind a car waiting at the light: back up instead)
+      await p.keyboard.down('KeyS');
+      await p.waitForTimeout(700);
+      await p.keyboard.up('KeyS');
+      moved = await p.evaluate(() => window.casino.app.v7.driving.state?.v ?? 0);
+    }
     ok(Math.abs(moved) > 0.2, `${car}: it drives (${moved.toFixed(1)} m/s)`);
     // stopped, E gets you out again (the car's own E), and the floor hears it
     await p.keyboard.down('Space');
