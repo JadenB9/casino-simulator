@@ -8,6 +8,7 @@ import type { Look } from '../../../../shared/src/look.ts';
 import { INMATE_IDS, THEFT_WALK_MS, inmatePose, type InmateId } from '../../../../shared/src/law/inmates.ts';
 import type { Characters, Person } from '../characters.ts';
 import { motionOf } from '../contract.ts';
+import { Downed } from './downed.ts';
 
 const LOOKS: Look[] = [
   { v: 1, body: 'm', outfit: 'hoodie', skin: 1, hair: '#1a1410', top: '#e8641c', bottom: '#e0601a', shoes: '#f2f2f0' },
@@ -32,6 +33,8 @@ export class Inmates {
   private readonly people = new Map<InmateId, Person>();
   private readonly errands = new Map<InmateId, Errand>();
   private readonly last = new Map<InmateId, { x: number; z: number }>();
+  /** v1.10: the ones who have been knocked down: they lie where they fell, not along their loop. */
+  private readonly downed = new Map<InmateId, Downed>();
 
   constructor(characters: Characters) {
     this.group.name = 'inmates';
@@ -51,9 +54,13 @@ export class Inmates {
   }
 
   /** A shot or a punch put him down for a moment. */
-  knock(id: string): void {
+  knock(id: string, from?: number): void {
     const p = this.people.get(id as InmateId);
-    (p?.gesture as ((e: string) => void) | undefined)?.('knock');
+    if (!p) return;
+    p.gesture('knock', from);
+    let d = this.downed.get(id as InmateId);
+    if (!d) this.downed.set(id as InmateId, (d = new Downed()));
+    d.knock(p.root.position.x, p.root.position.z, p.root.rotation.y);
   }
 
   update(dt: number, now: number, shown: boolean): void {
@@ -97,6 +104,11 @@ export class Inmates {
           yaw = Math.atan2(pose.x - stand.x, pose.z - stand.z);
           moving = true;
         } else this.errands.delete(id);
+      }
+      const d = this.downed.get(id)?.place(dt, x, z, yaw);
+      if (d?.off) {
+        ({ x, z, yaw } = d);
+        moving = true;
       }
       p.root.position.set(x, 0, z);
       p.root.rotation.y = yaw;

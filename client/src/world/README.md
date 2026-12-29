@@ -63,6 +63,26 @@ chat line), and when that closes or loses focus the mouse is taken back if it wa
 looks around instead. The follow camera never swings back behind the walker while the mouse is
 held, and otherwise only after 3 s without mouse input.
 
+### At the wheel
+`drive/` is your car on the road. `hull.ts` moves it: a box of the model's own length and width, in
+steps of at most 18 cm, pushed out of the deepest thing first and turned along walls, with other cars
+and people as well as the zone's shapes (pure; `client/test/drive-hull.test.ts` drives it into the
+real ground floor at 144, 60 and 20 fps). `besideCar` finds a free place to get out. `look.ts` is the
+look: the walker lends the mouse and the look finger (`walker.drive(look)`), 130 degrees either side
+and 45 up or down from the seat, right round the car behind it, and back to straight ahead 2 s after
+the last look while the car moves. On a phone the stick drives and a drag looks.
+
+### Guns, falls and jumps
+`characters.ts` poses a gun first and then puts both hands on it, whichever way the body faces (across a
+skateboard, round to shoot behind): `aimLayer` says how far it's up (aiming, or a moment after a shot;
+otherwise it's carried low, across the chest at a run, slung while an emote has the hands), `gunPose` turns
+the chest and head to it, `placeGun` keeps it rigid in the right hand. `falls.ts` is a knock as key poses,
+over backwards or forwards by the way it was thrown (`gesture('knock', yaw)`), nothing through the floor
+(`Foot.free` holds toes, heels and knees above it); with a gun out you sit up or prop on your elbows with it
+and can fire until you get up. `gestures.ts` has the jump and the emotes; a `soft` one moves the knees only
+while you stand still. `law/downed.ts` keeps a guard or an inmate where they fell, then lets them catch
+their round up. A click with the right button held comes only as a `mousedown` (`chorded` in player.ts).
+
 ### While seated
 The world stops moving the player and does not touch the camera once the fly-in has landed; the
 table view owns it (roulette's wheel shot, craps' per-seat pose). Esc calls `opts.onEscape` if

@@ -34,7 +34,8 @@ import { Wearables, dressed } from './wearables.ts';
 import { castOf, keepFace } from './people/cast.ts';
 import { Pieces, type Built } from './people/pieces.ts';
 import { makeTints, personMaterial, setTints, type Patch, type PersonMaterial } from './people/materials.ts';
-import { DOWN, PIVOT, gestureOf, mirror, movesLegs, smooth, dances, type BoneKey, type Foot, type Hand, type HandMix, type Pose, type PropId, type StaffGesture, type LawGesture, type Turn, type Vec } from './gestures.ts';
+import { wrap } from './falls.ts';
+import { DOWN, GESTURES, PIVOT, gestureOf, mirror, movesLegs, smooth, dances, type BoneKey, type Foot, type Hand, type HandMix, type How, type Pose, type PropId, type StaffGesture, type LawGesture, type Turn, type Vec } from './gestures.ts';
 import { disposeProp, propMesh } from './emote-props.ts';
 import { Ride, kneeFor, rideSpec, stanceYaw, type RideSpec } from './rides.ts';
 
@@ -334,7 +335,20 @@ export class Person implements Character {
    * The emote being acted out, how far in, and (walked off) how much of it is left as it fades;
    * on a ride, how it's done there (RideAct), chosen as it starts.
    */
-  private act: { e: EmoteId | StaffGesture | LawGesture; t: number; fade: number; ride: RideAct } | null = null;
+  private act: { e: EmoteId | StaffGesture | LawGesture; t: number; fade: number; ride: RideAct; how: How } | null = null;
+  /** v1.10: how much of the body the act has this frame, and (a knock) how far it leaves the arms to a drawn gun. */
+  private actK = 0;
+  private held: Pose['gun'] = undefined;
+  /** v1.10: the pose one act was cut off in by another: what's drawn eases over from it. Made the first time it's needed. */
+  private cutFrom: { t: number; dur: number; q: THREE.Quaternion[]; p: THREE.Vector3[]; mq: THREE.Quaternion; mp: THREE.Vector3 } | null = null;
+  /** What carry() last did to the whole body (a flip, a hop), for the gun's own place. */
+  private readonly carried = { q: new THREE.Quaternion(), p: new THREE.Vector3() };
+  /** v1.10: which way it walks against the way it faces (a drawn gun, your own eyes: the body faces the look): the hips turn to it, or the walk runs backwards. */
+  private wayLast: { x: number; z: number } | null = null;
+  private wayYaw = 0;
+  private wayBack = false;
+  /** v1.10: the feet set apart behind a gun held up to fire (0-1). */
+  private brace = 0;
   /** v8: the ground speed being walked (m/s, eased) and where in the gait's cycle the feet are (0-1). */
   private ground = 0;
   private gaitPhase = 0;
@@ -347,6 +361,7 @@ export class Person implements Character {
   /** The legs as the emotes pose them, and the chest's turn in the idle pose (for Hand.frame). */
   private legsIK: Partial<Record<'R' | 'L', Leg>> = {};
   private readonly chestRest = new THREE.Quaternion();
+  private readonly hipsRest = new THREE.Quaternion();
   /** Something an emote holds (a fan of bills, a trophy), while it plays. */
   private prop: { id: PropId; mesh: THREE.Mesh } | null = null;
   /**
@@ -355,12 +370,20 @@ export class Person implements Character {
    */
   private readonly gun = {
     kind: 0 as 0 | 1 | 2, k: 0, pitch: 0, recoil: 0, mesh: null as THREE.Object3D | null,
-    /** 1.8: how far the sights are up to the eye (0-1), that eye in the root's frame, and how much of it is yours (through your own eyes it's held where you see it). */
+    /** 1.8: how far the sights are up to the eye (0-1), that eye (world space), and how much of it is yours (through your own eyes it's held where you see it). */
     aim: 0, eye: new THREE.Vector3(), near: 0, mine: false,
-    /** Lowered while it's loaded again (0-1); how much it sways with your walk, and where in that it is; where it was put. */
+    /** Lowered while it's loaded again (0-1); how much it sways with your walk, and where in that it is; where it was put (the posing frame). */
     dip: 0, sway: 1, beat: 0, at: new THREE.Vector3(),
     /** How far back the pump is, and the arms as last held (they ease down from there). */
-    pump: 0, pose: null as Pose | null,
+    pump: 0, pose: null as { r: Hand; l: Hand } | null,
+    /** v1.10: the way it's aimed (rotation.y in the world; NaN: straight ahead), whose word that is (yours every frame, or a shot's), and the same off the body's heading, eased. */
+    yaw: Number.NaN, own: false, turn: 0,
+    /** v1.10: up on the aim (1) or carried low and close (0), eased; how long it stays up after a shot; how much each hand is on it. */
+    up: 0, hot: 0, right: 1, left: 1,
+    /** v1.10: carried across the chest at a run; the left hand off a pistol (a bar to hold, a run); slung on the back or put in its holster for an emote. */
+    port: 0, one: 0, slung: 0,
+    /** v1.10: the posing frame in the root's (a ride turns it), and where the muzzle is with the gun up (world space): a shot leaves from there though the arms are still on their way. */
+    frameQ: new THREE.Quaternion(), frameP: new THREE.Vector3(), tip: new THREE.Vector3(),
   };
   /** The model's own place in the root, which a hop, glide, flip or spin moves it from. */
   private readonly modelAt = new THREE.Vector3();
@@ -417,6 +440,14 @@ export class Person implements Character {
    */
   private rideStep = 0;
   private rideFace = 0;
+  /** v1.10: the rider turned round on the deck to aim behind; how much lower the knees go for a jump on it. */
+  private rideRound = 0;
+  /** Too far from the eye for small things to show (detail()). */
+  private afar = false;
+  /** Which way the rider's body stands against the ride's heading. */
+  private rideTurn = 0;
+  private rideClock = Math.random() * 9;
+  private rideDip = 0;
 
   constructor(
     private readonly factory: Characters,
@@ -573,9 +604,20 @@ export class Person implements Character {
     return out.add(_pt.set(dx * s, dy * s, dz * s));
   }
 
-  /** Act out an emote, or one of a dealer's motions (StaffGesture). */
-  gesture(e: EmoteId | StaffGesture | LawGesture): void {
-    this.act = { e, t: 0, fade: 1, ride: this.rideAct(e) };
+  /**
+   * Act out an emote, or one of a dealer's motions (StaffGesture). v1.10: a knock goes the way the
+   * body is thrown, `from` (rotation.y in the world; over backwards if it isn't said).
+   */
+  gesture(e: EmoteId | StaffGesture | LawGesture, from?: number): void {
+    // (cut off in the middle of another: ease over from where that one had got to)
+    if (this.act) this.cut(e === 'jump' || e === 'knock' || e === 'punch' || e === 'hit' ? 0.12 : 0.24);
+    const way = from === undefined ? Math.PI + (Math.random() - 0.5) * 0.7 : wrap(from - this.root.rotation.y);
+    // (a running jump goes off whichever foot is down)
+    const side = e === 'jump' ? (this.gaitPhase < 0.5 ? 1 : -1) : Math.random() < 0.5 ? 1 : -1;
+    const how: How = { way, side, run: THREE.MathUtils.clamp((this.ground - 1.2) / 2.4, 0, 1), armed: this.gun.kind };
+    // (hit again while down: from the floor, not from standing)
+    const again = e === 'knock' && this.act?.e === 'knock' && this.act.t > 0.4 && this.act.t < 2;
+    this.act = { e, t: again ? 0.4 : 0, fade: 1, ride: this.rideAct(e), how };
     if (this.prop && gestureOf(e)?.prop !== this.prop.id) this.dropProp();
   }
 
@@ -622,8 +664,10 @@ export class Person implements Character {
       _fx.crossVectors(along, palm);
       mesh.quaternion.setFromRotationMatrix(_basis.makeBasis(_fx, along, palm));
     } else {
+      // (its handles in the hands, not at the wrists: v1.10, it used to hang in front of the face)
       at(r.wrist, mesh.position).add(at(l.wrist, _v)).multiplyScalar(0.5);
-      mesh.position.y += 0.02;
+      const root = this.root.getWorldQuaternion(_qb).invert();
+      for (const a of [r, l]) mesh.position.addScaledVector(_fn.copy(a.along).applyQuaternion(a.wrist.getWorldQuaternion(_qa).premultiply(root)), 0.045);
       mesh.quaternion.copy(this.model.quaternion).multiply(_qa.copy(this.modelQ).invert());
     }
   }
@@ -649,22 +693,30 @@ export class Person implements Character {
   /**
    * v7: where the gun points, radians up (+) or down. 1.8: through your own `eye` (world space) it's
    * held in sight of it, and `aim` (0-1) brings its sights up onto its line; `dip` (0-1) lowers it
-   * to load, `sway` is how much it moves as you walk.
+   * to load, `sway` is how much it moves as you walk. v1.10: `yaw` (rotation.y in the world) is which
+   * way: on a ride, or on the ground, the body doesn't always face where you look.
    */
-  aimGun(pitch: number, own?: { eye: THREE.Vector3 | null; aim: number; dip: number; sway: number }): void {
+  aimGun(pitch: number, own?: { eye: THREE.Vector3 | null; aim: number; dip: number; sway: number }, yaw?: number): void {
     const g = this.gun;
     g.pitch = Math.max(-1.1, Math.min(1.1, pitch));
     g.mine = !!own?.eye;
     g.aim = own?.eye ? own.aim : 0;
     g.dip = own?.dip ?? 0;
     g.sway = own?.sway ?? 1;
-    if (own?.eye) this.root.worldToLocal(g.eye.copy(own.eye));
+    g.own = yaw !== undefined;
+    if (yaw !== undefined) g.yaw = yaw;
+    // (the camera's own place, kept and not copied: it moves before the body is posed, and a copy would
+    // leave the sights a frame behind the eye, low, for anyone moving fast)
+    if (own?.eye) g.eye = own.eye;
   }
 
-  /** v7: a shot's kick (the hands jump up and back, and settle). */
-  kick(): void {
-    this.gun.recoil = 1;
-    if (this.gun.mesh) firedGun(this.gun.mesh);
+  /** v7: a shot's kick (the hands jump up and back, and settle). v1.10: the gun comes up for it, `yaw` the way it went (someone else's), and stays up a moment. */
+  kick(yaw?: number): void {
+    const g = this.gun;
+    g.recoil = 1;
+    g.hot = HOT_S;
+    if (yaw !== undefined && !g.own) g.yaw = yaw;
+    if (g.mesh) firedGun(g.mesh);
   }
 
   /** 1.8: the gun in hand, if one is (its model, GunRig on it). */
@@ -676,6 +728,8 @@ export class Person implements Character {
   muzzle(out: THREE.Vector3): THREE.Vector3 | null {
     const m = this.gun.mesh;
     if (!m || !m.visible) return null;
+    // (fired from the low carry: it's on its way up, and the shot goes from where it's going)
+    if (this.gun.up < 0.8 && this.gun.near < 0.5 && this.gun.right > 0.5) return out.copy(this.gun.tip);
     m.updateWorldMatrix(true, false);
     const rig = m.userData as Partial<GunRig>;
     return out.set(0, rig.bore ?? 0, rig.length ?? 0.25).applyMatrix4(m.matrixWorld);
@@ -778,8 +832,9 @@ export class Person implements Character {
     // the feet planted where the model's strides are known, else by weight alone
     const s = riding ? 0 : this.speed;
     this.nextIdle();
+    this.wayOff(dt, !riding && !sitting && this.speed > 0.02);
     const gait = this.template?.gait;
-    if (gait) this.stride(dt, s, gait, 1 - sat);
+    if (gait) this.stride(this.wayBack ? -dt : dt, s, gait, 1 - sat, dt);
     else this.blend(dt, Math.min(2, s), 1 - sat);
     this.seat?.setEffectiveWeight(sat);
     this.mixer.update(dt);
@@ -788,22 +843,36 @@ export class Person implements Character {
     this.root.getWorldQuaternion(_rootQ).invert();
     _frame.copy(this.root.matrixWorld);
     _rootInv.copy(_frame).invert();
+    this.gun.frameQ.identity();
+    this.gun.frameP.set(0, 0, 0);
     let drop = 0;
     this.legsDone = false;
+    if (Math.abs(this.wayYaw) > 0.01) this.faceWay();
+    const armed = this.gun.kind > 0 || this.gun.k > 0;
+    if (armed) this.aimLayer(dt, riding);
+    const act = this.act;
+    this.actK = act ? this.actEase(act.t + dt) : 0;
     if (this.sitK > 0) drop = this.sitPose(sat);
-    else if (riding) this.model!.position.y = this.modelAt.y + this.ridePose();
+    else if (riding) this.model!.position.y = this.modelAt.y + this.ridePose(dt);
     this.lean(dt, this.sitK === 0 && !riding && this.crouchK === 0);
     if (this.crouchOn || this.crouchK > 0) {
       this.crouchK += ((this.crouchOn ? 1 : 0) - this.crouchK) * (1 - Math.exp(-dt * 9));
       if (this.crouchK < 0.005) this.crouchK = 0;
     }
-    if (this.crouchK > 0 && !this.act && this.sitK === 0 && !riding) this.crouchPose();
+    // (an act of the arms is done crouched; one that moves the legs stands you up into it)
+    const down = act && !gestureOf(act.e)?.soft ? 1 - this.actK : 1;
+    if (this.crouchK > 0 && this.sitK === 0 && !riding && down > 0) this.crouchPose(down);
+    if (armed || this.brace > 0.01) this.bracePose(dt, !act && !riding && this.sitK === 0 && this.crouchK < 0.1);
     this.lookPose(dt);
-    if (this.gun.kind || this.gun.k > 0) this.gunPose(dt);
+    this.held = undefined;
     const whole = this.act ? this.perform(dt, riding) : null;
+    if (armed) this.gunPose(dt, riding);
     if (!this.legsDone) this.tieLegs();
     this.detail(dt);
+    this.carried.q.identity();
+    this.carried.p.set(0, 0, 0);
     if (whole) this.carry(whole);
+    if (this.cutFrom && this.cutFrom.t < 1) this.easeCut(dt);
     if (this.prop) this.holdProp();
     if (this.gun.mesh) this.placeGun(dt);
     this.settle(drop);
@@ -850,8 +919,8 @@ export class Person implements Character {
    * one at which the blend's stride covers the ground the body does, so a foot on the floor stays
    * where it was put down. Under a walk, the walk comes in over the idle at its slowest.
    */
-  private stride(dt: number, s: number, gait: Gait, up: number): void {
-    this.ground += (speedOf(s) - this.ground) * (1 - Math.exp(-dt * 9));
+  private stride(dt: number, s: number, gait: Gait, up: number, real = dt): void {
+    this.ground += (speedOf(s) - this.ground) * (1 - Math.exp(-real * 9));
     const v = this.ground;
     // (the steps grow with the model: its build widens it, the root's scale sizes it all)
     const k = this.root.scale.z * (this.look.build ?? 1);
@@ -874,7 +943,8 @@ export class Person implements Character {
       if (next && v > a) mix = smooth((v - a) / (pace(next) * next.alone[0] - a));
       hz = Math.min(SPRINT_HZ, v / (k * (now.length + ((next?.length ?? 0) - now.length) * mix)));
     }
-    this.gaitPhase = (this.gaitPhase + hz * dt) % 1;
+    // (`dt` runs backwards for someone walking backwards)
+    this.gaitPhase = fract(this.gaitPhase + hz * dt);
     this.weights[0] = 1 - on;
     this.actions[0]!.setEffectiveWeight((1 - on) * up);
     // the clips are posed at the phase by hand (the mixer only blends them)
@@ -886,6 +956,94 @@ export class Person implements Character {
       act.timeScale = 0;
       act.time = fract(this.gaitPhase + g.at) * g.dur;
     });
+  }
+
+  /**
+   * v1.10: which way the ground goes by under someone who faces another way (backing off with a gun
+   * up, sidestepping through their own eyes): `wayYaw` is how far the hips turn off the heading to
+   * walk along it, `wayBack` that the walk runs backwards. Straight ahead, both are nothing.
+   */
+  private wayOff(dt: number, on: boolean): void {
+    const p = this.root.position;
+    const last = this.wayLast;
+    let want = 0;
+    if (last && dt > 0 && on) {
+      const dx = p.x - last.x;
+      const dz = p.z - last.z;
+      const step = Math.hypot(dx, dz);
+      if (step > 0.35 * dt && step < 0.6) {
+        const rel = wrap(Math.atan2(dx, dz) - this.root.rotation.y);
+        this.wayBack = Math.abs(rel) > (this.wayBack ? 1.65 : 1.95);
+        want = this.wayBack ? wrap(rel - Math.PI) : rel;
+        want = Math.abs(want) < 0.12 ? 0 : THREE.MathUtils.clamp(want, -1.25, 1.25);
+      } else if (step < 0.05 * dt) this.wayBack = false;
+    } else this.wayBack = false;
+    if (last) {
+      last.x = p.x;
+      last.z = p.z;
+    } else this.wayLast = { x: p.x, z: p.z };
+    this.wayYaw += (want - this.wayYaw) * (1 - Math.exp(-dt * 9));
+  }
+
+  /** The hips and legs turned to the way it walks, the chest back to the way it faces. */
+  private faceWay(): void {
+    const m = this.model!;
+    m.quaternion.premultiply(_turnQ.setFromEuler(_euler.set(0, this.wayYaw, 0, 'YXZ')));
+    m.updateMatrixWorld(true);
+    this.turn('torso', [0, -this.wayYaw * 0.5, 0]);
+    this.turn('chest', [0, -this.wayYaw * 0.42, 0]);
+  }
+
+  /** Keep the pose as drawn, for what's drawn next to ease over from in `dur` seconds. */
+  private cut(dur: number): void {
+    const bones = this.mesh?.skeleton.bones;
+    if (!bones || !this.model) return;
+    const c = (this.cutFrom ??= { t: 1, dur, q: [], p: [], mq: new THREE.Quaternion(), mp: new THREE.Vector3() });
+    bones.forEach((b, i) => {
+      (c.q[i] ??= new THREE.Quaternion()).copy(b.quaternion);
+      (c.p[i] ??= new THREE.Vector3()).copy(b.position);
+    });
+    c.mq.copy(this.model.quaternion);
+    c.mp.copy(this.model.position);
+    c.t = 0;
+    c.dur = dur;
+  }
+
+  private easeCut(dt: number): void {
+    const c = this.cutFrom!;
+    const bones = this.mesh?.skeleton.bones;
+    const m = this.model;
+    c.t += dt / c.dur;
+    if (!bones || !m || c.t >= 1) return;
+    const w = smooth(c.t);
+    bones.forEach((b, i) => {
+      const q = c.q[i];
+      const p = c.p[i];
+      if (!q || !p) return;
+      if (!this.posed.has(b)) this.posed.set(b, this.spareOf(b).copy(b.quaternion));
+      b.quaternion.slerpQuaternions(q, _qa.copy(b.quaternion), w);
+      if (p.distanceToSquared(b.position) < 1e-8) return;
+      this.keepAt(b);
+      b.position.lerpVectors(p, _pt.copy(b.position), w);
+    });
+    m.quaternion.slerpQuaternions(c.mq, _qa.copy(m.quaternion), w);
+    m.position.lerpVectors(c.mp, _pt.copy(m.position), w);
+    m.updateMatrixWorld(true);
+  }
+
+  /** Room for a bone's pose before this frame's posing. */
+  private spareOf(bone: THREE.Object3D): THREE.Quaternion {
+    let p = this.spare.get(bone);
+    if (!p) this.spare.set(bone, (p = new THREE.Quaternion()));
+    return p;
+  }
+
+  /** Remember where the mixer has a bone, once a frame, before it's moved. */
+  private keepAt(bone: THREE.Object3D): void {
+    if (this.moved.has(bone)) return;
+    let p = this.spareAt.get(bone);
+    if (!p) this.spareAt.set(bone, (p = new THREE.Vector3()));
+    this.moved.set(bone, p.copy(bone.position));
   }
 
   /**
@@ -914,18 +1072,27 @@ export class Person implements Character {
    * still the feet take a crouching stance; walking, they stay where the walk puts them and the
    * knees bend to reach (a crouched walk).
    */
-  private crouchPose(): void {
-    const k = smooth(this.crouchK);
+  private crouchPose(share = 1): void {
+    const k = smooth(this.crouchK) * share;
     const lens = this.legLengths();
     const body = this.bones.body;
     if (!lens || !body) return;
     const moving = Math.min(1, this.speed * 2);
-    const drop = 0.34 - 0.08 * moving;
-    this.shift(body, _v.set(0, -drop * k, -0.05 * k).add(local(body, _w)));
-    this.turn('body', [0.34 + 0.08 * moving, 0, 0], k);
-    this.turn('chest', [0.1, 0, 0], k);
-    this.turn('head', [-0.36, 0, 0], k);
-    this.plant(CROUCH, k * (1 - moving), lens);
+    // v1.10: still, with a gun out, it's down onto the right knee, the back straighter behind the sights
+    const g = this.gun;
+    const knee = (g.kind || g.k > 0 ? g.k * g.right : 0) * (1 - moving);
+    const drop = 0.34 - 0.08 * moving + 0.13 * knee;
+    this.shift(body, _v.set(0, -drop * k, (-0.05 + 0.02 * knee) * k).add(local(body, _w)));
+    this.turn('body', [0.34 + 0.08 * moving - 0.2 * knee, 0, 0], k);
+    this.turn('chest', [0.1 - 0.04 * knee, 0, 0], k);
+    this.turn('head', [-0.36 + 0.2 * knee, 0, 0], k);
+    if (knee > 0) {
+      const mixed = (a: Foot, b: Foot): Foot => {
+        const m = (x: number, y: number) => x + (y - x) * knee;
+        return { at: [m(a.at[0], b.at[0]), m(a.at[1], b.at[1]), m(a.at[2], b.at[2])], toe: m(a.toe ?? 0, b.toe ?? 0), heel: m(a.heel ?? 0, b.heel ?? 0), knee: [m(a.knee![0], b.knee![0]), m(a.knee![1], b.knee![1]), m(a.knee![2], b.knee![2])], free: b.free === undefined ? undefined : b.free * knee };
+      };
+      this.plant({ footR: mixed(CROUCH.footR!, KNEEL.footR!), footL: mixed(CROUCH.footL!, KNEEL.footL!) }, k * (1 - moving), lens);
+    } else this.plant(CROUCH, k * (1 - moving), lens);
   }
 
   /**
@@ -947,12 +1114,15 @@ export class Person implements Character {
     const seated = this.seatTop !== null || mode === 'upper';
     // (on the deck, the upper-body version: the feet are on the ride)
     const deck = mode === 'on' || mode === 'ollie';
-    const pose = g.pose(act.t, seated || deck);
+    const pose = g.pose(act.t, seated || deck, act.how);
     // how much the legs are the emote's: stepping off a ride, they come to it as the step is made
-    const ground = deck ? 0 : mode === 'off' ? smooth(this.rideStep) : 1;
+    // (v1.10: an emote of the arms has them only while you stand; a running jump gives them back to the run)
+    // (far off, nobody sees the knees give: a crowd that claps costs what it did)
+    const still = g.soft ? (this.afar ? 0 : (1 - smooth(Math.min(1, this.ground))) * (1 - this.crouchK)) : 1;
+    const ground = (deck ? 0 : mode === 'off' ? smooth(this.rideStep) : 1) * still * (pose.legs ?? 1);
     const legs = !seated && ground > 0 && movesLegs(pose);
     // walking off ends a dance: it fades from wherever it had got to (not in mid-air)
-    if (act.fade < 1 || (legs && this.speed > DANCE_WALK && !pose.flip)) {
+    if (act.fade < 1 || (legs && !g.soft && this.speed > DANCE_WALK && !pose.flip)) {
       act.fade -= dt / 0.3;
       if (act.fade <= 0) {
         this.act = null;
@@ -961,14 +1131,18 @@ export class Person implements Character {
       }
     }
     // ease into the pose and back out of it
-    const k = smooth(Math.min(1, act.t / 0.22)) * smooth(Math.min(1, (g.dur - act.t) / 0.3)) * smooth(act.fade);
-    // the legs' lengths, from the pose the mixer gave them, before the hips move
-    const lens = legs ? this.legLengths() : null;
+    const k = this.actEase(act.t);
+    // the legs' lengths, from the pose the mixer gave them, before the hips move (a pose that says
+    // nothing about the feet leaves them where they stand: the knees take what the hips do)
+    const lens = legs && (pose.footR || pose.footL) ? this.legLengths() : null;
     const kl = k * ground;
-    if (legs && pose.pelvis) {
-      const body = this.bones.body;
-      if (body) this.shift(body, _v.set(pose.pelvis[0] * kl, pose.pelvis[1] * kl, pose.pelvis[2] * kl).add(local(body, _w)));
+    const body = this.bones.body;
+    if (legs && body && (pose.pelvis || pose.bodyAt)) {
+      const now = local(body, _w);
+      const to = pose.bodyAt ? _v.set(pose.bodyAt[0], pose.bodyAt[1] * this.model.scale.y, pose.bodyAt[2]) : _v.fromArray(pose.pelvis!).add(now);
+      this.shift(body, to.lerpVectors(now, to, kl));
     }
+    this.held = pose.gun;
     for (const key of BONE_ORDER) {
       const turn = pose[key];
       if (!turn || ((seated || deck) && (key === 'body' || key === 'hips')) || (lens && LEG_BONES.has(key))) continue;
@@ -982,86 +1156,213 @@ export class Person implements Character {
       // an ollie: the ride goes up with you (never down through the floor)
       const y = (pose.hop ?? 0) * k;
       this.ride?.raise(Math.max(0, y));
+      // (v1.10: the knees go with it, down before it and drawn up under you at the top)
+      this.rideDip = (-(pose.pelvis?.[1] ?? 0) + 0.3 * (pose.hop ?? 0)) * k;
       return { y, z: 0, flip: 0, spin: 0 };
     }
     return { y: (pose.hop ?? 0) * kl, z: (pose.glide ?? 0) * kl, flip: (pose.flip ?? 0) * kl, spin: (pose.spin ?? 0) * kl };
   }
 
+  /** How much of the body the act has `t` seconds in: eased into, eased out of, faded if it's walked off. */
+  private actEase(t: number): number {
+    const act = this.act!;
+    const g = gestureOf(act.e);
+    if (!g) return 0;
+    const [into, out] = g.ease ?? EASE;
+    return smooth(Math.min(1, t / into)) * smooth(THREE.MathUtils.clamp((g.dur - t) / out, 0, 1)) * smooth(Math.max(0, act.fade));
+  }
+
+  /**
+   * v1.10: what the gun is doing, before the body is posed round it (a rider turns to it first): the
+   * arms on it or off it, up on the aim (yours while you look down it, anyone's for a moment after a
+   * shot) or carried low, slung for an emote, and which way it points off the body's heading.
+   */
+  private aimLayer(dt: number, riding: boolean): void {
+    const g = this.gun;
+    const ease = (r: number) => 1 - Math.exp(-dt * r);
+    g.k += ((g.kind ? 1 : 0) - g.k) * ease(10);
+    if (!g.kind && g.k < 0.02) g.k = 0;
+    g.recoil = Math.max(0, g.recoil - dt * 7);
+    g.hot = Math.max(0, g.hot - dt);
+    if (!g.own && !g.hot && g.up < 0.05) g.yaw = Number.NaN;
+    const act = this.act?.e;
+    const emote = act !== undefined && act in GESTURES;
+    const free = act === undefined || act === 'jump' || act === 'hit' || act === 'knock';
+    // (a knock says for itself what each hand does: `held`, once it's posed)
+    if (act !== 'knock') {
+      g.right += ((free ? 1 : 0) - g.right) * ease(14);
+      g.left += ((free ? 1 : 0) - g.left) * ease(14);
+    }
+    g.slung += ((emote ? 1 : 0) - g.slung) * ease(emote ? 11 : 9);
+    if (g.slung < 0.004) g.slung = 0;
+    g.near += ((g.mine ? 1 : 0) - g.near) * ease(12);
+    // (up fast, down slowly)
+    const up = g.hot > 0 || g.aim > 0.02;
+    g.up += ((up ? 1 : 0) - g.up) * ease(up ? 18 : 5);
+    const turn = Number.isNaN(g.yaw) ? 0 : wrap(g.yaw - this.root.rotation.y);
+    if (g.mine) g.turn = turn;
+    else g.turn = wrap(g.turn + wrap(turn - g.turn) * ease(18));
+    const run = riding ? 0 : smooth(THREE.MathUtils.clamp((this.speed - 1.15) / 0.5, 0, 1));
+    g.port += (run * (1 - Math.max(g.up, g.near)) - g.port) * ease(8);
+    // one hand for a pistol: the other's on the bar, or free to run with
+    const bar = riding && this.ride!.spec.stance !== 'side' && this.rideStep < 0.5;
+    const one = g.kind === 1 && !g.mine && (bar || g.port > 0.3) ? 1 : 0;
+    g.one += (one - g.one) * ease(9);
+  }
+
   /**
    * v7: the arms holding a gun, eased in by gun.k: a pistol out in both hands, or a long gun's
    * stock at the right shoulder (the rotary at the hip); raised or lowered with the aim, jumping
-   * with a shot's kick. An emote or a knock that moves the arms takes over while it plays.
-   * 1.8: the gun is placed first and both hands are put on it, the right round its grip and the
-   * left where the model says (GunRig.grip2): under the fore-end, going with the pump, or round an
-   * upright grip. Aiming in, its sights come up onto the line from your eye.
+   * with a shot's kick. 1.8: the gun is placed first and both hands are put on it, the right round
+   * its grip and the left where the model says (GunRig.grip2): under the fore-end, going with the
+   * pump, or round an upright grip. Aiming in, its sights come up onto the line from your eye.
+   * v1.10: it points where it's aimed whichever way the body faces (a rider's stands across the
+   * board): the waist and the chest turn to it, the left shoulder first, and the head looks along it.
+   * Not firing it's carried: low across the body with both hands on it, up across the chest at a run.
    */
-  private gunPose(dt: number): void {
+  private gunPose(dt: number, riding: boolean): void {
     const g = this.gun;
-    g.k += ((g.kind ? 1 : 0) - g.k) * (1 - Math.exp(-dt * 10));
-    if (!g.kind && g.k < 0.02) g.k = 0;
-    g.recoil = Math.max(0, g.recoil - dt * 7);
-    if (g.k <= 0 || this.act || this.seatTop !== null) return;
-    const rig = g.mesh?.userData as GunRig | undefined;
-    const long = g.kind === 2;
-    this.turn('torso', [0, long ? -0.28 : -0.1, 0], g.k * (1 - g.aim * 0.5));
-    if (!rig) {
-      if (g.pose) this.hands(g.pose, g.k);
-      return;
+    if (this.held) {
+      g.right = this.held.right;
+      g.left = this.held.left;
     }
+    if (g.k <= 0 || this.seatTop !== null) return;
+    const onGun = g.k * Math.max(g.right, 0);
+    if (onGun <= 0.001 && g.left <= 0.001) return;
+    const rig = g.mesh?.userData as GunRig | undefined;
     const r = this.arms.R;
     const l = this.arms.L;
     if (!r || !l) return;
+    if (!rig) {
+      // (put away: the hands let go of where they last held it)
+      if (g.pose) this.gunHands(g.pose, onGun, g.k * g.left * (1 - g.one));
+      return;
+    }
+    const long = g.kind === 2;
+    const hip = long && rig.butt === null;
+    const up = Math.max(smooth(g.up), g.near, this.held?.up ?? 0);
+    // the way it points, off the way the hips face
+    if (riding) {
+      g.frameQ.copy(this.model!.quaternion);
+      g.frameP.copy(this.model!.position);
+    }
+    const a = wrap(g.turn - (riding ? this.rideTurn : 0));
+    // --- the body behind it
+    const twist = g.k * Math.max(g.right, g.left) * (this.held?.twist ?? 1);
+    const blade = hip ? 0.3 : long ? 0.52 : 0.1 + 0.3 * g.one;
+    const own = a - (long ? 0.28 : 0.1) * (1 - g.aim * 0.5);
+    const raised = THREE.MathUtils.lerp(THREE.MathUtils.clamp(a - blade, -1.15, 1.25), THREE.MathUtils.clamp(own, -1.3, 1.3), g.near);
+    const carried = THREE.MathUtils.clamp(a, -1.3, 1.5) * 0.55 - (long ? 0.1 : 0);
+    const chest = (carried + (raised - carried) * up) * twist;
+    const lean = up * (1 - g.near) * (this.held ? 0 : 0.07) - g.pitch * up * 0.2;
+    this.turn('torso', [lean * twist, chest * 0.45, 0]);
+    this.turn('chest', [lean * 0.6 * twist, chest * 0.55, 0]);
+    // the head stays on what it's aimed at, down to the stock behind a long gun's sights
+    const face = (THREE.MathUtils.clamp(a, -2, 2) - 0) * (riding ? 1 : Math.max(up, 0.5)) * twist - chest;
+    const look = THREE.MathUtils.clamp(face, -1.25, 1.25);
+    const cheek = long && !hip ? up * (1 - g.near) * twist : 0;
+    this.turn('neck', [0.1 * cheek - lean * 0.6, look * 0.4, 0]);
+    this.turn('head', [0.06 * cheek - lean * 0.6 - g.pitch * 0.35 * up * (1 - g.near), look * 0.6, 0.17 * cheek]);
+    // --- the gun's place
     const right = local(r.upper, _sh);
     const mid = _gm0.copy(local(l.upper, _mid)).add(right).multiplyScalar(0.5);
     const len = right.distanceTo(local(r.lower, _el)) + _el.distanceTo(local(r.wrist, _wr));
-    this.gunLine(_gf, _gy);
-    // where its grip is: held ready, or its sights on the eye's line
     const size = len / 0.56;
-    const [ox, oy, oz] = !long ? [-0.05, 0.07, 0.45] : rig.butt === null ? [-0.12, -0.27, 0.25] : [-0.115, -0.05, 0.06 - rig.butt];
-    const at = g.at.copy(mid).addScaledVector(_gy, oy * size).addScaledVector(_gf, oz * size);
-    at.x += ox * size;
-    g.near += ((g.mine ? 1 : 0) - g.near) * (1 - Math.exp(-dt * 12));
+    const S = _gs.copy(right);
+    // held up: the stock in the shoulder, a pistol out on the eye's line, the rotary at the hip
+    const lift = g.pitch + (g.kind === 1 ? 0.17 : 0.05) * g.recoil * (1 - 0.55 * g.aim) - 0.5 * g.dip - (1 - Math.min(1, g.k * 1.05)) * 1.1;
+    gunBasis(a, lift, _gx, _gy, _gf);
+    const at = g.at;
+    if (hip) at.copy(S).addScaledVector(_gf, 0.13 * size).addScaledVector(_gy, -0.33 * size).addScaledVector(_gx, 0.03);
+    else if (long) at.copy(S).addScaledVector(_gf, 0.055 * size - rig.butt!).addScaledVector(_gy, 0.012 * size).addScaledVector(_gx, 0.05 * size);
+    else {
+      at.copy(mid).addScaledVector(_gf, 0.47 * size).addScaledVector(_gy, 0.09 * size).addScaledVector(_gx, -0.02 * size);
+      if (g.one > 0) at.lerp(_ga.copy(S).addScaledVector(_gf, 0.5 * size).addScaledVector(_gy, 0.08 * size).addScaledVector(_gx, 0.07 * size), g.one);
+    }
+    g.tip.copy(at).addScaledVector(_gf, rig.length).addScaledVector(_gy, rig.bore).applyMatrix4(_frame);
     if (g.near > 0.01) {
       // through your own eyes: low on the right of what you see
-      const [ex, ey, ez] = !long ? [-0.085, -0.135, 0.43] : rig.butt === null ? [-0.15, -0.31, 0.3] : [-0.1, -0.205, 0.27];
-      const seen = _ga.copy(g.eye).addScaledVector(_gy, ey).addScaledVector(_gf, ez);
-      seen.x += ex;
-      at.lerp(seen, g.near);
+      const eye = _ge.copy(g.eye).applyMatrix4(_rootInv);
+      const [ex, ey, ez] = !long ? [-0.085, -0.135, 0.43] : hip ? [-0.15, -0.31, 0.3] : [-0.1, -0.205, 0.27];
+      at.lerp(_ga.copy(eye).addScaledVector(_gy, ey).addScaledVector(_gf, ez).addScaledVector(_gx, ex), g.near);
+      if (g.aim > 0) at.lerp(_ga.copy(eye).addScaledVector(_gf, rig.eye).addScaledVector(_gy, -rig.sight), g.aim);
+      // (further off than this arm is long, it comes back along its own line till the hand is on it)
+      const w = _ga.copy(at).addScaledVector(_gf, GRIP_AT[0]).addScaledVector(_gy, GRIP_AT[1]).addScaledVector(_gx, GRIP_AT[2]).sub(S);
+      const b = w.dot(_gf);
+      const c = w.lengthSq() - (len * 0.985) ** 2;
+      if (c > 0 && b > 0) at.addScaledVector(_gf, -g.near * Math.min(0.16, b - Math.sqrt(Math.max(0, b * b - c))));
     }
-    if (g.aim > 0) at.lerp(_ga.copy(g.eye).addScaledVector(_gf, rig.eye).addScaledVector(_gy, -rig.sight), g.aim);
+    if (up < 0.999) {
+      // carried: the muzzle down across the body, or up across the chest at a run
+      const p = long && !hip ? g.port : 0;
+      const m = THREE.MathUtils.lerp;
+      const yaw = chest + (hip ? 0.22 : long ? m(0.72, 1.0, p) : 0.12 * (1 - g.one));
+      const pitch = hip ? -0.34 : long ? m(-0.72, 0.62, p) : m(-0.95, -1.05, g.one);
+      gunBasis(chest, 0, _cx, _cy, _cf);
+      const to = _ga;
+      if (hip) to.copy(S).addScaledVector(_cf, 0.16 * size).addScaledVector(_cy, -0.4 * size).addScaledVector(_cx, 0.06 * size);
+      else if (long) to.copy(S).addScaledVector(_cf, m(0.17, 0.2, p) * size).addScaledVector(_cy, m(-0.2, -0.36, p) * size).addScaledVector(_cx, m(-0.01, 0.05, p) * size);
+      else to.copy(mid).addScaledVector(_cf, 0.27 * size).addScaledVector(_cy, -0.36 * size).lerp(_ge.copy(S).addScaledVector(_cf, 0.2 * size).addScaledVector(_cy, -0.42 * size).addScaledVector(_cx, -0.05 * size), g.one);
+      at.lerpVectors(to, at, up);
+      gunBasis(yaw + wrap(a - yaw) * up, m(pitch, lift, up), _gx, _gy, _gf);
+    }
     // it goes with your steps, and breathes when you stand; steady when you aim
     g.beat += dt * (1.6 + this.speed * 6);
-    const loose = g.sway * (1 - g.aim) * (0.0022 + 0.0065 * Math.min(1, this.speed));
-    at.x += Math.sin(g.beat) * loose;
+    const loose = g.near * g.sway * (1 - g.aim) * (0.0022 + 0.0065 * Math.min(1, this.speed));
+    at.addScaledVector(_gx, Math.sin(g.beat) * loose);
     at.addScaledVector(_gy, -Math.abs(Math.cos(g.beat)) * loose - 0.07 * g.dip);
+    if (g.near < 1) {
+      const step = this.gaitPhase * Math.PI * 2;
+      const go = riding ? 0 : (1 - g.near) * Math.min(1.6, this.speed) * (1 - 0.65 * up);
+      at.y += (Math.sin(step * 2) * 0.011 + (1 - Math.min(1, this.speed)) * Math.sin(g.beat) * 0.003) * (1 - g.near) * Math.max(go, 0.3);
+      at.addScaledVector(_gx, Math.sin(step) * 0.012 * go);
+    }
     at.addScaledVector(_gf, -0.035 * g.recoil * (1 - 0.4 * g.aim));
-    // a point off the grip (ahead, up, to the left), as a hand's place from the shoulders
-    const place = (m: number, ahead: number, up: number, left: number): Vec => {
-      const p = _ga.copy(at).addScaledVector(_gf, ahead).addScaledVector(_gy, up).sub(mid);
-      return [((p.x + left) / len) * m, p.y / len, p.z / len];
+    // --- both hands on it: a point off the grip (ahead, up, to its left), as the hands are given
+    // (the left's mirrored)
+    const place = (side: number, ahead: number, high: number, left: number): Vec => {
+      const q = _ga.copy(at).addScaledVector(_gf, ahead).addScaledVector(_gy, high).addScaledVector(_gx, left);
+      return [q.x * side, q.y, q.z];
     };
-    const f: Vec = [0, _gf.y, _gf.z];
+    // (a direction made of the gun's left, up and ahead)
+    const way = (side: number, x: number, y: number, z: number): Vec => {
+      const q = _ga.set(0, 0, 0).addScaledVector(_gx, x).addScaledVector(_gy, y).addScaledVector(_gf, z);
+      return [q.x * side, q.y, q.z];
+    };
+    // (elbows hang: down and out, whichever way the gun points)
+    const elbow = (side: number, x: number, y: number, back = 0): Vec => {
+      const h = Math.hypot(_gx.x, _gx.z) || 1;
+      return [((_gx.x * x + _gx.z * back) / h) * side, y, (_gx.z * x - _gx.x * back) / h];
+    };
+    const low = 1 - up;
     const [ga, gu, gl] = GRIP_AT;
-    const handR: Hand = { at: place(1, ga, gu, gl), elbow: [-1, long ? -0.9 : -0.7, 0], palm: [1, 0, 0], fingers: f, fist: 0.86, thumb: 'tuck' };
+    const handR: Hand = { place: place(1, ga, gu, gl), elbow: elbow(1, -1 + 0.45 * low, (long ? -0.5 : -0.7) - 0.4 * low, (long ? 0.5 : 0.8 * g.one + 0.2) * low), palm: way(1, 1, 0, 0), fingers: way(1, 0, 0, 1), fist: 0.86, thumb: 'tuck' };
     const hold = rig.grip2;
     let handL: Hand;
-    if (!hold) handL = { at: place(-1, ga + 0.018, gu - 0.022, 0.034), elbow: [-1, -0.8, 0], palm: [1, 0.1, 0.1], fingers: [0.35, f[1], f[2]], fist: 0.72, thumb: 'tuck' };
-    else if (hold.upright) handL = { at: place(-1, hold.z - 0.078, hold.y, -gl), elbow: [-1, -0.9, 0], palm: [1, 0, 0], fingers: f, fist: 0.86, thumb: 'tuck' };
+    if (!hold) handL = { place: place(-1, ga + 0.018, gu - 0.022, 0.034), elbow: elbow(-1, 1, -0.8), palm: way(-1, -1, 0.1, 0.1), fingers: way(-1, -0.35, 0, 1), fist: 0.72, thumb: 'tuck' };
+    else if (hold.upright) handL = { place: place(-1, hold.z - 0.078, hold.y, -gl), elbow: elbow(-1, 1, -0.9), palm: way(-1, -1, 0, 0), fingers: way(-1, 0, 0, 1), fist: 0.86, thumb: 'tuck' };
     // (the palm up under it, the fingers up its far side)
-    else handL = { at: place(-1, hold.z - g.pump - 0.055, hold.y - 0.03, 0.058), elbow: [-0.8, -1, 0], palm: [0.12, _gy.y, _gy.z], fingers: [0.72, f[1] * 0.7, f[2] * 0.7], fist: 0.52 };
-    g.pose = { handR, handL };
-    this.hands(g.pose, g.k);
+    else handL = { place: place(-1, hold.z - g.pump - 0.055, hold.y - 0.03, 0.058), elbow: elbow(-1, 0.8, -1), palm: way(-1, -0.12, 1, 0), fingers: way(-1, -0.72, 0, 0.7), fist: 0.52 };
+    g.pose = { r: handR, l: handL };
+    this.gunHands(g.pose, onGun, g.k * g.left * (1 - g.one));
   }
 
-  /** Which way the gun points and which way is up on it: the aim, a shot's jump, and lowered while it's drawn. */
-  private gunLine(fwd: THREE.Vector3, up: THREE.Vector3): void {
-    const g = this.gun;
-    const p = g.pitch + (g.kind === 1 ? 0.17 : 0.05) * g.recoil * (1 - 0.55 * g.aim) - 0.5 * g.dip - (1 - Math.min(1, g.k * 1.05)) * 1.1;
-    fwd.set(0, Math.sin(p), Math.cos(p));
-    up.set(0, Math.cos(p), -Math.sin(p));
+  /** Each hand onto the gun by its own share. */
+  private gunHands(pose: { r: Hand; l: Hand }, kr: number, kl: number): void {
+    const r = this.arms.R!;
+    const l = this.arms.L!;
+    const right = local(r.upper, _sh);
+    const mid = local(l.upper, _mid).add(right).multiplyScalar(0.5);
+    const len = right.distanceTo(local(r.lower, _el)) + _el.distanceTo(local(r.wrist, _wr));
+    if (kr > 0.001) this.arm(r, 1, pose.r, mid, len, kr);
+    if (kl > 0.001) this.arm(l, -1, pose.l, mid, len, kl);
   }
 
-  /** v7: the gun in the right hand, pointing where it's aimed; along the forearm in the middle of an emote. */
+  /**
+   * v7: the gun in the right hand. v1.10: it's rigid in it, whatever the arm is doing (thrown out
+   * in a fall, half way up), and exactly on the aim once the arms are on it; slung across the back,
+   * or in the holster at the hip, while an emote has the hands.
+   */
   private placeGun(dt: number): void {
     const g = this.gun;
     const mesh = g.mesh!;
@@ -1074,21 +1375,58 @@ export class Person implements Character {
     // (not drawn while you look through its scope: the view through it is the screen's, arms/)
     mesh.visible = !(mesh.userData as GunRig).scoped;
     const at = (o: THREE.Object3D, out: THREE.Vector3) => this.root.worldToLocal(o.getWorldPosition(out));
+    const turnOf = (o: THREE.Object3D, out: THREE.Quaternion) => o.getWorldQuaternion(out).premultiply(_qb.copy(_rootW).invert());
+    this.root.getWorldQuaternion(_rootW);
     const wrist = at(r.wrist, _gw);
-    if (this.act) {
-      _gf.subVectors(wrist, at(r.lower, _gf)).normalize();
-      _gx.set(0, 1, 0).cross(_gf).normalize();
-      _gy.crossVectors(_gf, _gx);
-    } else {
-      this.gunLine(_gf, _gy);
-      _gx.set(1, 0, 0);
-    }
-    // the grip in the palm
+    // as the hand has it: its left is the palm's way, its muzzle the way the fingers point
+    turnOf(r.wrist, _qc);
+    _gx.copy(r.palm).applyQuaternion(_qc);
+    _gf.copy(r.along).applyQuaternion(_qc);
+    _gy.crossVectors(_gf, _gx).normalize();
     const [ga, gu, gl] = GRIP_AT;
     mesh.position.copy(wrist).addScaledVector(_gf, -ga).addScaledVector(_gy, -gu).addScaledVector(_gx, -gl);
-    // (aimed in it's exactly on the eye's line, though a short arm stops a little before it)
-    if (!this.act && g.aim > 0) mesh.position.lerp(g.at, g.aim);
     mesh.quaternion.setFromRotationMatrix(_gm.makeBasis(_gx, _gy, _gf));
+    // (aimed in it's exactly on the eye's line, though a short arm stops a little before it)
+    if (g.near > 0.5 && g.aim > 0 && !this.act) {
+      gunBasis(g.turn, g.pitch + (g.kind === 1 ? 0.17 : 0.05) * g.recoil * (1 - 0.55 * g.aim) - 0.5 * g.dip, _gx, _gy, _gf);
+      mesh.quaternion.slerp(_qc.setFromRotationMatrix(_gm.makeBasis(_gx, _gy, _gf)), g.aim);
+      _ga.copy(g.at).applyQuaternion(g.frameQ).add(g.frameP).applyQuaternion(this.carried.q).add(this.carried.p);
+      mesh.position.lerp(_ga, g.aim);
+    }
+    const slung = smooth(g.slung);
+    if (slung <= 0) return;
+    const back = this.bones.chest;
+    const hips = this.bones.hips;
+    if (!back || !hips) return;
+    if (g.kind === 2) {
+      // across the back, the muzzle up over the left shoulder, flat against it
+      turnOf(back, _qc).multiply(_qd.copy(this.chestRest).invert());
+      _gf.set(0.5, 0.86, 0.04).normalize().applyQuaternion(_qc);
+      _gx.set(0, 0, 1).applyQuaternion(_qc);
+      _gx.addScaledVector(_gf, -_gx.dot(_gf)).normalize();
+      _ga.set(-0.07, -0.06, (mesh.userData as GunRig).butt === null ? -0.27 : -0.2).applyQuaternion(_qc).add(at(back, _gw));
+    } else {
+      turnOf(hips, _qc).multiply(_qd.copy(this.hipsRest).invert());
+      _gf.set(0, -1, 0.12).normalize().applyQuaternion(_qc);
+      _gx.set(1, 0, 0).applyQuaternion(_qc);
+      _ga.set(-0.19, 0.03, 0.01).applyQuaternion(_qc).add(at(hips, _gw));
+    }
+    _gy.crossVectors(_gf, _gx);
+    mesh.position.lerp(_ga, slung);
+    mesh.quaternion.slerp(_qc.setFromRotationMatrix(_gm.makeBasis(_gx, _gy, _gf)), slung);
+  }
+
+  /** v1.10: standing with a gun up to fire: the left foot ahead, the right set back and turned out, the knees soft. */
+  private bracePose(dt: number, on: boolean): void {
+    const g = this.gun;
+    const want = on ? Math.max(smooth(g.up), g.near * g.aim) * g.k * (1 - Math.min(1, this.speed * 2.5)) : 0;
+    this.brace += (want - this.brace) * (1 - Math.exp(-dt * 11));
+    if (this.brace < 0.01) return;
+    const lens = this.legLengths();
+    const body = this.bones.body;
+    if (!lens || !body) return;
+    this.shift(body, _v.set(0, -0.045 * this.brace, 0.02 * this.brace).add(local(body, _w)));
+    this.plant(BRACE, this.brace, lens);
   }
 
   /** Lift, glide, flip and spin the whole model (about PIVOT, the middle of the body). */
@@ -1100,22 +1438,21 @@ export class Person implements Character {
       _pv.fromArray(PIVOT);
       m.position.sub(_pv).applyQuaternion(_turnQ).add(_pv);
       m.quaternion.premultiply(_turnQ);
+      this.carried.q.copy(_turnQ);
+      this.carried.p.copy(_pv).sub(_pv.applyQuaternion(_turnQ));
     }
     m.position.y += w.y;
     m.position.z += w.z;
+    this.carried.p.y += w.y;
+    this.carried.p.z += w.z;
   }
 
   /** Move a bone's joint to `to` (the character's frame); the mixer's place for it comes back next frame. */
   private shift(bone: THREE.Object3D, to: THREE.Vector3): void {
     if (!bone.parent) return;
-    if (!this.moved.has(bone)) {
-      let p = this.spareAt.get(bone);
-      if (!p) this.spareAt.set(bone, (p = new THREE.Vector3()));
-      this.moved.set(bone, p.copy(bone.position));
-    }
+    this.keepAt(bone);
     bone.parent.updateWorldMatrix(true, false);
     bone.position.copy(bone.parent.worldToLocal(_pt.copy(to).applyMatrix4(_frame)));
-    bone.updateMatrixWorld(true);
   }
 
   /** Each leg's thigh and shin (knee to the foot's joint), at this character's size. */
@@ -1179,7 +1516,11 @@ export class Person implements Character {
       const toe = (f.toe ?? 0) * m;
       const fwd = _fn.set(-Math.sin(toe), 0, Math.cos(toe));
       const T = _t.set(f.at[0] * m, leg.footY + f.at[1], f.at[2]);
-      if (heel > 0) T.addScaledVector(fwd, BALL * (1 - Math.cos(heel))).setY(T.y + BALL * Math.sin(heel));
+      // (a heel up off the ball of the foot, unless it's the ankle's own place that's given)
+      const ball = BALL * (1 - (f.free ?? 0));
+      if (heel > 0 && ball > 0) T.addScaledVector(fwd, ball * (1 - Math.cos(heel))).setY(T.y + ball * Math.sin(heel));
+      // (and wherever it's put, neither its toes nor its heel go through the floor)
+      if (f.free !== undefined) T.y = Math.max(T.y, leg.footY * Math.cos(heel) + (heel > 0 ? TIP * Math.sin(heel) : -0.075 * Math.sin(heel)));
       T.lerpVectors(now, T, k);
       // the knee
       const H = local(leg.thigh, _sh);
@@ -1192,6 +1533,17 @@ export class Person implements Character {
       out.addScaledVector(u, -out.dot(u));
       if (out.lengthSq() < 1e-8) out.set(0, 0, 1);
       out.normalize();
+      if (f.free !== undefined) {
+        // (nor does a knee: one that would is swung out to the side, as far as it takes)
+        const flat = Math.sqrt(Math.max(1e-6, 1 - u.y * u.y));
+        const least = (KNEE_R - (H.y + u.y * a * cos)) / (a * Math.sqrt(1 - cos * cos) + 1e-6) / flat;
+        if (out.y / flat < least) {
+          const c = Math.min(1, least);
+          const up = _e1.set(0, 1, 0).addScaledVector(u, -u.y).divideScalar(flat);
+          out.crossVectors(u, up);
+          out.multiplyScalar((out.x * m < 0 ? 1 : -1) * Math.sqrt(1 - c * c)).addScaledVector(up, c);
+        }
+      }
       const K = _e1.copy(H).addScaledVector(u, a * cos).addScaledVector(out, a * Math.sqrt(1 - cos * cos));
       // the thigh onto the knee, its hinge square to the bend
       const dir0 = _y.set(0, 1, 0).applyQuaternion(spin(leg.thigh, _qa));
@@ -1224,18 +1576,17 @@ export class Person implements Character {
    * Turn a bone about its joint by `q`, a rotation in the character's own frame, on top of its
    * pose now: the turn is carried into the bone's parent frame and put in front of its local
    * rotation. The pose before the frame's first turn is kept; update() puts it back.
+   *
+   * v1.10: nothing under it is brought up to date here (seventy bones for every turn): whoever asks
+   * where a bone is asks with getWorld...(), which works its way down to that one bone, and the
+   * frame's own render does them all once.
    */
   private rotate(bone: THREE.Object3D, q: THREE.Quaternion): void {
     if (!bone.parent) return;
     bone.parent.getWorldQuaternion(_parentQ).premultiply(_rootQ);
     _localQ.copy(q).premultiply(_invQ.copy(_parentQ).invert()).multiply(_parentQ);
-    if (!this.posed.has(bone)) {
-      let p = this.spare.get(bone);
-      if (!p) this.spare.set(bone, (p = new THREE.Quaternion()));
-      this.posed.set(bone, p.copy(bone.quaternion));
-    }
+    if (!this.posed.has(bone)) this.posed.set(bone, this.spareOf(bone).copy(bone.quaternion));
     bone.quaternion.premultiply(_localQ);
-    bone.updateMatrixWorld(true);
   }
 
   /** Turn a bone about its joint until it points along `dir` (the character's frame, unit length). */
@@ -1270,16 +1621,13 @@ export class Person implements Character {
         arm.mixed[i]!.copy(b.quaternion);
         b.quaternion.copy(arm.from[i]!);
       });
-      arm.upper.updateMatrixWorld(true);
       this.reach(arm, m, h.b, mid, len);
       arm.bones.forEach((b, i) => b.quaternion.slerpQuaternions(arm.mixed[i]!, _qa.copy(b.quaternion), h.w));
-      arm.upper.updateMatrixWorld(true);
     } else {
       this.reach(arm, m, h, mid, len);
     }
     if (k < 1) {
       arm.bones.forEach((bone, i) => bone.quaternion.slerpQuaternions(arm.from[i]!, _qa.copy(bone.quaternion), k));
-      arm.upper.updateMatrixWorld(true);
     }
   }
 
@@ -1302,8 +1650,9 @@ export class Person implements Character {
     // where the elbow and the wrist go
     const elbow = _e1;
     const wrist = _t;
-    if (h.at || h.knee) {
-      if (h.knee) {
+    if (h.at || h.knee || h.place) {
+      if (h.place) mirrored(h.place, m, wrist);
+      else if (h.knee) {
         const shin = this.bones[m > 0 ? 'shinR' : 'shinL'];
         if (shin) local(shin, wrist).add(mirrored(h.knee, m, _hint));
         else wrist.copy(W);
@@ -1434,6 +1783,7 @@ export class Person implements Character {
     const toRoot = rootQ.clone().invert();
     const chest = this.bones.chest;
     if (chest) this.chestRest.copy(chest.getWorldQuaternion(new THREE.Quaternion()).premultiply(toRoot));
+    if (this.bones.hips) this.hipsRest.copy(this.bones.hips.getWorldQuaternion(new THREE.Quaternion()).premultiply(toRoot));
     const hips = [find('UpperLeg.R'), find('UpperLeg.L')];
     if (hips[0] && hips[1]) this.root.worldToLocal(hips[0].getWorldPosition(this.hipStand).add(hips[1].getWorldPosition(_v)).multiplyScalar(0.5));
     const x = new THREE.Vector3(1, 0, 0).applyQuaternion(rootQ);
@@ -1485,6 +1835,7 @@ export class Person implements Character {
     const eye = this.factory.eye;
     const d = eye ? this.root.getWorldPosition(_v).distanceTo(eye) : 0;
     const near = d < (mesh.geometry === tpl.geometry ? LOD_M + 0.7 : LOD_M);
+    this.afar = !near;
     mesh.geometry = near ? tpl.geometry : tpl.far;
     mesh.castShadow = d < SHADOW_M;
     if (!near || this.finish) return;
@@ -1576,6 +1927,8 @@ export class Person implements Character {
     this.disposed = true;
     this.mixer?.stopAllAction();
     if (this.model) this.mixer?.uncacheRoot(this.model);
+    // (three keeps the pose of every joint in a texture of its own, made for this body)
+    this.mesh?.skeleton.dispose();
     for (const m of this.mats) m.dispose();
     this.wear.dispose();
     this.dropProp();
@@ -1590,6 +1943,7 @@ export class Person implements Character {
       this.mixer?.stopAllAction();
       this.mixer?.uncacheRoot(this.model);
       this.model.removeFromParent();
+      this.mesh?.skeleton.dispose();
     }
     const model = SkeletonUtils.clone(tpl.root);
     let mesh: THREE.SkinnedMesh | null = null;
@@ -1704,6 +2058,8 @@ export class Person implements Character {
     if (e === 'jump') return 'ollie';
     if (ride.spec.stance === 'seat') return 'upper';
     if (!dances(e)) return 'on';
+    // (v1.10: a knock throws you off it, however fast it's going)
+    if (e === 'knock') return 'off';
     return this.rideSpeed < STEP_OFF_SPEED ? 'off' : 'upper';
   }
 
@@ -1737,6 +2093,7 @@ export class Person implements Character {
       ride.raise(0);
       // off the deck for a dance and back on after it; a board turned to face ahead for an emote
       const a = this.act;
+      if (a?.ride !== 'ollie') this.rideDip = 0;
       const step = a?.ride === 'off' ? 1 : 0;
       const face = a?.ride === 'on' && ride.spec.stance === 'side' && this.rideSpeed < STEP_OFF_SPEED ? 1 : 0;
       const e = dt / STEP_S;
@@ -1757,7 +2114,7 @@ export class Person implements Character {
    * hang out for balance and the head looks where it's going, on a bar the hands grip it. Returns
    * how high the model stands.
    */
-  private ridePose(): number {
+  private ridePose(dt: number): number {
     const ride = this.ride!;
     const spec = ride.spec;
     const model = this.model!;
@@ -1768,14 +2125,26 @@ export class Person implements Character {
     const on = 1 - step;
     ride.outer.position.x = -STEP_ASIDE * step;
     ride.outer.rotation.y = side ? (face * Math.PI) / 2 : 0;
+    if (spec.stance === 'seat') ride.outer.rotation.y = this.rideRound;
     // stepping off or back on is a little hop between the deck and the floor
     const lift = (spec.deck + ride.bob) * on + STEP_HOP * Math.sin(Math.PI * step);
-    const yaw = stanceYaw(spec) * (1 - Math.max(face, step));
+    // v1.10: with a gun out the hips open toward the way it's aimed, the feet staying where they
+    // stand on the deck; for a shot behind, past what the waist can turn, the rider turns round on it
+    const g = this.gun;
+    const armed = g.k * g.right * on * (1 - face);
+    const base = stanceYaw(spec);
+    const off = wrap(g.turn - base);
+    const past = armed > 0.1 ? off - THREE.MathUtils.clamp(off, -0.9, side ? 2.2 : 1.6) : 0;
+    this.rideRound = wrap(this.rideRound + wrap(past - this.rideRound) * (1 - Math.exp(-dt * 7)));
+    const open = armed * THREE.MathUtils.clamp(wrap(off - this.rideRound) * 0.3, -0.45, 0.5);
+    const round = this.rideRound * on;
+    const yaw = (this.rideTurn = base * (1 - Math.max(face, step)) + open + round);
     model.position.y = this.modelAt.y + lift;
     model.quaternion.copy(this.modelQ).multiply(_rq.setFromEuler(_reu.set((side ? ride.lean : ride.pitch) * on, yaw, (side ? 0 : ride.lean) * on, 'YXZ')));
     model.updateMatrixWorld(true);
     model.getWorldQuaternion(_rootQ).invert();
-    _frame.copy(model.matrixWorld);
+    // (the rider's own frame, in metres: a taller or broader build doesn't stretch the deck)
+    _frame.compose(model.position, model.quaternion, ONE).premultiply(this.root.matrixWorld);
     _rootInv.copy(_frame).invert();
     this.tag.position.y = NAME_Y + lift;
     if (spec.stance === 'seat') {
@@ -1793,15 +2162,20 @@ export class Person implements Character {
     // the hips down: the knees take it
     if (body?.parent && on > 0) {
       this.moved.set(body, body.position.clone());
-      const at = local(body, _rv).add(_rw.set(0, -spec.crouch * on, 0)).applyMatrix4(model.matrixWorld);
+      // (the knees never quite still: they give with the deck, more in a turn, and deeper behind a gun)
+      this.rideClock += dt;
+      const give = side ? 0.012 * Math.sin(this.rideClock * 2.3) + 0.03 * Math.min(1, Math.abs(this.rideYaw) * 0.4) : 0;
+      const down = spec.crouch + give + armed * (side ? 0.05 + 0.05 * g.up : 0.035) + this.rideDip;
+      const at = local(body, _rv).add(_rw.set(0, -down * on, 0)).applyMatrix4(_frame);
       body.position.copy(body.parent.worldToLocal(at));
       body.updateMatrixWorld(true);
     }
-    this.rideLegs(spec, on);
-    this.turn('torso', [side ? 0.12 : 0.06, side ? 0.12 : 0, 0], on);
+    this.rideLegs(spec, on, open, round, yaw);
+    this.turn('torso', [side ? 0.12 : 0.06, side ? 0.12 * (1 - armed) : 0, 0], on);
     if (side) {
       // looking along the board, arms out a little for balance (facing ahead for an emote: square on)
-      const k = on * (1 - face);
+      // (v1.10: a gun turns them its own way: gunPose)
+      const k = on * (1 - face) * (1 - armed);
       this.turn('chest', [0, 0.14, 0], k);
       this.turn('neck', [0, 0.42, 0], k);
       this.turn('head', [0.08, 0.62, 0], k);
@@ -1821,7 +2195,7 @@ export class Person implements Character {
    * turned to where the knee must be, the shin to the foot, the foot moved there (it is a target of
    * its own, not the shin's child) and its toes turned. The knees bend forward.
    */
-  private rideLegs(spec: RideSpec, w: number): void {
+  private rideLegs(spec: RideSpec, w: number, open = 0, round = 0, yaw = 0): void {
     if (w <= 0) return;
     this.legsDone = true;
     const model = this.model!;
@@ -1841,7 +2215,21 @@ export class Person implements Character {
       const b = this.legLengths()?.[i][1] ?? K0.distanceTo(A0);
       // where the shin ends, in its own frame: it stays that way as the leg turns
       const end = shin.worldToLocal(foot.getWorldPosition(_re));
-      const [fx, fz] = spec.feet[s === 1 ? 0 : 1];
+      // (the hips open over the feet, which stay: undone here)
+      const [px, pz] = spec.feet[s === 1 ? 0 : 1];
+      const co = Math.cos(-open);
+      const so = Math.sin(-open);
+      let fx = px * co + pz * so;
+      let fz = -px * so + pz * co;
+      if (Math.abs(round) > 0.05) {
+        // (turned round on it, they come in over the middle of the deck rather than off its edge)
+        const cy = Math.cos(yaw);
+        const sy = Math.sin(yaw);
+        const across = THREE.MathUtils.clamp(fx * cy + fz * sy, -0.1, 0.1);
+        const along = THREE.MathUtils.clamp(-fx * sy + fz * cy, -0.3, 0.3);
+        fx = across * cy - along * sy;
+        fz = across * sy + along * cy;
+      }
       // (`w` of the way from where the animation has the foot: stepping off, it comes back to it)
       const want = _rv.set(fx, A0.y, fz).lerp(A0, 1 - w);
       const reached = kneeFor(H, want, a, b, _rw.set(0.25 * s, 0, 1), _rn);
@@ -1851,9 +2239,9 @@ export class Person implements Character {
       const E = shin.localToWorld(end.clone()).applyMatrix4(_rootInv);
       this.rotate(shin, _rq.setFromUnitVectors(_rd.subVectors(E, K).normalize(), _rd2.subVectors(reached, K).normalize()));
       this.moved.set(foot, foot.position.clone());
-      foot.position.copy(foot.parent.worldToLocal(reached.clone().applyMatrix4(model.matrixWorld)));
+      foot.position.copy(foot.parent.worldToLocal(reached.clone().applyMatrix4(_frame)));
       foot.updateMatrixWorld(true);
-      this.rotate(foot, _rq.setFromAxisAngle(_rw.set(0, 1, 0), spec.toes[s === 1 ? 0 : 1] * s * w));
+      this.rotate(foot, _rq.setFromAxisAngle(_rw.set(0, 1, 0), (spec.toes[s === 1 ? 0 : 1] * s - open * 0.6) * w));
     }
   }
 
@@ -1941,10 +2329,22 @@ const BLINK_S = 0.17;
 const LID_SHUT = 0.62;
 /** Heel to the tips of the toes, metres: a raised heel turns the (unbending) foot about them. */
 const BALL = 0.18;
+/** And from the ankle to the front of the shoe. */
+const TIP = 0.215;
+/** A knee's own thickness: how near the floor its joint comes. */
+const KNEE_R = 0.075;
 /** A walk faster than this ends a dance (it eases out from wherever it had got to). */
 const DANCE_WALK = 0.3;
 /** v7.4: the crouching stance: feet a little apart, one ahead, knees out over the toes. */
 const CROUCH: Pose = { footR: { at: [-0.14, 0, 0.14], toe: 0.3, knee: [-0.3, 0, 1] }, footL: { at: [-0.13, 0, -0.08], toe: 0.3, heel: 0.5, knee: [-0.3, 0, 1] } };
+/** v1.10: down on the right knee behind a gun. */
+const KNEEL: Pose = { footR: { at: [-0.15, 0, -0.42], toe: 0.2, heel: 1.05, knee: [-0.2, -1, 0.6], free: 1 }, footL: { at: [-0.12, 0, 0.2], toe: 0.12, heel: 0, knee: [-0.15, 0.3, 1] } };
+/** v1.10: stood to fire. */
+const BRACE: Pose = { footR: { at: [-0.15, 0, -0.13], toe: 0.6, knee: [-0.3, 0, 1] }, footL: { at: [-0.1, 0, 0.2], toe: 0.12, knee: [-0.05, 0, 1] } };
+/** Seconds into an act and out of it, unless it says otherwise (Gesture.ease). */
+const EASE = [0.22, 0.3] as const;
+/** v1.10: how long a gun stays up after a shot (seconds). */
+const HOT_S = 1.5;
 
 /** v7.2: each body part's bone, and where the part is from its joint (metres, the character's frame). */
 const PARTS: Record<BodyPart, [bone: string, dx: number, dy: number, dz: number]> = {
@@ -2028,10 +2428,27 @@ const _gy = new THREE.Vector3();
 const _gm = new THREE.Matrix4();
 const _gm0 = new THREE.Vector3();
 const _ga = new THREE.Vector3();
+const _gs = new THREE.Vector3();
+const _ge = new THREE.Vector3();
+const _cx = new THREE.Vector3();
+const _cy = new THREE.Vector3();
+const _cf = new THREE.Vector3();
+const _rootW = new THREE.Quaternion();
+/** A gun's left, up and muzzle for a yaw (to the left of ahead) and a pitch (up). */
+function gunBasis(yaw: number, pitch: number, left: THREE.Vector3, up: THREE.Vector3, fwd: THREE.Vector3): void {
+  const s = Math.sin(yaw);
+  const c = Math.cos(yaw);
+  const sp = Math.sin(pitch);
+  const cp = Math.cos(pitch);
+  left.set(c, 0, -s);
+  up.set(-s * sp, cp, -c * sp);
+  fwd.set(s * cp, sp, c * cp);
+}
 /** 1.8: the right wrist from a gun's own place: behind it, below, and to the right (its palm is on the grip). */
 const GRIP_AT = [-0.102, -0.024, -0.024] as const;
 /** The frame a pose is given in (the character's root, or a rider's model up on the deck), and its inverse. */
 const _frame = new THREE.Matrix4();
+const ONE = new THREE.Vector3(1, 1, 1);
 const _rootInv = new THREE.Matrix4();
 
 /** Where a bone's joint is, in the character's frame. */

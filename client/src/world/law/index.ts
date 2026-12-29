@@ -12,7 +12,7 @@ import type { Engine3D } from '../../render/engine3d.ts';
 import type { FloorWorld, WorldStation } from '../index.ts';
 import type { Sfx } from '../../audio/sfx.ts';
 import type { FloorLink } from '../../net/presence.ts';
-import { yawToByte } from '../../net/presence.ts';
+import { byteToYaw, yawToByte } from '../../net/presence.ts';
 import { serverNow } from '../../net/clock.ts';
 import type { FloorServerMsg } from '../../../../shared/src/protocol.ts';
 import { formatMoney } from '../../../../shared/src/money.ts';
@@ -172,6 +172,8 @@ export class Law {
 
   private onMessage(m: FloorServerMsg): void {
     const now = serverNow();
+    // (the way the last shot went, for whoever it knocks down: knockNpc)
+    if (m.t === 'shot') this.shotWay = byteToYaw(m.r);
     switch (m.t) {
       case 'hello':
         // a reconnect: the floor says `jail` next if you're still inside; if it doesn't, you're out
@@ -395,9 +397,10 @@ export class Law {
 
   /** v7: knock down a guard (a StaffId) or an inmate ('i0'..) that a shot hit. */
   knockNpc(id: string): void {
-    if (isStaffId(id)) (this.staff.get(id)?.person.gesture as ((e: string) => void) | undefined)?.('knock');
-    else this.inmates.knock(id);
+    if (isStaffId(id)) this.staff.knock(id, this.shotWay);
+    else this.inmates.knock(id, this.shotWay);
   }
+  private shotWay: number | undefined;
 
   /** Throw a punch the way you face (the V key, or a touch button). */
   punch(): void {

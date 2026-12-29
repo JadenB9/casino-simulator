@@ -116,9 +116,11 @@ export class Arms {
     this.offs.push(d.world.walker.onClick(() => this.click(), 10));
     this.offs.push(d.engine.onFrame((dt) => this.update(dt)));
     addEventListener('keydown', this.onKey);
-    d.engine.canvas.addEventListener('pointerdown', this.onDown);
+    // (mouse events, not pointer ones: with one button already down, as the right one is all the time you
+    // aim, a browser sends no pointerdown for the next and no pointerup till the last is let go)
+    d.engine.canvas.addEventListener('mousedown', this.onDown);
     d.engine.canvas.addEventListener('contextmenu', this.onMenu);
-    addEventListener('pointerup', this.onUp);
+    addEventListener('mouseup', this.onUp);
     addEventListener('blur', this.onUp);
   }
 
@@ -137,7 +139,7 @@ export class Arms {
       const info = link?.players.get(m.id)?.info;
       const g = gunItem(info?.gun);
       if (ch) {
-        ch.kick();
+        ch.kick(byteToYaw(m.r));
         const from = ch.muzzle(this._v) ?? ch.root.position.clone().setY(1.35);
         this.tracer(from, byteToYaw(m.r), m.d);
         this.flash(from);
@@ -164,7 +166,8 @@ export class Arms {
       toast(who ? `${who} shot you. You're down, not hurt.` : "You've been shot. You're down, not hurt.");
       return;
     }
-    (this.d.character(hit)?.gesture as ((e: string) => void) | undefined)?.('knock');
+    // (thrown the way the shot was going)
+    this.d.character(hit)?.gesture('knock', byteToYaw(r));
   }
 
   // --- drawing and firing ----------------------------------------------------------------------
@@ -243,14 +246,14 @@ export class Arms {
     return true;
   }
 
-  private onDown = (e: PointerEvent): void => {
+  private onDown = (e: MouseEvent): void => {
     if (e.button === 0 && this.gun?.auto && this.d.world.walker.captured) this.trigger = true;
     // v7.4: the right button held aims in
     if (e.button === 2 && this.gun) this.aiming = true;
   };
 
   private onUp = (e?: Event): void => {
-    const b = (e as PointerEvent | undefined)?.button;
+    const b = (e as MouseEvent | undefined)?.button;
     if (b === undefined || b === 0) this.trigger = false;
     if (b === undefined || b === 2) this.aiming = false;
   };
@@ -467,7 +470,7 @@ export class Arms {
       const first = world.walker.view === 'first';
       const left = (this.reloadUntil - performance.now()) / 1000 / this.gun.reload;
       const dip = left > 0 ? Math.sqrt(Math.sin(Math.PI * Math.min(1, left))) : 0;
-      ch.aimGun(-world.walker.aim.pitch * (first ? 1 : 0.8), { eye: first ? this.d.engine.camera.position : null, aim: this.aimK, dip, sway: calm() ? 0.25 : 1 });
+      ch.aimGun(-world.walker.aim.pitch * (first ? 1 : 0.8), { eye: first ? this.d.engine.camera.position : null, aim: this.aimK, dip, sway: calm() ? 0.25 : 1 }, world.walker.aim.yaw);
       if (this.trigger && this.gun.auto) this.fire();
       if (this.reloadUntil && performance.now() > this.reloadUntil) {
         this.reloadUntil = 0;
@@ -525,9 +528,9 @@ export class Arms {
     this.holster(true);
     for (const off of this.offs) off();
     removeEventListener('keydown', this.onKey);
-    this.d.engine.canvas.removeEventListener('pointerdown', this.onDown);
+    this.d.engine.canvas.removeEventListener('mousedown', this.onDown);
     this.d.engine.canvas.removeEventListener('contextmenu', this.onMenu);
-    removeEventListener('pointerup', this.onUp);
+    removeEventListener('mouseup', this.onUp);
     removeEventListener('blur', this.onUp);
     for (const m of this.targetMeshes) m.removeFromParent();
     for (const c of this.cases.splice(0)) c.mesh.removeFromParent();
