@@ -9,10 +9,10 @@
 import './plinko.css';
 import type { GameClientModule, TableView } from '../contract.ts';
 import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
-import { ROWS, RISKS, RISK_NAMES, MULTS, binChance, boardRtp, bestBoard, returnRange, type Risk, type Rows } from '../../../../shared/src/games/plinko/rules.ts';
+import { ROWS, RISKS, RISK_NAMES, MULTS, binChance, type Risk, type Rows } from '../../../../shared/src/games/plinko/rules.ts';
 import type { DropEvent, PlinkoView } from '../../../../shared/src/games/plinko/engine.ts';
 import { attractTexture, pcModel, pcPose, PC_FOOTPRINT, PC_SEAT } from '../online/pc.ts';
-import { SegChoice, InfoList, labelled, siteTone, shortTone, drawSiteBar, drawAttractPanel } from '../online/screen.ts';
+import { SegChoice, InfoList, labelled, siteTone, shortTone, drawSiteBar, drawAttractPanel, EXACT_RETURN } from '../online/screen.ts';
 import { OnlineSite } from '../online/site.ts';
 import { PlinkoBoard, binColor, multText } from './board.ts';
 
@@ -160,7 +160,6 @@ export const plinko: GameClientModule = {
     };
 
     const describeBoard = () => {
-      const rtp = boardRtp(rows, risk);
       const mults = MULTS[rows][risk];
       // The chance of each multiplier (bins that print the same one count together).
       const byMult = new Map<number, number>();
@@ -175,31 +174,16 @@ export const plinko: GameClientModule = {
       site.profit('Top pay', (b / 100) * mults[0]! - b, `${multText(mults[0]!)} · ${oneIn(2 / 2 ** rows)}`);
       info.set('likely', 'Most likely', `${multText(likely[0])} · ${pct(likely[1])}`);
       info.set('back', 'Pays the bet or more', pct(back));
-      info.set('rtp', 'Return', pct(rtp));
+      info.set('rtp', 'Return', '99.00% on every board');
       const lim = site.limits;
       const range = lim ? ` · Bet ${formatMoney(lim.min)} to ${formatMoney(lim.max)}` : '';
-      screen.setNote(`Return ${pct(rtp)} · ${rows} rows, ${RISK_NAMES[risk]}${range} · Space drops a ball`);
+      screen.setNote(`${EXACT_RETURN} · ${rows} rows, ${RISK_NAMES[risk]}${range} · Space drops a ball`);
     };
 
-    // Tips: the board's return against the best one. Every board pays about the same; the tip
-    // says so, and rings 11 rows, High, which returns the most.
-    const range = returnRange();
-    const best = bestBoard();
+    // Tips: all 27 boards return exactly 99%, so the choice is only how wild a ride.
     const tipFor = () => {
-      if (!ctx.tips.on) {
-        site.tip(null);
-        riskSeg.tip(null);
-        rowsSeg.tip(null);
-        return;
-      }
-      const here = boardRtp(rows, risk);
-      site.tip(
-        rows === best.rows && risk === best.risk
-          ? `${best.rows} rows, ${RISK_NAMES[best.risk]} returns ${pct(best.rtp)}: the most of any board.`
-          : `This board returns ${pct(here)}. Every board is ${pct(range.min)} to ${pct(range.max)}; ${best.rows} rows, ${RISK_NAMES[best.risk]} returns the most.`,
-      );
-      riskSeg.tip(best.risk);
-      rowsSeg.tip(best.rows);
+      const ride = { low: 'Low keeps most drops near the bet.', medium: 'Medium loses more often for bigger edges.', high: 'High loses most drops and pays the edges the most.' }[risk];
+      site.tip(ctx.tips.on ? `Every board returns exactly 99%. ${ride}` : null);
     };
     const offTips = ctx.tips.subscribe(tipFor);
 

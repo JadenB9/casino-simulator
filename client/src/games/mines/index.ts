@@ -11,21 +11,16 @@ import './mines.css';
 import type { GameClientModule, TableView } from '../contract.ts';
 import type { GameEvent } from '../../../../shared/src/engine.ts';
 import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
-import { TILES, MIN_MINES, MAX_MINES, gemsOf, multiplier, returnAt, bestStop } from '../../../../shared/src/games/mines/rules.ts';
+import { TILES, MIN_MINES, MAX_MINES, gemsOf, multiplier, gemsChance } from '../../../../shared/src/games/mines/rules.ts';
 import type { MinesView } from '../../../../shared/src/games/mines/engine.ts';
 import { el } from '../../ui/kit.ts';
 import { attractTexture, pcModel, pcPose, PC_FOOTPRINT, PC_SEAT } from '../online/pc.ts';
-import { NumberField, actionButton, InfoList, OutcomePop, siteTone, shortTone, drawSiteBar, drawAttractPanel, multText, pctText } from '../online/screen.ts';
+import { NumberField, actionButton, InfoList, OutcomePop, siteTone, shortTone, drawSiteBar, drawAttractPanel, multText, payOf, pctText, EXACT_RETURN } from '../online/screen.ts';
 import { OnlineSite } from '../online/site.ts';
 import { MinesBoard } from './board.ts';
 
 /** The chair's trim on the floor: Mines' mint. */
 const ACCENT = '#2ee6a6';
-
-const ret = (m: number, k: number) => {
-  const r = returnAt(m, k);
-  return r.num / r.den;
-};
 
 /** The monitor on the floor: the site's bar, a bet panel, and a board with gems turned. */
 function drawAttract(g: CanvasRenderingContext2D, w: number, h: number): void {
@@ -222,7 +217,7 @@ export const mines: GameClientModule = {
       bet?.setEnabled(!on && !busy && !locked);
       minesField.setEnabled(!on && !busy && !locked);
       if (on && view) {
-        const cash = (view.bet / 100) * view.mult;
+        const cash = payOf(view.bet, view.mult);
         site.paintMain(found > 0 ? `Cash out ${formatMoney(cash)}` : 'Cash out', 'cash', busy || animating || found === 0 || (locked && autoRound));
       } else site.paintMain('Bet', 'go', busy || animating || !bet || bet.value > stack, !!bet && bet.value <= stack && chosen.length > 0);
       random.hidden = !on || locked;
@@ -240,23 +235,24 @@ export const mines: GameClientModule = {
       const left = TILES - found;
       const gemsLeft = gemsOf(m) - found;
       const stake = on && view ? view.bet : (bet?.value ?? site.limits?.min ?? 100);
-      if (gemsLeft > 0) site.profit(`Profit on gem ${found + 1}`, (stake / 100) * multiplier(m, found + 1) - stake, `${multText(multiplier(m, found + 1))} · ${pctText(gemsLeft / left)}`);
+      if (gemsLeft > 0) site.profit(`Profit on gem ${found + 1}`, payOf(stake, multiplier(m, found + 1)) - stake, `${multText(multiplier(m, found + 1))} · ${pctText(gemsLeft / left)}`);
       else site.profit('Board cleared', null);
-      if (on && found > 0 && view) info.set('now', 'Cash out now', `${multText(view.mult)} · ${formatMoney((view.bet / 100) * view.mult)}`, 'win');
+      if (on && found > 0 && view) info.set('now', 'Cash out now', `${multText(view.mult)} · ${formatMoney(payOf(view.bet, view.mult))}`, 'win');
       else info.set('now', 'Cash out now', '—');
       if (gemsLeft > 0) {
         info.set('next', `Gem ${found + 1} pays`, multText(multiplier(m, found + 1)));
         info.set('odds', 'Chance of a gem', `${gemsLeft} in ${left} · ${pctText(gemsLeft / left)}`);
-        info.set('ret', `Return at ${found + 1} gem${found ? 's' : ''}`, pctText(ret(m, found + 1)));
+        info.set('reach', `Finding ${found + 1} gem${found ? 's' : ''} from the start`, pctText(gemsChance(m, found + 1)));
       }
+      info.set('ret', 'Return', '99.00% at any stop');
       const lim = site.limits;
       const limText = lim ? ` · Bet ${formatMoney(lim.min)} to ${formatMoney(lim.max)}` : '';
-      screen.setNote(`${m} mine${m > 1 ? 's' : ''}, ${gemsOf(m)} gems · Every cash-out returns 98.28% to 99.00%${limText} · Space bets and cashes out · R turns a random tile`);
+      screen.setNote(`${m} mine${m > 1 ? 's' : ''}, ${gemsOf(m)} gems · ${EXACT_RETURN} at any stop${limText} · Space bets and cashes out · R turns a random tile`);
       tipFor();
     };
 
-    // Tips: the gem count with the best exact return from here (the cent floor is all that
-    // separates the stops), which often means cashing out now.
+    // Tips: every stop with every number of mines returns exactly 99%, so there is no better place
+    // to cash out: going on only trades how often you win for how much.
     const tipFor = () => {
       site.main.classList.remove('tip-pick');
       if (!ctx.tips.on || busy || animating) return site.tip(null);
@@ -267,28 +263,12 @@ export const mines: GameClientModule = {
         const found = view.revealed.length;
         if (found === 0) text = 'Every closed tile is as likely as the next to hide a mine: there is no pattern to find.';
         else {
-          const best = bestStop(m, found);
-          const now = ret(m, found);
-          const later = Array.from({ length: gemsOf(m) - found }, (_, i) => ret(m, found + 1 + i));
-          // Given the gems found, the ratio of the two plans' returns is the gain from here.
-          if (best > found) text = `From here, stopping at ${best} gems is worth ${pctText(ret(m, best) / now - 1)} more on average than cashing out now: the floor to the cent takes less there.`;
-          else if (later.every((x) => x === now)) {
-            text = `Every later stop returns the same ${pctText(now)}: going on adds risk, not value.`;
-            ring = true;
-          } else {
-            text = `Cash out: no later stop returns more than stopping here (${pctText(now)}).`;
-            ring = true;
-          }
+          const left = TILES - found;
+          const gemsLeft = gemsOf(m) - found;
+          text = gemsLeft > 0 ? `The next tile is a fair bet: ${gemsLeft} in ${left} to multiply by ${(left / gemsLeft).toFixed(2)}. Going on adds risk, not value.` : 'Every gem is found.';
+          ring = true;
         }
-      } else {
-        const best = bestStop(count, 0);
-        const all = Array.from({ length: gemsOf(count) }, (_, i) => ret(count, i + 1));
-        const lo = Math.min(...all);
-        text =
-          lo === 0.99
-            ? `With ${count} mine${count > 1 ? 's' : ''} every cash-out returns exactly 99%: where you stop only changes the swings.`
-            : `With ${count} mine${count > 1 ? 's' : ''} a cash-out returns ${pctText(lo)} to ${pctText(ret(count, best))} (the floor to the cent is the difference); ${best} gem${best > 1 ? 's' : ''} returns the most.`;
-      }
+      } else text = `Every stop returns exactly 99%, with ${count} mine${count > 1 ? 's' : ''} or any other number: where you stop only changes the swings.`;
       site.tip(text);
       site.main.classList.toggle('tip-pick', ring);
     };

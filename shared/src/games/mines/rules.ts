@@ -3,11 +3,13 @@
 //
 //   0.99 × C(25, k) / C(25 − m, k)        (0.99 / P(the first k tiles turned are all safe))
 //
-// floored to the cent. In hundredths that is floor(99 × C(25, k) / C(25 − m, k)), all integers,
-// so cashing out after any number of gems returns at most 99% of the bet, exactly
+// and a cash-out is worth that to the last digit (exact.ts pays the part of a cent left over as a
+// fair draw), so any number of gems with any number of mines returns exactly 99% of the bet
 // (docs/rules/online-games.md §6).
 
 import { type Rng, randInt } from '../../rng.ts';
+import type { Cents } from '../../money.ts';
+import { fairCents, type Worth } from '../exact.ts';
 
 export const TILES = 25;
 export const MIN_MINES = 1;
@@ -27,19 +29,25 @@ export function gemsOf(mines: number): number {
   return TILES - mines;
 }
 
-function idiv(a: number, b: number): number {
-  return (a - (a % b)) / b;
-}
-
 /** What k gems pay with `mines` mines, in hundredths of the bet. No gems yet pays nothing. */
 export function multiplier(mines: number, k: number): number {
   if (k < 1) return 0;
-  return idiv(99 * choose(TILES, k), choose(TILES - mines, k));
+  return (99 * choose(TILES, k)) / choose(TILES - mines, k);
 }
 
-/** The exact return of cashing out after k gems: m × C(25 − mines, k) / (100 × C(25, k)). */
-export function returnAt(mines: number, k: number): { num: number; den: number } {
-  return { num: multiplier(mines, k) * choose(TILES - mines, k), den: 100 * choose(TILES, k) };
+/** What cashing out a bet after k gems is worth: bet × 0.99 × C(25, k) / C(25 − mines, k). */
+export function worth(bet: Cents, mines: number, k: number): Worth {
+  return { num: BigInt(bet) * 99n * BigInt(choose(TILES, k)), den: 100n * BigInt(choose(TILES - mines, k)) };
+}
+
+/** The same, paid in whole cents. */
+export function payoutFor(bet: Cents, mines: number, k: number, rng: Rng): Cents {
+  return k < 1 ? 0 : fairCents(worth(bet, mines, k), rng);
+}
+
+/** The chance that the first k tiles turned are all gems. */
+export function gemsChance(mines: number, k: number): number {
+  return choose(TILES - mines, k) / choose(TILES, k);
 }
 
 /** Where the mines are: a uniform choice of `mines` tiles out of 25 (partial Fisher-Yates), sorted. */
@@ -53,20 +61,4 @@ export function drawField(rng: Rng, mines: number): number[] {
     order[j] = t;
   }
   return order.slice(0, mines).sort((a, b) => a - b);
-}
-
-/**
- * How many gems to stop at for the best exact return, having found `found` already: the k ≥
- * max(found, 1) with the highest return (the fewest on a tie). The floor to the cent is the
- * only thing that separates them.
- */
-export function bestStop(mines: number, found: number): number {
-  let best = Math.max(1, found);
-  for (let k = best + 1; k <= gemsOf(mines); k++) {
-    const a = returnAt(mines, k);
-    const b = returnAt(mines, best);
-    // a.num / a.den > b.num / b.den; the products can pass 2^53, so compare exactly
-    if (BigInt(a.num) * BigInt(b.den) > BigInt(b.num) * BigInt(a.den)) best = k;
-  }
-  return best;
 }

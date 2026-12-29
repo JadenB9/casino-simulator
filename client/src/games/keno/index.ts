@@ -7,12 +7,12 @@
 import './keno.css';
 import type { GameClientModule, TableView } from '../contract.ts';
 import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
-import { NUMBERS, MAX_PICKS, RISKS, RISK_NAMES, PAYS, hitChance, tableRtp, returnRange, type Risk } from '../../../../shared/src/games/keno/rules.ts';
+import { NUMBERS, MAX_PICKS, RISKS, RISK_NAMES, PAYS, hitChance, type Risk } from '../../../../shared/src/games/keno/rules.ts';
 import type { KenoEvent, KenoView } from '../../../../shared/src/games/keno/engine.ts';
 import { wait } from '../../table/tween.ts';
 import { el } from '../../ui/kit.ts';
 import { attractTexture, pcModel, pcPose, PC_FOOTPRINT, PC_SEAT } from '../online/pc.ts';
-import { actionButton, SegChoice, InfoList, OutcomePop, labelled, siteTone, shortTone, drawSiteBar, drawAttractPanel } from '../online/screen.ts';
+import { actionButton, SegChoice, InfoList, OutcomePop, labelled, siteTone, shortTone, drawSiteBar, drawAttractPanel, EXACT_RETURN } from '../online/screen.ts';
 import { OnlineSite } from '../online/site.ts';
 
 /** The chair's trim on the floor: Keno's violet. */
@@ -200,13 +200,12 @@ export const keno: GameClientModule = {
       clearBtn.disabled = lock || p === 0;
       site.auto?.setEnabled(!busy && playing === 0);
       site.paintMain('Bet', 'go', lock || !bet || p === 0 || bet.value > stack, !!bet && p > 0 && bet.value <= stack);
-      const range = returnRange();
       const b = bet?.value ?? site.limits?.min ?? 100;
       if (p === 0) site.profit('Top pay', null, 'pick 1 to 10 numbers');
       else site.profit('Top pay', (b / 100) * PAYS[risk][p - 1]![p]! - b, `${multText(PAYS[risk][p - 1]![p]!)} · ${p} of ${p} hit`);
       if (p === 0) {
         info.set('odds', 'Top pay odds', '—');
-        info.set('rtp', 'Return', `${pct(range.min)} to ${pct(range.max)}`);
+        info.set('rtp', 'Return', '99.00%');
         info.set('profit', 'A profit from', '—');
         info.set('back', 'Pays the bet or more', '—');
       } else {
@@ -216,37 +215,28 @@ export const keno: GameClientModule = {
           if (m >= 100) back += hitChance(p, h);
         });
         const from = row.findIndex((m) => m > 100);
-        info.set('rtp', 'Return', pct(tableRtp(risk, p)));
+        info.set('rtp', 'Return', '99.00% on every table');
         info.set('odds', 'Top pay odds', oneIn(hitChance(p, p)));
         info.set('profit', 'A profit from', `${from} hit${from === 1 ? '' : 's'}`);
         info.set('back', 'Pays the bet or more', pct(back));
       }
       const lim = site.limits;
       const limText = lim ? ` · Bet ${formatMoney(lim.min)} to ${formatMoney(lim.max)}` : '';
-      screen.setNote(p === 0 ? `Return ${pct(range.min)} to ${pct(range.max)} by risk and picks${limText} · Space bets · A picks at random · C clears` : `Return ${pct(tableRtp(risk, p))} · ${RISK_NAMES[risk]}, ${p} pick${p > 1 ? 's' : ''}${limText} · Space bets · A picks at random · C clears`);
+      screen.setNote(p === 0 ? `${EXACT_RETURN} at any risk with any picks${limText} · Space bets · A picks at random · C clears` : `${EXACT_RETURN} · ${RISK_NAMES[risk]}, ${p} pick${p > 1 ? 's' : ''}${limText} · Space bets · A picks at random · C clears`);
       tipFor();
     };
 
-    // Tips: the tables all return about 99%, a few tenths apart. The tip gives this one's return
-    // and rings the risk that returns the most for this many picks.
-    const range = returnRange();
+    // Tips: all 40 tables return exactly 99% and every number is as likely as the next, so the
+    // tip says what the choice does change: how often this many picks pay.
     const tipFor = () => {
-      riskSeg.tip(null);
       if (!ctx.tips.on) return site.tip(null);
       const p = picks.length;
-      if (p === 0) {
-        site.tip(`Every table returns ${pct(range.min)} to ${pct(range.max)}; ${RISK_NAMES[range.best.risk]} with ${range.best.picks} picks returns the most.`);
-        return;
-      }
-      let best: Risk = RISKS[0];
-      for (const r of RISKS) if (tableRtp(r, p) > tableRtp(best, p)) best = r;
-      const s = p > 1 ? 's' : '';
-      site.tip(
-        best === risk
-          ? `With ${p} pick${s}, ${RISK_NAMES[risk]} returns the most: ${pct(tableRtp(risk, p))}. Every table is ${pct(range.min)} to ${pct(range.max)}.`
-          : `${RISK_NAMES[risk]} with ${p} pick${s} returns ${pct(tableRtp(risk, p))}; ${RISK_NAMES[best]} returns ${pct(tableRtp(best, p))}.`,
-      );
-      riskSeg.tip(best);
+      if (p === 0) return site.tip('Every table returns exactly 99%, and no number is luckier than another.');
+      let paid = 0;
+      PAYS[risk][p - 1]!.forEach((m, h) => {
+        if (m > 0) paid += hitChance(p, h);
+      });
+      site.tip(`Every table returns exactly 99%. ${RISK_NAMES[risk]} with ${p} pick${p > 1 ? 's' : ''} pays something on ${pct(paid)} of draws.`);
     };
     const offTips = ctx.tips.subscribe(tipFor);
 

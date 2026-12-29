@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { drawCard, winCount, wins, payMult, rankOfCard, type Guess } from '../src/games/hilo/rules.ts';
+import { drawCard, winCount, wins, payoutFor, rankOfCard, likelierGuess as likelier } from '../src/games/hilo/rules.ts';
 import { engine, type HiloAction, type HiloState, type HiloView } from '../src/games/hilo/engine.ts';
 import { TableSim } from './helpers/table-sim.ts';
 import { Tally, mcRng, mcRounds } from './helpers/stats.ts';
@@ -7,13 +7,11 @@ import { Tally, mcRng, mcRounds } from './helpers/stats.ts';
 declare const console: { log(...args: unknown[]): void };
 
 // One trial = one round: guess the likelier side (higher on a tie) until n right guesses, then
-// cash out. Cards come from drawCard, the engine's own draw; the payout is payMult, the engine's
-// own floored product. Published: the exact returns enumerated in hilo.test.ts
-// (docs/rules/online-games.md §7.3).
+// cash out. Cards come from drawCard, the engine's own draw; the payout is payoutFor, the
+// engine's own, on a $1 bet. Published: exactly 99%, however many guesses (enumerated in
+// hilo.test.ts; docs/rules/online-games.md §7.3).
 
-const PUBLISHED: Record<number, number> = { 1: 1 - 16_685 / 16_900, 2: 1 - 214_903 / 219_700, 3: 1 - 2_765_594 / 2_856_100 };
-
-const likelier = (r: number): Guess => (winCount(r, 'hi') >= winCount(r, 'lo') ? 'hi' : 'lo');
+const EDGE = 0.01;
 
 describe('hi-lo (Monte Carlo)', () => {
   it('lands within 3 SE of the exact return for one, two and three guesses', () => {
@@ -31,10 +29,10 @@ describe('hi-lo (Monte Carlo)', () => {
           counts.push(winCount(r, g));
           r = next;
         }
-        t.add(counts.length === guesses ? payMult(counts) / 100 - 1 : -1);
+        t.add(counts.length === guesses ? payoutFor(100, counts, rng) / 100 - 1 : -1);
       }
-      console.log(t.summary(`hi-lo likelier side, cash out after ${guesses} right guess${guesses > 1 ? 'es' : ''}`, PUBLISHED[guesses]!));
-      expect(Math.abs(t.edge - PUBLISHED[guesses]!)).toBeLessThanOrEqual(3 * t.se);
+      console.log(t.summary(`hi-lo likelier side, cash out after ${guesses} right guess${guesses > 1 ? 'es' : ''}`, EDGE));
+      expect(Math.abs(t.edge - EDGE)).toBeLessThanOrEqual(3 * t.se);
     }
   });
 
@@ -52,7 +50,7 @@ describe('hi-lo (Monte Carlo)', () => {
       t.add((sim.stack(0) - before) / 100);
     }
     expect(sim.rounds).toHaveLength(n);
-    console.log(t.summary('hi-lo engine, likelier side, cash out after 2', PUBLISHED[2]!));
-    expect(Math.abs(t.edge - PUBLISHED[2]!)).toBeLessThanOrEqual(3 * t.se);
+    console.log(t.summary('hi-lo engine, likelier side, cash out after 2', EDGE));
+    expect(Math.abs(t.edge - EDGE)).toBeLessThanOrEqual(3 * t.se);
   });
 });

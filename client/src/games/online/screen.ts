@@ -1018,10 +1018,21 @@ export function drawAttractPanel(g: CanvasRenderingContext2D, top: number, h: nu
 
 const multFormat = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** "2.34×", "1,013.76×" from hundredths. */
+const multFine = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+
+/** "2.34×", "1,013.76×" from hundredths; a multiplier between two hundredths shows it: "1.0313×". */
 export function multText(hundredths: number): string {
-  return `${multFormat.format(hundredths / 100)}×`;
+  const whole = Math.abs(hundredths - Math.round(hundredths)) < 1e-6;
+  return `${(whole || hundredths >= 10_000 ? multFormat : multFine).format(hundredths / 100)}×`;
 }
+
+/** What a multiplier pays on a bet, for a button or a line: whole cents, never more than is due. */
+export function payOf(bet: Cents, hundredths: number): Cents {
+  return Math.floor((bet / 100) * hundredths + 1e-6);
+}
+
+/** What the notes say of every game here (shared/src/games/exact.ts). */
+export const EXACT_RETURN = 'Return exactly 99.00%';
 
 /** "75.00%" from a probability. */
 export function pctText(p: number, digits = 2): string {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { RANKS, MAX_MULT, MAX_SKIPS, winCount, wins, guessLabel, exact, payMult, guessAllowed, singleReturn, bestFirstGuess, drawCard, type Guess } from '../src/games/hilo/rules.ts';
+import { RANKS, MAX_MULT, MAX_SKIPS, winCount, wins, guessLabel, exact, payMult, worth, guessAllowed, likelierGuess, drawCard, type Guess } from '../src/games/hilo/rules.ts';
 import { engine, type HiloAction, type HiloState, type HiloView } from '../src/games/hilo/engine.ts';
 import { newDeck, rankNumber } from '../src/cards.ts';
 import type { Rng } from '../src/rng.ts';
@@ -52,73 +52,43 @@ describe('hi-lo rules', () => {
     expect(wins(13, 'hi', 13)).toBe(true);
   });
 
-  it('multiplies by 12.87 / count per win and floors only the product, when paid', () => {
+  it('takes 1% off the bet once, then multiplies by 13 / count per win, to the last digit', () => {
     expect(payMult([])).toBe(0);
-    expect([1, 2, 3, 7, 12].map((c) => payMult([c]))).toEqual([1_287, 643, 429, 183, 107]);
-    // 1.0725 × 1.0725 = 1.15025625 -> 1.15
-    expect(payMult([12, 12])).toBe(115);
-    // 1.83857... × 1.287 = 2.36624... -> 2.36 (flooring each step, 1.83 × 1.28, would pay 2.34)
-    expect(payMult([7, 10])).toBe(236);
+    expect([1, 3, 9, 11].map((c) => payMult([c]))).toEqual([1_287, 429, 143, 117]);
+    expect(payMult([7])).toBeCloseTo(183.857142, 5);
+    // 0.99 × 13/12 × 13/12
+    expect(payMult([12, 12])).toBeCloseTo(116.1875, 9);
+    // 0.99 × 13/7 × 13/10 = 2.39014...: the second guess costs nothing more
+    expect(payMult([7, 10])).toBeCloseTo(239.0142857, 6);
     const { num, den } = exact([7, 10]);
-    expect(num).toBe(1_287n * 1_287n);
-    expect(den).toBe(100n * 100n * 70n);
+    expect(num * 100n * 70n).toBe(den * 99n * 169n);
   });
 
-  it('one guess and cash out returns floor(1287/count) × count / 1300: 98.46% to 99.00%', () => {
-    const table = ranks.slice(0, 12).map((c) => singleReturn(c).num);
-    expect(table).toEqual([1287, 1286, 1287, 1284, 1285, 1284, 1281, 1280, 1287, 1280, 1287, 1284]);
-    for (let c = 1; c <= 12; c++) expect(singleReturn(c).den).toBe(1300);
-  });
-
-  it('every guess is worth 0.99 of what rides before the floor, whatever the card (exact)', () => {
-    // E[factor × win] = (count / 13) × 1287 / (100 × count) = 0.99 for every rank and guess
+  it('a guess after the first is worth exactly what rides, whatever the card (exact)', () => {
     for (const r of ranks) {
       for (const g of ['hi', 'lo'] as Guess[]) {
-        const c = BigInt(winCount(r, g));
-        expect(c * 1287n * 100n).toBe(99n * 13n * 100n * c);
+        const c = winCount(r, g);
+        // (count / 13) × (worth after it) = the worth before it
+        const before = worth(100, [7, 3]);
+        const after = worth(100, [7, 3, c]);
+        expect(BigInt(c) * after.num * before.den).toBe(13n * before.num * after.den);
+        // and the first takes 1% off the bet: (count / 13) × worth = 99 cents on the dollar
+        const first = worth(100, [c]);
+        expect(BigInt(c) * first.num).toBe(13n * 99n * first.den);
       }
     }
-    // Two guesses on the likelier side, then cash out, enumerated over all 13^3 rank paths:
-    // unfloored exactly 0.99^2, floored below it.
-    let floored = 0n;
-    let unfloored = { num: 0n, den: 1n };
-    for (const r0 of ranks) {
-      const g0: Guess = winCount(r0, 'hi') >= winCount(r0, 'lo') ? 'hi' : 'lo';
-      for (const r1 of ranks) {
-        if (!wins(r0, g0, r1)) continue;
-        const g1: Guess = winCount(r1, 'hi') >= winCount(r1, 'lo') ? 'hi' : 'lo';
-        for (const r2 of ranks) {
-          if (!wins(r1, g1, r2)) continue;
-          const counts = [winCount(r0, g0), winCount(r1, g1)];
-          floored += BigInt(payMult(counts));
-          const e = exact(counts);
-          unfloored = { num: unfloored.num * e.den + e.num * unfloored.den, den: unfloored.den * e.den };
-        }
-      }
-    }
-    // each path has probability 1/13^3
-    expect(unfloored.num * 10_000n).toBe(unfloored.den * 9_801n * 2_197n);
-    expect(floored * 10_000n < 9_801n * 2_197n * 100n).toBe(true);
   });
 
   it('refuses a guess that would take the multiplier past 1,000,000×', () => {
     expect(MAX_MULT).toBe(100_000_000);
-    // five "same" wins: 12.87^5 = 352,457×; a sixth same would be 4.5 million×
+    // five "same" wins: 0.99 × 13^5 = 367,580×; a sixth same would be 4.8 million×
     expect(guessAllowed([1, 1, 1, 1, 1], 1)).toBe(false);
     expect(guessAllowed([1, 1, 1, 1, 1], 12)).toBe(true);
     expect(guessAllowed([], 1)).toBe(true);
   });
 
-  it('points Tips at the guess whose one-guess round returns the most', () => {
-    // on a 2: lower or same (2/13) returns 98.92%, higher or same (12/13) 98.77%
-    expect(bestFirstGuess(2)).toBe('lo');
-    // on an ace: higher (12/13) 98.77% against same (1/13) 99.00%
-    expect(bestFirstGuess(1)).toBe('lo');
-    // on a 7 both are 7/13: the tie goes to higher
-    expect(bestFirstGuess(7)).toBe('hi');
-    // on a 4: higher or same is 10/13 (98.46%), lower or same 4/13 (98.77%)
-    expect(bestFirstGuess(4)).toBe('lo');
-    expect(bestFirstGuess(11)).toBe('lo');
+  it('knows the likelier side of every card, higher on a tie', () => {
+    expect(ranks.map((r) => likelierGuess(r))).toEqual(['hi', 'hi', 'hi', 'hi', 'hi', 'hi', 'hi', 'lo', 'lo', 'lo', 'lo', 'lo', 'lo']);
   });
 
   it('draws every card of the deck equally often', () => {
@@ -131,28 +101,31 @@ describe('hi-lo rules', () => {
 });
 
 describe('hi-lo engine', () => {
-  it('starts on the face-up card, pays right guesses and cashes out at the floored product', () => {
+  it('starts on the face-up card, pays right guesses and cashes out at the product', () => {
     const { sim, next } = solo('7s');
     expect(sim.view(0).card).toBe('7s');
     sim.act(0, { type: 'bet', amount: 1_000 });
     expect(sim.stack(0)).toBe(99_000);
-    expect(sim.view(0)).toMatchObject({ phase: 'playing', mult: 0, hi: { label: 'Higher or same', count: 7, mult: 183 }, lo: { count: 7 } });
+    expect(sim.view(0)).toMatchObject({ phase: 'playing', mult: 0, hi: { label: 'Higher or same', count: 7, mult: payMult([7]) }, lo: { count: 7 } });
     expect(sim.act(0, { type: 'cashout' }, { allowRefusal: true }).refused).toBe('WRONG_PHASE');
     next('Td');
     sim.act(0, { type: 'guess', dir: 'hi' });
-    expect(sim.lastEvents).toEqual([{ type: 'guess', dir: 'hi', count: 7, card: 'Td', win: true, mult: 183 }]);
+    expect(sim.lastEvents).toEqual([{ type: 'guess', dir: 'hi', count: 7, card: 'Td', win: true, mult: payMult([7]) }]);
     next('4h');
     sim.act(0, { type: 'guess', dir: 'lo' });
-    expect(sim.view(0).mult).toBe(236);
+    expect(sim.view(0).mult).toBe(payMult([7, 10]));
     sim.act(0, { type: 'cashout' });
-    expect(sim.stack(0)).toBe(99_000 + 2_360);
-    expect(sim.view(0).result).toEqual({ outcome: 'cashout', guesses: 2, mult: 236, payout: 2_360 });
+    // $10 at 2.39014...× is $23.90 and a part of a cent
+    const paid = sim.view(0).result!.payout;
+    expect([2_390, 2_391]).toContain(paid);
+    expect(sim.stack(0)).toBe(99_000 + paid);
+    expect(sim.view(0).result).toEqual({ outcome: 'cashout', guesses: 2, mult: payMult([7, 10]), payout: paid });
     expect(sim.view(0).trail.map((t) => [t.card, t.how, t.win, t.mult])).toEqual([
       ['7s', 'start', true, 0],
-      ['Td', 'hi', true, 183],
-      ['4h', 'lo', true, 236],
+      ['Td', 'hi', true, payMult([7])],
+      ['4h', 'lo', true, payMult([7, 10])],
     ]);
-    expect(sim.rounds).toEqual([{ seat: 0, wagered: 1_000, returned: 2_360 }]);
+    expect(sim.rounds).toEqual([{ seat: 0, wagered: 1_000, returned: paid }]);
   });
 
   it('a wrong guess loses the bet; the card it lost on starts the next round', () => {
@@ -179,8 +152,8 @@ describe('hi-lo engine', () => {
     sim.act(0, { type: 'guess', dir: 'lo' });
     next('9d');
     sim.act(0, { type: 'skip' });
-    expect(sim.view(0)).toMatchObject({ card: '9d', mult: 107, skipsLeft: MAX_SKIPS - 1 });
-    expect(sim.view(0).trail.at(-1)).toEqual({ card: '9d', how: 'skip', win: true, mult: 107 });
+    expect(sim.view(0)).toMatchObject({ card: '9d', mult: payMult([12]), skipsLeft: MAX_SKIPS - 1 });
+    expect(sim.view(0).trail.at(-1)).toEqual({ card: '9d', how: 'skip', win: true, mult: payMult([12]) });
   });
 
   it('allows 52 skips in a round', () => {
@@ -221,7 +194,8 @@ describe('hi-lo engine', () => {
     next('Qs');
     sim.act(0, { type: 'guess', dir: 'hi' });
     sim.apply(engine.seatLeaving(sim.state, 0, sim.ctx()));
-    expect(sim.stack(0)).toBe(99_000 + 1_830);
+    // $10 at 1.83857...×
+    expect([99_000 + 1_838, 99_000 + 1_839]).toContain(sim.stack(0));
     expect(engine.liveBets(sim.state, 0)).toBe(0);
   });
 
@@ -234,51 +208,58 @@ describe('hi-lo engine', () => {
 // ---------------------------------------------------------------------------------------------
 // The exact return (docs/rules/online-games.md §7.3), proved by enumeration.
 
-const likelier = (r: number): Guess => (winCount(r, 'hi') >= winCount(r, 'lo') ? 'hi' : 'lo');
-
 /** Exact return of "guess the likelier side n times, cash out after the n-th win", over all 13^(n+1) rank paths. */
 function strategyReturn(n: number): { num: bigint; den: bigint } {
-  let total = 0n;
+  let num = 0n;
+  let den = 1n;
   const walk = (r: number, depth: number, counts: number[]) => {
     if (depth === n) {
-      total += BigInt(payMult(counts));
+      const w = worth(1, counts);
+      num = num * w.den + w.num * den;
+      den *= w.den;
+      let [a, b] = [num, den];
+      while (b) [a, b] = [b, a % b];
+      num /= a;
+      den /= a;
       return;
     }
-    const g = likelier(r);
+    const g = likelierGuess(r);
     for (const next of ranks) if (wins(r, g, next)) walk(next, depth + 1, [...counts, winCount(r, g)]);
   };
   for (const r of ranks) walk(r, 0, []);
-  return { num: total, den: 100n * 13n ** BigInt(n + 1) };
+  return { num, den: den * 13n ** BigInt(n + 1) };
 }
 
 describe('hi-lo exact return', () => {
-  it('guessing the likelier side and cashing out after n wins returns 98.7278%, 97.8166%, 96.8311% (n = 1, 2, 3)', () => {
-    const want = [
-      [16_685n, 16_900n],
-      [214_903n, 219_700n],
-      [2_765_594n, 2_856_100n],
-    ];
-    want.forEach(([num, den], i) => {
-      const got = strategyReturn(i + 1);
-      expect(got.num * den!).toBe(num! * got.den);
-      // below 0.99^n: each guess keeps 1% of what rides, and the floor takes a little more
-      expect(got.num * 100n ** BigInt(i + 1) < got.den * 99n ** BigInt(i + 1)).toBe(true);
-    });
+  it('guessing the likelier side and cashing out after one, two or three wins returns exactly 99%', () => {
+    for (const n of [1, 2, 3]) {
+      const got = strategyReturn(n);
+      expect(got.num * 100n).toBe(got.den * 99n);
+    }
   });
 
-  it('the engine pays exactly those returns, over every path of ranks (one and two guesses, enumerated)', () => {
+  it('the engine pays what each path is worth, over every path of ranks (one and two guesses, enumerated)', () => {
     // one card per rank stands for its four: every rank is 4 of the 52 cards
     const rep = ranks.map((r) => DECK.indexOf(`${'A23456789TJQK'[r - 1]}s` as never));
     for (const n of [1, 2]) {
-      let paid = 0n;
+      let num = 0n;
       let paths = 0n;
+      // every path's worth over one bottom: 100 × (12!)^2 holds every product of counts
+      const den = 100n * 479_001_600n ** 2n;
       const run = (draws: number[]) => {
         const rng = queuedRng([...draws]);
         const sim = new TableSim(engine, rng, 'solo', [{ seat: 0, stack: 1_000_000_000 }]);
         sim.act(0, { type: 'bet', amount: 100 });
-        while (sim.state.phase === 'playing' && sim.state.counts.length < n) sim.act(0, { type: 'guess', dir: likelier(rankNumber(sim.state.card)) });
+        while (sim.state.phase === 'playing' && sim.state.counts.length < n) sim.act(0, { type: 'guess', dir: likelierGuess(rankNumber(sim.state.card)) });
         if (sim.state.phase === 'playing') sim.act(0, { type: 'cashout' });
-        paid += BigInt(sim.view(0).result!.payout);
+        const { payout, outcome } = sim.view(0).result!;
+        if (outcome === 'cashout') {
+          const w = worth(100, sim.state.counts);
+          const whole = w.num / w.den;
+          const part = w.num % w.den;
+          if (BigInt(payout) !== whole && !(part > 0n && BigInt(payout) === whole + 1n)) throw new Error(`paid ${payout}, due ${whole}`);
+          num += (w.num * den) / w.den;
+        } else if (payout !== 0) throw new Error('a bust paid');
         paths++;
       };
       const rec = (draws: number[]) => {
@@ -286,10 +267,9 @@ describe('hi-lo exact return', () => {
         for (const x of rep) rec([...draws, x]);
       };
       rec([]);
-      // payouts in cents on a $1 stake, over 13^(n+1) equally likely paths
-      const want = strategyReturn(n);
+      // worth in cents on a $1 stake, over 13^(n+1) equally likely paths: 99 cents, exactly
       expect(paths).toBe(13n ** BigInt(n + 1));
-      expect(paid * want.den).toBe(want.num * 100n * paths);
+      expect(num).toBe(99n * den * paths);
     }
   });
 });

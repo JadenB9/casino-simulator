@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { GRID, MIN_CHANCE, MAX_CHANCE, RETURN_ROLLS, drawRoll, winCount, targetFor, isTarget, wins, floorDiv, winPayout, multiplierOf, exactReturn, rtpOf, nearestExactChance } from '../src/games/dice/rules.ts';
+import { GRID, MIN_CHANCE, MAX_CHANCE, drawRoll, winCount, targetFor, isTarget, wins, worth, winPayout, multiplierOf } from '../src/games/dice/rules.ts';
 import { engine, RECENT, type DiceState, type DiceAction, type DiceView, type RollEvent } from '../src/games/dice/engine.ts';
 import type { EngineCtx } from '../src/engine.ts';
 import { isRefusal } from '../src/engine.ts';
@@ -64,42 +64,39 @@ describe('dice targets', () => {
 });
 
 describe('dice payouts', () => {
-  it('floors bet · 9900 / chance to the cent, exactly', () => {
+  const low = () => forced(0);
+  const high = () => forced(2 ** 32 - 1);
+
+  it('pays bet · 9900 / chance: the whole cents, and one more when the part left over comes up', () => {
     const bad: string[] = [];
     for (let c = MIN_CHANCE; c <= MAX_CHANCE; c++) {
       for (const bet of [100, 300, 700, 10_000, 99_900, 100_000]) {
-        if (BigInt(winPayout(bet, c)) !== (BigInt(bet) * 9900n) / BigInt(c)) bad.push(`${bet} at ${c}`);
+        const due = BigInt(bet) * 9900n;
+        const whole = due / BigInt(c);
+        const part = due % BigInt(c) > 0n ? 1n : 0n;
+        if (BigInt(winPayout(bet, c, high())) !== whole || BigInt(winPayout(bet, c, low())) !== whole + part) bad.push(`${bet} at ${c}`);
       }
     }
     expect(bad).toEqual([]);
-    expect(winPayout(100, 4950)).toBe(200);
-    expect(winPayout(100, 7000)).toBe(141);
-    expect(winPayout(100, 1)).toBe(990_000);
-    expect(winPayout(100, 9800)).toBe(101);
+    expect(winPayout(100, 4950, high())).toBe(200);
+    expect(winPayout(100, 1, low())).toBe(990_000);
+    // $1 at 70% is worth 141.428... cents
+    expect([winPayout(100, 7000, high()), winPayout(100, 7000, low())]).toEqual([141, 142]);
     expect(multiplierOf(4950)).toBe(2);
     expect(multiplierOf(9800)).toBeCloseTo(1.0102, 4);
   });
 
-  it('floorDiv is exact where a / b rounds up to a whole number', () => {
-    // 2^53 - 1 over 3 in doubles is exact; a quotient a hair under a whole number is the risky case.
-    expect(floorDiv(9_007_199_254_740_990, 3)).toBe(3_002_399_751_580_330);
-    expect(floorDiv(99_999_999_999_999, 100_000_000_000_000)).toBe(0);
-    const bad: string[] = [];
-    for (let a = 0; a < 2_000; a++) for (let b = 1; b < 50; b++) if (floorDiv(a, b) !== Math.floor(a / b)) bad.push(`${a}/${b}`);
-    expect(bad).toEqual([]);
-  });
-
   it('never pays a win back less than its stake (98% pays 1.0102x)', () => {
     let least = Infinity;
-    for (let c = MIN_CHANCE; c <= MAX_CHANCE; c++) least = Math.min(least, winPayout(100, c));
+    for (let c = MIN_CHANCE; c <= MAX_CHANCE; c++) least = Math.min(least, winPayout(100, c, high()));
     expect(least).toBe(101);
   });
 });
 
 describe('dice returns (exact)', () => {
-  it('returns c · floor(bet · 9900 / c) / (10,000 · bet): every roll of every target, at $1', () => {
+  it('returns 99%: every roll of every target on both sides, at $1', () => {
     // All 10,000 rolls against all 19,600 targets (9,800 chances on each side) with the same
-    // rule functions the engine settles with: the total paid is the published formula exactly.
+    // rule functions the engine settles with: rolls won × what a win is worth is 99 cents a dollar.
     const bad: string[] = [];
     // A local binding: the test runner reaches imports through getters, too slow for 196M calls.
     const won = wins;
@@ -108,15 +105,14 @@ describe('dice returns (exact)', () => {
         const target = targetFor(c, over);
         let wonRolls = 0;
         for (let roll = 0; roll < GRID; roll++) if (won(roll, target, over)) wonRolls++;
-        const paid = wonRolls * winPayout(100, c);
-        const { num, den } = exactReturn(100, c);
-        if (wonRolls !== c || paid * den !== num * GRID * 100) bad.push(`${over ? 'over' : 'under'} ${target}`);
+        const w = worth(100, c);
+        if (wonRolls !== c || BigInt(wonRolls) * w.num !== 99n * BigInt(GRID) * w.den) bad.push(`${over ? 'over' : 'under'} ${target}`);
       }
     }
     expect(bad).toEqual([]);
   });
 
-  it('matches through the engine over all 10,000 rolls for a spread of targets and bets', () => {
+  it('settles through the engine over all 10,000 rolls for a spread of targets and bets', () => {
     const state = engine.create(engine.config('', 'solo'), ctxWith(forced(0)));
     const cases: [number, boolean, number][] = [
       [4950, false, 100], [5049, true, 100], [7000, false, 100], [290, true, 100], [1, false, 100],
@@ -124,69 +120,20 @@ describe('dice returns (exact)', () => {
     ];
     for (const [target, over, bet] of cases) {
       const c = winCount(target, over);
-      let paid = 0;
+      const w = worth(bet, c);
+      const whole = Number(w.num / w.den);
+      const most = w.num % w.den === 0n ? whole : whole + 1;
+      let won = 0;
       for (let roll = 0; roll < GRID; roll++) {
         const step = engine.act(state, 0, { type: 'roll', bet, target, over }, ctxWith(forced(roll)));
         if (isRefusal(step)) throw new Error(step.msg);
         const ev = step.events[0] as unknown as RollEvent;
         if (ev.roll !== roll || ev.win !== wins(roll, target, over) || ev.chance !== c) throw new Error(`roll ${roll} settled wrong`);
-        paid += ev.payout;
+        if (ev.win ? ev.payout < whole || ev.payout > most : ev.payout !== 0) throw new Error(`roll ${roll} paid ${ev.payout}`);
+        if (ev.win) won++;
       }
-      const { num, den } = exactReturn(bet, c);
-      // paid over (10,000 rolls x bet) = num / den
-      expect(paid * den).toBe(num * GRID * bet);
-    }
-  });
-
-  it('is 99% exactly when the chance divides bet · 9900, and at most one cent a win below it', () => {
-    expect(rtpOf(100, 4950)).toBe(0.99);
-    expect(rtpOf(100, 5000)).toBe(0.99);
-    expect(rtpOf(100, 1)).toBe(0.99);
-    expect(rtpOf(100, 7000)).toBeCloseTo(0.987, 12);
-    const bad: string[] = [];
-    for (const bet of [100, 200, 500, 2_500, 100_000]) {
-      let exact = 0;
-      for (let c = MIN_CHANCE; c <= MAX_CHANCE; c++) {
-        const { num, den } = exactReturn(bet, c);
-        const paid = winPayout(bet, c);
-        // A win pays at most one cent under the ideal bet · 9900 / c, and never over it: the return
-        // sits in (0.99 - c / (10^4 · bet), 0.99], equal to 0.99 exactly when c divides bet · 9900.
-        const divides = (bet * RETURN_ROLLS) % c === 0;
-        if (divides) exact++;
-        const ok =
-          c * paid <= bet * RETURN_ROLLS &&
-          c * paid + c > bet * RETURN_ROLLS &&
-          num === c * paid &&
-          den === GRID * bet &&
-          (divides ? num * 100 === 99 * den : num * 100 < 99 * den);
-        if (!ok) bad.push(`${bet} at ${c}`);
-      }
-      expect(exact).toBeGreaterThan(100);
-    }
-    expect(bad).toEqual([]);
-  });
-
-  it('publishes the $1 extremes: 98.0306% at 97.06% is the lowest, 114 chances pay exactly 99%', () => {
-    let min = 1;
-    let at = 0;
-    let exact = 0;
-    for (let c = MIN_CHANCE; c <= MAX_CHANCE; c++) {
-      const r = rtpOf(100, c);
-      if (r < min) [min, at] = [r, c];
-      if ((100 * RETURN_ROLLS) % c === 0) exact++;
-    }
-    expect(at).toBe(9706);
-    expect(min).toBeCloseTo(0.98030600, 8);
-    expect(exact).toBe(114);
-  });
-
-  it('finds the nearest chance that pays exactly 99% at a bet', () => {
-    expect(nearestExactChance(100, 4950)).toBe(4950);
-    const c = nearestExactChance(100, 7000);
-    expect((100 * RETURN_ROLLS) % c).toBe(0);
-    for (let d = 0; d < Math.abs(c - 7000); d++) {
-      expect((100 * RETURN_ROLLS) % (7000 + d)).not.toBe(0);
-      expect((100 * RETURN_ROLLS) % (7000 - d)).not.toBe(0);
+      // rolls won × worth, over 10,000 rolls of the bet: exactly 99%
+      expect(BigInt(won) * w.num * 100n).toBe(99n * BigInt(GRID) * BigInt(bet) * w.den);
     }
   });
 });

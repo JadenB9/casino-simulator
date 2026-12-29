@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { NUMBERS, DRAWN, MAX_PICKS, RISKS, PAYS, type Risk, isPicks, drawNumbers, countHits, multFor, payoutFor, choose, hitWays, DRAWS, tableReturn, tableRtp, returnRange } from '../src/games/keno/rules.ts';
+import { NUMBERS, DRAWN, MAX_PICKS, RISKS, PAYS, type Risk, isPicks, drawNumbers, countHits, multFor, payoutFor, choose, hitWays, DRAWS, tableReturn, tableRtp } from '../src/games/keno/rules.ts';
 import { engine, RECENT, type KenoState, type KenoAction, type KenoView, type KenoEvent } from '../src/games/keno/engine.ts';
 import type { Rng } from '../src/rng.ts';
 import { TableSim } from './helpers/table-sim.ts';
@@ -7,23 +7,12 @@ import { seededRng } from './helpers/seeded.ts';
 
 type Sim = TableSim<KenoState, KenoAction, KenoView>;
 
-/** Stake's printed paytables, copied a second time from the source so a slip in rules.ts shows up here. */
+/** Stake's printed paytables, which ours are shaped on: a pay may sit a hair off so the table returns 99%. */
 const STAKE: Record<Risk, number[][]> = {
   classic: [[0, 3.96], [0, 1.9, 4.5], [0, 1, 3.1, 10.4], [0, 0.8, 1.8, 5, 22.5], [0, 0.25, 1.4, 4.1, 16.5, 36], [0, 0, 1, 3.68, 7, 16.5, 40], [0, 0, 0.47, 3, 4.5, 14, 31, 60], [0, 0, 0, 2.2, 4, 13, 22, 55, 70], [0, 0, 0, 1.55, 3, 8, 15, 44, 60, 85], [0, 0, 0, 1.4, 2.25, 4.5, 8, 17, 50, 80, 100]],
   low: [[0.7, 1.85], [0, 2, 3.8], [0, 1.1, 1.38, 26], [0, 0, 2.2, 7.9, 90], [0, 0, 1.5, 4.2, 13, 300], [0, 0, 1.1, 2, 6.2, 100, 700], [0, 0, 1.1, 1.6, 3.5, 15, 225, 700], [0, 0, 1.1, 1.5, 2, 5.5, 39, 100, 800], [0, 0, 1.1, 1.3, 1.7, 2.5, 7.5, 50, 250, 1000], [0, 0, 1.1, 1.2, 1.3, 1.8, 3.5, 13, 50, 250, 1000]],
   medium: [[0.4, 2.75], [0, 1.8, 5.1], [0, 0, 2.8, 50], [0, 0, 1.7, 10, 100], [0, 0, 1.4, 4, 14, 390], [0, 0, 0, 3, 9, 180, 710], [0, 0, 0, 2, 7, 30, 400, 800], [0, 0, 0, 2, 4, 11, 67, 400, 900], [0, 0, 0, 2, 2.5, 5, 15, 100, 500, 1000], [0, 0, 0, 1.6, 2, 4, 7, 26, 100, 500, 1000]],
   high: [[0, 3.96], [0, 0, 17.1], [0, 0, 0, 81.5], [0, 0, 0, 10, 259], [0, 0, 0, 4.5, 48, 450], [0, 0, 0, 0, 11, 350, 710], [0, 0, 0, 0, 7, 90, 400, 800], [0, 0, 0, 0, 5, 20, 270, 600, 900], [0, 0, 0, 0, 4, 11, 56, 500, 800, 1000], [0, 0, 0, 0, 3.5, 8, 13, 63, 500, 800, 1000]],
-};
-
-/**
- * The published return of every table (docs/rules/online-games.md §4.3) as reduced fractions:
- * Σ C(p, h) · C(40 - p, 10 - h) · mult_h over C(40, 10), with the multipliers as printed.
- */
-const PUBLISHED: Record<Risk, [number, number][]> = {
-  classic: [[99, 100], [103, 104], [9783, 9880], [476, 481], [144741, 146224], [180891, 182780], [3618369, 3655600], [650882, 657305], [13531853, 13671944], [1679001083, 1695321056]],
-  low: [[79, 80], [257, 260], [1221, 1235], [18081, 18278], [36155, 36556], [72387, 73112], [6148569, 6214520], [3383949, 3417986], [33861599, 34179860], [8371473091, 8476605280]],
-  medium: [[79, 80], [513, 520], [489, 494], [36111, 36556], [18085, 18278], [18065, 18278], [153750, 155363], [130046, 131461], [27054595, 27343888], [419483099, 423830264]],
-  high: [[99, 100], [513, 520], [489, 494], [9039, 9139], [18075, 18278], [18095, 18278], [153750, 155363], [130090, 131461], [13530365, 13671944], [76295861, 77060048]],
 };
 
 /** An Rng that returns these words in turn, then 0 forever. */
@@ -45,18 +34,21 @@ function chooseBig(n: number, k: number): bigint {
 }
 
 describe('keno paytables', () => {
-  it('has Stake\'s four tables: picks + 1 pays per row, in whole hundredths', () => {
+  it('has four tables shaped on Stake\'s: picks + 1 pays per row, in whole hundredths, within 5% (or 2 hundredths) of the print', () => {
     for (const risk of RISKS) {
       expect(PAYS[risk]).toHaveLength(MAX_PICKS);
       for (let p = 1; p <= MAX_PICKS; p++) {
         const row = PAYS[risk][p - 1]!;
         expect(row).toHaveLength(p + 1);
-        expect(row).toEqual(STAKE[risk][p - 1]!.map((m) => Math.round(m * 100)));
-        for (let h = 0; h <= p; h++) expect(Math.abs(row[h]! / 100 - STAKE[risk][p - 1]![h]!)).toBeLessThan(1e-9);
+        for (let h = 0; h <= p; h++) {
+          const print = STAKE[risk][p - 1]![h]! * 100;
+          expect(Number.isInteger(row[h])).toBe(true);
+          expect(Math.abs(row[h]! - print), `${risk} ${p} picks, ${h} hits`).toBeLessThanOrEqual(Math.max(2, print * 0.05) + 1e-9);
+        }
       }
     }
     expect(multFor('classic', 1, 1)).toBe(396);
-    expect(multFor('high', 10, 10)).toBe(100_000);
+    expect(multFor('high', 10, 10)).toBe(101_160);
     expect(multFor('low', 1, 0)).toBe(70);
   });
 
@@ -82,26 +74,21 @@ describe('keno returns (exact)', () => {
     }
   });
 
-  it('every table returns the hypergeometric sum, as published', () => {
+  it('every table returns the hypergeometric sum: exactly 99%', () => {
     for (const risk of RISKS) {
       for (let p = 1; p <= MAX_PICKS; p++) {
         let num = 0n;
         for (let h = 0; h <= p; h++) num += chooseBig(p, h) * chooseBig(NUMBERS - p, DRAWN - h) * big(multFor(risk, p, h));
         const den = chooseBig(40, 10) * 100n;
-        const [pn, pd] = PUBLISHED[risk][p - 1]!;
-        expect(num * big(pd)).toBe(big(pn) * den);
+        expect(num * 100n).toBe(99n * den);
         const r = tableReturn(risk, p);
         expect(big(r.num) * den).toBe(num * big(r.den));
       }
     }
   });
 
-  it('runs from 98.65% (2 picks, Medium or High) to 99.07% (9 picks, Low)', () => {
-    const { min, max, best } = returnRange();
-    expect(min).toBeCloseTo(513 / 520, 15);
-    expect(max).toBeCloseTo(33861599 / 34179860, 15);
-    expect(best).toEqual({ risk: 'low', picks: 9 });
-    expect(tableRtp('classic', 1)).toBeCloseTo(0.99, 15);
+  it('says so: every table is 0.99', () => {
+    for (const risk of RISKS) for (let p = 1; p <= MAX_PICKS; p++) expect(tableRtp(risk, p)).toBeCloseTo(0.99, 14);
   });
 
   it('matches the hit counts of every draw on a board small enough to enumerate', () => {

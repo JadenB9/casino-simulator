@@ -1,8 +1,8 @@
 // Crash on the lounge computers (docs/rules/online-games.md §8): the desk as it stands on the
 // floor, and the website on its monitor. The table runs its own rounds from its first seat: a
 // betting window, the flight, the crash. The page draws the curve from the server's launch time
-// on the server's clock (so every screen at the table shows the same multiplier) and knows the
-// crash point only when the crash arrives. A cash-out is judged by the server at the moment it
+// on a clock that follows the server's (clock.ts: every screen at the table shows the same
+// multiplier, and the rocket moves evenly) and knows the crash point only when the crash arrives. A cash-out is judged by the server at the moment it
 // gets there. Everyone's bets and cash-outs show in the table beside the graph.
 //
 // Auto: a bet in every round's betting window, each with the auto cash-out (a run turns it on),
@@ -19,6 +19,7 @@ import { el } from '../../ui/kit.ts';
 import { attractTexture, pcModel, pcPose, PC_FOOTPRINT, PC_SEAT } from '../online/pc.ts';
 import { NumberField, SegChoice, InfoList, PlayersTable, OutcomePop, labelled, siteTone, shortTone, drawSiteBar, drawAttractPanel, multText, pctText } from '../online/screen.ts';
 import { OnlineSite } from '../online/site.ts';
+import { FlightClock } from './clock.ts';
 import { CrashGraph } from './graph.ts';
 
 /** The chair's trim on the floor: Crash's sky blue. */
@@ -132,6 +133,7 @@ export const crash: GameClientModule = {
     const board = el('div', 'cs-board');
     const graphBox = el('div', 'cs-graph');
     const graph = new CrashGraph();
+    const flight = new FlightClock();
     const roundLabel = el('span', 'cs-round');
     const multEl = el('div', 'cs-mult');
     const subEl = el('div', 'cs-sub');
@@ -152,7 +154,18 @@ export const crash: GameClientModule = {
     screen.flatExtras([players.root]);
     // The graph's box is a fixed part of the page: measured when it changes size, never per frame.
     let box = { w: 0, h: 0 };
+    /** Screen pixels to one of the page's own: the page is drawn larger or smaller to fit its monitor. */
+    let sharp = window.devicePixelRatio || 1;
+    let sharpAt = 0;
     const measure = () => (box = { w: graphBox.offsetWidth, h: graphBox.offsetHeight });
+    /** The page's scale changes when the camera or the window does; a look every second is plenty. */
+    const measureScale = () => {
+      const now = performance.now();
+      if (now < sharpAt || box.w === 0) return;
+      sharpAt = now + 1_000;
+      const wide = graph.canvas.getBoundingClientRect().width;
+      if (wide > 0) sharp = (wide / box.w) * (window.devicePixelRatio || 1);
+    };
     const resize = new ResizeObserver(measure);
     resize.observe(graphBox);
 
@@ -229,9 +242,16 @@ export const crash: GameClientModule = {
     /** The multiplier on show now, hundredths, and the flight time. */
     const now = (): { t: number; mult: number } => {
       if (!view || view.launchAt === null) return { t: 0, mult: 100 };
-      if (view.phase === 'crashed' && view.crash !== null) return { t: timeTo(view.crash), mult: view.crash };
-      const t = Math.max(0, serverNow() - view.launchAt);
+      const t = flight.now;
+      if (view.phase === 'crashed' && view.crash !== null) return { t, mult: view.crash };
       return { t, mult: Math.min(CAP, multAt(t)) };
+    };
+
+    /** Carry the flight on by one frame (seconds), leaning on the server's clock. */
+    const fly = (dt: number) => {
+      if (!view || view.launchAt === null) flight.start(0);
+      else if (view.phase === 'crashed' && view.crash !== null) flight.land(dt, timeTo(view.crash));
+      else flight.step(dt, serverNow() - view.launchAt);
     };
 
     const rows = () =>
@@ -285,12 +305,13 @@ export const crash: GameClientModule = {
 
     /** Draw the graph and refresh the texts that move with it (only when they change). */
     const frame = (force = false) => {
-      graph.resize(box.w, box.h);
+      measureScale();
+      graph.resize(box.w, box.h, sharp);
       const phase = view?.phase ?? 'idle';
       const { t, mult } = now();
       let windowLeft = 0;
       if (phase === 'betting' && view?.deadline) windowLeft = Math.max(0, view.deadline - serverNow());
-      graph.draw({ phase, t, mult, window: windowMs ? windowLeft / windowMs : 0 });
+      graph.draw({ phase, t, window: windowMs ? windowLeft / windowMs : 0 });
 
       let big = multText(mult);
       let sub = '';
@@ -388,6 +409,8 @@ export const crash: GameClientModule = {
 
     const load = (v: CrashView) => {
       view = v;
+      // sat down (or back) mid-flight: the rocket is where the server's clock says
+      flight.start(v.launchAt === null ? 0 : v.phase === 'crashed' && v.crash !== null ? timeTo(v.crash) : serverNow() - v.launchAt);
       site.history.clear();
       for (const c of [...v.history].reverse()) site.history.push(multText(c), c >= 200, false);
       if (v.phase === 'crashed') graph.explode();
@@ -451,6 +474,7 @@ export const crash: GameClientModule = {
               else siteTone(ctx.sfx, 900, 30, { type: 'triangle', gain: 0.015 });
               break;
             case 'launch':
+              flight.start(next.launchAt === null ? 0 : serverNow() - next.launchAt);
               siteTone(ctx.sfx, 220, 700, { type: 'sine', gain: 0.05, to: 660 });
               break;
             case 'cashout':
@@ -492,6 +516,7 @@ export const crash: GameClientModule = {
 
       update(dt) {
         if (busy && performance.now() - sentAt > 5_000) busy = false;
+        fly(dt);
         frame();
         site.update(dt);
       },

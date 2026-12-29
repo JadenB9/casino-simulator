@@ -7,11 +7,11 @@
 // the round ends, win or lose, the whole board is shown.
 
 import { type Cents, DOLLAR, checkBet, formatMoney } from '../../money.ts';
-import { randInt } from '../../rng.ts';
+import { randInt, type Rng } from '../../rng.ts';
 import type { GameEngine, Step, Refusal, TableConfig, TableMode, GameEvent } from '../../engine.ts';
 import { refuse, seatOf } from '../../engine.ts';
 import { isObj, isInt, isAmount } from '../../protocol.ts';
-import { TILES, MIN_MINES, MAX_MINES, gemsOf, multiplier, drawField } from './rules.ts';
+import { TILES, MIN_MINES, MAX_MINES, gemsOf, multiplier, payoutFor, drawField } from './rules.ts';
 
 export type MinesAction =
   | { type: 'bet'; amount: Cents; mines: number }
@@ -89,11 +89,11 @@ function parseAction(raw: unknown): MinesAction | null {
 }
 
 /** End the round: pay `mult` (0 on a bust), show the board. */
-function finish(s: MinesState, outcome: MinesResult['outcome'], events: GameEvent[]): Step<MinesState> {
+function finish(s: MinesState, outcome: MinesResult['outcome'], events: GameEvent[], rng: Rng): Step<MinesState> {
   const seat = s.seat!;
   const gems = s.revealed.length;
   const mult = outcome === 'bust' ? 0 : multiplier(s.mines, gems);
-  const payout = (s.bet / 100) * mult;
+  const payout = outcome === 'bust' ? 0 : payoutFor(s.bet, s.mines, gems, rng);
   s.result = { outcome, gems, mult, payout };
   s.phase = 'over';
   events.push({ type: 'over', round: s.round, outcome, gems, mult, payout, bet: s.bet, field: s.field, hit: s.hit });
@@ -105,17 +105,17 @@ function finish(s: MinesState, outcome: MinesResult['outcome'], events: GameEven
   };
 }
 
-function reveal(s: MinesState, tile: number): Step<MinesState> {
+function reveal(s: MinesState, tile: number, rng: Rng): Step<MinesState> {
   const events: GameEvent[] = [];
   if (s.field.includes(tile)) {
     s.hit = tile;
     events.push({ type: 'reveal', tile, safe: false, gems: s.revealed.length, mult: 0 });
-    return finish(s, 'bust', events);
+    return finish(s, 'bust', events, rng);
   }
   s.revealed.push(tile);
   const gems = s.revealed.length;
   events.push({ type: 'reveal', tile, safe: true, gems, mult: multiplier(s.mines, gems) });
-  if (gems === gemsOf(s.mines)) return finish(s, 'cleared', events);
+  if (gems === gemsOf(s.mines)) return finish(s, 'cleared', events, rng);
   return { state: s, events };
 }
 
@@ -165,7 +165,7 @@ export const engine: GameEngine<MinesState, MinesAction, MinesView> = {
 
     if (action.type === 'cashout') {
       if (state.revealed.length === 0) return refuse('WRONG_PHASE', 'Find a gem before cashing out.');
-      return finish(structuredClone(state), 'cashout', []);
+      return finish(structuredClone(state), 'cashout', [], ctx.rng);
     }
 
     let tile: number;
@@ -177,7 +177,7 @@ export const engine: GameEngine<MinesState, MinesAction, MinesView> = {
       if (tile < 0 || tile >= TILES) return refuse('BAD_REQUEST', 'That tile is not on the board.');
       if (state.revealed.includes(tile)) return refuse('BAD_REQUEST', 'That gem is already showing.');
     }
-    return reveal(structuredClone(state), tile);
+    return reveal(structuredClone(state), tile, ctx.rng);
   },
 
   tick: () => null,
@@ -188,11 +188,11 @@ export const engine: GameEngine<MinesState, MinesAction, MinesView> = {
     return { state, events: [] };
   },
 
-  seatLeaving(state, seat) {
+  seatLeaving(state, seat, ctx) {
     if (state.phase !== 'playing' || state.seat !== seat) return { state, events: [] };
     const s = structuredClone(state);
     // Standing up with gems found cashes them out; before the first tile the stake comes back.
-    if (s.revealed.length > 0) return finish(s, 'cashout', []);
+    if (s.revealed.length > 0) return finish(s, 'cashout', [], ctx.rng);
     s.phase = 'idle';
     s.field = [];
     return { state: s, events: [{ type: 'void', round: s.round, bet: s.bet }], chips: [{ seat, payout: s.bet }] };
