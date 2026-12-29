@@ -32,14 +32,17 @@ Company at your table, four more online games, and one price for all of them.
 ### People
 - Private messages: pick a name in the chat or in the list of who's online. A message waits for someone
   who is out. Block works both ways.
-- You can shoot while you are down, and every gun is held as it should be on a skateboard, a scooter, a
-  hoverboard and a Segway.
-- Emotes, jumps and falls are animated again, for players, staff and guards.
+- You can shoot while crouched, knocked down, jumping or riding, and while aiming in: a click with the
+  right button held used to do nothing. Every gun is held as it should be, on foot and on every ride.
+- Emotes, jumps and falls are animated again. You fall the way the hit pushed you and get up by hands
+  and knees; guards and inmates lie where they fell instead of sliding along their round.
 
 ### The street and the cars
-- The building across the street is made again.
-- The valet brings your car round the others instead of through them, and cars collide by their own shape.
-- Look around from the driver's seat with the mouse, or a finger.
+- Real buildings across the street: a hall of justice with a clock tower over the jail, brick houses and a
+  hotel over The Garage, homes over the stores.
+- The valet brings your car up the free lane instead of through the others. A car collides as a box of its
+  own size, slides along what it touches, and no longer jumps through things.
+- Look around while you drive, from the seat or from behind, with the mouse or a finger.
 
 ### The rooms
 - The rooms' own light is about a quarter lower. Tables, machines, people and signs keep theirs.
