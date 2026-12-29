@@ -83,9 +83,9 @@ describe('the graph', () => {
     expect(axes(0).x).toBeCloseTo(8_000, 6);
   });
 
-  it('counts its grid in 1, 2 and 5', () => {
-    expect(steps(0.09, 4)).toEqual([0.1, 0.2, 0.5, 1].map((x) => expect.closeTo(x, 9)));
-    expect(steps(1, 5)).toEqual([1, 2, 5, 10, 20]);
-    expect(steps(3, 3)).toEqual([5, 10, 20]);
+  it('counts its grid in 1 and 5, each step a multiple of the one before', () => {
+    expect(steps(0.09, 4)).toEqual([0.1, 0.5, 1, 5].map((x) => expect.closeTo(x, 9)));
+    expect(steps(1, 5)).toEqual([1, 5, 10, 50, 100]);
+    expect(steps(3, 3)).toEqual([5, 10, 50]);
   });
 });

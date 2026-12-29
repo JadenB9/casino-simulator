@@ -47,12 +47,15 @@ export function axes(t: number): { x: number; y: number } {
   return { x: easeMax(X_MIN, t / X_AT), y: easeMax(Y_MIN, (m - 1) / Y_AT) };
 }
 
-/** Round steps, 1, 2 and 5 times the powers of ten, from the first that is at least `min`. */
+/**
+ * Round steps, 1 and 5 times the powers of ten, from the first that is at least `min`. Each is a
+ * multiple of the one before, so as a fine step fades out the lines left are ones already there.
+ */
 export function steps(min: number, count: number): number[] {
   const out: number[] = [];
   let p = 10 ** Math.floor(Math.log10(min) + 1e-9);
   for (;;) {
-    for (const k of [1, 2, 5]) {
+    for (const k of [1, 5]) {
       if (k * p >= min * (1 - 1e-9)) out.push(k * p);
       if (out.length === count) return out;
     }
@@ -60,8 +63,10 @@ export function steps(min: number, count: number): number[] {
   }
 }
 
-/** How strongly a grid with this many lines across the span shows: all of it to 6, none from 9. */
-const gridShow = (lines: number): number => Math.min(1, Math.max(0, (9 - lines) / 3));
+/** The most lines a grid shows across its span, and where they start to fade. */
+const LINES = 12;
+const FULL = 8;
+const gridShow = (lines: number): number => Math.min(1, Math.max(0, (LINES - lines) / (LINES - FULL)));
 
 interface Star {
   x: number;
@@ -70,12 +75,14 @@ interface Star {
   z: number;
 }
 
-/** The same sky every time, spread evenly (a low-discrepancy sequence, so no clumps). */
-const STARS: Star[] = Array.from({ length: 46 }, (_, i) => ({
-  x: ((i + 1) * 0.7548776662) % 1,
-  y: ((i + 1) * 0.5698402909) % 1,
-  z: 0.25 + 0.75 * (((i + 1) * 0.6180339887) % 1),
-}));
+/** The same sky every time: one star somewhere in each cell of an 8 × 6 grid. */
+const STARS: Star[] = Array.from({ length: 48 }, (_, i) => {
+  const r = (k: number) => {
+    const s = Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453;
+    return s - Math.floor(s);
+  };
+  return { x: ((i % 8) + r(1)) / 8, y: (Math.floor(i / 8) + r(2)) / 6, z: 0.25 + 0.75 * r(3) };
+});
 
 const wrap = (v: number): number => v - Math.floor(v);
 
@@ -189,7 +196,9 @@ export class CrashGraph {
       return;
     }
     // The curve's own slope at the tip, in pixels: across 1/span.x and up m·RATE/span.y per ms.
-    this.rocket(tipX, tipY, Math.atan2(-((m * RATE) / span.y) * ph, pw / span.x), performance.now(), 1);
+    // The rocket sits a little ahead, so the line ends in its body and not on its nose.
+    const angle = Math.atan2(-((m * RATE) / span.y) * ph, pw / span.x);
+    this.rocket(tipX + Math.cos(angle) * 16, tipY + Math.sin(angle) * 16, angle, performance.now(), 1);
   }
 
   /** Stars drifting back and down past the flight, faster and longer the higher it is. */
@@ -233,7 +242,7 @@ export class CrashGraph {
     };
     const drawn = new Set<number>();
     // roundest step first: a finer one only adds the lines between
-    for (const step of steps(span.y / 9, 3).reverse()) {
+    for (const step of steps(span.y / LINES, 3).reverse()) {
       const show = gridShow(span.y / step);
       if (show <= 0.02) continue;
       const digits = step < 0.1 ? 2 : step < 1 ? 1 : 0;
@@ -263,7 +272,7 @@ export class CrashGraph {
     g.textBaseline = 'top';
     drawn.clear();
     const secs = span.x / 1000;
-    for (const step of steps(Math.max(1, secs / 9), 3).reverse()) {
+    for (const step of steps(Math.max(1, secs / LINES), 3).reverse()) {
       const show = gridShow(secs / step);
       if (show <= 0.02) continue;
       for (let i = 0; i * step <= secs; i++) {
