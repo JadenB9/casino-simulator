@@ -7,6 +7,7 @@
 // games/index.ts turns either kind into a GameClientModule, so everything that mounts a view
 // sees only that.
 
+import type { SkipDone, SkipPlan } from '../../../shared/src/games/skip.ts';
 import type * as THREE from 'three';
 import type { GameId } from '../../../shared/src/engine.ts';
 import type { GameEvent } from '../../../shared/src/engine.ts';
@@ -24,6 +25,12 @@ export type MembersMsg = Extract<TableServerMsg, { t: 'members' }>;
 /** Sends to this table. Actions get a fresh aid automatically. */
 export interface TableLink {
   act(action: unknown): void;
+  /**
+   * 2.0: play the rest of an auto-bet run at once (shared/src/games/skip.ts). The table as it then
+   * stands arrives first (onTable), then what the run came to; null if it wasn't played (the
+   * reason has been shown, and told to onError).
+   */
+  skip(plan: SkipPlan): Promise<SkipDone | null>;
   buyIn(amount: number): void;
   topUp(amount: number): void;
   cashOut(): void;

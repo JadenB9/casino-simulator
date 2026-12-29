@@ -509,6 +509,7 @@ Client to server:
 | `topup` | `aid, amount` | seated, any time; the seat keeps playing and the chips join the stack when they land (one at a time; cash-out waits for it) |
 | `cashout` | `aid` | seated; completes when nothing of yours is live on the layout |
 | `act` | `aid, a: <game action>` | seated; parsed by that game's `parseAction` |
+| `skip` | `aid, plan: { bet, moves, bets, profit, loss }` | seated at a House Original with auto-bet, alone at the table, once a second: the run is played at once (`shared/src/games/skip.ts`). `bet` and `moves` are the game's own actions, `bets` 1 to 10,000 or null, `profit`/`loss` cents or null |
 | `ready` | `on` | seated; the table clears everyone's flag after each finished round |
 | `visibility` | `visibility` | leader |
 | `start` | | leader |
@@ -525,6 +526,7 @@ Server to client:
 | `ev` | `seq, events: GameEvent[], view, now` (per recipient) |
 | `seat` | `stack, status: "buying_in" \| "seated" \| "cashing_out", escrow` (yours) |
 | `balance` | `balance, inPlay, rev` (after a buy-in, top-up or cash-out lands) |
+| `skip` | `aid, done` (to the one who asked, right after a fresh `table`): what the run came to: `bets, won, wagered, returned, best, high, low, recent, path, why, msg?` |
 | `closed` | `reason` |
 
 ```ts

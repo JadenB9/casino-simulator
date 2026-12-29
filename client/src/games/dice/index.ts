@@ -127,6 +127,7 @@ export const dice: GameClientModule = {
           send(bet.value);
           return true;
         },
+        round: () => ({ bet: wager(site.bet!.value), moves: [] }),
       },
     });
     const screen = site.screen;
@@ -293,10 +294,12 @@ export const dice: GameClientModule = {
       site.paintMain('Roll', 'go', !bet || bet.value > stack);
     };
 
+    /** The bet as the table takes it, with the choices made. */
+    const wager = (amount: Cents) => ({ type: 'roll', bet: amount, target, over });
     const send = (amount: Cents) => {
       busy = true;
       sentAt = performance.now();
-      ctx.link.act({ type: 'roll', bet: amount, target, over });
+      ctx.link.act(wager(amount));
     };
 
     const roll = () => {

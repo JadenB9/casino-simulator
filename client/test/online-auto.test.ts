@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { AutoBet, autoStop, autoCount, type AutoStops } from '../src/games/online/auto.ts';
+import { AutoBet, autoStop, autoCount, restOf, type AutoStops } from '../src/games/online/auto.ts';
+import { profitLine, skipWhy } from '../src/games/online/skipcard.ts';
+import type { SkipDone } from '../../shared/src/games/skip.ts';
 
 // Auto-bet on the House Originals (games/online/auto.ts): it sends the game's own Bet only once
 // the last has played out and its beat has passed, never two at once, and stops at once on any of
@@ -145,5 +147,28 @@ describe('auto-bet', () => {
     expect(autoCount({ stops: { bets: 25, profit: null, loss: null }, placed: 4, settled: 3, net: 0 })).toBe('22 left');
     expect(autoCount({ stops: { bets: null, profit: null, loss: null }, placed: 4, settled: 3, net: 0 })).toBe('3 played');
     expect(autoStop({ stops: { bets: 10, profit: null, loss: null }, placed: 3, settled: 3, net: 50 })).toBeNull();
+  });
+});
+
+describe('skipping to the end', () => {
+  it('asks for what is left of the run, by the same stops', () => {
+    const stops: AutoStops = { bets: 100, profit: 5_000, loss: 3_000 };
+    expect(restOf(stops, null)).toBe(stops);
+    // 40 played and $12 up: 60 to go, $38 more to the profit, $42 down from here to the loss
+    expect(restOf(stops, { stops, placed: 41, settled: 40, net: 1_200 })).toEqual({ bets: 60, profit: 3_800, loss: 4_200 });
+    expect(restOf(stops, { stops, placed: 40, settled: 40, net: -1_000 })).toEqual({ bets: 60, profit: 6_000, loss: 2_000 });
+    const open: AutoStops = { bets: null, profit: null, loss: null };
+    expect(restOf(open, { stops: open, placed: 9, settled: 9, net: 5 })).toEqual(open);
+  });
+
+  it('says why it stopped, and draws the profit with zero in view', () => {
+    const d: SkipDone = { bets: 212, won: 3, wagered: 1, returned: 2, best: null, high: 0, low: 0, recent: [], path: [0], why: 'profit' };
+    expect(skipWhy(d)).toBe('Stopped on your profit, after 212 bets');
+    expect(skipWhy({ ...d, why: 'bets' })).toBe('All 212 bets played');
+    expect(skipWhy({ ...d, why: 'chips', bets: 1 })).toBe('Out of chips for the next bet, after 1 bet');
+    expect(skipWhy({ ...d, why: 'refused', msg: 'Bet $1 to $5.' })).toBe('Bet $1 to $5. (after 212 bets)');
+    // a run that only lost: the line starts at the top, on zero, and ends at the bottom
+    expect(profitLine([0, -100, -200], 100, 28, 4)).toEqual({ points: '0.0,4.0 50.0,14.0 100.0,24.0', zero: 4 });
+    expect(profitLine([0], 100, 28)).toEqual({ points: '0.0,4.0', zero: 4 });
   });
 });

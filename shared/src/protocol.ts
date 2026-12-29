@@ -16,6 +16,7 @@ import type { CarCall } from './valet.ts'; // v6 cars6
 import { isSeatId } from './seats.ts';
 import { placeOk, type HomePlace, type HomeSlot } from './estate.ts';
 import type { TableLimits } from './limits.ts';
+import type { SkipDone, SkipPlan } from './games/skip.ts';
 // v6 law6:
 import type { Detour, StaffId } from './law/patrol.ts';
 import type { JailState, LawEvent } from './law/rules.ts';
@@ -655,6 +656,8 @@ export type TableClientMsg =
   /** v6.1: chips from your stack for the dealer (shared/src/tip.ts). */
   | { t: 'tip'; aid: string; amount: Cents }
   | { t: 'act'; aid: string; a: unknown }
+  /** 2.0: the rest of an auto-bet run at a House Original, played at once (games/skip.ts). */
+  | { t: 'skip'; aid: string; plan: SkipPlan }
   | { t: 'ready'; on: boolean }
   | { t: 'visibility'; visibility: 'public' | 'private' }
   | { t: 'start' }
@@ -679,6 +682,8 @@ export type TableServerMsg =
   | { t: 'ev'; seq: number; events: unknown[]; view: unknown; now: number }
   | { t: 'seat'; status: SeatStatus; stack: Cents; escrow: Cents; seat: number | null }
   | { t: 'balance'; balance: Cents; inPlay: Cents; rev: number }
+  /** 2.0: what a skipped run came to (to the one who asked, right after the table as it now stands). */
+  | { t: 'skip'; aid: string; done: SkipDone }
   /**
    * v6: you earned an achievement or finished a challenge at this table (feats.ts). A cash
    * reward went to your balance (a 'grant' ledger row): `paid` is how much (it scales with the
@@ -736,6 +741,10 @@ export function parseTableMsg(raw: unknown): TableClientMsg | null {
     case 'act':
       if (!isAid(raw.aid) || raw.a === undefined) return null;
       return { t: 'act', aid: raw.aid, a: raw.a };
+    case 'skip': {
+      const plan = isAid(raw.aid) ? parseSkipPlan(raw.plan) : null;
+      return plan && { t: 'skip', aid: raw.aid as string, plan };
+    }
     case 'ready':
       if (typeof raw.on !== 'boolean') return null;
       return { t: 'ready', on: raw.on };
@@ -750,6 +759,22 @@ export function parseTableMsg(raw: unknown): TableClientMsg | null {
     default:
       return null;
   }
+}
+
+/** The most bets one skipped run plays. */
+export const SKIP_MOST = 10_000;
+/** Moves a plan may name for one round: every gem of a Mines board, every egg of the tower. */
+export const SKIP_PLAN_MOVES = 30;
+
+/** The shape of a plan from a client; the bets and moves in it are read by the game's own parseAction. */
+export function parseSkipPlan(raw: unknown): SkipPlan | null {
+  if (!isObj(raw)) return null;
+  const { bet, moves, bets, profit, loss } = raw;
+  if (!isObj(bet) || !Array.isArray(moves) || moves.length > SKIP_PLAN_MOVES) return null;
+  if (bets !== null && !(isInt(bets) && bets >= 1 && bets <= SKIP_MOST)) return null;
+  if (profit !== null && !(isAmount(profit) && profit > 0)) return null;
+  if (loss !== null && !(isAmount(loss) && loss > 0)) return null;
+  return { bet, moves, bets, profit, loss };
 }
 
 /** Inbound frame caps, checked before JSON.parse. */

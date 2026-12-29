@@ -108,6 +108,7 @@ export const keno: GameClientModule = {
           send(bet.value);
           return true;
         },
+        round: () => (picks.length === 0 ? 'pick 1 to 10 numbers first' : { bet: wager(site.bet!.value), moves: [] }),
       },
     });
     const screen = site.screen;
@@ -289,12 +290,14 @@ export const keno: GameClientModule = {
       render();
     };
 
+    /** The bet as the table takes it, with the choices made. */
+    const wager = (amount: Cents) => ({ type: 'bet', bet: amount, picks: picks.slice(), risk });
     const send = (amount: Cents) => {
       busy = true;
       sentAt = performance.now();
       clearMarks();
       renderPays();
-      ctx.link.act({ type: 'bet', bet: amount, picks: picks.slice(), risk });
+      ctx.link.act(wager(amount));
       render();
     };
 

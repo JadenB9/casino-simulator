@@ -124,6 +124,9 @@ export const crash: GameClientModule = {
           act({ type: 'bet', amount: bet.value, auto: autoAt });
           return true;
         },
+        // a rocket already up with our bet in it lands at once too
+        round: () => ({ bet: { type: 'bet', amount: site.bet!.value, auto: autoAt }, moves: [] }),
+        live: true,
       },
     });
     const screen = site.screen;
@@ -424,7 +427,9 @@ export const crash: GameClientModule = {
         const back = snap.view as CrashView;
         const was = view;
         const left = was && mySeat !== null && (was.phase === 'betting' || was.phase === 'running') ? was.bets.find((b) => b.seat === mySeat && b.cashed === null) : undefined;
-        if (was && left && snap.you.status === 'seated' && tallied !== was.round) {
+        // (a run played at once counts it with its own)
+        if (site.auto?.away && was) tallied = was.round;
+        else if (was && left && snap.you.status === 'seated' && tallied !== was.round) {
           const shownBet = back.round === was.round ? back.bets.find((b) => b.seat === mySeat) : undefined;
           if (shownBet && (shownBet.cashed !== null || shownBet.busted)) {
             site.tally.add(shownBet.amount, shownBet.payout);

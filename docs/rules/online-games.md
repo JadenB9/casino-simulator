@@ -59,6 +59,14 @@ through the engines themselves.
   ordinary bets, so nothing about the odds changes. A run stops at once when you leave, the chips
   can't cover the next bet, the table refuses or doesn't answer, the connection drops, the tab is
   hidden or a dialog opens.
+- **Skip to end.** Beside Start autobet: the whole run (or what is left of one going) at once,
+  without the animation. The server plays it through the game's own engine, one real round after
+  another with the same generator, limits and chips, and stops on the same things in the same
+  order: the profit, the loss, the number of bets, the chips running short. ∞ plays up to 10,000
+  bets a press, and asks first when no loss limit is set. `shared/src/games/skip.ts` has the loop
+  and `shared/test/skip.test.ts` checks, game by game, that it comes out to the same rounds, money
+  and table as playing the run out from the same seed, so every return below holds for it too. At
+  Crash it needs the table to yourself: a shared rocket can't be hurried.
 - **Monte Carlo.** Fixed seeds (`mcRng`), SE = SD/√N, and every tally must land within 3 SE of the
   published return. z is (measured return − published return)/SE. `npm run test:mc` reproduces
   every figure below exactly; `MC_RNG=crypto` reruns on the production generator.

@@ -106,6 +106,7 @@ export const plinko: GameClientModule = {
           send(bet.value);
           return true;
         },
+        round: () => ({ bet: wager(site.bet!.value), moves: [] }),
       },
     });
     const screen = site.screen;
@@ -194,10 +195,12 @@ export const plinko: GameClientModule = {
       siteTone(ctx.sfx, 880, 30, { type: 'triangle', gain: 0.03 });
     };
 
+    /** The bet as the table takes it, with the choices made. */
+    const wager = (amount: Cents) => ({ type: 'drop', bet: amount, rows, risk });
     const send = (amount: Cents) => {
       sentAt = performance.now();
       waiting++;
-      ctx.link.act({ type: 'drop', bet: amount, rows, risk });
+      ctx.link.act(wager(amount));
       siteTone(ctx.sfx, 560, 45, { type: 'triangle', gain: 0.04, to: 820 });
       sync();
     };
@@ -221,7 +224,10 @@ export const plinko: GameClientModule = {
       if (board.inFlight === 0) for (const r of calm.splice(0)) r();
     };
 
+    /** Balls on their way down. */
+    const air: DropEvent[] = [];
     const landed = (d: DropEvent) => {
+      air.splice(air.indexOf(d), 1);
       falling = Math.max(0, falling - d.payout);
       queueMicrotask(calmed);
       site.settle({
@@ -245,6 +251,8 @@ export const plinko: GameClientModule = {
         stack = snap.you.stack;
         waiting = 0;
         falling = 0;
+        // balls still in the air were bets all the same: they count, unseen
+        for (const d of air.splice(0)) site.tally.add(d.bet, d.payout);
         board.clear();
         calmed();
         site.table(snap);
@@ -281,6 +289,7 @@ export const plinko: GameClientModule = {
             describeBoard();
           }
           board.drop(d);
+          air.push(d);
           // settled on the server: a run's next ball can go once its beat has passed
           site.auto?.driver.answered();
           site.auto?.driver.settled(d.bet, d.payout);

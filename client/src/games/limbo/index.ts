@@ -94,6 +94,7 @@ export const limbo: GameClientModule = {
           send(bet.value);
           return true;
         },
+        round: () => ({ bet: wager(site.bet!.value), moves: [] }),
       },
     });
     const screen = site.screen;
@@ -181,10 +182,12 @@ export const limbo: GameClientModule = {
       site.paintMain('Bet', 'go', !bet || bet.value > stack);
     };
 
+    /** The bet as the table takes it, with the choices made. */
+    const wager = (amount: Cents) => ({ type: 'bet', bet: amount, target });
     const send = (amount: Cents) => {
       busy = true;
       sentAt = performance.now();
-      ctx.link.act({ type: 'bet', bet: amount, target });
+      ctx.link.act(wager(amount));
     };
 
     const play = () => {

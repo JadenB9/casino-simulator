@@ -106,6 +106,11 @@ export const mines: GameClientModule = {
           act({ type: 'bet', amount: bet.value, mines: count });
           return true;
         },
+        round: () =>
+          chosen.length === 0
+            ? 'pick the tiles a round turns first'
+            : { bet: { type: 'bet', amount: site.bet!.value, mines: count }, moves: chosen.map((tile) => ({ type: 'reveal', tile })) },
+        pills: true,
       },
     });
     const screen = site.screen;

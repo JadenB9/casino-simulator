@@ -119,6 +119,8 @@ export const coinflip: GameClientModule = {
           act({ type: 'bet', amount: bet.value, side });
           return true;
         },
+        // (the bet is the first call; one more for each step of the streak it rides to)
+        round: () => ({ bet: { type: 'bet', amount: site.bet!.value, side }, moves: Array.from({ length: target }, () => ({ type: 'flip', side })) }),
       },
     });
     const screen = site.screen;

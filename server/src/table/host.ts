@@ -41,11 +41,12 @@ import type { CasinoFloor } from '../floor/index.ts';
 import { ChatRoom } from '../floor/chat.ts';
 import { bigWinsIn, revealAt, type BigWinReport } from '../floor/wins.ts'; // features: big wins
 import { TableLaw, type LawNote } from '../law-table.ts'; // v6 law6
-import { FeatBook, stepFacts } from '../feats.ts'; // v6 feats: achievements and challenges
+import { FeatBook, gather, stepFacts, type StepFacts } from '../feats.ts'; // v6 feats: achievements and challenges
 import { RunBook } from '../stats.ts'; // v6 stats6: win runs, day and week nets
 import { TableFair } from '../table-fair.ts'; // v6 bot6: fair play
 import { autoChecks } from '../fair.ts'; // v6 bot6
 import { CHECK_MSG } from '../../../shared/src/protocol.ts'; // v6 bot6
+import { runSkip, type SkipPlan } from '../../../shared/src/games/skip.ts'; // 2.0: auto-bet runs played at once
 import { canTip, tipRefusal } from '../../../shared/src/tip.ts'; // v6.1 casino61: tipping the dealer
 
 /** How long a dropped player keeps their seat before being cashed out. */
@@ -151,6 +152,18 @@ interface Att {
 }
 
 /** Per-socket limits: every frame, then per kind of message, and the strikes that close it. */
+/** 2.0: what a skipped auto-bet run adds to the step that puts it on the table (handleSkip). */
+interface SkippedRun {
+  facts: StepFacts[];
+  bets: number;
+  /** The most one of its rounds won, and the step that round ended with. */
+  best: Cents;
+  bestStep: Step<unknown> | null;
+}
+
+/** A run played at once is a moment's work for the table; one a second is plenty. */
+const SKIP_GAP_MS = 1_000;
+
 interface SocketLimits {
   frames: Bucket;
   act: Bucket;
@@ -206,6 +219,8 @@ export class CasinoTable extends DurableObject<Env> {
   private pumping: Promise<void> | null = null;
   private alarmAt: number | null = null;
   private buckets = new Map<WebSocket, SocketLimits>();
+  /** 2.0: when a run was last played at once here (one a second). */
+  private skippedAt = 0;
   private connects = new KeyedBuckets(CONNECT_BURST, CONNECT_PER_SEC);
   /** Alarms in a row that found the engine's deadline still due after running it. */
   private overdue = 0;
@@ -610,6 +625,9 @@ export class CasinoTable extends DurableObject<Env> {
       switch (msg.t) {
         case 'act':
           this.handleAct(ws, mem, msg.aid, msg.a, now);
+          break;
+        case 'skip':
+          this.handleSkip(ws, mem, msg.aid, msg.plan, now);
           break;
         case 'buyin':
         case 'topup':
@@ -1239,6 +1257,42 @@ export class CasinoTable extends DurableObject<Env> {
   }
 
   /** Run tick() while it has something due, e.g. a betting window that just closed. */
+  /**
+   * 2.0: the rest of an auto-bet run, played at once (shared/src/games/skip.ts plays it through
+   * the game's own engine; this puts what it came to on the table in one go). The table as it
+   * stands goes to everyone at it afterwards, in place of the thousands of events.
+   */
+  private handleSkip(ws: WebSocket, mem: MemberRow, aid: string, plan: SkipPlan, now: number): void {
+    const m = this.meta!;
+    if (this.seenAid(mem.account_id, aid)) return;
+    if (mem.status !== 'seated' || mem.seat === null) return this.err(ws, mem.status === 'watching' ? 'NOT_SEATED' : 'BUSY', 'Buy in to play.', aid);
+    if (mem.leaving) return this.err(ws, 'WRONG_PHASE', "You're leaving this table.", aid);
+    if (m.mode === 'multi' && !m.started) return this.err(ws, 'WRONG_PHASE', 'Waiting for the leader to start.', aid);
+    // One rocket for the whole table: it can't be hurried for one of the people watching it.
+    if (this.seatedIds(mem.account_id).some((id) => id > 0)) return this.err(ws, 'WRONG_PHASE', 'Everyone here shares these rounds, so they play out as they come.', aid);
+    if (now - this.skippedAt < SKIP_GAP_MS) return this.err(ws, 'RATE_LIMITED', 'One run at a time: try again in a second.', aid);
+    if (this.fair().blocked(mem.account_id, mem.live, now)) {
+      this.send(ws, { t: 'check' });
+      return this.err(ws, 'NOT_ELIGIBLE', CHECK_MSG, aid);
+    }
+    this.skippedAt = now;
+    const seat = mem.seat;
+    const facts: StepFacts[] = [];
+    const who = (s: number) => (s === seat ? { accountId: mem.account_id, name: mem.name } : undefined);
+    const res = runSkip(this.engine!, this.state, seat, plan, this.engineCtx(now), (step, r) => {
+      facts.push(...stepFacts(m.game, m.variant, { ...step, rounds: [r] }, who, now));
+    });
+    if (isRefusal(res)) return this.err(ws, res.refuse, res.msg, aid);
+    this.rememberAid(mem.account_id, aid, now);
+    const { done } = res;
+    const step: Step<unknown> = { state: res.state, events: [], chips: res.chips, rounds: done.bets > 0 ? [{ seat, wagered: done.wagered, returned: done.returned }] : [] };
+    const run = { facts, bets: done.bets, best: done.best ? done.best.returned - done.best.bet : 0, bestStep: res.best };
+    if (!this.commit(step, now, run)) return this.err(ws, 'INTERNAL', 'The table refused that run.', aid);
+    this.fair().acted(mem.account_id, seat, step, now);
+    this.send(ws, { t: 'skip', aid, done });
+    this.runTicks(now);
+  }
+
   private runTicks(now: number): void {
     const engine = this.engine;
     if (!engine || !this.meta || this.state === null) return;
@@ -1257,7 +1311,7 @@ export class CasinoTable extends DurableObject<Env> {
    * Apply a step: chips to stacks, stats, the new state, all in one storage transaction, then tell
    * each socket what it may see. Refuses (and changes nothing) if any stack would go negative.
    */
-  private commit(step: Step<unknown>, now: number): boolean {
+  private commit(step: Step<unknown>, now: number, run?: SkippedRun): boolean {
     const m = this.meta!;
     const engine = this.engine!;
     const bySeat = new Map<number, MemberRow>();
@@ -1281,7 +1335,7 @@ export class CasinoTable extends DurableObject<Env> {
     }
     // v6 feats: what the finished rounds did toward achievements and challenges (worked out first,
     // stored with the round)
-    const facts = step.rounds?.length ? stepFacts(m.game, m.variant, step, (seat) => {
+    let facts = run ? run.facts : step.rounds?.length ? stepFacts(m.game, m.variant, step, (seat) => {
       const mem = bySeat.get(seat);
       return mem ? { accountId: mem.account_id, name: mem.name } : undefined;
     }, now) : [];
@@ -1294,10 +1348,10 @@ export class CasinoTable extends DurableObject<Env> {
       for (const r of step.rounds ?? []) {
         const mem = bySeat.get(r.seat);
         if (!mem) continue;
-        mem.rounds += 1;
+        mem.rounds += run ? run.bets : 1;
         mem.wagered += r.wagered;
         mem.net += r.returned - r.wagered;
-        mem.biggest_win = Math.max(mem.biggest_win, r.returned - r.wagered);
+        mem.biggest_win = Math.max(mem.biggest_win, run ? run.best : r.returned - r.wagered);
         this.fair().round(mem.account_id, r.wagered, now); // v6 bot6
       }
       // A finished round ends everyone's "ready": the next betting window waits for each player
@@ -1321,13 +1375,17 @@ export class CasinoTable extends DurableObject<Env> {
       m.seq += 1;
       this.putMeta('seq', m.seq);
       if (facts.length) this.runs.apply(facts, now); // v6 stats6: streaks, day and week nets, sent with the tallies
+      if (run) facts = gather(facts);
       if (facts.length) featWork = this.feats.record(facts, now);
     });
     this.overdue = 0;
-    this.broadcastEvents(step.events, now);
+    // 2.0: a skipped run has nothing to play out: everyone gets the table as it stands
+    if (run) this.broadcastTable(now);
+    else this.broadcastEvents(step.events, now);
     for (const seat of stacks.keys()) this.sendSeat(bySeat.get(seat)!);
     if (readyCleared) this.broadcastMembers();
-    if (step.rounds?.length) this.announceBigWins(step, bySeat, now); // features: big wins
+    const news = run ? run.bestStep : step;
+    if (news?.rounds?.length) this.announceBigWins(news, bySeat, now); // features: big wins
     if (step.rounds?.length) this.tellLaw(step, bySeat, now); // v6 law6
     if (featWork) this.ctx.waitUntil(this.runFeats());
     // v6 bot6: a check that's due is asked at the player's next pause: nothing of theirs out
@@ -1504,6 +1562,14 @@ export class CasinoTable extends DurableObject<Env> {
       } catch {
         /* closing */
       }
+    }
+  }
+
+  /** 2.0: the whole table afresh, to every member (after a skipped run). */
+  private broadcastTable(now: number): void {
+    for (const ws of this.ctx.getWebSockets()) {
+      const att = ws.deserializeAttachment() as Att | null;
+      if (att && this.members.has(att.accountId)) this.send(ws, this.snapshotFor(att.accountId, now));
     }
   }
 

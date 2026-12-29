@@ -110,6 +110,11 @@ export const tower: GameClientModule = {
           act({ type: 'bet', amount: bet.value, difficulty });
           return true;
         },
+        round: () =>
+          path.length === 0
+            ? 'set a path on the tower first'
+            : { bet: { type: 'bet', amount: site.bet!.value, difficulty }, moves: path.map((tile) => ({ type: 'pick', tile })) },
+        pills: true,
       },
     });
     const screen = site.screen;

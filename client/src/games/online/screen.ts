@@ -808,16 +808,29 @@ export class SessionTally {
   }
 
   add(wagered: Cents, returned: Cents): void {
-    this.bets++;
+    this.count(1, wagered, returned);
+    this.path.push(this.net);
+    if (this.path.length > CHART_POINTS + 1) this.path.shift();
+    this.draw();
+  }
+
+  /** A run played at once: all its bets, and its own line on the end of the chart. */
+  run(d: { bets: number; wagered: Cents; returned: Cents; path: readonly Cents[] }): void {
+    const from = this.net;
+    this.count(d.bets, d.wagered, d.returned);
+    for (const v of d.path.slice(1)) this.path.push(from + v);
+    this.path.splice(0, Math.max(0, this.path.length - CHART_POINTS - 1));
+    this.draw();
+  }
+
+  private count(bets: number, wagered: Cents, returned: Cents): void {
+    this.bets += bets;
     this.wagered += wagered;
     this.net += returned - wagered;
     this.betsEl.textContent = this.bets.toLocaleString('en-US');
     this.wageredEl.textContent = formatMoney(this.wagered);
     this.netEl.textContent = formatMoney(this.net, { sign: true });
     this.netEl.className = `os-stat-value${this.net > 0 ? ' win' : this.net < 0 ? ' lose' : ''}`;
-    this.path.push(this.net);
-    if (this.path.length > CHART_POINTS + 1) this.path.shift();
-    this.draw();
   }
 
   private draw(): void {

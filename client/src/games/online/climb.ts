@@ -142,6 +142,8 @@ function mount<O extends ClimbOpts>(d: ClimbGame<O>, ctx: TableViewCtx): TableVi
         act({ type: 'bet', amount: bet.value, ...opts });
         return true;
       },
+      round: () => ({ bet: { type: 'bet', amount: site.bet!.value, ...opts }, moves: Array.from({ length: Math.min(target, most(opts)) }, () => (d.choice ? { type: 'step', choice } : { type: 'step' })) }),
+      pills: true,
     },
   });
   const screen = site.screen;

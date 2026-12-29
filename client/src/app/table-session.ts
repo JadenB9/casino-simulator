@@ -7,6 +7,7 @@ import { socketUrl } from '../net/api.ts';
 import { observeServerTime } from '../net/clock.ts';
 import { finishAll } from '../table/tween.ts';
 import { showLimits } from '../table/limit-sign.ts';
+import type { SkipDone } from '../../../shared/src/games/skip.ts';
 import type { GameClientModule, SeatMsg, TableLink, TableView, TableSnapshot } from '../games/contract.ts';
 import type { TableStage } from '../table/stage.ts';
 import { UiKit, toast } from '../ui/kit.ts';
@@ -81,6 +82,7 @@ export class TableSession {
       onState: (s, code) => {
         // the view hears the link go and come back (an online game's auto-bet stops at once)
         this.view?.onConnection?.(s === 'open');
+        if (s !== 'open') for (const aid of [...this.skips.keys()]) this.skipped(aid, null);
         if (s === 'reconnecting') {
           this.kit.say('Reconnecting…', 4000);
           this.lost = true;
@@ -111,12 +113,27 @@ export class TableSession {
 
   readonly link: TableLink = {
     act: (a) => this.send({ t: 'act', aid: this.nextAid(), a }),
+    skip: (plan) =>
+      new Promise((done) => {
+        const aid = this.nextAid();
+        this.skips.set(aid, done);
+        // (the table answers in well under a second; one that doesn't isn't waited for forever)
+        setTimeout(() => this.skipped(aid, null), 15_000);
+        this.send({ t: 'skip', aid, plan });
+      }),
     buyIn: (amount) => this.send({ t: 'buyin', aid: this.nextAid(), amount }),
     topUp: (amount) => this.send({ t: 'topup', aid: this.nextAid(), amount }),
     cashOut: () => this.send({ t: 'cashout', aid: this.nextAid() }),
     ready: (on) => this.send({ t: 'ready', on }),
     leave: () => (this.hooks.onLeave ? this.hooks.onLeave() : this.leave()),
   };
+
+  /** Runs being played at once, waiting for what they came to, by their action id. */
+  private readonly skips = new Map<string, (d: SkipDone | null) => void>();
+  private skipped(aid: string, d: SkipDone | null): void {
+    this.skips.get(aid)?.(d);
+    this.skips.delete(aid);
+  }
 
   /**
    * Run `fn` once the events received so far have been shown, the view's own animations
@@ -254,6 +271,9 @@ export class TableSession {
       case 'balance':
         session.balance(m.balance, m.inPlay, m.rev);
         break;
+      case 'skip':
+        this.skipped(m.aid, m.done);
+        break;
       case 'members':
         if (m.pin) this.pin = m.pin;
         this.view?.onMembers?.(m);
@@ -264,6 +284,7 @@ export class TableSession {
       case 'err':
         if (m.msg !== CHECK_MSG) this.kit.toast(m.msg, 'err'); // v6 bot6: the check's own panel says it
         this.view?.onError?.(m.code, m.msg);
+        if (m.ref) this.skipped(m.ref, null);
         break;
       case 'closed':
         if (!this.ended) this.onClosed();

@@ -838,3 +838,22 @@ export function stepFacts(
   }
   return out;
 }
+
+/**
+ * 2.0: many rounds of one player as one (a skipped auto-bet run): counts added up, records kept,
+ * each achievement once, at the round's stake (a run bets the same amount throughout). Call after
+ * RunBook.apply, which reads the rounds one by one.
+ */
+export function gather(facts: StepFacts[]): StepFacts[] {
+  const first = facts[0];
+  if (!first) return [];
+  const tally: Record<string, number> = {};
+  const moments = new Set<string>();
+  let stake = 0;
+  for (const { facts: f } of facts) {
+    addTally(tally, f.tally);
+    for (const m of f.moments) moments.add(m);
+    stake = Math.max(stake, f.stake);
+  }
+  return [{ ...first, facts: { tally, moments: [...moments], stake } }];
+}

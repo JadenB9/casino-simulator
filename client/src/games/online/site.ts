@@ -9,7 +9,8 @@
 //   .os-modes      Manual or Auto (games with auto-bet)
 //   .os-bet-slot   the bet box, rebuilt when the table's limits change
 //   .os-controls   the game's own choices (risk, rows, segments, the call...)
-//   main button    Bet / Drop / Roll / Cash out; Start or Stop autobet in Auto
+//   .os-go         the main button: Bet / Drop / Roll / Cash out; in Auto, Start or Stop autobet,
+//                  and Skip to end beside it
 //   .os-extras     the game's other buttons (Random pick, Skip, the guesses...)
 //   .os-auto       auto-bet's settings, in Auto
 //   .os-facts      the game's facts (the return, the odds, the last bets), in Manual
@@ -17,12 +18,14 @@
 
 import type { TableSnapshot, TableViewCtx, SeatMsg } from '../contract.ts';
 import { formatMoney, type BetLimits, type Cents } from '../../../../shared/src/money.ts';
+import type { SkipDone } from '../../../../shared/src/games/skip.ts';
 import { celebrate } from '../../table/celebrate.ts';
 import { el } from '../../ui/kit.ts';
 import { pcScreenCorners } from './pc.ts';
 import { AddChips, BetBox, OnlineScreen, ResultStrip, RoundResult, SessionTally, actionButton, commitTyping, paintButton, resultTone, winTier } from './screen.ts';
 import { AutoControl } from './autopanel.ts';
-import type { PlayFn } from './auto.ts';
+import type { PlayFn, SkipRound } from './auto.ts';
+import { SkipCard } from './skipcard.ts';
 
 export interface SiteOptions {
   /** Which game (auto-bet remembers its stops per game). */
@@ -38,7 +41,19 @@ export interface SiteOptions {
   /** The bet changed (typed, ½, 2×, Max, or brought down to the chips here); sync by default. */
   onBet?: () => void;
   /** Auto-bet, for a game where it fits: the beat between bets and the game's own Bet. */
-  auto?: { gapMs: number; answerMs?: number; play: PlayFn };
+  auto?: {
+    gapMs: number;
+    answerMs?: number;
+    play: PlayFn;
+    /**
+     * The round a run plays now, bet and moves, for Skip to the end (the table plays the run at
+     * once), or why it can't. `live`: the server can also land a round that is out (Crash).
+     */
+    round: () => SkipRound | string;
+    live?: boolean;
+    /** The recent results are kept by the page alone (no `recent` in the view): a skipped run's go on them here. */
+    pills?: boolean;
+  };
   /** How many recent results the top row holds. */
   history?: number;
 }
@@ -74,6 +89,7 @@ export class OnlineSite {
   readonly extras = el('div', 'os-extras');
   readonly facts = el('div', 'os-facts');
   readonly auto: AutoControl | null;
+  private readonly skipCard: SkipCard;
   bet: BetBox | null = null;
   limits: BetLimits | null = null;
   private readonly betSlot = el('div', 'os-bet-slot');
@@ -89,6 +105,7 @@ export class OnlineSite {
     this.cashier = new AddChips(this.screen, ctx);
     this.history = new ResultStrip(o.history ?? 9);
     this.screen.head.append(this.result.root, this.history.root);
+    this.skipCard = new SkipCard(this.screen.main);
     this.main = actionButton(o.action, () => this.press(), 'go', 'Space');
     this.main.classList.add('os-fixed', 'os-main-btn');
     this.auto = o.auto
@@ -100,18 +117,23 @@ export class OnlineSite {
           bet: () => this.bet?.value ?? this.limits?.min ?? 0,
           changed: () => o.sync(),
           say: (text) => ctx.kit.toast(text, 'info'),
+          skip: { round: o.auto.round, live: o.auto.live, send: (plan) => ctx.link.skip(plan), done: (d) => this.skipped(d) },
         })
       : null;
     const side = this.screen.side;
     if (this.auto) side.append(this.auto.modes.root);
-    side.append(this.betSlot, this.controls, this.main, this.extras);
+    // Start autobet and Skip to end share a row, so the settings and the tally still fit under them
+    const go = el('div', 'os-go');
+    go.append(this.main);
+    if (this.auto) go.append(this.auto.skipBtn);
+    side.append(this.betSlot, this.controls, go, this.extras);
     if (this.auto) side.append(this.auto.block);
     side.append(this.facts, this.tally.root);
   }
 
-  /** Auto is chosen and a run is going: the game's choices and the bet stay as they are. */
+  /** Auto is chosen and a run is going (or being played at once): the game's choices and the bet stay as they are. */
   get locked(): boolean {
-    return this.auto?.running ?? false;
+    return (this.auto?.running || this.auto?.away) ?? false;
   }
 
   /** Auto is chosen (running or not). */
@@ -134,6 +156,7 @@ export class OnlineSite {
   /** The main button (or Space): the game's action in Manual, start or stop a run in Auto. */
   press(): void {
     commitTyping(this.screen.root);
+    this.skipCard.hide();
     if (this.autoButton) this.auto!.toggle();
     else this.o.primary();
   }
@@ -147,8 +170,10 @@ export class OnlineSite {
     const a = this.auto;
     if (a && this.autoButton) {
       const l = a.label();
-      paintButton(this.main, l.text, l.kind, !a.running && !ready);
+      paintButton(this.main, l.text, l.kind, a.away || (!a.running && !ready));
     } else paintButton(this.main, label, kind, disabled);
+    a?.setReady(ready && !this.midRound);
+    if (a && !a.on) this.skipCard.hide();
     const autoShown = a?.on ?? false;
     if (this.facts.hidden !== autoShown) this.facts.hidden = autoShown;
   }
@@ -212,6 +237,19 @@ export class OnlineSite {
     const tier = winTier(r.payout, r.bet);
     if (tier && r.moment) celebrate({ stage: this.ctx.stage, ui: this.ctx.ui, sfx: this.ctx.sfx }, { ...r.moment, tier });
     if (r.auto !== false) this.auto?.driver.settled(r.bet, r.payout);
+  }
+
+  /** A run the table played at once: the card over the board, the tally, the sound. */
+  private skipped(d: SkipDone): void {
+    if (d.bets === 0) return;
+    this.tally.run(d);
+    if (this.o.auto?.pills) {
+      for (const r of d.recent) this.history.push(multPill((100 * r.returned) / r.bet), r.returned > r.bet, false);
+      const last = d.recent.at(-1);
+      if (last) this.result.show(last.bet, last.returned, (100 * last.returned) / last.bet, false);
+    }
+    this.skipCard.show(d, () => void this.auto?.skip());
+    resultTone(this.ctx.sfx, d.returned, d.wagered);
   }
 
   /** The Tips line: the game's advice while Tips is on, cleared (once) when it isn't. */

@@ -104,6 +104,7 @@ export const diamonds: GameClientModule = {
           send(bet.value);
           return true;
         },
+        round: () => ({ bet: wager(site.bet!.value), moves: [] }),
       },
     });
     const screen = site.screen;
@@ -201,10 +202,12 @@ export const diamonds: GameClientModule = {
       );
     };
 
+    /** The bet as the table takes it, with the choices made. */
+    const wager = (amount: Cents) => ({ type: 'bet', bet: amount });
     const send = (amount: Cents) => {
       busy = true;
       sentAt = performance.now();
-      ctx.link.act({ type: 'bet', bet: amount });
+      ctx.link.act(wager(amount));
       sync();
     };
 
