@@ -167,10 +167,10 @@ interface SkippedRun {
   bestStep: Step<unknown> | null;
 }
 
-/** Per-socket limits: every frame, then per kind of message, and the strikes that close it. */
 /** A run played at once is a moment's work for the table; one a second is plenty. */
 const SKIP_GAP_MS = 1_000;
 
+/** Per-socket limits: every frame, then per kind of message, and the strikes that close it. */
 interface SocketLimits {
   frames: Bucket;
   act: Bucket;

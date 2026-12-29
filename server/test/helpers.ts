@@ -1,6 +1,6 @@
 import { env, exports } from 'cloudflare:workers';
 import type { TableServerMsg } from '../../shared/src/protocol.ts';
-import { FEATS } from '../../shared/src/feats.ts';
+import { FEATS, casinoDay, dailyFeats } from '../../shared/src/feats.ts';
 
 export const ORIGIN = 'http://localhost:5173';
 
@@ -103,8 +103,11 @@ export async function connect(path: string, token: string, extra = '', ip?: stri
 /**
  * Mark every feat as already earned by this account, so its rounds pay no feat's cash. For the
  * tests that check a table's money to the cent: feats pay beside the play (feats.test.ts), on
- * their own time.
+ * their own time. The day's challenges too, and its neighbours' for tests that move the clock: what
+ * they ask changes from day to day, so a round could pay one on some days and not on others.
  */
 export async function featsHad(accountId: number): Promise<void> {
-  await env.DB.batch(FEATS.map((f) => env.DB.prepare(`INSERT OR IGNORE INTO casino_feats (account_id, feat, at) VALUES (?1, ?2, 0)`).bind(accountId, f.id)));
+  const days = [-1, 0, 1].map((d) => casinoDay(Date.now() + d * 86_400_000));
+  const all = [...FEATS, ...days.flatMap((d) => dailyFeats(d))];
+  await env.DB.batch(all.map((f) => env.DB.prepare(`INSERT OR IGNORE INTO casino_feats (account_id, feat, at) VALUES (?1, ?2, 0)`).bind(accountId, f.id)));
 }
