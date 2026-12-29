@@ -34,7 +34,7 @@ describe('the game wall', () => {
       baccarat: edge('Baccarat'),
       craps: edge('Craps', 1),
       videopoker: 100 - edge('Video poker'),
-      bigsix: edge('Big Six'),
+      crash: 100 - edge('Crash'),
     };
     for (const t of GAME_TILES) {
       if (t.rtp === undefined) expect(row("Texas Hold'em")).toContain('no house edge');
