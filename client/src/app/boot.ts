@@ -906,6 +906,7 @@ class App {
       parent: this.engine.scene,
       seatOf: (seat) => seatWorld(station, seat),
       eye: () => this.engine.camera.position,
+      board: () => table.stage.fit.keyPoints(),
     });
     this.company?.dispose();
     this.company = company;

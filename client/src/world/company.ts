@@ -19,6 +19,32 @@ const TOO_NEAR_M = 0.62;
 /** How high a head is over the floor, sitting and standing (m): a table seen from above has people right under it. */
 const HEAD_SITTING_M = 1.3;
 const HEAD_STANDING_M = 1.62;
+/** A body for what it hides: this wide either side (m), from the lap to the top of the head. */
+const BODY_M = 0.21;
+const LAP_M = 0.75;
+/** How often it is worked out who is in the way (s). */
+const LOOK_EVERY_S = 0.25;
+
+interface Point {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** Does someone sitting (or standing) at `at` hide any of these points from the eye? */
+export function hides(eye: Point, at: Point, headY: number, points: readonly Point[]): boolean {
+  for (const p of points) {
+    const dx = p.x - eye.x;
+    const dz = p.z - eye.z;
+    const flat = dx * dx + dz * dz;
+    // where the line of sight passes nearest to them, seen from above
+    const t = flat > 1e-6 ? Math.min(1, Math.max(0, ((at.x - eye.x) * dx + (at.z - eye.z) * dz) / flat)) : 0;
+    if (Math.hypot(eye.x + dx * t - at.x, eye.z + dz * t - at.z) > BODY_M) continue;
+    const y = eye.y + (p.y - eye.y) * t;
+    if (y > at.y + LAP_M && y < at.y + headY + 0.14) return true;
+  }
+  return false;
+}
 
 /** Hold'em's own five (shared/src/games/holdem/engine.ts BOT_NAMES) have names and no looks: they borrow a regular's. */
 const WOMEN = new Set(['Nora', 'Mabel', 'Priya', 'Lu', 'Rosa', 'June', 'Ines', 'Tess', 'Coco']);
@@ -44,6 +70,8 @@ interface Sat {
   /** Getting up and going: seconds since they started. */
   going: number | null;
   sitting: boolean;
+  /** Between you and the board: left out, their chips and name tell they're there. */
+  hiding: boolean;
 }
 
 export interface CompanyOptions {
@@ -51,12 +79,15 @@ export interface CompanyOptions {
   parent: THREE.Object3D;
   /** Where a seat at the table you're at is, in world space. */
   seatOf(seat: number): SeatPose | null;
-  eye(): { x: number; y: number; z: number };
+  eye(): Point;
+  /** What must stay in view: the board's own points (table/fit.ts keyPoints). */
+  board?(): readonly Point[];
 }
 
 export class TableCompany {
   private readonly here = new Map<string, Sat>();
   private first = true;
+  private lookIn = 0;
 
   constructor(private readonly opts: CompanyOptions) {}
 
@@ -80,7 +111,7 @@ export class TableCompany {
       const ch = this.opts.factory.create(c.look, '');
       this.opts.parent.add(ch.root);
       // everyone who was here before you is already sitting
-      const s: Sat = { ch, pose, away: this.first ? 0 : STEPS_M, going: null, sitting: false };
+      const s: Sat = { ch, pose, away: this.first ? 0 : STEPS_M, going: null, sitting: false, hiding: false };
       if (this.first) this.sit(s, false);
       this.here.set(key, s);
     }
@@ -89,6 +120,8 @@ export class TableCompany {
 
   update(dt: number): void {
     const eye = this.opts.eye();
+    const board = this.here.size && (this.lookIn -= dt) <= 0 ? this.opts.board?.() : undefined;
+    if (board) this.lookIn = LOOK_EVERY_S;
     for (const [key, s] of this.here) {
       let motion = 0;
       let turn = 0;
@@ -118,7 +151,8 @@ export class TableCompany {
       root.rotation.y = yaw + turn;
       s.ch.setMotion(motion);
       const head = root.position.y + (s.sitting && s.pose.sit !== null ? HEAD_SITTING_M : HEAD_STANDING_M);
-      root.visible = Math.hypot(root.position.x - eye.x, head - eye.y, root.position.z - eye.z) > TOO_NEAR_M;
+      if (board) s.hiding = hides(eye, root.position, head - root.position.y, board);
+      root.visible = !s.hiding && Math.hypot(root.position.x - eye.x, head - eye.y, root.position.z - eye.z) > TOO_NEAR_M;
       if (root.visible) s.ch.update(dt);
     }
   }

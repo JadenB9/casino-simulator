@@ -1,7 +1,7 @@
 // Who sits round you (world/company.ts) and Hold'em's chairs: everyone in a chair of their own.
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { TableCompany, lookOf } from '../src/world/company.ts';
+import { TableCompany, hides, lookOf } from '../src/world/company.ts';
 import { chairSpots, slotChair, slotEdge } from '../src/games/holdem/table.ts';
 import { widerFor } from '../src/table/fit.ts';
 import { BOT_NAMES } from '../../shared/src/games/holdem/engine.ts';
@@ -69,6 +69,15 @@ describe('the others at your table', () => {
       });
     }
     for (const name of BOT_NAMES) expect(lookOf(name)).toEqual(lookOf(name));
+  });
+
+  it('are left out when they sit between you and the board', () => {
+    const eye = { x: 0, y: 2.2, z: 1.2 };
+    const wheel = [{ x: -0.9, y: 0.95, z: 0 }, { x: -0.75, y: 0.95, z: 0.45 }];
+    // on the line to the wheel, on the far end's stool, and right under the camera
+    expect(hides(eye, { x: -0.5, y: 0, z: 0.7 }, 1.3, wheel)).toBe(true);
+    expect(hides(eye, { x: 1.6, y: 0, z: 0.1 }, 1.3, wheel)).toBe(false);
+    expect(hides(eye, { x: 0, y: 0, z: 1.1 }, 1.3, wheel)).toBe(false);
   });
 
   it('are taken into the picture on a big screen only, round the middle of the table', () => {
