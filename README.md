@@ -30,16 +30,21 @@ its own profile.
   valet, four security guards on patrol and a pit boss. Seven celebrities drop in every 20 to 40
   minutes and walk a route through the rooms; talk to one for a photo and a tip ($500 to $10,000,
   once a visit).
-- **Twenty-eight games.** Blackjack (a continuous shuffler), roulette (American and European),
-  craps, baccarat, Three Card Poker, Let It Ride, Pai Gow Poker, Casino War, Sic Bo, the Big Six
-  wheel, the Yard Wheel, no-limit Texas Hold'em, Jacks or Better video poker, six slot machines,
-  bingo and pachinko, plus twelve online-style games on the lounge's computers: Plinko, Dice, Limbo,
-  Keno, Tower, Mines, Hi-Lo, Crash, Coinflip, Wheel, Cases and Diamonds (all but Hi-Lo with an Auto
-  mode that stops on a profit or a loss). Every table game can be played alone or in a lobby with
-  others (public, or private with a four-digit PIN); alone you can play up to five blackjack spots,
-  or three hands at Three Card Poker, Let It Ride, Pai Gow and War. Roulette has a racetrack with
-  neighbour bets and the French called bets, craps an Odds button and one-tap Across, Inside and
-  Hardways, and every card table a History of the sitting's rounds (O).
+- **Thirty-two games.** Blackjack (a continuous shuffler), roulette (American and European), craps,
+  baccarat, Three Card Poker, Let It Ride, Pai Gow Poker, Casino War, Sic Bo, the Big Six wheel, the
+  Yard Wheel, no-limit Texas Hold'em, Jacks or Better video poker, seven slot machines, bingo and
+  pachinko, plus sixteen online-style games on the lounge's computers: Plinko, Dice, Limbo, Keno,
+  Tower, Mines, Hi-Lo, Crash, Coinflip, Wheel, Cases, Diamonds, Crossing, Pump, Snakes and Rock
+  Paper Scissors. Every one of the sixteen returns exactly 99%, and all but Hi-Lo have an Auto mode
+  that stops on a profit or a loss, with Skip to end to play the rest of the run at once. Every
+  table game can be played alone or in a lobby with others (public, or private with a four-digit
+  PIN); alone, with the bots off, you can play up to five blackjack spots, or three hands at Three
+  Card Poker, Let It Ride, Pai Gow and War. Roulette has a racetrack with neighbour bets and the
+  French called bets, craps an Odds button and one-tap Across, Inside and Hardways, and every card
+  table a History of the sitting's rounds (O).
+- **Bots for company.** Bots can sit down with you at every table game (on by default, a switch on
+  the table's panel): they are marked "(bot)", play with house chips, and now and then invite you
+  over.
 - **Your limits.** Before you sit you pick the table's limits, from $5–$500 up to $5,000–$500,000
   or your own up to $1,000,000, and bring up to 100 times the table maximum. Every table has a
   Max bet (A). Hold'em runs at any stakes from $0.50/$1 to $100,000/$200,000 (or blinds of your
@@ -66,10 +71,10 @@ its own profile.
   step, champagne makes you sparkle, a bottle of Dom sets you celebrating, a few drinks make you
   tipsy (a sway you can turn off), a plate leaves you well fed. None of it touches the odds.
   Happy hour: fifteen minutes of half price at the bar in every hour and three quarters.
-- **Achievements and challenges** (J). 102 across all 28 games: things done (a blackjack, a royal
+- **Achievements and challenges** (J). 115 across all 32 games: things done (a blackjack, a royal
   flush, a point made) and amounts reached ($10,000 won up to $100,000,000), plus three daily
   challenges the same for everyone. Rewards are cash (scaled to your stake, so $1 bets can't farm
-  them), pieces and emotes that are never sold, and 23 titles to wear under your name.
+  them), pieces and emotes that are never sold, and 26 titles to wear under your name.
 - **Coming back.** A daily bonus that grows with a streak, $2,500 on day one to $50,000 from day
   seven; gift boxes ($1,000 to $5,000) left in quiet corners for the first to find them.
 - **The bank.** Savings pay daily interest (0.5% on the first $100,000, 0.1% up to $1,000,000,
@@ -86,13 +91,13 @@ its own profile.
   again within five minutes, you're walked across the street to jail. You get out by winning your
   bail at the jail's blackjack and Sic Bo tables (a fiftieth of what you're worth, $1,000 to
   $25,000; losses never take you below where you started), and you keep what you won.
-- **Other people.** Chat on the floor and at your table, pinned open while you walk if you like,
-  speech bubbles, and six free emotes (wave, cheer, clap, thumbs up, shrug and 67). A name in the
-  chat or in the list of who's online opens a private conversation with that player, kept for a
-  month for whoever is out, and blocks someone you'd rather not hear from. Invite chosen
-  players or everyone to your table: they get a card for two minutes and join with a click (or
-  Shift+J), PIN or not; do not disturb turns them off. Fifteen minutes without input and you're
-  asked if you're still there, then stood up and shown the way back.
+- **Other people.** Chat on the floor and at your table (T opens it), pinned open while you walk if
+  you like, speech bubbles, and six free emotes (wave, cheer, clap, thumbs up, shrug and 67).
+  Players can send each other private messages: a name in the chat or in the list of who's online
+  opens the conversation, kept for a month for whoever is out, and blocks someone you'd rather not
+  hear from. Invite chosen players or everyone to your table: they get a card for two minutes and
+  join with a click (or Shift+J), PIN or not; do not disturb turns them off. Fifteen minutes without
+  input and you're asked if you're still there, then stood up and shown the way back.
 - **Money that stays put.** Accounts start with $50,000. The server holds every balance and deals
   every card; the browser only sends what you want to do. Whenever you're down to less than
   $10,000 in all (balance, table chips, the bank, and what you sent in the last three days), a
@@ -141,18 +146,22 @@ within three standard errors of the published one:
 | Slots: Diamond Line / Lucky Cherries / Gold Rush | | 94.983% / 94.028% / 92.994% RTP | 94.929% / 94.126% / 93.138% RTP |
 | Slots: Straw, Sticks & Bricks | the Blowdown included | 94.685% RTP | 94.872% RTP (10M spins) |
 | Yard Wheel | 1 / 10 / 20 | 4% / 12% / 16% | 3.965% / 12.085% / 15.946% (10M spins) |
-| Plinko | 16 rows, High | 98.976% RTP (every board 98.906–99.160%) | 98.938% RTP (4M drops) |
-| Dice | 49.50% to win, $1 | 99% RTP before the cent | 98.978% RTP (10M rolls) |
+| Plinko | 16 rows, High | 99% RTP (every board) | 98.961% RTP (4M drops) |
+| Dice | 49.50% to win, $1 | 99% RTP (every chance, every bet) | 98.996% RTP (10M rolls) |
 | Limbo | 2× target | 99% RTP (every target) | 98.974% RTP (10M bets) |
-| Keno | Classic, 10 picks | 99.037% RTP | 99.057% RTP (5M draws) |
-| Tower | Easy, cash out at row 3 | 98.719% RTP (Hard to Master 99% every row) | 98.705% RTP (4M climbs) |
-| Mines | 3 mines, 5 gems | 98.635% RTP (no cell above 99%) | 98.683% RTP (4M boards) |
-| Hi-Lo | likelier side, one guess | 98.728% RTP | 98.739% RTP (10M guesses) |
+| Keno | Classic, 10 picks | 99% RTP (every table) | 99.020% RTP (5M draws) |
+| Tower | Easy, cash out at row 3 | 99% RTP (every row) | 99.030% RTP (4M climbs) |
+| Mines | 3 mines, 5 gems | 99% RTP (every stop) | 98.984% RTP (4M boards) |
+| Hi-Lo | likelier side, one guess | 99% RTP (any guesses, any stop) | 99.000% RTP (10M rounds) |
 | Crash | auto cash-out at 2× | 99% RTP (every cash-out) | 98.968% RTP (10M rounds) |
 | Coinflip | one call, then cash out | 99% RTP (every stop) | 98.925% RTP (10M rounds) |
 | Wheel | every wheel (10 to 50 segments, Low to High) | 99% RTP | all 15 within 1.6 SE (2M spins each) |
 | Cases | Starter, Classic, High Roller, Vault | 99% RTP | 98.984% / 99.250% / 99.204% / 99.496% RTP (5M each) |
 | Diamonds | every hand | 99% RTP | 99.127% RTP (10M hands) |
+| Crossing | Medium, cash out at lane 4 | 99% RTP (every lane) | 99.049% RTP (200K rounds) |
+| Pump | Medium, cash out at pump 4 | 99% RTP (every pump) | 98.891% RTP (200K rounds) |
+| Snakes | Easy, cash out after 3 rolls | 99% RTP (every board, any roll) | 98.824% RTP (200K rounds) |
+| Rock Paper Scissors | cash out after 3 wins | 99% RTP (every stop) | 98.671% RTP (200K rounds) |
 | Bingo | every card (line, four corners, blackout) | 96.710% RTP | 96.953% RTP (3M cards) |
 | Pachinko | every batch of 25 balls | 96.692% RTP | 96.572% RTP (2M batches) |
 | Texas Hold'em | | no house edge; bot tables rake 5% (cap 3 big blinds) | 0 per seat within 1.2 SE (300K hands, 6 seats) |

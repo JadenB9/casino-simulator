@@ -20,7 +20,7 @@ import { el } from '../kit.ts';
 import { LobbyWatch, isFull, type LobbyFloor } from './watch.ts';
 import { back, crown, forward, lock, party, seat, unlock } from './icons.ts';
 import { LimitsPicker } from './limits.ts';
-import { companyNote, soloNote } from './notes.ts';
+import { botsNote, companyNote, soloNote } from './notes.ts';
 import { setCompany, wantsCompany } from './company.ts';
 import { botsJoinSolo } from '../../../../shared/src/bots/play.ts';
 import { stakeOf, stakesOf } from './table-model.ts';
@@ -197,7 +197,7 @@ class TableFlow {
       seg.append(b);
     }
     const words = el('span', 'lobby-company-text');
-    words.append(el('span', 'lobby-company-title', 'Bots at your table'), el('span', 'lobby-company-note', 'They play with house chips.'));
+    words.append(el('span', 'lobby-company-title', 'Bots at your table'), el('span', 'lobby-company-note', botsNote(this.opts.game)));
     row.append(words, seg);
     return row;
   }

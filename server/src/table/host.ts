@@ -158,7 +158,6 @@ interface Att {
   accountId: number;
 }
 
-/** Per-socket limits: every frame, then per kind of message, and the strikes that close it. */
 /** 2.0: what a skipped auto-bet run adds to the step that puts it on the table (handleSkip). */
 interface SkippedRun {
   facts: StepFacts[];
@@ -168,6 +167,7 @@ interface SkippedRun {
   bestStep: Step<unknown> | null;
 }
 
+/** Per-socket limits: every frame, then per kind of message, and the strikes that close it. */
 /** A run played at once is a moment's work for the table; one a second is plenty. */
 const SKIP_GAP_MS = 1_000;
 
@@ -1325,7 +1325,6 @@ export class CasinoTable extends DurableObject<Env> {
     this.runTicks(now);
   }
 
-  /** Run tick() while it has something due, e.g. a betting window that just closed. */
   /**
    * 2.0: the rest of an auto-bet run, played at once (shared/src/games/skip.ts plays it through
    * the game's own engine; this puts what it came to on the table in one go). The table as it
@@ -1362,6 +1361,7 @@ export class CasinoTable extends DurableObject<Env> {
     this.runTicks(now);
   }
 
+  /** Run tick() while it has something due, e.g. a betting window that just closed. */
   private runTicks(now: number): void {
     const engine = this.engine;
     if (!engine || !this.meta || this.state === null) return;

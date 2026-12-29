@@ -28,6 +28,20 @@ const COMPANY_NOTE: Partial<Record<GameId, string>> = {
   craps: 'You and a few bots, taking turns with the dice.',
 };
 
+/** Several spots or hands of your own are for a table to yourself: said under the switch. */
+const SPOTS: Partial<Record<GameId, string>> = {
+  blackjack: 'Turn them off to play up to five spots yourself.',
+  threecard: 'Turn them off to play up to three hands yourself.',
+  letitride: 'Turn them off to play up to three hands yourself.',
+  paigow: 'Turn them off to play up to three hands yourself.',
+  war: 'Turn them off to play up to three hands yourself.',
+};
+
+/** The line under "Bots at your table". */
+export function botsNote(game: GameId): string {
+  return SPOTS[game] ?? 'They play with house chips.';
+}
+
 export function companyNote(game: GameId): string {
   return COMPANY_NOTE[game] ?? 'You and a few bots at one table. It waits for you.';
 }

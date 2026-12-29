@@ -82,13 +82,13 @@ export function isBot(accountId: number): boolean {
   return accountId < 0;
 }
 
-/** Who a table's bot is, or null for a person (or a number from a longer list than this one). */
 /**
  * How a bot is called wherever a name shows: nobody should take one for a person. (A player's own
  * name can't have brackets in it, so nobody can pass for a bot either.)
  */
 export const botName = (who: Regular): string => `${who.name} (bot)`;
 
+/** Who a table's bot is, or null for a person (or a number from a longer list than this one). */
 export function regularOf(accountId: number): Regular | null {
   return accountId < 0 ? (REGULARS[-accountId - 1] ?? null) : null;
 }

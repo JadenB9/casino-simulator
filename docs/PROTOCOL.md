@@ -70,7 +70,8 @@ junk (not JSON, an unknown `t`, a wrong shape).
 | table frames, any kind | 60 in a burst, then 30 a second | dropped, a strike |
 | table `act` | 24, then 12 a second | `err RATE_LIMITED`, a strike |
 | table `buyin`, `topup`, `cashout` | 3, then 1 a second | `err RATE_LIMITED`, a strike |
-| other table messages (`here` included) | 8, then 4 a second | `err RATE_LIMITED`, a strike |
+| other table messages (`here`, `skip` and `bots` included) | 8, then 4 a second | `err RATE_LIMITED`, a strike |
+| table `skip` | also one run a second per table | `err RATE_LIMITED` |
 | table strikes | 40, one forgiven every 5 s | closed, 4008 |
 | floor frames, any kind | 60, then 30 a second | dropped, a strike |
 | floor `mv`, `st` | 30, then 16 a second | dropped, a strike |
@@ -406,6 +407,7 @@ type PlayerInfo = { id: number; name: string; look: Look; x: number; z: number; 
                     seat?: string | null };             // the floor seat they sit on
 type LobbySummary = { tableId: string; game: GameId; variant?: string; leader: string;
                       players: number; max: number; started: boolean;   // public lobbies only
+                      bots?: number;                        // bots at it, not counted in players
                       limits?: { min: number; max: number } };           // cents; Hold'em: the blinds
 type BigWin = { name: string; game: GameId; amount: number;   // cents won: returned - wagered
                 what: string;                                  // "Straight 17", "Royal Flush", "Neon Nights, 250x"
@@ -488,10 +490,46 @@ type Visit = { id: number; celeb: CelebId; start: number; seed: number };   // i
 type GiftBox = { id: number; x: number; z: number; until: number };         // metres; id = when it was left
 ```
 
+### Invites
+
+A player at a lobby table asks others over (`server/src/floor/invites.ts`), on the floor's socket.
+
+| t (client) | fields |
+|---|---|
+| `invite` | `table, pin?, to: number[] \| 'all'` (at most 10 account ids, or everyone on the floor; a private table needs its PIN) |
+| `invite.take` | `id, x, z, r` (join, and where to stand: beside the table, cm and yaw 0-255) |
+| `invite.dnd` | `on` (do not disturb: no invites while it is on) |
+
+| t (server) | fields |
+|---|---|
+| `invited` | `invite: Invite` (to each one asked) |
+| `invite.sent` | `table, all, sent, skipped: { id, name, why }[], again?` (to the one who asked; `why` is `offline`, `away`, `dnd`, `recent` or `busy`) |
+| `invite.no` | `id?, table?, code, msg, again?` (an invite or a join refused; `again` is when to try again) |
+| `invite.go` | `id, tableId, game, variant, pin?, station, x, z, r` (the table to open, and where the floor put you) |
+
+```ts
+type Invite = { id: string; from: { id: number; name: string }; tableId: string; game: GameId; variant: string;
+                private: boolean; all: boolean;       // all: everyone was asked, not you by name
+                lobby: LobbySummary; station: string | null; at: number; until: number };   // good for 2 minutes
+```
+
+A private table's PIN is never in `invited`: it comes only with `invite.go`, to someone the invite
+reached. Saying no is saying nothing. A player sends at most 6 invites a minute and 40 an hour, and
+everyone can be asked once in 3 minutes, per player and per table. Asking the same person by name again
+within 45 s is `recent`; someone who had 6 invites in the last minute is `busy`; 5 minutes without a sign
+of life is `away`. Joining is limited to 10 tries a minute.
+
+**From a bot** (`server/src/floor/regulars.ts`). Now and then one of the house's bots asks a player over
+to its table. It is the same `invited`, with `from.id` below zero, `lobby.players` 0, `lobby.bots` and
+no station. The table is made when `invite.take` arrives: a public one, already started, with up to
+three bots at it. It comes 80 to 160 s after a player walks in, then every 4 to 8 minutes, longer after
+each one left unanswered, and only to someone on foot on the casino floor, not seated and free to go.
+Do not disturb turns these off too.
+
 ## Table socket
 
 Lobby: `wss://api.j4den.com/casino/ws/table/<tableId>?v=1&ticket=<ticket>[&pin=<pin>]`
-Solo: `wss://api.j4den.com/casino/ws/solo/<game>?v=1&ticket=<ticket>&variant=<variant>[&limits=<min>-<max>]`
+Solo: `wss://api.j4den.com/casino/ws/solo/<game>?v=1&ticket=<ticket>&variant=<variant>[&limits=<min>-<max>][&bots=1]`
 
 Table limits (`shared/src/limits.ts`, docs/rules/limits.md). A lobby's are the `limits` of the
 `/tables` call that made it: two whole numbers of cents or the call is a 400, moved to the nearest
@@ -510,6 +548,7 @@ Client to server:
 | `cashout` | `aid` | seated; completes when nothing of yours is live on the layout |
 | `act` | `aid, a: <game action>` | seated; parsed by that game's `parseAction` |
 | `skip` | `aid, plan: { bet, moves, bets, profit, loss }` | seated at a House Original with auto-bet, alone at the table, once a second: the run is played at once (`shared/src/games/skip.ts`). `bet` and `moves` are the game's own actions, `bets` 1 to 10,000 or null, `profit`/`loss` cents or null |
+| `bots` | `n` (0 to 50; at most 8 are kept, and never every seat) | the leader, or a single player who has bots at the table: how many there should be ([Bots](#bots)) |
 | `ready` | `on` | seated; the table clears everyone's flag after each finished round |
 | `visibility` | `visibility` | leader |
 | `start` | | leader |
@@ -522,19 +561,29 @@ Server to client:
 | t | fields |
 |---|---|
 | `table` | `v, meta, members, leader, you, view, seq, now` (first message, and after `sync`) |
-| `members` | `members, leader, visibility, pin?, started` |
+| `members` | `members, leader, visibility, pin?, started, bots?` |
 | `ev` | `seq, events: GameEvent[], view, now` (per recipient) |
 | `seat` | `stack, status: "buying_in" \| "seated" \| "cashing_out", escrow` (yours) |
 | `balance` | `balance, inPlay, rev` (after a buy-in, top-up or cash-out lands) |
-| `skip` | `aid, done` (to the one who asked, right after a fresh `table`): what the run came to: `bets, won, wagered, returned, best, high, low, recent, path, why, msg?` |
+| `skip` | `aid, done` (to the one who asked, right after a fresh `table`): what the run came to, a `SkipDone` |
 | `closed` | `reason` |
 
 ```ts
 type TableMeta = { tableId: string; game: GameId; variant?: string; mode: "solo" | "multi";
                    visibility: "public" | "private"; pin?: string;   // pin: members only
-                   started: boolean; config: TableConfig };   // seats, every bet's limits, the buy-in
+                   started: boolean; config: TableConfig;    // seats, every bet's limits, the buy-in
+                   bots?: number };                          // how many bots the table keeps
 type Member = { accountId: number; name: string; look: Look; seat: number | null; joinedAt: number;
-                connected: boolean; ready: boolean; stack?: number; bot?: true };
+                connected: boolean; ready: boolean; stack?: number;
+                bot?: true };                                // one of the house's: accountId is below zero
+type SkipDone = { bets: number; won: number;                 // rounds played, and those that made a profit
+                  wagered: number; returned: number;         // cents
+                  best: { n: number; bet: number; returned: number } | null;   // the biggest win, n from 1
+                  high: number; low: number;                 // the most it was up, and down, on the way
+                  recent: { bet: number; returned: number }[];   // the last 9 rounds, oldest first
+                  path: number[];                            // the profit along the run, at most 121 points
+                  why: "bets" | "profit" | "loss" | "chips" | "most" | "refused";   // what stopped it
+                  msg?: string };                            // the table's words, when it refused a bet
 ```
 
 `seq` is persisted and increases by one per `ev`. A client that sees a gap sends `sync`.
@@ -557,6 +606,36 @@ it is the only one free, and buying in there meanwhile is refused with `BUSY` ("
 when the round in play ends."). A member sees their seat's view, and the events addressed to it,
 only once their chips have landed: while buying in, they get the spectator view.
 
+Skip to end. `skip` plays the rest of an auto-bet run through the game's own engine, round by round,
+and puts what it came to on the table in one step: everyone at it gets a fresh `table` instead of the
+rounds' events. It is `WRONG_PHASE` while another player is seated (Crash is shared; bots don't count)
+and `RATE_LIMITED` within a second of the table's last run. `plan.moves` holds at most 30 moves, the
+k-th made once the round has won k steps, and past the last one the round is cashed out. A run is at most
+10,000 bets (`why: "most"`).
+
+### Bots
+
+The house's bots (`shared/src/bots/`, `server/src/table/bots.ts`) are members like anyone, with an
+`accountId` below zero, a name that ends in "(bot)", `bot: true` and the house's chips. Nothing of
+theirs reaches the balances, stats, achievements or big wins.
+
+- **At a solo table.** `&bots=1` asks for company: two to four bots, or four to six at bingo, Crash and
+  the Yard Wheel. It counts at blackjack, baccarat, roulette, Sic Bo, the Big Six wheel, the Yard
+  Wheel, craps, Three Card Poker, Let It Ride, Pai Gow Poker, Casino War, bingo and Crash, and is
+  ignored elsewhere (solo Hold'em always has five of its own) and in jail. Each connection says it
+  again, like the limits, unless chips are still on the table. Such a table is `meta.mode: "solo"` with
+  `meta.config.mode: "multi"`: it plays by the shared table's rules, one hand to a seat. Its clocks stand
+  still while the round waits for its one player, and the view then carries no deadline.
+- **At a lobby table.** The leader sends `bots { n }`. Bots leave a seat free for people (two at a table
+  of six or more), and one with nothing on the layout gives up its seat when a full table has someone
+  at the door. They may say a line in the table's chat.
+- **Refusals.** `NOT_LEADER` from anyone else at a lobby table; `BAD_REQUEST` at a game bots don't play
+  and at a solo table that opened without them.
+- They sit down once someone is there to play with and leave with the last person, or 20 s after
+  everyone's connection has dropped.
+- `bots` in `meta`, `members` and a `LobbySummary`: in the first two how many the table keeps, in the
+  summary how many are at it now, with `players` counting people only.
+
 ## Chat
 
 Both sockets carry chat: the floor's room is everyone on the floor, and each lobby table's room
@@ -567,7 +646,6 @@ is its members (solo tables have none). Text only.
 | client to server | `say` | `text` |
 | server to client | `chat` | `lines: ChatLine[], backlog?: true` (`backlog`: the room's last 30 lines, once, right after joining) |
 | server to client | `chat.no` | `code: "RATE_LIMITED" \| "MUTED" \| "BAD_REQUEST", msg, until?, now` (to the sender only) |
-| server to client | `egg` | `amount, balance, inPlay, rev` (to the sender alone, once per account: the right words, `server/src/egg.ts`; the line is passed on to nobody) |
 
 ```ts
 type ChatLine = { n: number; id: number; name: string; text: string; at: number };  // n counts up per room

@@ -2,43 +2,59 @@
 
 The computers in the online lounge run a small casino site, House Originals, in the style of the
 big crypto-casino "originals": a dense dark page with the bet panel on the left and the game on the
-right. Each game is a one-player table: you buy in at the desk and bet from those chips. This page
-fixes each game's rules, paytables and exact return, with the proof or the enumeration behind every
-number, and the Monte Carlo results that check the engines against them.
+right. Each game is a one-player table: you buy in at the desk and bet from those chips (Crash seats
+up to twelve). Every one of the sixteen returns exactly 99.00%, at every setting, every stop and every
+bet. This page fixes each game's rules, paytables and exact return, with the proof or the enumeration
+behind every number, and the Monte Carlo results that check the engines against them.
 
 Every figure here is printed by [`docs/math/plinko-dice-limbo-keno.mjs`](../math/plinko-dice-limbo-keno.mjs)
-(§1-4), [`docs/math/tower-mines-hilo-crash.mjs`](../math/tower-mines-hilo-crash.mjs) (§5-8) and
-[`docs/math/coinflip-wheel-cases-diamonds.mjs`](../math/coinflip-wheel-cases-diamonds.mjs) (§9-12),
-which work each game out exactly in integer arithmetic without touching the game code
+(§1-4), [`docs/math/tower-mines-hilo-crash.mjs`](../math/tower-mines-hilo-crash.mjs) (§5-8),
+[`docs/math/coinflip-wheel-cases-diamonds.mjs`](../math/coinflip-wheel-cases-diamonds.mjs) (§9-12) and
+[`docs/math/crossing-pump-snakes-rps.mjs`](../math/crossing-pump-snakes-rps.mjs) (§13-16), which work
+each game out exactly in integer arithmetic without touching the game code
 (`node docs/math/plinko-dice-limbo-keno.mjs`). The unit tests check the same numbers a second time
-through the engines themselves.
+through the engines themselves, and `shared/test/online-odds.test.ts` proves the 99% of all sixteen
+games in one place, in whole numbers.
 
 | Section | Game | Return to player |
 |---|---|---|
-| [1](#1-plinko) | Plinko: 8 to 16 rows, Low, Medium or High risk (Stake's tables) | 98.90625% to 99.16015625% by board |
-| [2](#2-dice) | Dice: roll 0.00 to 99.99 over or under a target | 99% before the cent floor; at $1, 98.0306% to 99% by win chance |
+| [1](#1-plinko) | Plinko: 8 to 16 rows, Low, Medium or High risk | exactly 99% on all 27 boards |
+| [2](#2-dice) | Dice: roll 0.00 to 99.99 over or under a target | exactly 99% at every win chance and every bet |
 | [3](#3-limbo) | Limbo: a target from 1.01× to 1,000,000× | exactly 99% on every target |
-| [4](#4-keno) | Keno: 40 numbers, 10 drawn, 1 to 10 picks, four risks (Stake's tables) | 98.6538% to 99.0689% by risk and picks |
-| [5](#5-tower) | Tower: nine rows of 2 to 4 tiles, five difficulties (Stake's Dragon Tower rows) | exactly 99% on every row at Hard, Expert and Master; 98.6667% to 99% by row at Easy and Medium |
-| [6](#6-mines) | Mines: 5 × 5, 1 to 24 mines, cash out after any gem | 98.28% to 99% by mines and gems (all 300 cells); exactly 99% on 108 |
-| [7](#7-hi-lo) | Hi-Lo: higher or lower than the card, as many times as you dare | 99% of what rides on every guess before the cent floor; one guess, then cash out: 98.4615% to 99% by guess, exactly 99% after a skip to A, 3, 5, 9, J or K |
+| [4](#4-keno) | Keno: 40 numbers, 10 drawn, 1 to 10 picks, four risks | exactly 99% on all forty tables |
+| [5](#5-tower) | Tower: nine rows of 2 to 4 tiles, five difficulties (Stake's Dragon Tower rows) | exactly 99% on every row of every difficulty |
+| [6](#6-mines) | Mines: 5 × 5, 1 to 24 mines, cash out after any gem | exactly 99% at all 300 stops |
+| [7](#7-hi-lo) | Hi-Lo: higher or lower than the card, as many times as you dare | exactly 99%, whatever you guess and whenever you stop |
 | [8](#8-crash) | Crash: shared rounds, a multiplier climbing until it crashes | exactly 99% on every cash-out, manual or automatic |
 | [9](#9-coinflip) | Coinflip: call heads or tails, 1.98×, and ride the streak up to twenty calls | exactly 99% at every stop, and for any plan of when to stop |
 | [10](#10-wheel) | Wheel: 10 to 50 segments at Low, Medium or High risk | exactly 99% on all fifteen wheels |
 | [11](#11-cases) | Cases: four cases of weighted items from 0.05× to 1,000× | exactly 99% on every case |
 | [12](#12-diamonds) | Diamonds: five gems of seven colours, paid like a poker hand | exactly 99% |
+| [13](#13-crossing) | Crossing: a chicken and a road of 10 to 19 lanes, 1 to 10 cars in 20 | exactly 99% at every lane of every difficulty |
+| [14](#14-pump) | Pump: a balloon, and 1 to 10 pins in 25 pumps | exactly 99% at every pump of every difficulty |
+| [15](#15-snakes) | Snakes: two dice, eleven squares, 1 to 9 of them snakes, five rolls at most | exactly 99% on every board, after any roll |
+| [16](#16-rock-paper-scissors) | Rock Paper Scissors: a win doubles it, a draw changes nothing, up to twenty wins | exactly 99% at every stop |
 
 ## 0. Conventions
 
-- **Money.** Bets are whole dollars and every payout is exact to the cent. Multipliers are kept in
-  hundredths (5.6× is 560), so a whole-dollar bet times any two-decimal multiplier is a whole number
-  of cents: Plinko, Limbo and Keno pay with no rounding at all. Dice's multiplier, 99 over the win
-  chance, is not a two-decimal number, so its payouts are floored to the cent, and the published
-  return includes that floor exactly (§2.2).
-- **One action, one round.** The bet comes off the stack, the server draws the outcome and the
-  payout goes back on, all in the step that takes the bet. Nothing is live between bets, so walking
-  away is always clean, and there is no hidden state to leak: the outcome a page receives is
-  already settled.
+- **Money.** Bets are whole dollars and every payout is whole cents. Multipliers are kept in
+  hundredths (5.6× is 560). Where a multiplier has two decimals, a whole-dollar bet times it is a
+  whole number of cents and that is the payout: Plinko, Limbo, Keno, Crash, Coinflip, Wheel, Cases,
+  Diamonds and Rock Paper Scissors.
+- **The part of a cent.** At Dice, Tower, Mines, Hi-Lo, Crossing, Pump and Snakes the multiplier is
+  0.99 over the chance of winning, which mostly isn't a whole number of hundredths. Three gems with
+  three mines (§6) are worth 147.857... cents on $1. Rounding that down would take a little more from
+  every small bet, so the part of a cent left over is itself paid as a fair bet: 148 cents 6 times in
+  7 (0.857...) and 147 cents the rest. The win is then worth its exact multiplier on average, at any
+  bet. The draw is exact too (`fairCents` in `shared/src/games/exact.ts`): a uniform U in (0, 1),
+  read 32 bits at a time, is compared with the fraction, and more digits are read only while the ones
+  so far can't tell the two apart. The pages show such a multiplier with up to four decimals under
+  100× (1.4786×), and what a win pays as the whole cents that are certain.
+- **One action, one round.** At Plinko, Dice, Limbo, Keno, Wheel, Cases and Diamonds the bet comes off
+  the stack, the server draws the outcome and the payout goes back on, all in the step that takes the
+  bet. Nothing is live between bets, so walking away is always clean, and there is no hidden state to
+  leak: the outcome a page receives is already settled. The other games keep a round open between
+  steps, and each section says what is hidden meanwhile and what standing up does.
 - **Randomness.** The server draws everything from `crypto.getRandomValues`, with rejection sampling
   for every range that doesn't divide 2^32 (`shared/src/rng.ts`). The pages decide nothing; the ball,
   the slider and the count-up only show what the server sent.
@@ -55,8 +71,9 @@ through the engines themselves.
   it presses the game's own button for you, one round after another, each sent once the last has
   played out and a beat after, for 10, 25, 100 or 500 rounds or until stopped, with optional stops
   on a profit or a loss (Mines turns the tiles you ring, Tower climbs the path you set, Coinflip
-  rides to the streak you choose, Crash bets every round with its auto cash-out). The server sees
-  ordinary bets, so nothing about the odds changes. A run stops at once when you leave, the chips
+  rides to the streak you choose, Crash bets every round with its auto cash-out, and Crossing, Pump,
+  Snakes and Rock Paper Scissors cash out after the number of lanes, pumps, rolls or wins you set). The
+  server sees ordinary bets, so nothing about the odds changes. A run stops at once when you leave, the chips
   can't cover the next bet, the table refuses or doesn't answer, the connection drops, the tab is
   hidden or a dialog opens.
 - **Skip to end.** Beside Start autobet: the whole run (or what is left of one going) at once,
@@ -66,7 +83,8 @@ through the engines themselves.
   bets a press, and asks first when no loss limit is set. `shared/src/games/skip.ts` has the loop
   and `shared/test/skip.test.ts` checks, game by game, that it comes out to the same rounds, money
   and table as playing the run out from the same seed, so every return below holds for it too. At
-  Crash it needs the table to yourself: a shared rocket can't be hurried.
+  Crash it needs the table to yourself (bots don't count): a shared rocket can't be hurried. Hi-Lo has
+  no auto-bet, so nothing to skip.
 - **Monte Carlo.** Fixed seeds (`mcRng`), SE = SD/√N, and every tally must land within 3 SE of the
   published return. z is (measured return − published return)/SE. `npm run test:mc` reproduces
   every figure below exactly; `MC_RNG=crypto` reruns on the production generator.
@@ -92,41 +110,44 @@ through the engines themselves.
 
 ### 1.2 Multiplier tables
 
-These are Stake's Plinko tables ([stake-plinko]), bin for bin. Every table is symmetric. Only the
-left half is shown, from the edge bin to the middle one.
+The boards started from Stake's Plinko tables ([stake-plinko]), bin for bin, and were then moved to
+land on 99% exactly. Stake's print rounds its pays to a figure or two, which leaves its boards between
+98.90625% and 99.16015625% (§1.3). Of the 183 pays below, 55 differ from Stake's, most of them by less
+than 1%. The furthest is the pair of middle bins on 11 rows High, 0.18× for Stake's 0.2×. Every table
+is symmetric. Only the left half is shown, from the edge bin to the middle one.
 
 | Rows | Risk | Bins, left edge to the middle (the right half mirrors it) |
 |---:|---|---|
-| 8 | Low | 5.6 · 2.1 · 1.1 · 1 · 0.5 |
-| 8 | Medium | 13 · 3 · 1.3 · 0.7 · 0.4 |
-| 8 | High | 29 · 4 · 1.5 · 0.3 · 0.2 |
-| 9 | Low | 5.6 · 2 · 1.6 · 1 · 0.7 |
-| 9 | Medium | 18 · 4 · 1.7 · 0.9 · 0.5 |
-| 9 | High | 43 · 7 · 2 · 0.6 · 0.2 |
-| 10 | Low | 8.9 · 3 · 1.4 · 1.1 · 1 · 0.5 |
-| 10 | Medium | 22 · 5 · 2 · 1.4 · 0.6 · 0.4 |
-| 10 | High | 76 · 10 · 3 · 0.9 · 0.3 · 0.2 |
-| 11 | Low | 8.4 · 3 · 1.9 · 1.3 · 1 · 0.7 |
-| 11 | Medium | 24 · 6 · 3 · 1.8 · 0.7 · 0.5 |
-| 11 | High | 120 · 14 · 5.2 · 1.4 · 0.4 · 0.2 |
-| 12 | Low | 10 · 3 · 1.6 · 1.4 · 1.1 · 1 · 0.5 |
-| 12 | Medium | 33 · 11 · 4 · 2 · 1.1 · 0.6 · 0.3 |
-| 12 | High | 170 · 24 · 8.1 · 2 · 0.7 · 0.2 · 0.2 |
-| 13 | Low | 8.1 · 4 · 3 · 1.9 · 1.2 · 0.9 · 0.7 |
-| 13 | Medium | 43 · 13 · 6 · 3 · 1.3 · 0.7 · 0.4 |
-| 13 | High | 260 · 37 · 11 · 4 · 1 · 0.2 · 0.2 |
-| 14 | Low | 7.1 · 4 · 1.9 · 1.4 · 1.3 · 1.1 · 1 · 0.5 |
-| 14 | Medium | 58 · 15 · 7 · 4 · 1.9 · 1 · 0.5 · 0.2 |
-| 14 | High | 420 · 56 · 18 · 5 · 1.9 · 0.3 · 0.2 · 0.2 |
-| 15 | Low | 15 · 8 · 3 · 2 · 1.5 · 1.1 · 1 · 0.7 |
-| 15 | Medium | 88 · 18 · 11 · 5 · 3 · 1.3 · 0.5 · 0.3 |
-| 15 | High | 620 · 83 · 27 · 8 · 3 · 0.5 · 0.2 · 0.2 |
-| 16 | Low | 16 · 9 · 2 · 1.4 · 1.4 · 1.2 · 1.1 · 1 · 0.5 |
-| 16 | Medium | 110 · 41 · 10 · 5 · 3 · 1.5 · 1 · 0.5 · 0.3 |
-| 16 | High | 1000 · 130 · 26 · 9 · 4 · 2 · 0.2 · 0.2 · 0.2 |
+| 8 | Low | 5.62 · 2.1 · 1.1 · 1 · 0.5 |
+| 8 | Medium | 13 · 2.98 · 1.31 · 0.7 · 0.4 |
+| 8 | High | 29 · 3.99 · 1.5 · 0.3 · 0.2 |
+| 9 | Low | 5.64 · 2 · 1.6 · 1 · 0.7 |
+| 9 | Medium | 18 · 4 · 1.69 · 0.9 · 0.5 |
+| 9 | High | 42 · 7 · 2 · 0.61 · 0.2 |
+| 10 | Low | 8.88 · 3 · 1.4 · 1.1 · 1 · 0.5 |
+| 10 | Medium | 22.03 · 5 · 2.01 · 1.4 · 0.6 · 0.4 |
+| 10 | High | 75.98 · 9.97 · 3 · 0.9 · 0.3 · 0.2 |
+| 11 | Low | 8.36 · 3 · 1.9 · 1.3 · 1 · 0.7 |
+| 11 | Medium | 24.2 · 5.96 · 3 · 1.8 · 0.7 · 0.5 |
+| 11 | High | 121 · 14 · 5.32 · 1.4 · 0.4 · 0.18 |
+| 12 | Low | 10 · 2.98 · 1.61 · 1.4 · 1.1 · 1 · 0.5 |
+| 12 | Medium | 33 · 11 · 3.97 · 2.01 · 1.1 · 0.6 · 0.3 |
+| 12 | High | 163 · 24 · 8.17 · 2 · 0.7 · 0.2 · 0.2 |
+| 13 | Low | 8.14 · 4 · 3 · 1.9 · 1.2 · 0.9 · 0.7 |
+| 13 | Medium | 43.5 · 13.1 · 5.98 · 3 · 1.3 · 0.7 · 0.4 |
+| 13 | High | 258 · 37.1 · 11 · 3.99 · 1 · 0.2 · 0.2 |
+| 14 | Low | 7.08 · 4 · 1.9 · 1.4 · 1.3 · 1.1 · 1 · 0.5 |
+| 14 | Medium | 57.5 · 15.2 · 6.98 · 4 · 1.9 · 1 · 0.5 · 0.2 |
+| 14 | High | 425 · 57.2 · 18 · 5 · 1.88 · 0.3 · 0.2 · 0.2 |
+| 15 | Low | 15.01 · 7.99 · 3 · 2 · 1.5 · 1.1 · 1 · 0.7 |
+| 15 | Medium | 88 · 18 · 11 · 5.01 · 3 · 1.32 · 0.5 · 0.29 |
+| 15 | High | 620 · 83 · 26.3 · 8.02 · 3 · 0.52 · 0.2 · 0.2 |
+| 16 | Low | 16.1 · 9.02 · 2 · 1.4 · 1.4 · 1.2 · 1.1 · 1 · 0.5 |
+| 16 | Medium | 109.9 · 41.02 · 10.03 · 5 · 3 · 1.5 · 1 · 0.5 · 0.3 |
+| 16 | High | 1000 · 129.8 · 26 · 9 · 4.03 · 1.99 · 0.2 · 0.2 · 0.2 |
 
 Stake's own pages refused automated requests when this was researched (HTTP 403, 2026-09-23), so
-the tables were taken from independent copies of Stake's game that agree bin for bin:
+the tables we started from were taken from independent copies of Stake's game that agree bin for bin:
 [anson-plinko], a replica of Stake's Plinko; [audited-plinko], an audit of Stake's Plinko, which
 matches on 26 of the 27 tables and gives 12 rows High only 12 bins (it drops one of the three
 middle 0.2× bins; every other copy has 13); and more than a dozen other open-source copies
@@ -134,26 +155,26 @@ middle 0.2× bins; every other copy has 13); and more than a dozen other open-so
 
 ### 1.3 Exact return by board
 
-Return = Σₖ C(rows, k) · multₖ / 2^rows, summed over all 2^rows paths. The denominator is
-100 · 2^rows (multipliers in hundredths), so every return is a terminating decimal, printed here
-in full. The last column is the chance of the top pay, either edge bin: 2 / 2^rows.
+Return = Σₖ C(rows, k) · multₖ / 2^rows, summed over all 2^rows paths. On every board the sum of
+C(rows, k) · multₖ, in hundredths, is exactly 99 · 2^rows. The edge column is the chance of the top
+pay, either edge bin: 2 / 2^rows. The last column is what Stake's print would return, for comparison;
+the denominator is a power of two, so each figure terminates and is printed in full.
 
-| Rows | Low | Medium | High | SD Low / Med / High (bets) | Edge bin, either side |
-|---:|---:|---:|---:|---:|---:|
-| 8 | 98.984375% | 98.90625% | 99.0625% | 0.558 / 1.238 / 2.670 | 1 in 128 |
-| 9 | 98.984375% | 99.140625% | 99.0625% | 0.461 / 1.281 / 2.944 | 1 in 256 |
-| 10 | 99.00390625% | 98.90625% | 99.0625% | 0.527 / 1.206 / 3.644 | 1 in 512 |
-| 11 | 99.00390625% | 99.0234375% | 99.16015625% | 0.442 / 1.116 / 4.126 | 1 in 1,024 |
-| 12 | 98.9794921875% | 98.9892578125% | 99.1162109375% | 0.388 / 1.288 / 4.381 | 1 in 2,048 |
-| 13 | 98.9990234375% | 98.994140625% | 99.0869140625% | 0.470 / 1.356 / 4.847 | 1 in 4,096 |
-| 14 | 99.000244140625% | 98.994140625% | 98.978271484375% | 0.319 / 1.362 / 5.578 | 1 in 8,192 |
-| 15 | 99.0008544921875% | 98.9984130859375% | 99.0264892578125% | 0.410 / 1.559 / 6.005 | 1 in 16,384 |
-| 16 | 98.99871826171875% | 98.98834228515625% | 98.9764404296875% | 0.332 / 1.467 / 6.565 | 1 in 32,768 |
+| Rows | Low | Medium | High | SD Low / Med / High (bets) | Edge bin, either side | Stake's print: Low / Medium / High |
+|---:|---:|---:|---:|---:|---:|---:|
+| 8 | 99% | 99% | 99% | 0.559 / 1.236 / 2.670 | 1 in 128 | 98.984375% / 98.90625% / 99.0625% |
+| 9 | 99% | 99% | 99% | 0.463 / 1.280 / 2.887 | 1 in 256 | 98.984375% / 99.140625% / 99.0625% |
+| 10 | 99% | 99% | 99% | 0.527 / 1.207 / 3.642 | 1 in 512 | 99.00390625% / 98.90625% / 99.0625% |
+| 11 | 99% | 99% | 99% | 0.441 / 1.118 / 4.162 | 1 in 1,024 | 99.00390625% / 99.0234375% / 99.16015625% |
+| 12 | 99% | 99% | 99% | 0.388 / 1.286 / 4.253 | 1 in 2,048 | 98.9794921875% / 98.9892578125% / 99.1162109375% |
+| 13 | 99% | 99% | 99% | 0.471 / 1.361 / 4.823 | 1 in 4,096 | 98.9990234375% / 98.994140625% / 99.0869140625% |
+| 14 | 99% | 99% | 99% | 0.319 / 1.362 / 5.643 | 1 in 8,192 | 99.000244140625% / 98.994140625% / 98.978271484375% |
+| 15 | 99% | 99% | 99% | 0.410 / 1.562 / 5.986 | 1 in 16,384 | 99.0008544921875% / 98.9984130859375% / 99.0264892578125% |
+| 16 | 99% | 99% | 99% | 0.332 / 1.468 / 6.564 | 1 in 32,768 | 98.99871826171875% / 98.98834228515625% / 98.9764404296875% |
 
-None of them is exactly 99%, which Stake advertises. Its printed multipliers are rounded to one or
-two significant figures, and the rounding moves each board a little away from 99%. The best board
-is 11 rows High (99.16015625%). The worst are 8 and 10 rows Medium (98.90625%). The spread is 0.25
-points: rows and risk change the swings far more than the price.
+So rows and risk change the swings and nothing else. Every pay has two decimals at most, so a
+whole-dollar bet is always paid in whole cents. The unit tests check the 27 sums in integers and drop
+a ball down every path of every board through the engine: what comes back is 99 cents on the dollar.
 
 ### 1.4 Monte Carlo
 
@@ -164,36 +185,36 @@ critical value of 26.12 to 39.25 at p = 0.001, depending on the row count.
 
 | Bet | N | Published | Measured | SE | z |
 |---|---:|---:|---:|---:|---:|
-| 8 rows Low | 4,000,000 | 98.9844% | 98.9951% | 0.0279% | +0.38 |
-| 8 rows Medium | 4,000,000 | 98.9062% | 98.9125% | 0.0619% | +0.10 |
-| 8 rows High | 4,000,000 | 99.0625% | 99.0655% | 0.1335% | +0.02 |
-| 9 rows Low | 4,000,000 | 98.9844% | 98.9820% | 0.0230% | -0.10 |
-| 9 rows Medium | 4,000,000 | 99.1406% | 99.1075% | 0.0639% | -0.52 |
-| 9 rows High | 4,000,000 | 99.0625% | 98.9722% | 0.1469% | -0.62 |
-| 10 rows Low | 4,000,000 | 99.0039% | 99.0088% | 0.0264% | +0.18 |
-| 10 rows Medium | 4,000,000 | 98.9062% | 98.9105% | 0.0604% | +0.07 |
-| 10 rows High | 4,000,000 | 99.0625% | 99.1365% | 0.1829% | +0.40 |
-| 11 rows Low | 4,000,000 | 99.0039% | 99.0264% | 0.0221% | +1.02 |
-| 11 rows Medium | 4,000,000 | 99.0234% | 99.0814% | 0.0560% | +1.03 |
-| 11 rows High | 4,000,000 | 99.1602% | 99.4052% | 0.2077% | +1.18 |
-| 12 rows Low | 4,000,000 | 98.9795% | 98.9701% | 0.0194% | -0.48 |
-| 12 rows Medium | 4,000,000 | 98.9893% | 98.9687% | 0.0644% | -0.32 |
-| 12 rows High | 4,000,000 | 99.1162% | 99.1143% | 0.2198% | -0.01 |
-| 13 rows Low | 4,000,000 | 98.9990% | 99.0140% | 0.0236% | +0.64 |
-| 13 rows Medium | 4,000,000 | 98.9941% | 99.0900% | 0.0684% | +1.40 |
-| 13 rows High | 4,000,000 | 99.0869% | 99.6150% | 0.2479% | +2.13 |
-| 14 rows Low | 4,000,000 | 99.0002% | 98.9999% | 0.0159% | -0.02 |
-| 14 rows Medium | 4,000,000 | 98.9941% | 98.9361% | 0.0675% | -0.86 |
-| 14 rows High | 4,000,000 | 98.9783% | 98.4682% | 0.2713% | -1.88 |
-| 15 rows Low | 4,000,000 | 99.0009% | 98.9869% | 0.0205% | -0.68 |
-| 15 rows Medium | 4,000,000 | 98.9984% | 98.9744% | 0.0779% | -0.31 |
-| 15 rows High | 4,000,000 | 99.0265% | 98.9276% | 0.3006% | -0.33 |
-| 16 rows Low | 4,000,000 | 98.9987% | 98.9838% | 0.0167% | -0.89 |
-| 16 rows Medium | 4,000,000 | 98.9883% | 98.9717% | 0.0735% | -0.23 |
-| 16 rows High | 4,000,000 | 98.9764% | 98.9379% | 0.3220% | -0.12 |
-| engine 16 rows High | 150,000 | 98.9764% | 99.7860% | 1.8667% | +0.43 |
-| engine 8 rows Low | 150,000 | 98.9844% | 98.7853% | 0.1420% | -1.40 |
-| engine 12 rows Medium | 150,000 | 98.9893% | 98.7119% | 0.3365% | -0.82 |
+| 8 rows Low | 4,000,000 | 99.0000% | 99.0107% | 0.0280% | +0.38 |
+| 8 rows Medium | 4,000,000 | 99.0000% | 99.0061% | 0.0618% | +0.10 |
+| 8 rows High | 4,000,000 | 99.0000% | 99.0030% | 0.1335% | +0.02 |
+| 9 rows Low | 4,000,000 | 99.0000% | 98.9975% | 0.0231% | -0.11 |
+| 9 rows Medium | 4,000,000 | 99.0000% | 98.9668% | 0.0639% | -0.52 |
+| 9 rows High | 4,000,000 | 99.0000% | 98.9117% | 0.1441% | -0.61 |
+| 10 rows Low | 4,000,000 | 99.0000% | 99.0048% | 0.0264% | +0.18 |
+| 10 rows Medium | 4,000,000 | 99.0000% | 99.0043% | 0.0605% | +0.07 |
+| 10 rows High | 4,000,000 | 99.0000% | 99.0742% | 0.1828% | +0.41 |
+| 11 rows Low | 4,000,000 | 99.0000% | 99.0224% | 0.0221% | +1.01 |
+| 11 rows Medium | 4,000,000 | 99.0000% | 99.0581% | 0.0561% | +1.04 |
+| 11 rows High | 4,000,000 | 99.0000% | 99.2471% | 0.2095% | +1.18 |
+| 12 rows Low | 4,000,000 | 99.0000% | 98.9906% | 0.0194% | -0.48 |
+| 12 rows Medium | 4,000,000 | 99.0000% | 98.9798% | 0.0644% | -0.31 |
+| 12 rows High | 4,000,000 | 99.0000% | 98.9938% | 0.2134% | -0.03 |
+| 13 rows Low | 4,000,000 | 99.0000% | 99.0151% | 0.0236% | +0.64 |
+| 13 rows Medium | 4,000,000 | 99.0000% | 99.0966% | 0.0687% | +1.41 |
+| 13 rows High | 4,000,000 | 99.0000% | 99.5253% | 0.2467% | +2.13 |
+| 14 rows Low | 4,000,000 | 99.0000% | 98.9996% | 0.0159% | -0.02 |
+| 14 rows Medium | 4,000,000 | 99.0000% | 98.9427% | 0.0675% | -0.85 |
+| 14 rows High | 4,000,000 | 99.0000% | 98.4852% | 0.2745% | -1.87 |
+| 15 rows Low | 4,000,000 | 99.0000% | 98.9860% | 0.0205% | -0.68 |
+| 15 rows Medium | 4,000,000 | 99.0000% | 98.9750% | 0.0781% | -0.32 |
+| 15 rows High | 4,000,000 | 99.0000% | 98.8994% | 0.2996% | -0.34 |
+| 16 rows Low | 4,000,000 | 99.0000% | 98.9852% | 0.0167% | -0.89 |
+| 16 rows Medium | 4,000,000 | 99.0000% | 98.9834% | 0.0736% | -0.23 |
+| 16 rows High | 4,000,000 | 99.0000% | 98.9607% | 0.3219% | -0.12 |
+| engine 16 rows High | 150,000 | 99.0000% | 99.8114% | 1.8664% | +0.43 |
+| engine 8 rows Low | 150,000 | 99.0000% | 98.8000% | 0.1424% | -1.40 |
+| engine 12 rows Medium | 150,000 | 99.0000% | 98.7233% | 0.3362% | -0.82 |
 
 ### 1.5 Implementation notes
 
@@ -218,70 +239,64 @@ critical value of 26.12 to 39.25 at p = 0.001, depending on the row count.
    for Roll Over (T in hundredths). It runs from 1 (0.01%) to 9,800 (98%). Roll Under 49.50 and Roll
    Over 50.49 are both 49.50%.
 4. The **multiplier** is 99% of fair: 9,900 / c, so 2.0000× at 49.50% and 1.0102× at 98%. The page
-   shows it to four decimals.
+   shows it to four decimals; the server pays the exact fraction.
 5. Target, win chance and multiplier are one choice seen three ways. The page takes any of them,
    by dragging the slider or typing in any of the three fields, and works out the other two. A
    typed multiplier M sets c = round(9,900 / M). The ⇄ button swaps Over and Under and keeps the
    chance.
 
-### 2.2 Payout and exact return
+### 2.2 Payout
 
-A win pays ⌊9,900 · b / c⌋ cents on a bet of b cents, stake included. Every win at a given bet and
-chance pays the same, and c of the 10,000 equally likely rolls win, so
+A win is worth 9,900 · b / c cents on a bet of b cents, stake included. When c divides 9,900 · b that is
+whole cents. Otherwise the win pays the whole cents and one more with a chance of exactly the part left
+over (§0). At $1, 114 of the 9,800 chances are worth whole cents; at the others the last cent is drawn.
 
-    RTP(b, c) = c · ⌊9,900 b / c⌋ / (10,000 b).
+| Win chance | Multiplier | A $1 win pays | Return | SD at $1 (bets) |
+|---:|---:|---|---:|---:|
+| 0.01% | 9,900.0000× | $9,900.00 | 99% | 98.995 |
+| 1.00% | 99.0000× | $99.00 | 99% | 9.850 |
+| 10.00% | 9.9000× | $9.90 | 99% | 2.970 |
+| 25.00% | 3.9600× | $3.96 | 99% | 1.715 |
+| 33.33% | 2.9703× | $2.97, or $2.98 on 2.97% of wins | 99% | 1.400 |
+| 49.50% | 2.0000× | $2.00 | 99% | 1.000 |
+| 50.00% | 1.9800× | $1.98 | 99% | 0.990 |
+| 60.00% | 1.6500× | $1.65 | 99% | 0.808 |
+| 70.00% | 1.4143× | $1.41, or $1.42 on 42.86% of wins | 99% | 0.648 |
+| 90.00% | 1.1000× | $1.10 | 99% | 0.330 |
+| 97.06% | 1.0200× | $1.01, or $1.02 on 99.88% of wins | 99% | 0.172 |
+| 98.00% | 1.0102× | $1.01, or $1.02 on 2.04% of wins | 99% | 0.141 |
 
-Since 9,900b/c − 1 < ⌊9,900b/c⌋ ≤ 9,900b/c, the return lies in (99% − c / (10,000 b), 99%]. It is
-exactly 99% when c divides 9,900 b, and a win never pays more than one cent under the ideal amount.
-The floor matters most on small bets at high chances:
+### 2.3 Exact return
 
-| Bet | Chances (of 9,800) that pay exactly 99% | Lowest return, and where |
-|---|---:|---|
-| $1 | 114 | 98.0306% at 97.06% (a win pays $1.01, not $1.02) |
-| $2 | 130 | 98.5154% at 97.54% |
-| $5 | 117 | 98.806% at 97.25% |
-| $10 | 133 | 98.90276% at 97.73% |
-| $25 | 117 | 98.9616% at 97.25% |
-| $100 | 146 | 98.99032% at 97.24% |
-| $1,000 | 157 | 98.999028% at 97.80% |
+c of the 10,000 equally likely rolls win, and a win is worth 9,900 · b / c cents on average, so
 
-| Win chance | Multiplier | $1 win pays | Return at $1 | Return at $100 |
-|---:|---:|---:|---:|---:|
-| 0.01% | 9,900.0000× | $9,900.00 | 99% | 99% |
-| 1.00% | 99.0000× | $99.00 | 99% | 99% |
-| 10.00% | 9.9000× | $9.90 | 99% | 99% |
-| 25.00% | 3.9600× | $3.96 | 99% | 99% |
-| 33.33% | 2.9703× | $2.97 | 98.9901% | 98.996766% |
-| 49.50% | 2.0000× | $2.00 | 99% | 99% |
-| 50.00% | 1.9800× | $1.98 | 99% | 99% |
-| 60.00% | 1.6500× | $1.65 | 99% | 99% |
-| 70.00% | 1.4143× | $1.41 | 98.7% | 98.994% |
-| 90.00% | 1.1000× | $1.10 | 99% | 99% |
-| 97.06% | 1.0200× | $1.01 | 98.0306% | 98.991494% |
-| 98.00% | 1.0102× | $1.01 | 98.98% | 98.9996% |
+    RTP(b, c) = c · (9,900 b / c) / (10,000 b) = 99%
 
-The page shows the return at the current bet and chance under the bet panel and in the footer, and
-the tip names the nearest chance that pays exactly 99% when the floor costs something. The SD of a
-round is √(p·m² − r²) bets, for win probability p = c/10,000, paid multiple m and return r: 1.000 at
-49.50%, 0.646 at 70% ($1), 101 at 0.01%.
+at every chance, on both sides and at every bet. The slider only sets the swings. The SD of a round is
+√(p·m² − 0.99²) bets for win probability p = c/10,000 and multiplier m, plus at most a hair for the
+drawn cent (the last column above has it in).
 
-### 2.3 Monte Carlo
+The math script settles all 9,800 chances on both sides at nine bets from $1 to $100,000, the drawn
+cent included: 176,400 cases, each exactly 99%. The unit tests run all 10,000 rolls against all 19,600
+targets, and play a spread of them through the engine.
+
+### 2.4 Monte Carlo
 
 Ten million rolls with the engine's `drawRoll`, each settled against eight bets with its own `wins`
-and `winPayout`, cent floor included; then 300,000 rolls through the whole engine. The 10,000
-faces get a chi-square: 10,051.3 on 9,999 degrees of freedom (critical 10,436.0 at p = 0.001).
+and `winPayout`, the drawn cent included; then 300,000 rolls through the whole engine. The 10,000
+faces get a chi-square: 10,097.3 on 9,999 degrees of freedom (critical 10,436.0 at p = 0.001).
 
 | Bet | N | Published | Measured | SE | z |
 |---|---:|---:|---:|---:|---:|
-| under 49.50, $1 | 10,000,000 | 99.0000% | 98.9784% | 0.0316% | -0.68 |
-| over 50.49, $1 | 10,000,000 | 99.0000% | 99.0249% | 0.0316% | +0.79 |
-| under 70.00, $1 | 10,000,000 | 98.7000% | 98.7002% | 0.0204% | +0.01 |
-| over 2.90, $1 | 10,000,000 | 98.0609% | 98.0613% | 0.0054% | +0.07 |
-| under 0.01, $1 | 10,000,000 | 99.0000% | 103.2570% | 3.1971% | +1.33 |
-| under 33.33, $7 | 10,000,000 | 98.9901% | 98.9973% | 0.0443% | +0.16 |
-| over 60.00, $25 | 10,000,000 | 98.9992% | 99.0133% | 0.0384% | +0.37 |
-| under 98.00, $1 | 10,000,000 | 98.9800% | 98.9835% | 0.0045% | +0.79 |
-| engine under 70.00, $1 | 300,000 | 98.7000% | 98.6845% | 0.1180% | -0.13 |
+| under 49.50, $1 | 10,000,000 | 99.0000% | 98.9961% | 0.0316% | -0.12 |
+| over 50.49, $1 | 10,000,000 | 99.0000% | 99.0118% | 0.0316% | +0.37 |
+| under 70.00, $1 | 10,000,000 | 99.0000% | 99.0138% | 0.0205% | +0.67 |
+| over 2.90, $1 | 10,000,000 | 99.0000% | 99.0001% | 0.0054% | +0.01 |
+| under 0.01, $1 | 10,000,000 | 99.0000% | 99.6930% | 3.1414% | +0.22 |
+| under 33.33, $7 | 10,000,000 | 99.0000% | 98.9855% | 0.0443% | -0.33 |
+| over 60.00, $25 | 10,000,000 | 99.0000% | 98.9965% | 0.0384% | -0.09 |
+| under 98.00, $1 | 10,000,000 | 99.0000% | 99.0042% | 0.0045% | +0.95 |
+| engine under 70.00, $1 | 300,000 | 99.0000% | 98.8637% | 0.1184% | -1.15 |
 
 ---
 
@@ -370,74 +385,77 @@ together. Reruns on other seeds and on the production generator scatter z both w
 
 ### 4.2 Paytables
 
-These are Stake's Keno paytables ([stake-keno]), cell for cell. Rows are pick counts, columns are
-hits, and a blank cell can't happen.
+The paytables have the shapes of Stake's ([stake-keno]) and started from its print, which returns
+98.6538% to 99.0689% depending on risk and picks. The pays were then moved by a hair (3.76× for 3.8×)
+so that every one of the forty tables lands on 99% exactly. Of the 172 pays above zero, 104 differ from
+Stake's; the furthest is 4%, 0.24× for Stake's 0.25× (Classic, 5 picks, 1 hit). Rows are pick counts,
+columns are hits, and a blank cell can't happen.
 
 **Classic**
 
 | Picks | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | 1 | 0× | 3.96× |  |  |  |  |  |  |  |  |  |
-| 2 | 0× | 1.9× | 4.5× |  |  |  |  |  |  |  |  |
-| 3 | 0× | 1× | 3.1× | 10.4× |  |  |  |  |  |  |  |
-| 4 | 0× | 0.8× | 1.8× | 5× | 22.5× |  |  |  |  |  |  |
-| 5 | 0× | 0.25× | 1.4× | 4.1× | 16.5× | 36× |  |  |  |  |  |
-| 6 | 0× | 0× | 1× | 3.68× | 7× | 16.5× | 40× |  |  |  |  |
-| 7 | 0× | 0× | 0.47× | 3× | 4.5× | 14× | 31× | 60× |  |  |  |
-| 8 | 0× | 0× | 0× | 2.2× | 4× | 13× | 22× | 55× | 70× |  |  |
-| 9 | 0× | 0× | 0× | 1.55× | 3× | 8× | 15× | 44× | 60× | 85× |  |
-| 10 | 0× | 0× | 0× | 1.4× | 2.25× | 4.5× | 8× | 17× | 50× | 80× | 100× |
+| 2 | 0× | 1.89× | 4.56× |  |  |  |  |  |  |  |  |
+| 3 | 0× | 1× | 3.08× | 10.61× |  |  |  |  |  |  |  |
+| 4 | 0× | 0.78× | 1.84× | 5× | 22.81× |  |  |  |  |  |  |
+| 5 | 0× | 0.24× | 1.4× | 4.14× | 16.6× | 36.46× |  |  |  |  |  |
+| 6 | 0× | 0× | 1× | 3.68× | 7× | 16.7× | 38.92× |  |  |  |  |
+| 7 | 0× | 0× | 0.46× | 3.02× | 4.5× | 14.01× | 31.1× | 60.6× |  |  |  |
+| 8 | 0× | 0× | 0× | 2.2× | 4× | 13× | 21.8× | 55.2× | 69.87× |  |  |
+| 9 | 0× | 0× | 0× | 1.56× | 2.99× | 7.95× | 15× | 44× | 59.6× | 85.68× |  |
+| 10 | 0× | 0× | 0× | 1.4× | 2.26× | 4.46× | 7.98× | 17× | 49.4× | 79.2× | 100.2× |
 
 **Low**
 
 | Picks | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 0.7× | 1.85× |  |  |  |  |  |  |  |  |  |
-| 2 | 0× | 2× | 3.8× |  |  |  |  |  |  |  |  |
-| 3 | 0× | 1.1× | 1.38× | 26× |  |  |  |  |  |  |  |
-| 4 | 0× | 0× | 2.2× | 7.9× | 90× |  |  |  |  |  |  |
-| 5 | 0× | 0× | 1.5× | 4.2× | 13× | 300× |  |  |  |  |  |
-| 6 | 0× | 0× | 1.1× | 2× | 6.2× | 100× | 700× |  |  |  |  |
-| 7 | 0× | 0× | 1.1× | 1.6× | 3.5× | 15× | 225× | 700× |  |  |  |
-| 8 | 0× | 0× | 1.1× | 1.5× | 2× | 5.5× | 39× | 100× | 800× |  |  |
-| 9 | 0× | 0× | 1.1× | 1.3× | 1.7× | 2.5× | 7.5× | 50× | 250× | 1000× |  |
-| 10 | 0× | 0× | 1.1× | 1.2× | 1.3× | 1.8× | 3.5× | 13× | 50× | 250× | 1000× |
+| 1 | 0.7× | 1.86× |  |  |  |  |  |  |  |  |  |
+| 2 | 0× | 2.01× | 3.76× |  |  |  |  |  |  |  |  |
+| 3 | 0× | 1.1× | 1.38× | 26.11× |  |  |  |  |  |  |  |
+| 4 | 0× | 0× | 2.2× | 7.89× | 90.51× |  |  |  |  |  |  |
+| 5 | 0× | 0× | 1.5× | 4.21× | 13× | 300.46× |  |  |  |  |  |
+| 6 | 0× | 0× | 1.1× | 2× | 6.2× | 100× | 698.47× |  |  |  |  |
+| 7 | 0× | 0× | 1.1× | 1.6× | 3.51× | 14.97× | 226× | 699× |  |  |  |
+| 8 | 0× | 0× | 1.1× | 1.5× | 1.99× | 5.55× | 39× | 101× | 790.67× |  |  |
+| 9 | 0× | 0× | 1.1× | 1.3× | 1.7× | 2.47× | 7.52× | 50× | 251.34× | 1002× |  |
+| 10 | 0× | 0× | 1.09× | 1.22× | 1.3× | 1.8× | 3.47× | 12.9× | 50.3× | 250× | 1008.87× |
 
 **Medium**
 
 | Picks | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 0.4× | 2.75× |  |  |  |  |  |  |  |  |  |
-| 2 | 0× | 1.8× | 5.1× |  |  |  |  |  |  |  |  |
-| 3 | 0× | 0× | 2.8× | 50× |  |  |  |  |  |  |  |
-| 4 | 0× | 0× | 1.7× | 10× | 100× |  |  |  |  |  |  |
-| 5 | 0× | 0× | 1.4× | 4× | 14× | 390× |  |  |  |  |  |
-| 6 | 0× | 0× | 0× | 3× | 9× | 180× | 710× |  |  |  |  |
-| 7 | 0× | 0× | 0× | 2× | 7× | 30× | 400× | 800× |  |  |  |
-| 8 | 0× | 0× | 0× | 2× | 4× | 11× | 67× | 400× | 900× |  |  |
-| 9 | 0× | 0× | 0× | 2× | 2.5× | 5× | 15× | 100× | 500× | 1000× |  |
-| 10 | 0× | 0× | 0× | 1.6× | 2× | 4× | 7× | 26× | 100× | 500× | 1000× |
+| 1 | 0.4× | 2.76× |  |  |  |  |  |  |  |  |  |
+| 2 | 0× | 1.8× | 5.16× |  |  |  |  |  |  |  |  |
+| 3 | 0× | 0× | 2.8× | 50.01× |  |  |  |  |  |  |  |
+| 4 | 0× | 0× | 1.7× | 10.04× | 100.26× |  |  |  |  |  |  |
+| 5 | 0× | 0× | 1.4× | 4× | 14× | 391.46× |  |  |  |  |  |
+| 6 | 0× | 0× | 0× | 3× | 9× | 181× | 704.22× |  |  |  |  |
+| 7 | 0× | 0× | 0× | 2× | 7× | 30× | 401× | 806.87× |  |  |  |
+| 8 | 0× | 0× | 0× | 2× | 4× | 11× | 67.6× | 401× | 907.07× |  |  |
+| 9 | 0× | 0× | 0× | 2× | 2.5× | 5.02× | 15.02× | 100× | 502.48× | 1002× |  |
+| 10 | 0× | 0× | 0× | 1.6× | 2.01× | 3.99× | 6.9× | 25.8× | 100.1× | 503× | 999.84× |
 
 **High**
 
 | Picks | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | 1 | 0× | 3.96× |  |  |  |  |  |  |  |  |  |
-| 2 | 0× | 0× | 17.1× |  |  |  |  |  |  |  |  |
-| 3 | 0× | 0× | 0× | 81.5× |  |  |  |  |  |  |  |
-| 4 | 0× | 0× | 0× | 10× | 259× |  |  |  |  |  |  |
-| 5 | 0× | 0× | 0× | 4.5× | 48× | 450× |  |  |  |  |  |
-| 6 | 0× | 0× | 0× | 0× | 11× | 350× | 710× |  |  |  |  |
-| 7 | 0× | 0× | 0× | 0× | 7× | 90× | 400× | 800× |  |  |  |
-| 8 | 0× | 0× | 0× | 0× | 5× | 20× | 270× | 600× | 900× |  |  |
-| 9 | 0× | 0× | 0× | 0× | 4× | 11× | 56× | 500× | 800× | 1000× |  |
-| 10 | 0× | 0× | 0× | 0× | 3.5× | 8× | 13× | 63× | 500× | 800× | 1000× |
+| 2 | 0× | 0× | 17.16× |  |  |  |  |  |  |  |  |
+| 3 | 0× | 0× | 0× | 81.51× |  |  |  |  |  |  |  |
+| 4 | 0× | 0× | 0× | 10× | 259.41× |  |  |  |  |  |  |
+| 5 | 0× | 0× | 0× | 4.49× | 48× | 454.96× |  |  |  |  |  |
+| 6 | 0× | 0× | 0× | 0× | 11× | 350× | 710.22× |  |  |  |  |
+| 7 | 0× | 0× | 0× | 0× | 7× | 90× | 401× | 806.87× |  |  |  |
+| 8 | 0× | 0× | 0× | 0× | 5× | 20× | 270.2× | 604× | 907.07× |  |  |
+| 9 | 0× | 0× | 0× | 0× | 4× | 11.02× | 56.2× | 496× | 798× | 1005× |  |
+| 10 | 0× | 0× | 0× | 0× | 3.5× | 8.01× | 13× | 62× | 503× | 796× | 1011.6× |
 
-As with Plinko, stake.com refused automated requests, so the tables come from copies that agree
-cell for cell: [verify-keno], a verifier for Stake's game results whose table of hit probabilities
-matches §4.3 to every digit it prints, and [vfair-keno] ("reference paytables").
+As with Plinko, stake.com refused automated requests, so the tables we started from come from copies
+that agree cell for cell: [verify-keno], a verifier for Stake's game results whose table of hit
+probabilities matches §4.3 to every digit it prints, and [vfair-keno] ("reference paytables").
 
-### 4.3 Hit probabilities
+### 4.3 Hit probabilities and exact return
 
 With p picks, the draws of ten (as sets) with exactly h hits number C(p, h) · C(40 − p, 10 − h),
 out of C(40, 10) = 847,660,528:
@@ -455,58 +473,25 @@ out of C(40, 10) = 847,660,528:
 | 9 | 5.2323% | 21.4049% | 33.5033% | 26.0581% | 10.9444% | 2.5256% | 0.3118% | 0.0191% | 0.000494% | 0.00000366% |  |
 | 10 | 3.5445% | 16.8784% | 31.0716% | 28.8200% | 14.7102% | 4.2365% | 0.6789% | 0.0575% | 0.00231% | 0.0000354% | 1.18e-7% |
 
-### 4.4 Exact return by risk and picks
-
-Return = Σₕ C(p, h) · C(40 − p, 10 − h) · multₕ / C(40, 10):
-
-| Picks | Classic | Low | Medium | High |
-|---:|---:|---:|---:|---:|
-| 1 | 99.0000% | 98.7500% | 98.7500% | 99.0000% |
-| 2 | 99.0385% | 98.8462% | 98.6538% | 98.6538% |
-| 3 | 99.0182% | 98.8664% | 98.9879% | 98.9879% |
-| 4 | 98.9605% | 98.9222% | 98.7827% | 98.9058% |
-| 5 | 98.9858% | 98.9031% | 98.9441% | 98.8894% |
-| 6 | 98.9665% | 99.0084% | 98.8347% | 98.9988% |
-| 7 | 98.9815% | 98.9388% | 98.9618% | 98.9618% |
-| 8 | 99.0228% | 99.0042% | 98.9236% | 98.9571% |
-| 9 | 98.9753% | 99.0689% | 98.9420% | 98.9645% |
-| 10 | 99.0374% | 98.7597% | 98.9743% | 99.0083% |
-
-As reduced fractions:
-
-| Picks | Classic | Low | Medium | High |
-|---:|---|---|---|---|
-| 1 | 99/100 | 79/80 | 79/80 | 99/100 |
-| 2 | 103/104 | 257/260 | 513/520 | 513/520 |
-| 3 | 9783/9880 | 1221/1235 | 489/494 | 489/494 |
-| 4 | 476/481 | 18081/18278 | 36111/36556 | 9039/9139 |
-| 5 | 144741/146224 | 36155/36556 | 18085/18278 | 18075/18278 |
-| 6 | 180891/182780 | 72387/73112 | 18065/18278 | 18095/18278 |
-| 7 | 3618369/3655600 | 6148569/6214520 | 153750/155363 | 153750/155363 |
-| 8 | 650882/657305 | 3383949/3417986 | 130046/131461 | 130090/131461 |
-| 9 | 13531853/13671944 | 33861599/34179860 | 27054595/27343888 | 13530365/13671944 |
-| 10 | 1679001083/1695321056 | 8371473091/8476605280 | 419483099/423830264 | 76295861/77060048 |
-
-SD per game, in bets:
+Return = Σₕ C(p, h) · C(40 − p, 10 − h) · multₕ / C(40, 10). On every one of the forty tables that sum
+is 83,918,392,272 hundredths, which is 99 × 847,660,528: exactly 99%, whatever the risk and however
+many picks. No number is luckier than another, since the draw is uniform. The choice only sets the
+swings, here as the SD per game in bets:
 
 | Picks | Classic | Low | Medium | High |
 |---:|---:|---:|---:|---:|
-| 1 | 1.715 | 0.498 | 1.018 | 1.715 |
-| 2 | 1.255 | 1.181 | 1.332 | 3.987 |
-| 3 | 1.445 | 2.833 | 5.519 | 8.927 |
-| 4 | 1.465 | 4.597 | 5.154 | 12.534 |
-| 5 | 2.007 | 6.094 | 7.808 | 10.012 |
-| 6 | 1.688 | 6.880 | 9.669 | 16.455 |
-| 7 | 1.764 | 4.694 | 8.090 | 10.348 |
-| 8 | 2.064 | 1.814 | 4.002 | 10.494 |
-| 9 | 1.827 | 1.156 | 2.294 | 8.033 |
-| 10 | 1.359 | 0.680 | 1.437 | 3.600 |
+| 1 | 1.715 | 0.502 | 1.022 | 1.715 |
+| 2 | 1.262 | 1.179 | 1.342 | 4.001 |
+| 3 | 1.457 | 2.845 | 5.520 | 8.928 |
+| 4 | 1.482 | 4.619 | 5.168 | 12.553 |
+| 5 | 2.024 | 6.103 | 7.836 | 10.097 |
+| 6 | 1.691 | 6.872 | 9.682 | 16.455 |
+| 7 | 1.770 | 4.709 | 8.111 | 10.364 |
+| 8 | 2.062 | 1.816 | 4.019 | 10.512 |
+| 9 | 1.821 | 1.157 | 2.297 | 7.990 |
+| 10 | 1.355 | 0.680 | 1.433 | 3.601 |
 
-Every table returns between 98.6538% (2 picks, Medium or High) and 99.0689% (9 picks, Low). The
-pick counts do not all return the same, but they are close: within 0.42 points of each other. The
-tip gives the current table's return and rings the risk that returns the most for that many picks.
-
-### 4.5 Monte Carlo
+### 4.4 Monte Carlo
 
 Five million draws with the engine's own `drawNumbers`, each scored for picks {1..p} for every p
 from 1 to 10 on all four tables (forty tallies; any fixed picks see the same odds, since the draw
@@ -517,46 +502,46 @@ p = 0.001).
 | Bet | N | Published | Measured | SE | z |
 |---|---:|---:|---:|---:|---:|
 | Classic 1 pick | 5,000,000 | 99.0000% | 99.0121% | 0.0767% | +0.16 |
-| Classic 2 picks | 5,000,000 | 99.0385% | 99.0525% | 0.0561% | +0.25 |
-| Classic 3 picks | 5,000,000 | 99.0182% | 98.9863% | 0.0645% | -0.50 |
-| Classic 4 picks | 5,000,000 | 98.9605% | 98.9388% | 0.0656% | -0.33 |
-| Classic 5 picks | 5,000,000 | 98.9858% | 98.9297% | 0.0896% | -0.63 |
-| Classic 6 picks | 5,000,000 | 98.9665% | 98.9453% | 0.0754% | -0.28 |
-| Classic 7 picks | 5,000,000 | 98.9815% | 98.9700% | 0.0788% | -0.15 |
-| Classic 8 picks | 5,000,000 | 99.0228% | 99.0388% | 0.0922% | +0.17 |
-| Classic 9 picks | 5,000,000 | 98.9753% | 98.9794% | 0.0815% | +0.05 |
-| Classic 10 picks | 5,000,000 | 99.0374% | 99.0570% | 0.0607% | +0.32 |
-| Low 1 pick | 5,000,000 | 98.7500% | 98.7535% | 0.0223% | +0.16 |
-| Low 2 picks | 5,000,000 | 98.8462% | 98.8646% | 0.0528% | +0.35 |
-| Low 3 picks | 5,000,000 | 98.8664% | 98.6828% | 0.1263% | -1.45 |
-| Low 4 picks | 5,000,000 | 98.9222% | 98.9455% | 0.2058% | +0.11 |
-| Low 5 picks | 5,000,000 | 98.9031% | 98.5064% | 0.2683% | -1.48 |
-| Low 6 picks | 5,000,000 | 99.0084% | 98.7803% | 0.3038% | -0.75 |
-| Low 7 picks | 5,000,000 | 98.9388% | 98.7269% | 0.2063% | -1.03 |
-| Low 8 picks | 5,000,000 | 99.0042% | 98.9239% | 0.0793% | -1.01 |
-| Low 9 picks | 5,000,000 | 99.0689% | 98.9764% | 0.0500% | -1.85 |
-| Low 10 picks | 5,000,000 | 98.7597% | 98.7151% | 0.0299% | -1.49 |
-| Medium 1 pick | 5,000,000 | 98.7500% | 98.7572% | 0.0455% | +0.16 |
-| Medium 2 picks | 5,000,000 | 98.6538% | 98.6638% | 0.0595% | +0.17 |
-| Medium 3 picks | 5,000,000 | 98.9879% | 98.6758% | 0.2461% | -1.27 |
-| Medium 4 picks | 5,000,000 | 98.7827% | 98.7940% | 0.2308% | +0.05 |
-| Medium 5 picks | 5,000,000 | 98.9441% | 98.4371% | 0.3436% | -1.48 |
-| Medium 6 picks | 5,000,000 | 98.8347% | 98.5632% | 0.4293% | -0.63 |
-| Medium 7 picks | 5,000,000 | 98.9618% | 98.6804% | 0.3577% | -0.79 |
-| Medium 8 picks | 5,000,000 | 98.9236% | 98.8136% | 0.1752% | -0.63 |
-| Medium 9 picks | 5,000,000 | 98.9420% | 98.8657% | 0.1002% | -0.76 |
-| Medium 10 picks | 5,000,000 | 98.9743% | 98.9715% | 0.0634% | -0.04 |
+| Classic 2 picks | 5,000,000 | 99.0000% | 99.0136% | 0.0564% | +0.24 |
+| Classic 3 picks | 5,000,000 | 99.0000% | 98.9661% | 0.0651% | -0.52 |
+| Classic 4 picks | 5,000,000 | 99.0000% | 98.9791% | 0.0663% | -0.31 |
+| Classic 5 picks | 5,000,000 | 99.0000% | 98.9435% | 0.0904% | -0.63 |
+| Classic 6 picks | 5,000,000 | 99.0000% | 98.9789% | 0.0755% | -0.28 |
+| Classic 7 picks | 5,000,000 | 99.0000% | 98.9889% | 0.0790% | -0.14 |
+| Classic 8 picks | 5,000,000 | 99.0000% | 99.0159% | 0.0921% | +0.17 |
+| Classic 9 picks | 5,000,000 | 99.0000% | 99.0038% | 0.0813% | +0.05 |
+| Classic 10 picks | 5,000,000 | 99.0000% | 99.0196% | 0.0605% | +0.32 |
+| Low 1 pick | 5,000,000 | 99.0000% | 99.0035% | 0.0225% | +0.16 |
+| Low 2 picks | 5,000,000 | 99.0000% | 99.0188% | 0.0527% | +0.36 |
+| Low 3 picks | 5,000,000 | 99.0000% | 98.8155% | 0.1269% | -1.45 |
+| Low 4 picks | 5,000,000 | 99.0000% | 99.0238% | 0.2068% | +0.12 |
+| Low 5 picks | 5,000,000 | 99.0000% | 98.6027% | 0.2687% | -1.48 |
+| Low 6 picks | 5,000,000 | 99.0000% | 98.7723% | 0.3035% | -0.75 |
+| Low 7 picks | 5,000,000 | 99.0000% | 98.7878% | 0.2070% | -1.03 |
+| Low 8 picks | 5,000,000 | 99.0000% | 98.9192% | 0.0793% | -1.02 |
+| Low 9 picks | 5,000,000 | 99.0000% | 98.9073% | 0.0500% | -1.85 |
+| Low 10 picks | 5,000,000 | 99.0000% | 98.9549% | 0.0299% | -1.51 |
+| Medium 1 pick | 5,000,000 | 99.0000% | 99.0072% | 0.0457% | +0.16 |
+| Medium 2 picks | 5,000,000 | 99.0000% | 99.0097% | 0.0600% | +0.16 |
+| Medium 3 picks | 5,000,000 | 99.0000% | 98.6879% | 0.2461% | -1.27 |
+| Medium 4 picks | 5,000,000 | 99.0000% | 99.0112% | 0.2314% | +0.05 |
+| Medium 5 picks | 5,000,000 | 99.0000% | 98.4911% | 0.3448% | -1.48 |
+| Medium 6 picks | 5,000,000 | 99.0000% | 98.7294% | 0.4300% | -0.63 |
+| Medium 7 picks | 5,000,000 | 99.0000% | 98.7174% | 0.3587% | -0.79 |
+| Medium 8 picks | 5,000,000 | 99.0000% | 98.8895% | 0.1760% | -0.63 |
+| Medium 9 picks | 5,000,000 | 99.0000% | 98.9236% | 0.1003% | -0.76 |
+| Medium 10 picks | 5,000,000 | 99.0000% | 98.9970% | 0.0632% | -0.05 |
 | High 1 pick | 5,000,000 | 99.0000% | 99.0121% | 0.0767% | +0.16 |
-| High 2 picks | 5,000,000 | 98.6538% | 98.5863% | 0.1782% | -0.38 |
-| High 3 picks | 5,000,000 | 98.9879% | 98.3868% | 0.3980% | -1.51 |
-| High 4 picks | 5,000,000 | 98.9058% | 99.0253% | 0.5614% | +0.21 |
-| High 5 picks | 5,000,000 | 98.8894% | 98.3894% | 0.4421% | -1.13 |
-| High 6 picks | 5,000,000 | 98.9988% | 98.5998% | 0.7335% | -0.54 |
-| High 7 picks | 5,000,000 | 98.9618% | 98.5815% | 0.4594% | -0.83 |
-| High 8 picks | 5,000,000 | 98.9571% | 98.7186% | 0.4664% | -0.51 |
-| High 9 picks | 5,000,000 | 98.9645% | 98.5493% | 0.3531% | -1.18 |
-| High 10 picks | 5,000,000 | 99.0083% | 99.0219% | 0.1564% | +0.09 |
-| engine Classic 7 picks | 200,000 | 98.9815% | 99.2487% | 0.3945% | +0.68 |
+| High 2 picks | 5,000,000 | 99.0000% | 98.9322% | 0.1789% | -0.38 |
+| High 3 picks | 5,000,000 | 99.0000% | 98.3989% | 0.3981% | -1.51 |
+| High 4 picks | 5,000,000 | 99.0000% | 99.1198% | 0.5623% | +0.21 |
+| High 5 picks | 5,000,000 | 99.0000% | 98.4938% | 0.4458% | -1.14 |
+| High 6 picks | 5,000,000 | 99.0000% | 98.6009% | 0.7335% | -0.54 |
+| High 7 picks | 5,000,000 | 99.0000% | 98.6185% | 0.4601% | -0.83 |
+| High 8 picks | 5,000,000 | 99.0000% | 98.7601% | 0.4671% | -0.51 |
+| High 9 picks | 5,000,000 | 99.0000% | 98.5876% | 0.3512% | -1.17 |
+| High 10 picks | 5,000,000 | 99.0000% | 99.0119% | 0.1564% | +0.08 |
+| engine Classic 7 picks | 200,000 | 99.0000% | 99.2689% | 0.3959% | +0.68 |
 
 ---
 
@@ -564,19 +549,24 @@ p = 0.001).
 
 With Tips on, each page says what the numbers above say, and nothing else:
 
-- **Plinko:** the board's return, the range over all 27 boards, and that 11 rows, High returns the
-  most (its two buttons are ringed).
-- **Dice:** when the cent floor costs something at this bet and chance, what a win pays, the return,
-  and the nearest chance that pays exactly 99% (the Win Chance field is ringed); otherwise, that the
-  chance returns 99%.
+- **Plinko:** every board returns exactly 99%, and what the chosen risk does: Low keeps most drops
+  near the bet, Medium loses more often for bigger edges, High loses most drops and pays the edges the
+  most.
+- **Dice:** every chance returns exactly 99%; how often this one wins and what it pays. The slider only
+  sets the swings.
 - **Limbo:** every target returns exactly 99%; a higher one only makes the swings bigger.
-- **Keno:** the table's return, and the risk that returns the most for this many picks (ringed).
+- **Keno:** every table returns exactly 99%, and how often this risk with this many picks pays something.
+
+Nothing is ringed on these four pages, because no choice is worth more than another.
 
 A win is celebrated (the banner and chime from `client/src/table/celebrate.ts`) only when it pays at
 least ten times the bet: nice from 10×, big from 100×, huge from 1,000×. Anything less shows on the
 page alone.
 
 ## Sources for §1-4
+
+(For the Stake tables that Plinko and Keno started from.)
+
 
 - [stake-plinko]: Stake, Plinko: https://stake.com/casino/games/plinko
 - [stake-keno]: Stake, Keno: https://stake.com/casino/games/keno
@@ -630,48 +620,42 @@ page alone.
 
 These are the rows of Stake's Dragon Tower ([casino-guide-tower], [americancasinos-tower]). Stake
 prices them at 98% and rounds its multipliers (Easy tops out at 13.05×, Master at 256,901.12×);
-here they are priced at 99% and floored to the cent.
+here they are priced at 99% and paid to the last digit.
 
 ### 5.2 Multipliers
 
-After k eggs the multiplier is 0.99 / P(k eggs) = 0.99 × (tiles / eggs)^k, floored to the cent:
-⌊99 · tiles^k / eggs^k⌋ hundredths, all in integers.
+After k eggs the multiplier is 0.99 / P(k eggs) = 0.99 × (tiles / eggs)^k, that is
+99 · tiles^k / eggs^k hundredths, kept as an exact fraction and never rounded:
 
 | Row | Easy | Medium | Hard | Expert | Master |
 |---:|---:|---:|---:|---:|---:|
-| 1 | 1.32× | 1.48× | 1.98× | 2.97× | 3.96× |
-| 2 | 1.76× | 2.22× | 3.96× | 8.91× | 15.84× |
-| 3 | 2.34× | 3.34× | 7.92× | 26.73× | 63.36× |
-| 4 | 3.12× | 5.01× | 15.84× | 80.19× | 253.44× |
-| 5 | 4.17× | 7.51× | 31.68× | 240.57× | 1,013.76× |
-| 6 | 5.56× | 11.27× | 63.36× | 721.71× | 4,055.04× |
-| 7 | 7.41× | 16.91× | 126.72× | 2,165.13× | 16,220.16× |
-| 8 | 9.88× | 25.37× | 253.44× | 6,495.39× | 64,880.64× |
-| 9 | 13.18× | 38.05× | 506.88× | 19,486.17× | 259,522.56× |
+| 1 | 1.32× | 1.485× | 1.98× | 2.97× | 3.96× |
+| 2 | 1.76× | 2.2275× | 3.96× | 8.91× | 15.84× |
+| 3 | 2.3467× | 3.3413× | 7.92× | 26.73× | 63.36× |
+| 4 | 3.1289× | 5.0119× | 15.84× | 80.19× | 253.44× |
+| 5 | 4.1719× | 7.5178× | 31.68× | 240.57× | 1,013.76× |
+| 6 | 5.5625× | 11.2767× | 63.36× | 721.71× | 4,055.04× |
+| 7 | 7.4166× | 16.9151× | 126.72× | 2,165.13× | 16,220.16× |
+| 8 | 9.8888× | 25.3726× | 253.44× | 6,495.39× | 64,880.64× |
+| 9 | 13.1851× | 38.0589× | 506.88× | 19,486.17× | 259,522.56× |
+
+(Shown as the page shows them, §0. The part of a cent a win is worth is drawn when it is paid.)
 
 ### 5.3 Exact return
 
 The dragons are placed uniformly and independently of the picks, so any tile on a row is an egg
-with probability eggs/tiles whatever was picked before, and a cash-out after k eggs returns
+with probability eggs/tiles whatever was picked before. k eggs come up with probability
+(eggs/tiles)^k and are worth 0.99 · (tiles/eggs)^k times the bet, so a cash-out after any row of any
+difficulty returns exactly 99%, whichever tiles were picked.
 
-    RTP(k) = m_k · eggs^k / (100 · tiles^k),   m_k = ⌊99 · tiles^k / eggs^k⌋,
+One more row is a fair bet: it wins with probability eggs/tiles and multiplies what rides by
+tiles/eggs. So any plan for when to stop returns 99% too. Climbing adds risk, not value.
 
-whichever tiles were picked. The floor makes it at most 99%, and it takes less than a cent of the
-multiplier, so RTP(k) > 99% − (eggs/tiles)^k %. At Hard, Expert and Master tiles/eggs is a whole
-number (2, 3, 4), 99 · (tiles/eggs)^k is a whole number of hundredths, and every row returns
-exactly 99%. At Easy and Medium the floor takes a little:
-
-| Row | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Easy | 99.0000% | 99.0000% | 98.7188% | 98.7188% | 98.9561% | 98.9561% | 98.9116% | 98.9116% | 98.9616% |
-| Medium | 98.6667% | 98.6667% | 98.9630% | 98.9630% | 98.8971% | 98.9410% | 98.9703% | 98.9898% | 98.9768% |
-
-The lowest return on the tower is Medium's first two rows, 74/75 = 98.6667%. Which tile is picked
-never matters; only where the climb stops does, and only by the cent the floor takes. The unit tests
-check all 45 cells in integers, enumerate every draw sequence of a row (each set of dragon tiles
+The math script checks the 45 rows at five bets from $1 to $100,000 with the drawn cent included. The
+unit tests check the same in integers, enumerate every draw sequence of a row (each set of dragon tiles
 comes up equally often), and play the engine through every tower they can enumerate whole (16,384
 Easy towers to row 7, 19,683 Medium to row 9, 512 Hard, 7,776 Expert to row 5, 13,824 Master to row
-3), summing the payouts exactly.
+3): the towers that survive, times what each is worth, come to 99 cents on the dollar.
 
 ### 5.4 Monte Carlo
 
@@ -681,22 +665,23 @@ draws); then 100,000 climbs through the whole engine with the server's random pi
 
 | Bet | N | Published | Measured | SE | z |
 |---|---:|---:|---:|---:|---:|
-| Easy, row 3 (2.34×) | 4,000,000 | 98.7188% | 98.7052% | 0.0578% | -0.23 |
-| Easy, row 9 (13.18×) | 4,000,000 | 98.9616% | 98.8197% | 0.1736% | -0.82 |
-| Medium, row 2 (2.22×) | 4,000,000 | 98.6667% | 98.6228% | 0.0552% | -0.79 |
-| Medium, row 5 (7.51×) | 4,000,000 | 98.8971% | 98.9110% | 0.1270% | +0.11 |
-| Hard, row 1 (1.98×) | 4,000,000 | 99.0000% | 98.9700% | 0.0495% | -0.61 |
-| Hard, row 4 (15.84×) | 4,000,000 | 99.0000% | 98.9679% | 0.1917% | -0.17 |
-| Expert, row 1 (2.97×) | 4,000,000 | 99.0000% | 99.0455% | 0.0700% | +0.65 |
-| Expert, row 3 (26.73×) | 4,000,000 | 99.0000% | 98.9324% | 0.2523% | -0.27 |
-| Master, row 1 (3.96×) | 4,000,000 | 99.0000% | 98.8908% | 0.0857% | -1.27 |
-| Master, row 2 (15.84×) | 4,000,000 | 99.0000% | 99.3077% | 0.1920% | +1.60 |
-| engine Medium, random picks, row 2 | 100,000 | 98.6667% | 98.5613% | 0.3488% | -0.30 |
+| Easy, row 3 (2.35×) | 4,000,000 | 99.0000% | 99.0301% | 0.0579% | +0.52 |
+| Easy, row 9 (13.19×) | 4,000,000 | 99.0000% | 99.0386% | 0.1738% | +0.22 |
+| Medium, row 2 (2.23×) | 4,000,000 | 99.0000% | 99.0385% | 0.0553% | +0.70 |
+| Medium, row 5 (7.52×) | 4,000,000 | 99.0000% | 99.1648% | 0.1272% | +1.30 |
+| Hard, row 1 (1.98×) | 4,000,000 | 99.0000% | 98.8942% | 0.0495% | -2.14 |
+| Hard, row 4 (15.84×) | 4,000,000 | 99.0000% | 98.8745% | 0.1916% | -0.66 |
+| Expert, row 1 (2.97×) | 4,000,000 | 99.0000% | 99.0906% | 0.0700% | +1.29 |
+| Expert, row 3 (26.73×) | 4,000,000 | 99.0000% | 99.2799% | 0.2527% | +1.11 |
+| Master, row 1 (3.96×) | 4,000,000 | 99.0000% | 98.9487% | 0.0857% | -0.60 |
+| Master, row 2 (15.84×) | 4,000,000 | 99.0000% | 98.7656% | 0.1915% | -1.22 |
+| engine Medium, random picks, row 2 | 100,000 | 99.0000% | 99.2720% | 0.3501% | +0.78 |
 
 ### 5.5 Implementation notes
 
-- `shared/src/games/tower/rules.ts`: `SPECS`, `multiplier` (hundredths), `returnAt` (the exact
-  fraction), `drawTower`, `bestStop` (the row with the best exact return, for Tips).
+- `shared/src/games/tower/rules.ts`: `SPECS`, `multiplier` (hundredths, unrounded), `worth` (what a
+  cash-out is worth, as an exact fraction of a cent), `payoutFor` (that, with the last cent drawn),
+  `surviveChance`, `ladder`, `drawTower`.
 - `engine.ts`: actions `bet { amount, difficulty }`, `pick { tile }`, `random`, `cashout`. The
   state's `bad` rows are server-only; the view carries `tower` only once the climb is over, and the
   `over` event is the first event to name a dragon the player didn't find.
@@ -720,48 +705,45 @@ draws); then 100,000 climbs through the whole engine with the server's random pi
 
 ### 6.2 Multipliers
 
-After k gems with m mines on the board the multiplier is 0.99 / P(k gems), floored to the cent:
+After k gems with m mines on the board the multiplier is 0.99 / P(k gems):
 
-    m_k = ⌊99 · C(25, k) / C(25 − m, k)⌋ hundredths,
+    m_k = 99 · C(25, k) / C(25 − m, k) hundredths, unrounded,
 
 since the first k tiles turned are all safe with probability C(25 − m, k) / C(25, k), whichever
 tiles they are (the mines are a uniform set, so the order of turning doesn't matter; it is also
-C(25 − k, m) / C(25, m), the share of mine sets that miss k given tiles). A few rows (the math
-script prints all 300 cells):
+C(25 − k, m) / C(25, m), the share of mine sets that miss k given tiles). A few rows, in times the bet
+(the math script prints every mine count):
 
 | Mines | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | Every gem |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 1.03 | 1.07 | 1.12 | 1.17 | 1.23 | 1.30 | 1.37 | 1.45 | 1.54 | 1.65 | 24.75 (24) |
-| 2 | 1.07 | 1.17 | 1.28 | 1.41 | 1.56 | 1.73 | 1.94 | 2.18 | 2.47 | 2.82 | 297.00 (23) |
-| 3 | 1.12 | 1.28 | 1.47 | 1.71 | 1.99 | 2.34 | 2.79 | 3.34 | 4.06 | 5.00 | 2,277.00 (22) |
-| 5 | 1.23 | 1.56 | 1.99 | 2.58 | 3.39 | 4.52 | 6.13 | 8.50 | 12.04 | 17.51 | 52,598.70 (20) |
-| 8 | 1.45 | 2.18 | 3.34 | 5.26 | 8.50 | 14.16 | 24.47 | 44.04 | 83.19 | 166.39 | 1,070,759.25 (17) |
-| 10 | 1.65 | 2.82 | 5.00 | 9.17 | 17.51 | 35.03 | 73.95 | 166.39 | 404.10 | 1,077.61 | 3,236,072.40 (15) |
-| 15 | 2.47 | 6.60 | 18.97 | 59.63 | 208.72 | 834.90 | 3,965.77 | 23,794.65 | 202,254.52 | 3,236,072.40 | 3,236,072.40 (10) |
+| 1 | 1.0313 | 1.0761 | 1.125 | 1.1786 | 1.2375 | 1.3026 | 1.375 | 1.4559 | 1.5469 | 1.65 | 24.75 (24) |
+| 2 | 1.0761 | 1.1739 | 1.2857 | 1.4143 | 1.5632 | 1.7368 | 1.9412 | 2.1838 | 2.475 | 2.8286 | 297.00 (23) |
+| 3 | 1.125 | 1.2857 | 1.4786 | 1.712 | 1.9974 | 2.3498 | 2.7904 | 3.3485 | 4.0661 | 5.0044 | 2,277.00 (22) |
+| 5 | 1.2375 | 1.5632 | 1.9974 | 2.5848 | 3.3926 | 4.5235 | 6.139 | 8.5001 | 12.0418 | 17.5154 | 52,598.70 (20) |
+| 8 | 1.4559 | 2.1838 | 3.3485 | 5.262 | 8.5001 | 14.1669 | 24.47 | 44.046 | 83.1981 | 166.40 | 1,070,759.25 (17) |
+| 10 | 1.65 | 2.8286 | 5.0044 | 9.1747 | 17.5154 | 35.0308 | 73.9538 | 166.40 | 404.10 | 1,077.61 | 3,236,072.40 (15) |
+| 15 | 2.475 | 6.60 | 18.975 | 59.6357 | 208.73 | 834.90 | 3,965.78 | 23,794.65 | 202,254.53 | 3,236,072.40 | 3,236,072.40 (10) |
 | 20 | 4.95 | 29.70 | 227.70 | 2,504.70 | 52,598.70 | | | | | | 52,598.70 (5) |
 | 24 | 24.75 | | | | | | | | | | 24.75 (1) |
 
 Stake's Mines uses the same 0.99 · C(25, k) / C(25 − m, k) ([stake-analyzer-mines],
-[stakearchive-mines]): 1.03× for the first gem with one mine, 24.75× with 24, 1.12× 1.28× 1.47×
-1.71× 1.99× with three. Where Stake rounds a cell up (6.19× for the first gem with 21 mines) this
-table floors it (6.18×), so no cell pays more than 99%. The largest multiplier on the board is
-5,148,297× (12 mines and all 13 gems, or 13 mines and all 12).
+[stakearchive-mines]) and prints it to the cent: 24.75× for the first gem with 24 mines, 6.19× with
+21. Here the multiplier keeps its last digit (6.1875× with 21) and the win is worth exactly that. The
+largest on the board is 5,148,297× (12 mines and all 13 gems, or 13 mines and all 12).
 
 ### 6.3 Exact return
 
-A cash-out after k gems with m mines returns m_k · C(25 − m, k) / (100 · C(25, k)): at most 99% by
-the floor, and within a cent of the multiplier of it. Over all 300 (mines, gems) cells:
+k gems with m mines come up with probability C(25 − m, k) / C(25, k) and are worth 0.99 over that, so
+all 300 (mines, gems) stops return exactly 99%, at every bet. 108 of the multipliers are whole
+hundredths; the others end in a part of a cent, which is drawn (§0).
 
-- every cell returns at most 99% (checked in BigInt, since the products pass 2^53);
-- 108 cells return exactly 99%;
-- the lowest return is 98.28%, at 1 mine and 4 gems (1.17 × 21/25) and at 4 mines and 1 gem
-  (1.17 × 21/25);
-- by mine count, the range runs from 98.28% to 99% (1 and 4 mines) up to exactly 99% for every
-  stop (14, 20, 22 and 24 mines).
+One more tile is a fair bet: with t tiles closed and g gems among them it wins with probability g/t and
+multiplies what rides by t/g. So any plan for when to stop returns 99% too.
 
-The unit tests check every cell, enumerate every draw sequence for 1 to 3 mines (25, 600 and 13,800:
-every set of mines comes up equally often), and play the engine through every board with 1 and 2
-mines, summing the payouts exactly.
+The math script checks all 300 cells at five bets from $1 to $100,000 with the drawn cent included. The
+unit tests check the same in integers, enumerate every draw sequence for 1 to 3 mines (25, 600 and
+13,800: every set of mines comes up equally often), and play the engine through every board with 1 and
+2 mines: the boards cleared, times what clearing one is worth, come to 99 cents on the dollar.
 
 ### 6.4 Monte Carlo
 
@@ -772,21 +754,22 @@ random tiles.
 
 | Bet | N | Published | Measured | SE | z |
 |---|---:|---:|---:|---:|---:|
-| 1 mine, 5 gems (1.23×) | 4,000,000 | 98.4000% | 98.4251% | 0.0246% | +1.02 |
-| 1 mine, 24 gems (24.75×) | 4,000,000 | 99.0000% | 98.9703% | 0.2425% | -0.12 |
-| 3 mines, 1 gem (1.12×) | 4,000,000 | 98.5600% | 98.5580% | 0.0182% | -0.11 |
-| 3 mines, 5 gems (1.99×) | 4,000,000 | 98.6348% | 98.6828% | 0.0497% | +0.97 |
-| 3 mines, 10 gems (5.00×) | 4,000,000 | 98.9130% | 99.0676% | 0.0996% | +1.55 |
-| 5 mines, 3 gems (1.99×) | 4,000,000 | 98.6348% | 98.6447% | 0.0497% | +0.20 |
-| 5 mines, 8 gems (8.50×) | 4,000,000 | 98.9987% | 98.8121% | 0.1362% | -1.37 |
-| 10 mines, 2 gems (2.82×) | 4,000,000 | 98.7000% | 98.7759% | 0.0673% | +1.13 |
-| 10 mines, 5 gems (17.51×) | 4,000,000 | 98.9696% | 98.7927% | 0.2020% | -0.88 |
-| 24 mines, 1 gem (24.75×) | 4,000,000 | 99.0000% | 98.9827% | 0.2425% | -0.07 |
-| engine 3 mines, random tiles, 5 gems | 100,000 | 98.6348% | 98.6801% | 0.3146% | +0.14 |
+| 1 mine, 5 gems (1.24×) | 4,000,000 | 99.0000% | 99.0324% | 0.0247% | +1.31 |
+| 1 mine, 24 gems (24.75×) | 4,000,000 | 99.0000% | 99.0043% | 0.2425% | +0.02 |
+| 3 mines, 1 gem (1.13×) | 4,000,000 | 99.0000% | 99.0183% | 0.0183% | +1.00 |
+| 3 mines, 5 gems (2.00×) | 4,000,000 | 99.0000% | 98.9836% | 0.0499% | -0.33 |
+| 3 mines, 10 gems (5.00×) | 4,000,000 | 99.0000% | 99.0150% | 0.0997% | +0.15 |
+| 5 mines, 3 gems (2.00×) | 4,000,000 | 99.0000% | 98.9386% | 0.0499% | -1.23 |
+| 5 mines, 8 gems (8.50×) | 4,000,000 | 99.0000% | 98.9005% | 0.1363% | -0.73 |
+| 10 mines, 2 gems (2.83×) | 4,000,000 | 99.0000% | 99.0212% | 0.0675% | +0.31 |
+| 10 mines, 5 gems (17.52×) | 4,000,000 | 99.0000% | 98.9067% | 0.2021% | -0.46 |
+| 24 mines, 1 gem (24.75×) | 4,000,000 | 99.0000% | 99.2017% | 0.2427% | +0.83 |
+| engine 3 mines, random tiles, 5 gems | 100,000 | 99.0000% | 98.9087% | 0.3158% | -0.29 |
 
 ### 6.5 Implementation notes
 
-- `shared/src/games/mines/rules.ts`: `choose`, `multiplier`, `returnAt`, `drawField`, `bestStop`.
+- `shared/src/games/mines/rules.ts`: `choose`, `multiplier` (hundredths, unrounded), `worth`,
+  `payoutFor` (with the last cent drawn), `gemsChance`, `gemsOf`, `drawField`.
 - `engine.ts`: actions `bet { amount, mines }`, `reveal { tile }`, `random`, `cashout`. The state's
   `field` is server-only; the view carries it only once the round is over.
 
@@ -804,85 +787,86 @@ random tiles.
    nothing is lower, so the choice is Higher (strictly) or Same; on a king it is Same or Lower
    (strictly). That is Stake's Hi-Lo ([americancasinos-hilo], [ballislife-hilo]): neither button
    is ever a sure thing.
-4. A right guess that wins on c ranks of 13 multiplies what rides by 0.99 × 13/c = 12.87/c. The
-   product is kept exact (as 1287ⁿ / (100ⁿ · Πc)) and floored to the cent only when paid. A wrong
-   guess loses the bet. Cash out any time after a right guess.
+4. A right guess that wins on c ranks of 13 multiplies what rides by 13/c, its fair price. The house's
+   1% comes off the bet once, with the first right guess, which therefore pays 0.99 × 13/c = 12.87/c. A
+   wrong guess loses the bet. Cash out any time after a right guess.
 5. The next card is drawn when the guess arrives: there is no next card anywhere before then, so
    there is nothing to hide.
 6. A guess that would take the multiplier past 1,000,000× is refused: cash out first.
 7. Standing up after a right guess cashes out; before one, the bet comes back and no round counts.
 
+### 7.2 Multipliers
+
+What the first right guess pays, by the card showing:
+
 | Card | Higher (or same) | Lower (or same) |
 |---|---|---|
-| A | 12/13, ×1.07 (Higher) | 1/13, ×12.87 (Same) |
-| 2 | 12/13, ×1.07 | 2/13, ×6.43 |
-| 3 | 11/13, ×1.17 | 3/13, ×4.29 |
-| 4 | 10/13, ×1.28 | 4/13, ×3.21 |
-| 5 | 9/13, ×1.43 | 5/13, ×2.57 |
-| 6 | 8/13, ×1.60 | 6/13, ×2.14 |
-| 7 | 7/13, ×1.83 | 7/13, ×1.83 |
-| 8 | 6/13, ×2.14 | 8/13, ×1.60 |
-| 9 | 5/13, ×2.57 | 9/13, ×1.43 |
-| 10 | 4/13, ×3.21 | 10/13, ×1.28 |
-| J | 3/13, ×4.29 | 11/13, ×1.17 |
-| Q | 2/13, ×6.43 | 12/13, ×1.07 |
-| K | 1/13, ×12.87 (Same) | 12/13, ×1.07 (Lower) |
+| A | 12/13, 1.0725× (Higher) | 1/13, 12.87× (Same) |
+| 2 | 12/13, 1.0725× | 2/13, 6.435× |
+| 3 | 11/13, 1.17× | 3/13, 4.29× |
+| 4 | 10/13, 1.287× | 4/13, 3.2175× |
+| 5 | 9/13, 1.43× | 5/13, 2.574× |
+| 6 | 8/13, 1.6088× | 6/13, 2.145× |
+| 7 | 7/13, 1.8386× | 7/13, 1.8386× |
+| 8 | 6/13, 2.145× | 8/13, 1.6088× |
+| 9 | 5/13, 2.574× | 9/13, 1.43× |
+| 10 | 4/13, 3.2175× | 10/13, 1.287× |
+| J | 3/13, 4.29× | 11/13, 1.17× |
+| Q | 2/13, 6.435× | 12/13, 1.0725× |
+| K | 1/13, 12.87× (Same) | 12/13, 1.0725× (Lower) |
 
-(The factors are shown floored; the round keeps them exact.)
-
-### 7.2 Exact return
-
-Every guess is worth exactly 0.99 of what rides: it wins with probability c/13 and multiplies by
-12.87/c, for every card and either guess (the tests check all 26). The next card doesn't depend on
-anything before it, so the unfloored multiplier after n right guesses has expectation 0.99ⁿ times
-the bet, whatever guesses, skips and stopping rule the player uses (the multiplier over 0.99ⁿ is a
-martingale, and the ceiling and the skip limit bound the round). The floor at payout only takes
-more. So:
-
-- **every way of playing returns at most 99%**, and each extra guess costs another 1% of what
-  rides; once a guess has been won, cashing out keeps the most (the rest of the round is worth at
-  most 0.99 of what rides, which is less than the floored amount already there whenever it is at
-  least the bet);
-- **one guess and a cash-out** pays ⌊1287/c⌋ hundredths with probability c/13, a return of
-  ⌊1287/c⌋ · c / 1300:
+A guess after the first multiplies what rides by 13/c instead, a little more:
 
 | Winning ranks c | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Pays | 12.87× | 6.43× | 4.29× | 3.21× | 2.57× | 2.14× | 1.83× | 1.60× | 1.43× | 1.28× | 1.17× | 1.07× |
-| Return | 99.0000% | 98.9231% | 99.0000% | 98.7692% | 98.8462% | 98.7692% | 98.5385% | 98.4615% | 99.0000% | 98.4615% | 99.0000% | 98.7692% |
+| First guess, 12.87/c | 12.87× | 6.435× | 4.29× | 3.2175× | 2.574× | 2.145× | 1.8386× | 1.6088× | 1.43× | 1.287× | 1.17× | 1.0725× |
+| Each guess after it, 13/c | 13.00× | 6.50× | 4.3333× | 3.25× | 2.60× | 2.1667× | 1.8571× | 1.625× | 1.4444× | 1.30× | 1.1818× | 1.0833× |
 
-  One guess returns exactly 99% where c is 1, 3, 9 or 11: on an ace (Same), a 3 (either), a 5
-  (Higher or same), a 9 (Lower or same), a jack (either) or a king (Same). Skips are free, so
-  skipping to one of those six first makes a one-guess round return exactly 99.0000%, the most any
-  way of playing can.
+After right guesses at counts c₁, c₂, ... cₙ the multiplier is 0.99 × Π 13/cᵢ, kept as the exact
+fraction 99 · 13ⁿ / Πcᵢ hundredths and never rounded. The part of a cent a cash-out is worth is drawn
+(§0).
 
-| Plan (exact, over every path of ranks) | Return |
-|---|---:|
-| Skip to A, 3, 5, 9, J or K, one guess on its 99% side, cash out | 99.0000% |
-| One guess on the side with the better floored return, cash out | 98.8817% (16,711/16,900) |
-| One guess on the likelier side (Higher on a 7), cash out | 98.7278% (3,337/3,380) |
-| The likelier side twice, cash out | 97.8166% (16,531/16,900) |
-| The likelier side three times, cash out | 96.8311% (106,369/109,850) |
+### 7.3 Exact return
 
-The unit tests enumerate those rounds over all 13ⁿ⁺¹ rank paths in BigInt, and play the engine
-through every path of one and two guesses (one card per rank stands for its four).
+The first guess wins with probability c/13 and pays 0.99 × 13/c: 99% of the bet, on every card and
+either side. Every guess after it wins with probability c/13 and multiplies what rides by 13/c: worth
+exactly what rides already. The next card doesn't depend on anything before it, so what a round is worth
+stays 0.99 of the bet at every step after the first, whatever guesses, skips and stopping rule the
+player uses. **Every way of playing returns exactly 99%.** A likelier guess wins more often and pays
+less, a long shot the other way round, and one more guess adds risk, not value. The ceiling (rule 6)
+and the 52 skips only bound the round; they take nothing away.
 
-### 7.3 Monte Carlo
+| Plan (exact, over every path of ranks) | Paths | Return |
+|---|---:|---:|
+| The likelier side once, cash out | 169 | 99.0000% |
+| The likelier side twice, cash out | 1,741 | 99.0000% |
+| The likelier side three times, cash out | 17,065 | 99.0000% |
+| The long shot twice, cash out | 757 | 99.0000% |
+| Higher three times whatever shows, cash out | 6,553 | 99.0000% |
+| Skip a 6, 7 or 8 (twice at most), then the likelier side twice | 21,373 | 99.0000% |
+| The likelier side until it pays 2× or three are right, cash out | 13,813 | 99.0000% |
 
-Ten million rounds per plan from the engine's `drawCard`, `wins` and `payMult`; then 100,000 rounds
+The math script enumerates those plans over every path of ranks in BigInt, the drawn cent included. The
+unit tests do it for the likelier side up to three times and for six fixed plans, likely and not, and
+play the engine through every path of one and two guesses (one card per rank stands for its four).
+
+### 7.4 Monte Carlo
+
+Ten million rounds per plan from the engine's `drawCard`, `wins` and `payoutFor`; then 100,000 rounds
 through the whole engine with a skip on every third.
 
 | Bet | N | Published | Measured | SE | z |
 |---|---:|---:|---:|---:|---:|
-| likelier side, cash out after 1 | 10,000,000 | 98.7278% | 98.7389% | 0.0179% | +0.62 |
-| likelier side, cash out after 2 | 10,000,000 | 97.8166% | 97.8224% | 0.0283% | +0.20 |
-| likelier side, cash out after 3 | 10,000,000 | 96.8311% | 96.8244% | 0.0380% | -0.18 |
-| engine, likelier side, cash out after 2 | 100,000 | 97.8166% | 98.0255% | 0.2770% | +0.75 |
+| likelier side, cash out after 1 | 10,000,000 | 99.0000% | 99.0000% | 0.0180% | 0.00 |
+| likelier side, cash out after 2 | 10,000,000 | 99.0000% | 99.0408% | 0.0286% | +1.43 |
+| likelier side, cash out after 3 | 10,000,000 | 99.0000% | 98.9999% | 0.0389% | 0.00 |
+| engine, likelier side, cash out after 2 | 100,000 | 99.0000% | 99.1404% | 0.2802% | +0.50 |
 
-### 7.4 Implementation notes
+### 7.5 Implementation notes
 
-- `shared/src/games/hilo/rules.ts`: `winCount`, `wins`, `guessLabel`, `payMult` (the exact product,
-  floored), `guessAllowed` (the ceiling), `singleReturn`, `bestFirstGuess`.
+- `shared/src/games/hilo/rules.ts`: `winCount`, `wins`, `guessLabel`, `exact` (the multiplier as a
+  fraction), `payMult`, `worth`, `payoutFor` (with the last cent drawn), `guessAllowed` (the ceiling),
+  `likelierGuess`.
 - `engine.ts`: actions `bet { amount }`, `guess { dir: 'hi' | 'lo' }`, `skip`, `cashout`. The trail
   of the round's cards is in the view; the next card is drawn inside the guess.
 
@@ -1011,8 +995,11 @@ at 1.80×.
 - `shared/src/games/crash/rules.ts`: `RATE`, `timeTo`, `multAt`, `randBelow`, `splitOdds`,
   `drawCrash`, the cap.
 - `engine.ts`: actions `bet { amount, auto }`, `cancel`, `cashout`; events `betting`, `bet`,
-  `closing`, `cancel`, `launch`, `cashout`, `crash`, `idle`. The page draws the curve with
-  `multAt(serverNow() − launchAt)`, the same function the server pays with.
+  `closing`, `cancel`, `launch`, `cashout`, `crash`, `idle`.
+- The page shows `multAt(t)`, the same function the server pays with, and draws the unrounded curve
+  behind it. Its t comes from a clock that runs on the frames and leans on `serverNow() − launchAt`
+  (`client/src/games/crash/clock.ts`), so the rocket moves evenly when a message arrives early or late.
+  The page's clock is for looking at: a press is judged on the server's.
 
 ---
 
@@ -1020,14 +1007,13 @@ at 1.80×.
 
 With Tips on, each page says what the numbers above say:
 
-- **Tower:** before a climb, which difficulties return exactly 99% on every row (Hard is ringed if
-  the chosen one doesn't). Mid-climb, the row with the best exact return from here, which is
-  usually cashing out now (the Cash out button is ringed), and that no tile is likelier than another.
-- **Mines:** before a board, the stop with the best exact return for this many mines. Mid-board,
-  whether any later stop returns more than cashing out now (ringed when none does).
-- **Hi-Lo:** after a right guess, cash out (ringed): every further guess keeps another 1% of what
-  rides. Before one, on an ace, 3, 5, 9, jack or king, the guess that returns exactly 99% (ringed);
-  on any other card, skip (ringed).
+- **Tower:** before a climb, every row of every difficulty returns exactly 99%. On the first row, that no
+  tile is likelier than another. After an egg, that the next row is a fair bet, with its chance and what
+  it multiplies by (Cash out is ringed, being the choice that adds no risk).
+- **Mines:** the same three: every stop returns exactly 99% with any number of mines, no tile is
+  likelier than another, and the next tile is a fair bet (Cash out is ringed after a gem).
+- **Hi-Lo:** before a right guess, that both guesses return exactly 99%, and which side is likelier
+  (ringed; between rounds Bet is). After one, that the next guess is a fair bet (Cash out is ringed).
 - **Crash:** every cash-out point returns exactly 99%; a lower target only wins more often, and
   watching the curve can't tell when it will crash.
 
@@ -1374,3 +1360,327 @@ of a kind at Diamonds. Anything less shows on the page alone.
 [stake-analyzer-wheel]: https://stakeanalyzer.live/payouts/wheel
 [stake-analyzer-diamonds]: https://stakeanalyzer.live/payouts/diamonds
 [deadspin-diamonds]: https://deadspin.com/sweepstakes-casinos/reviews/stake-us/games/diamonds/
+
+---
+
+## 13. Crossing
+
+Crossing, Pump, Snakes and Rock Paper Scissors share one round (`shared/src/games/climb.ts`): a bet, then
+one step after another, each of which multiplies what rides or loses the bet, and a cash-out whenever
+you like. The rules that hold for all four:
+
+- **Each step is drawn when it is asked for**, never ahead of time. Nothing about the next step exists
+  anywhere until you take it, so there is nothing to hide.
+- **The house's 1% comes off the bet once.** The multiplier is 0.99 over the chance of getting that far
+  (at Snakes, 0.99 times the squares landed on), kept exact, and the part of a cent left over is drawn
+  when it is paid (§0).
+- **Every further step is a fair bet**: its chance times what it multiplies by is 1, so going on and
+  cashing out are worth the same on average.
+- **The last step there is pays on its own.** Standing up mid-round cashes out what the steps are worth.
+  Before the first step the bet comes back and no round is counted.
+
+### 13.1 Rules
+
+1. Choose a difficulty and a bet, and press Bet. The chicken stands at the kerb.
+2. Twenty tokens stand for the road, and 1, 3, 5 or 10 of them are cars (Easy, Medium, Hard, Expert).
+   Every lane draws one of the tokens left, each as likely as the next, and doesn't put it back
+   (`randInt(20 − k)` after k lanes). A car ends the round and the bet is lost. Anything else, and the
+   chicken is over the lane.
+3. So the road gets busier as it goes: after k lanes the next is safe with chance
+   (20 − cars − k) / (20 − k).
+4. Cash out after any lane. The last lane there can be (every token but the cars) cashes out on its own.
+5. After a cash-out the same draws go on without you, and the page says where the next car was. The bet
+   is already paid by then: it changes nothing but the regret.
+
+| Difficulty | Cars in 20 | Lanes | First lane safe | Last lane safe | All the way pays | All the way comes up |
+|---|---:|---:|---:|---:|---:|---:|
+| Easy | 1 | 19 | 95.00% | 50.00% | 19.80× | 1 in 20 |
+| Medium | 3 | 17 | 85.00% | 25.00% | 1,128.60× | 1 in 1,140 |
+| Hard | 5 | 15 | 75.00% | 16.67% | 15,348.96× | 1 in 15,504 |
+| Expert | 10 | 10 | 50.00% | 9.09% | 182,908.44× | 1 in 184,756 |
+
+### 13.2 Multipliers
+
+k lanes are safe with probability C(20 − cars, k) / C(20, k), and lane k pays 0.99 over that. In brackets,
+the chance of getting there:
+
+| Lane | Easy | Medium | Hard | Expert |
+|---:|---:|---:|---:|---:|
+| 1 | 1.0421× (95.00%) | 1.1647× (85.00%) | 1.32× (75.00%) | 1.98× (50.00%) |
+| 2 | 1.10× (90.00%) | 1.3831× (71.58%) | 1.7914× (55.26%) | 4.18× (23.68%) |
+| 3 | 1.1647× (85.00%) | 1.6597× (59.65%) | 2.4804× (39.91%) | 9.405× (10.53%) |
+| 4 | 1.2375× (80.00%) | 2.0154× (49.12%) | 3.514× (28.17%) | 22.8407× (4.33%) |
+| 5 | 1.32× (75.00%) | 2.4804× (39.91%) | 5.1112× (19.37%) | 60.9086× (1.63%) |
+| 6 | 1.4143× (70.00%) | 3.1005× (31.93%) | 7.6668× (12.91%) | 182.73× (1 in 185) |
+| 7 | 1.5231× (65.00%) | 3.9462× (25.09%) | 11.9262× (8.30%) | 639.54× (1 in 646) |
+| 8 | 1.65× (60.00%) | 5.13× (19.30%) | 19.38× (5.11%) | 2,771.34× (1 in 2,799) |
+| 9 | 1.80× (55.00%) | 6.84× (14.47%) | 33.2229× (2.98%) | 16,628.04× (1 in 16,796) |
+| 10 | 1.98× (50.00%) | 9.405× (10.53%) | 60.9086× (1.63%) | 182,908.44× (1 in 184,756) |
+| 11 | 2.20× (45.00%) | 13.4357× (7.37%) | 121.82× (1 in 123) | |
+| 12 | 2.475× (40.00%) | 20.1536× (4.91%) | 274.09× (1 in 277) | |
+| 13 | 2.8286× (35.00%) | 32.2457× (3.07%) | 730.90× (1 in 738) | |
+| 14 | 3.30× (30.00%) | 56.43× (1.75%) | 2,558.16× (1 in 2,584) | |
+| 15 | 3.96× (25.00%) | 112.86× (1 in 114) | 15,348.96× (1 in 15,504) | |
+| 16 | 4.95× (20.00%) | 282.15× (1 in 285) | | |
+| 17 | 6.60× (15.00%) | 1,128.60× (1 in 1,140) | | |
+| 18 | 9.90× (10.00%) | | | |
+| 19 | 19.80× (5.00%) | | | |
+
+### 13.3 Exact return
+
+Reaching lane k is worth 0.99 · C(20, k) / C(20 − cars, k) and comes up with probability
+C(20 − cars, k) / C(20, k), so a cash-out at any lane of any difficulty returns exactly 99%.
+
+The next lane is a fair bet. It is safe with chance (20 − cars − k) / (20 − k), and
+C(20, k + 1) / C(20, k) · C(20 − cars, k) / C(20 − cars, k + 1) = (20 − k) / (20 − cars − k) is what it
+multiplies by. So any plan for when to stop returns 99% too. The math script multiplies out the draws
+one at a time and checks all 61 stops at five bets from $1 to $100,000, the drawn cent included;
+`shared/test/online-odds.test.ts` checks the same through the game's own functions. A harder road only
+swings more (SD per round in bets, by the lane where you stop):
+
+| Difficulty | after 1 | after 3 | after 5 | after 10 |
+|---|---:|---:|---:|---:|
+| Easy | 0.227 | 0.416 | 0.572 | 0.990 |
+| Medium | 0.416 | 0.814 | 1.215 | 2.886 |
+| Hard | 0.572 | 1.215 | 2.020 | 7.702 |
+| Expert | 0.990 | 2.886 | 7.702 | 425.533 |
+
+### 13.4 Monte Carlo
+
+200,000 rounds a row through the whole engine at $1: bet, lanes until the stop, cash out, chip moves.
+
+| Bet | N | Published | Measured | SE | z |
+|---|---:|---:|---:|---:|---:|
+| Easy, lane 5 | 200,000 | 99.0000% | 98.8020% | 0.1281% | -1.55 |
+| Medium, lane 4 | 200,000 | 99.0000% | 99.0488% | 0.2253% | +0.22 |
+| Hard, lane 3 | 200,000 | 99.0000% | 99.1295% | 0.2717% | +0.48 |
+| Expert, lane 2 | 200,000 | 99.0000% | 98.5540% | 0.3968% | -1.12 |
+
+### 13.5 Implementation notes
+
+- `shared/src/games/crossing/rules.ts` is `tokenRules(20, ...)` from `climb.ts`: `most`, `nextChance`,
+  `chanceOf`, `multOf`.
+- `climb.ts`: actions `bet { amount, difficulty }`, `step`, `cashout`; events `bet { round, bet, opts }`,
+  `step { n, mark, safe, mult }`, `over { round, bet, opts, outcome, steps, mult, payout, ahead }` (outcome
+  `cashout`, `top` or `bust`) and `void` when a bet comes back unplayed. `ahead` is how many more steps
+  would have been safe, after a cash-out at Crossing and Pump and null otherwise.
+- The page all four share is `client/src/games/online/climb.ts`. Space bets and goes on, C cashes out.
+
+---
+
+## 14. Pump
+
+### 14.1 Rules
+
+1. Choose a difficulty and a bet, and press Bet.
+2. Twenty-five tokens stand for the pumps, and 1, 3, 5 or 10 of them are pins. Every pump draws one of
+   the tokens left, as at Crossing: a pin bursts the balloon and the bet is lost, anything else blows it
+   bigger.
+3. After k pumps the next is safe with chance (25 − pins − k) / (25 − k).
+4. Cash out after any pump. When only pins are left the balloon is as big as it goes, and it cashes out
+   on its own. After a cash-out the page says how many more pumps would have held (§13.1, rule 5).
+
+| Difficulty | Pins in 25 | Pumps | First pump safe | Last pump safe | All the way pays | All the way comes up |
+|---|---:|---:|---:|---:|---:|---:|
+| Easy | 1 | 24 | 96.00% | 50.00% | 24.75× | 1 in 25 |
+| Medium | 3 | 22 | 88.00% | 25.00% | 2,277.00× | 1 in 2,300 |
+| Hard | 5 | 20 | 80.00% | 16.67% | 52,598.70× | 1 in 53,130 |
+| Expert | 10 | 15 | 60.00% | 9.09% | 3,236,072.40× | 1 in 3,268,760 |
+
+### 14.2 Multipliers
+
+k pumps hold with probability C(25 − pins, k) / C(25, k), and pay 0.99 over that. In brackets, the chance
+of getting there:
+
+| Pump | Easy | Medium | Hard | Expert |
+|---:|---:|---:|---:|---:|
+| 1 | 1.0313× (96.00%) | 1.125× (88.00%) | 1.2375× (80.00%) | 1.65× (60.00%) |
+| 2 | 1.0761× (92.00%) | 1.2857× (77.00%) | 1.5632× (63.33%) | 2.8286× (35.00%) |
+| 3 | 1.125× (88.00%) | 1.4786× (66.96%) | 1.9974× (49.57%) | 5.0044× (19.78%) |
+| 4 | 1.1786× (84.00%) | 1.712× (57.83%) | 2.5848× (38.30%) | 9.1747× (10.79%) |
+| 5 | 1.2375× (80.00%) | 1.9974× (49.57%) | 3.3926× (29.18%) | 17.5154× (5.65%) |
+| 6 | 1.3026× (76.00%) | 2.3498× (42.13%) | 4.5235× (21.89%) | 35.0308× (2.83%) |
+| 7 | 1.375× (72.00%) | 2.7904× (35.48%) | 6.139× (16.13%) | 73.9538× (1.34%) |
+| 8 | 1.4559× (68.00%) | 3.3485× (29.57%) | 8.5001× (11.65%) | 166.40× (1 in 168) |
+| 9 | 1.5469× (64.00%) | 4.0661× (24.35%) | 12.0418× (8.22%) | 404.10× (1 in 408) |
+| 10 | 1.65× (60.00%) | 5.0044× (19.78%) | 17.5154× (5.65%) | 1,077.61× (1 in 1,088) |
+| 11 | 1.7679× (56.00%) | 6.2555× (15.83%) | 26.2731× (3.77%) | 3,232.84× (1 in 3,265) |
+| 12 | 1.9038× (52.00%) | 7.9615× (12.43%) | 40.8692× (2.42%) | 11,314.94× (1 in 11,429) |
+| 13 | 2.0625× (48.00%) | 10.35× (9.57%) | 66.4125× (1.49%) | 49,031.40× (1 in 49,527) |
+| 14 | 2.25× (44.00%) | 13.80× (7.17%) | 113.85× (1 in 115) | 294,188.40× (1 in 297,160) |
+| 15 | 2.475× (40.00%) | 18.975× (5.22%) | 208.73× (1 in 211) | 3,236,072.40× (1 in 3,268,760) |
+| 16 | 2.75× (36.00%) | 27.1071× (3.65%) | 417.45× (1 in 422) | |
+| 17 | 3.0938× (32.00%) | 40.6607× (2.43%) | 939.26× (1 in 949) | |
+| 18 | 3.5357× (28.00%) | 65.0571× (1.52%) | 2,504.70× (1 in 2,530) | |
+| 19 | 4.125× (24.00%) | 113.85× (1 in 115) | 8,766.45× (1 in 8,855) | |
+| 20 | 4.95× (20.00%) | 227.70× (1 in 230) | 52,598.70× (1 in 53,130) | |
+| 21 | 6.1875× (16.00%) | 569.25× (1 in 575) | | |
+| 22 | 8.25× (12.00%) | 2,277.00× (1 in 2,300) | | |
+| 23 | 12.375× (8.00%) | | | |
+| 24 | 24.75× (4.00%) | | | |
+
+These are Mines' multipliers (§6.2) with as many mines as pins: turning tiles that are gems and pumping a
+balloon that holds are the same draw.
+
+### 14.3 Exact return
+
+The argument is Crossing's (§13.3) with 25 tokens: all 81 stops return exactly 99%, at every bet, and one
+more pump is always a fair bet. The math script and `online-odds.test.ts` check each of them. SD per round
+in bets, by the pump where you stop:
+
+| Difficulty | after 1 | after 3 | after 5 | after 10 |
+|---|---:|---:|---:|---:|
+| Easy | 0.202 | 0.366 | 0.495 | 0.808 |
+| Medium | 0.366 | 0.695 | 0.999 | 1.994 |
+| Hard | 0.495 | 0.999 | 1.542 | 4.045 |
+| Expert | 0.808 | 1.994 | 4.045 | 32.647 |
+
+### 14.4 Monte Carlo
+
+200,000 rounds a row through the whole engine at $1.
+
+| Bet | N | Published | Measured | SE | z |
+|---|---:|---:|---:|---:|---:|
+| Easy, pump 6 | 200,000 | 99.0000% | 99.1740% | 0.1242% | +1.40 |
+| Medium, pump 4 | 200,000 | 99.0000% | 98.8913% | 0.1891% | -0.58 |
+| Hard, pump 3 | 200,000 | 99.0000% | 98.7058% | 0.2233% | -1.32 |
+| Expert, pump 2 | 200,000 | 99.0000% | 98.4968% | 0.3013% | -1.67 |
+
+### 14.5 Implementation notes
+
+- `shared/src/games/pump/rules.ts` is `tokenRules(25, ...)`; the round is `climb.ts`, with the actions and
+  events of §13.5.
+
+---
+
+## 15. Snakes
+
+### 15.1 Rules
+
+1. Choose a board (Easy to Master) and a bet, and press Bet. The counter stands on Start, with eleven
+   squares round the board, 2 to 12.
+2. Roll: the server throws two dice (`randInt(6)` twice) and the counter walks their sum from Start. A
+   snake there loses the bet. Any other square multiplies what rides by the number printed on it.
+3. Every roll starts from Start again, so each is the same bet as the last. Cash out after any roll; the
+   fifth cashes out on its own.
+
+The squares, with how many of the 36 ways two dice fall land on each:
+
+| Square | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | Snakes | A safe roll | Σ ways × factor |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Ways of 36 | 1 | 2 | 3 | 4 | 5 | 6 | 5 | 4 | 3 | 2 | 1 | | | |
+| Easy | 2.00× | 1.40× | 1.20× | 1.15× | 1.00× | snake | 1.00× | 1.15× | 1.20× | 1.40× | 2.00× | 1 | 30/36 = 83.33% | 36.00 |
+| Medium | 3.00× | 2.00× | 1.50× | snake | 1.30× | snake | 1.30× | snake | 1.50× | 2.00× | 3.00× | 3 | 22/36 = 61.11% | 36.00 |
+| Hard | 6.00× | 3.00× | 2.00× | snake | snake | snake | snake | snake | 2.00× | 3.00× | 6.00× | 5 | 12/36 = 33.33% | 36.00 |
+| Expert | 10.00× | 4.00× | snake | snake | snake | snake | snake | snake | snake | 4.00× | 10.00× | 7 | 6/36 = 16.67% | 36.00 |
+| Master | 18.00× | snake | snake | snake | snake | snake | snake | snake | snake | snake | 18.00× | 9 | 2/36 = 5.56% | 36.00 |
+
+### 15.2 Multipliers
+
+After any rolls that missed the snakes the multiplier is 0.99 × the factor of every square landed on:
+Easy after a 2 and a 3 pays 0.99 × 2 × 1.4 = 2.772×.
+
+| Board | Safe for 1 / 2 / 3 / 4 / 5 rolls | SD after 1 / 2 / 3 / 4 / 5 rolls (bets) | The most five rolls pay |
+|---|---:|---:|---:|
+| Easy | 83.33% / 69.44% / 57.87% / 48.23% / 40.19% | 0.497 / 0.745 / 0.970 / 1.194 / 1.425 | 31.68× |
+| Medium | 61.11% / 37.35% / 22.82% / 13.95% / 8.52% | 0.879 / 1.468 / 2.152 / 3.009 / 4.120 | 240.57× |
+| Hard | 33.33% / 11.11% / 3.70% / 1.23% / 1 in 243 | 1.617 / 3.492 / 6.880 / 13.273 / 25.467 | 7,698.24× |
+| Expert | 16.67% / 2.78% / 1 in 216 / 1 in 1,296 / 1 in 7,776 | 2.491 / 7.192 / 19.635 / 53.231 / 144.171 | 99,000.00× |
+| Master | 5.56% / 1 in 324 / 1 in 5,832 / 1 in 104,976 / 1 in 1,889,568 | 4.082 / 17.792 / 75.597 / 320.758 / 1,360.869 | 1,870,672.32× |
+
+### 15.3 Exact return
+
+Each board is priced so that a roll is a fair bet: Σ ways × factor is exactly 36 on every one (the last
+column of the squares), so a roll multiplies what rides by 36/36 = 1 on average. The 0.99 comes off once.
+So cashing out after one roll, after five, or by any plan in between returns exactly 99%.
+
+The math script counts every sequence of safe squares up to five rolls on every board (159,314 of them,
+each weighted by its ways) with the drawn cent included, and gets 99% after each number of rolls. The
+unit tests do it over all 36 falls of the dice, and all 36 × 36 falls of two rolls, with the game's own
+functions at five bets.
+
+### 15.4 Monte Carlo
+
+200,000 rounds a row through the whole engine at $1.
+
+| Bet | N | Published | Measured | SE | z |
+|---|---:|---:|---:|---:|---:|
+| Easy, 3 rolls | 200,000 | 99.0000% | 98.8241% | 0.2168% | -0.81 |
+| Medium, 2 rolls | 200,000 | 99.0000% | 98.3308% | 0.3270% | -2.05 |
+| Hard, 2 rolls | 200,000 | 99.0000% | 98.6782% | 0.7841% | -0.41 |
+| Expert, 1 roll | 200,000 | 99.0000% | 97.8447% | 0.5537% | -2.09 |
+| Master, 1 roll | 200,000 | 99.0000% | 99.4980% | 0.9149% | +0.54 |
+
+### 15.5 Implementation notes
+
+- `shared/src/games/snakes/rules.ts`: `FACTORS` (hundredths), `ways`, `snakesOn`, `safeChance`, `roll`,
+  `multiplier`, `worth`. A roll is kept as its two dice in one number (`markOf`, 11 to 66).
+- The round is `climb.ts`, with the actions and events of §13.5; `difficulty` is the board.
+
+---
+
+## 16. Rock Paper Scissors
+
+### 16.1 Rules
+
+1. Choose a bet and a hand. Bet and the first throw go together.
+2. The house throws one of the three hands at random when your throw arrives (`randInt(3)`), whatever you
+   threw and whatever came before. Paper beats rock, scissors beat paper, rock beats scissors.
+3. A win doubles what rides, a draw changes nothing (throw again), and a loss ends the round.
+4. Cash out any time after a win. The twentieth win, at 1,038,090.24×, cashes out on its own. A round also
+   ends after 200 throws, draws included, and pays what rides, so that it always ends.
+5. Standing up after only draws pays 0.99× the bet, what it is worth by then.
+
+### 16.2 Multipliers and exact return
+
+After w wins the multiplier is 0.99 × 2^w, a whole number of hundredths, so nothing is ever rounded or
+drawn. Whatever you throw, one of the three hands loses to it, one matches it and one beats it, so a throw
+multiplies what rides by ⅓ · 2 + ⅓ · 1 + ⅓ · 0 = 1 on average: a fair bet. The 0.99 comes off once, and
+every stop returns exactly 99%. Draws cancel out: w wins come before a loss once in 2^w rounds, as at
+Coinflip (§9.2), and the two games pay the same.
+
+| Hands won | Multiplier | Chance | Return | SD |
+|---:|---:|---:|---:|---:|
+| 1 | 1.98× | 1 in 2 | 99.0000% | 0.990 |
+| 2 | 3.96× | 1 in 4 | 99.0000% | 1.715 |
+| 3 | 7.92× | 1 in 8 | 99.0000% | 2.619 |
+| 4 | 15.84× | 1 in 16 | 99.0000% | 3.834 |
+| 5 | 31.68× | 1 in 32 | 99.0000% | 5.512 |
+| 6 | 63.36× | 1 in 64 | 99.0000% | 7.858 |
+| 8 | 253.44× | 1 in 256 | 99.0000% | 15.809 |
+| 10 | 1,013.76× | 1 in 1,024 | 99.0000% | 31.665 |
+| 15 | 32,440.32× | 1 in 32,768 | 99.0000% | 179.206 |
+| 20 | 1,038,090.24× | 1 in 1,048,576 | 99.0000% | 1,013.760 |
+
+No hand is better than another, and there is no pattern to find. The math script counts every sequence of
+200 throws, for every stop from 1 win to 20, and gets exactly 99% each time.
+
+### 16.3 Monte Carlo
+
+200,000 rounds a row through the whole engine at $1, throwing the three hands in turn.
+
+| Bet | N | Published | Measured | SE | z |
+|---|---:|---:|---:|---:|---:|
+| 1 win | 200,000 | 99.0000% | 99.3049% | 0.2214% | +1.38 |
+| 3 wins | 200,000 | 99.0000% | 98.6713% | 0.5849% | -0.56 |
+
+### 16.4 Implementation notes
+
+- `shared/src/games/rps/rules.ts`: `beats`, `multOf`, `worth`, `winsIn`, `MAX_WINS` = 20, `MAX_THROWS` = 200.
+- The round is `climb.ts`: `step { choice }` is the hand (0 rock, 1 paper, 2 scissors), and a step's `mark`
+  is both hands in one number. The bet has no other choices.
+
+---
+
+## Tips and celebrations (§13-16)
+
+With Tips on, each page says what the numbers above say: nothing to choose changes the return.
+
+- **Crossing, Pump, Snakes:** every lane, pump or board returns exactly 99%; a harder one wins less often
+  and pays more, so only the swings change.
+- **Rock Paper Scissors:** the house throws at random every time, so no hand is better than another.
+- **Mid-round, all four:** cashing out now and going on are worth the same on average.
+
+A win is celebrated only when it pays at least ten times the bet (the site's shared threshold), and then a
+round that went all the way has a title of its own: "Across the road", "As big as it goes", "Five rolls,
+no bites" or "Twenty in a row". Anything less shows on the page alone.
