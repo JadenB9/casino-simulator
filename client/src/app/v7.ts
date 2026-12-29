@@ -36,6 +36,7 @@ import { Mover, type Carried } from '../world/home/mover.ts';
 import { Kit } from '../world/city/kit.ts';
 import { Collider } from '../world/collision.ts';
 import type { Sheet } from '../ui/menu/sheet.ts';
+import type { Chat } from '../ui/chat/index.ts';
 import { isKey, keyFor, keyLabel, modified } from '../ui/keys.ts';
 
 const owns = (id: string) => (session.profile?.owned ?? []).includes(id);
@@ -56,6 +57,8 @@ export interface V7Deps {
   ui: HTMLElement;
   cars: Cars;
   link: () => FloorLink | null;
+  /** The chat, for messages to a player in the online list. */
+  chat: () => Chat | null;
   character: (id: number) => Person | undefined;
   /** Out on the floor with nothing open (no table, no panel). */
   free: () => boolean;
@@ -506,9 +509,13 @@ export class V7 {
         for (const [id, p] of link?.players ?? []) {
           const at = p.last ?? { x: p.info.x, z: p.info.z };
           const jailed = !!p.info.jailed;
+          const { name: who } = p.info;
+          const chat = this.d.chat();
           rows.push({
             id,
-            name: p.info.name,
+            name: who,
+            // (once the list is down, so the line it opens gets the keyboard)
+            ...(chat ? { message: chat.panel.isBlocked(id) ? null : () => (this.online?.close(), chat.message(id, who)), more: () => chat.panel.playerItems(id, who) } : {}),
             where: jailed ? 'In the county jail' : p.info.car ? 'Driving' : whereIs(world.plan, at.x / 100, at.z / 100, p.info.at?.station ?? null, name),
             ...(jailed && !you?.jailed ? { action: { label: 'Bail out', run: () => this.bail(id, p.info.name) } } : {}),
           });

@@ -85,6 +85,7 @@ Nothing else turned up. The rest of this file is what was checked.
 | floor frames | 60 burst at 30 a second; moves 30/16; misc 10/4; emotes 3/0.5; 200 strikes and the socket closes | floor memory (`security.test` "floods") |
 | table frames | 60 burst at 30 a second; actions 24/12; money 3/1; misc 8/4; 40 strikes | table memory |
 | chat | 3 lines, then 1 a second per account per room; mutes that double, stored | `chat.test` |
+| private messages | the chat's rate and mutes; 3 lines to someone who hasn't answered, 8 such people a day | floor SQLite (`dm.test`) |
 | connections | floor 10 burst, then 1 per 3 seconds per account, 60/2 per address, 150 total and **20 per address** (new); tables 10 burst, then 1 per 3 seconds per account | `security.test`, `sec61` |
 
 ### Input validation
@@ -100,7 +101,7 @@ Nothing else turned up. The rest of this file is what was checked.
   (`sec61` "...the same op id from someone else is their own op").
 - Shop, bar and effect items are looked up in fixed catalogs. `__proto__`, `constructor`,
   wrong case, stray spaces and non-strings are refused (`sec61`).
-- Floor and table messages go through `parseFloorMsg`, `parseTableMsg`, `parseSay` and
+- Floor and table messages go through `parseFloorMsg`, `parseTableMsg`, `parseSay`, `parseDm` and
   `parseCelebMsg` after a frame cap (512 bytes on the floor, 4 KB at tables) and `JSON.parse`.
   Positions are safe integers clamped to the zone (or the jail), yaw is a byte, and seats,
   emotes, zones and invite ids come from fixed sets or patterns. Unknown fields are dropped, and

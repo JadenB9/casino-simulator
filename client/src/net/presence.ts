@@ -17,7 +17,7 @@ import { socketUrl } from './api.ts';
 import { observeServerTime, serverNow } from './clock.ts';
 import { Track, type Pose } from './interp.ts';
 import { SEND_MS, shouldSend, type SentPose } from './send-policy.ts';
-import type { ChatClientMsg, ChatServerMsg, EmoteId, FloorClientMsg, FloorServerMsg, PlayerInfo } from '../../../shared/src/protocol.ts';
+import type { ChatClientMsg, ChatServerMsg, DmClientMsg, DmServerMsg, EmoteId, FloorClientMsg, FloorServerMsg, PlayerInfo } from '../../../shared/src/protocol.ts';
 import type { Look } from '../../../shared/src/look.ts';
 import type { FxEvent, Statue } from '../../../shared/src/items.ts';
 
@@ -71,6 +71,8 @@ export interface FloorEvents {
   emote: (id: number, e: EmoteId) => void;
   /** Floor chat: new lines (your own come back too), the room's backlog after each hello, or why your last line was refused. */
   chat: (msg: ChatServerMsg) => void;
+  /** Private messages: your conversations after each hello, then each line, thread, block and refusal. */
+  dm: (msg: DmServerMsg) => void;
   /** v6: an effect someone bought (items.ts FxEvent); `at` can be in the future (queued). */
   fx: (ev: FxEvent) => void;
   /** v6: after each hello, every effect still playing or queued (replaces what you had). */
@@ -108,7 +110,7 @@ export class FloorLink {
   /** v6: effects playing or queued, as the floor has told us; see effects(). */
   private fxList: FxEvent[] = [];
   private readonly socket: FloorTransport;
-  private readonly listeners: Listeners = { hello: new Set(), join: new Set(), leave: new Set(), look: new Set(), at: new Set(), online: new Set(), state: new Set(), message: new Set(), emote: new Set(), chat: new Set(), fx: new Set(), fxs: new Set(), statues: new Set(), feat: new Set(), owned: new Set() };
+  private readonly listeners: Listeners = { hello: new Set(), join: new Set(), leave: new Set(), look: new Set(), at: new Set(), online: new Set(), state: new Set(), message: new Set(), emote: new Set(), chat: new Set(), dm: new Set(), fx: new Set(), fxs: new Set(), statues: new Set(), feat: new Set(), owned: new Set() };
   private connected = false;
   private placed = false;
   private sent: { x: number; z: number; r: number } | null = null;
@@ -154,6 +156,11 @@ export class FloorLink {
   /** Say a line in the floor's chat (ui/chat keeps it to what the server takes). False while reconnecting. */
   say(text: string): boolean {
     return this.socket.send({ t: 'say', text } satisfies ChatClientMsg);
+  }
+
+  /** Private messages: a line to one player, opening and reading a conversation, a block. False while reconnecting. */
+  dm(msg: DmClientMsg): boolean {
+    return this.socket.send(msg);
   }
 
   /** Send something other than movement (a lobby watch). False while reconnecting. */
@@ -260,6 +267,14 @@ export class FloorLink {
       case 'chat':
       case 'chat.no':
         this.emit('chat', m);
+        break;
+      case 'dms':
+      case 'dm':
+      case 'dm.thread':
+      case 'dm.block':
+      case 'dm.gone':
+      case 'dm.no':
+        this.emit('dm', m);
         break;
       case 'fx': {
         const { t: _t, ...ev } = m;

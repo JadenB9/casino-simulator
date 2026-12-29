@@ -14,19 +14,30 @@
 // is shared with some tables' meters, so the whole thing rises above any panel a table keeps down
 // there. Lines from one person in a row run on under one name; each line's time shows on hover; a
 // line that mentions you (your name as a word, or @name) is lit, and the dock says one is waiting;
-// a name in the log is a quick reply (@name in the line); scrolled up, new lines raise a pill that
+// a reply puts @name in the line; scrolled up, new lines raise a pill that
 // jumps to them. A row of quick emotes sits over the line: your starred ones from the wheel (the
 // first four everyone has until you star any), one click each. Names and lines go in with
 // textContent only.
+//
+// A Messages tab beside the rooms has the private ones (dms.ts): the list of conversations, and
+// one of them open to write in. A name in the log opens a small menu (menu.ts): reply, message
+// privately, block, report. A private message that comes while the panel is closed peeks in like
+// any line and opens its conversation when pressed; Do not disturb (Settings) leaves only the
+// count. In a conversation Enter sends and stays, Esc goes back to the list and then out. What is
+// typed to one player stays with that conversation: it never follows you into a room.
 
 import './chat.css';
-import { CHAT_MAX, cleanChat, type ChatLine, type ChatServerMsg, type EmoteId } from '../../../../shared/src/protocol.ts';
+import { CHAT_MAX, cleanChat, type ChatLine, type ChatServerMsg, type DmClientMsg, type DmServerMsg, type EmoteId } from '../../../../shared/src/protocol.ts';
 import { isFreeEmote } from '../../../../shared/src/items.ts';
 import { FAV_DEFAULT, emoteGate, favourites, noteEmote, onFavourites } from '../social/favourites.ts';
 import { EMOTE_LABELS, emoteGlyph } from '../social/icons.ts';
 import { el } from '../kit.ts';
 import { holdKeyboard, isTyping, overlayCount } from '../keyboard.ts';
 import { RoomLog, SendGate, chatLook, continues, mentions, nameHue, type RoomId } from './model.ts';
+import { DmBook } from './dm-model.ts';
+import { DmView } from './dms.ts';
+import { openMenu, type MenuItem } from './menu.ts';
+import { icon } from './icons.ts';
 import { isKey, keyLabel, keyed } from '../keys.ts';
 import { siteLink } from '../menu/parts.ts';
 import { uiArea } from '../area.ts';
@@ -36,9 +47,23 @@ export interface RoomLink {
   say(text: string): boolean;
 }
 
+/** Private messages: the floor socket again, and who is on the floor now. */
+export interface DmLink {
+  send(msg: DmClientMsg): boolean;
+  online(id: number): boolean;
+}
+
+/** The tabs: the rooms, and the private messages. */
+export type TabId = RoomId | 'dm';
+
 export interface PanelDeps {
   root: HTMLElement;
   floor: RoomLink;
+  dm: DmLink;
+  /** Do not disturb: a private message only counts, without a peek or a sound. */
+  quiet?(): boolean;
+  /** The sound of a private message that isn't in front of you. */
+  chime?(): void;
   /** Your account id, to tell your own lines apart. */
   me(): number | null;
   /** Your name, to light up the lines that mention you. */
@@ -72,6 +97,8 @@ const NOTES: Record<RoomId, string> = {
   table: 'Only the players at this table see this',
 };
 const PLACEHOLDER: Record<RoomId, string> = { floor: 'Talk to the floor', table: 'Talk to the table' };
+/** Where something that shouldn't be here is reported: the same page for the rooms and private messages. */
+export const REPORT = '/terms#report';
 
 interface Room {
   log: RoomLog;
@@ -108,7 +135,21 @@ export class ChatPanel {
   /** The corner's place as last written (--chat-lift, --chat-log-max), so an unchanged one isn't. */
   private placed = '';
   private readonly rooms: Record<RoomId, Room>;
-  private active: RoomId = 'floor';
+  private active: TabId = 'floor';
+  /** The private messages: what there is, and the tab that shows it. */
+  readonly book = new DmBook();
+  private readonly dm: DmView;
+  private readonly dmTab: HTMLButtonElement;
+  private readonly dmBadge: HTMLElement;
+  private readonly dmGate = new SendGate();
+  /** What is half typed: one draft for the rooms, one per conversation, so neither ends up in the other. */
+  private readonly drafts = new Map<string, string>();
+  /** The last private line sent, to put back if it's refused. */
+  private sent: { id: number; text: string } | null = null;
+  /** The row with the line you type in. */
+  private readonly line = el('div', 'chat-line-in');
+  /** A name's menu is up. */
+  private menu: (() => void) | null = null;
   private table: RoomLink | null = null;
   private visible = false;
   private open = false;
@@ -169,11 +210,11 @@ export class ChatPanel {
     close.setAttribute('aria-label', 'Close chat');
     close.append(icon('down'));
     close.addEventListener('click', () => this.show(false));
-    const report = siteLink('Report', '/terms#report', 'chat-report');
+    const report = siteLink('Report', REPORT, 'chat-report');
     report.title = "Report something that shouldn't be here (opens in a new tab)";
     head.append(tabs, report, this.muteBtn, this.pinBtn, close);
 
-    const room = (id: RoomId, label: string): Room => {
+    const makeTab = (id: TabId, label: string, go: () => void) => {
       const tab = el('button', 'chat-tab');
       tab.type = 'button';
       tab.id = `chat-tab-${id}`;
@@ -181,10 +222,14 @@ export class ChatPanel {
       tab.setAttribute('aria-controls', `chat-list-${id}`);
       const badge = el('span', 'chat-badge');
       badge.hidden = true;
-      tab.append(el('span', '', label), badge);
-      tab.addEventListener('click', () => this.select(id));
+      tab.append(el('span', 'chat-tab-label', label), badge);
+      tab.addEventListener('click', go);
       keepTyping(tab);
       tabs.append(tab);
+      return { tab, badge };
+    };
+    const room = (id: RoomId, label: string): Room => {
+      const { tab, badge } = makeTab(id, label, () => this.select(id));
       const list = el('div', 'chat-list');
       list.id = `chat-list-${id}`;
       list.setAttribute('role', 'log');
@@ -196,16 +241,31 @@ export class ChatPanel {
     };
     this.rooms = { floor: room('floor', 'Floor'), table: room('table', 'Table') };
     this.rooms.table.tab.hidden = true;
+    // Messages always opens on the list; the conversation left open is one press further.
+    ({ tab: this.dmTab, badge: this.dmBadge } = makeTab('dm', 'Messages', () => this.select('dm')));
+    // (with a Table tab beside it on a phone there's room for its icon only)
+    this.dmTab.prepend(icon('mail'));
+    this.dmTab.title = 'Private messages';
+    this.dm = new DmView({
+      book: this.book,
+      me: () => deps.me(),
+      online: (id) => deps.dm.online(id),
+      onPick: (id, name) => this.message(id, name, !touchScreen()),
+      onBack: () => this.back(),
+      onMenu: (anchor, id, name) => this.openMenu(anchor, name, this.playerItems(id, name)),
+      onUnblock: (id) => this.block(id, false),
+    });
+    this.scroller.append(this.dm.list, this.dm.thread);
+    keepTyping(this.dm.backBtn);
     tabs.addEventListener('keydown', (e) => {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-      const ids = (['floor', 'table'] as const).filter((id) => !this.rooms[id].tab.hidden);
+      const ids = (['floor', 'table', 'dm'] as const).filter((id) => !this.tabOf(id).hidden);
       const next = ids[(ids.indexOf(this.active) + (e.key === 'ArrowRight' ? 1 : ids.length - 1)) % ids.length]!;
       this.select(next);
-      this.rooms[next].tab.focus();
+      this.tabOf(next).focus();
       e.preventDefault();
     });
 
-    const line = el('div', 'chat-line-in');
     this.input.type = 'text';
     this.input.maxLength = CHAT_MAX;
     this.input.autocomplete = 'off';
@@ -222,7 +282,7 @@ export class ChatPanel {
     send.addEventListener('click', () => this.send());
     keepTyping(send);
     // Not live: past 150 characters it changes on every key. Refusals reach the log, which is.
-    line.append(this.input, this.status, send);
+    this.line.append(this.input, this.status, send);
     this.jump.type = 'button';
     this.jump.hidden = true;
     this.jump.addEventListener('click', () => this.toBottom());
@@ -230,7 +290,6 @@ export class ChatPanel {
     this.scroller.addEventListener('scroll', () => this.unseen > 0 && this.atBottom() && this.seen(), { passive: true });
     this.quick.setAttribute('role', 'group');
     this.quick.setAttribute('aria-label', 'Quick emotes');
-    this.quick.hidden = !deps.emote;
     if (deps.emote) {
       this.paintQuick();
       this.offs.push(onFavourites(() => this.paintQuick()));
@@ -239,7 +298,7 @@ export class ChatPanel {
     // the pill hangs from the log's bottom edge, whatever is under it
     const jumpAt = el('div', 'chat-jump-at');
     jumpAt.append(this.jump);
-    this.box.append(head, this.scroller, jumpAt, this.quick, line);
+    this.box.append(head, this.dm.head, this.scroller, jumpAt, this.quick, this.line);
     this.box.hidden = true;
     root.append(this.peeks, this.dock, this.box);
     deps.root.append(root);
@@ -252,10 +311,13 @@ export class ChatPanel {
       }
     });
     this.input.addEventListener('input', () => this.showCount());
+    // The list of conversations and an open one's head hold the keyboard as the line does.
+    const holds = (n: EventTarget | null) => n === this.input || (n instanceof Node && (this.dm.list.contains(n) || this.dm.head.contains(n)));
+    root.addEventListener('focusin', (e) => holds(e.target) && this.typingStarted());
     // Leaving the line for somewhere else in the panel (a tab, Send) keeps the box; leaving the
     // panel altogether (a click on the floor) puts a box opened by a key away again.
     root.addEventListener('focusout', (e) => {
-      if (e.target !== this.input) return;
+      if (!holds(e.target) || holds(e.relatedTarget)) return;
       this.typingStopped();
       if (!this.visible || !this.open) return;
       // A click somewhere in the box (the log, say) keeps it up for now; only the pin keeps it up
@@ -324,7 +386,8 @@ export class ChatPanel {
     this.visible = on;
     this.root.hidden = !on;
     if (!on) {
-      this.input.blur();
+      this.menu?.();
+      this.letGo();
       clearInterval(this.placeTimer);
       this.home();
       this.paintLook();
@@ -346,7 +409,8 @@ export class ChatPanel {
     t.last = null;
     t.list.replaceChildren(el('p', 'chat-note', NOTES.table));
     t.tab.hidden = link === null;
-    this.select(link ? 'table' : 'floor');
+    // (not away from the messages: what is being typed there is for one player)
+    if (this.active !== 'dm') this.select(link ? 'table' : 'floor');
     this.paintBadges();
     this.place();
   }
@@ -365,14 +429,16 @@ export class ChatPanel {
     const stick = this.atBottom();
     const epoch = room.log.epoch;
     const me = this.deps.me();
-    const fresh = room.log.take(msg.lines, msg.backlog === true, me, reading, (l) => this.forMe(l));
-    if (!fresh.length) return fresh;
+    const all = room.log.take(msg.lines, msg.backlog === true, me, reading, (l) => this.forMe(l), (l) => this.book.blocked.has(l.id));
+    if (!all.length) return all;
+    // What someone you've blocked says is drawn hidden, in case you let them back.
+    const fresh = all.filter((l) => !this.book.blocked.has(l.id));
     // The room began again (its backlog is older than what we had): draw it from scratch.
     if (room.log.epoch !== epoch) {
       room.list.replaceChildren(el('p', 'chat-note', NOTES[id]));
       room.last = null;
     }
-    for (const line of fresh) room.list.append(this.lineEl(line, room, msg.backlog !== true));
+    for (const line of all) room.list.append(this.lineEl(line, room, msg.backlog !== true));
     trim(room.list);
     if (id === this.active) {
       if (stick || fresh.some((l) => l.id === me)) this.toBottom();
@@ -389,9 +455,139 @@ export class ChatPanel {
     return fresh;
   }
 
+  // --- private messages ----------------------------------------------------------------------------
+
+  /** Open the conversation with a player, ready to write in unless `type` is false. */
+  message(id: number, name: string, type = true): void {
+    if (!this.visible || id === this.deps.me()) return;
+    this.show(true);
+    this.select('dm', { id, name });
+    if (type && this.mutedLeft() === 0 && !this.input.disabled) {
+      this.root.classList.remove('idle');
+      this.input.focus({ preventScroll: true });
+    } else if (this.release) this.dm.backBtn.focus({ preventScroll: true }); // (the row that had it is gone)
+  }
+
+  /** Block a player, or let them back; the floor answers with what is so. */
+  block(id: number, on: boolean): void {
+    if (!this.deps.dm.send({ t: 'dm.block', id, on })) this.flash('Not connected');
+  }
+
+  isBlocked(id: number): boolean {
+    return this.book.blocked.has(id);
+  }
+
+  /** What a player's menu has besides a reply. */
+  playerItems(id: number, name: string): MenuItem[] {
+    const blocked = this.isBlocked(id);
+    return [
+      blocked
+        ? { label: 'Unblock', run: () => this.block(id, false) }
+        : { label: 'Block', title: `No private messages either way, and you don't see what ${name} says in the chat`, run: () => this.block(id, true) },
+      { label: 'Report', title: "Report something that shouldn't be here (opens in a new tab)", href: REPORT },
+    ];
+  }
+
+  /** Someone came or went: the dots. */
+  presence(): void {
+    if (this.active === 'dm') this.dm.paint();
+  }
+
+  /** A private message's word from the floor. */
+  receiveDm(m: DmServerMsg): void {
+    const me = this.deps.me();
+    const at = this.active === 'dm' ? (this.dm.at?.id ?? null) : null;
+    const reading = this.visible && this.open ? at : null;
+    const stick = this.atBottom();
+    this.book.take(m, me, reading);
+    switch (m.t) {
+      case 'dms':
+        this.paintBlocks();
+        // back on the floor: what came meanwhile in the conversation that is open
+        if (this.open) this.read(this.active);
+        break;
+      case 'dm': {
+        const mine = m.line.id === me;
+        if (at === m.id) {
+          this.dm.add(m.line);
+          trim(this.dm.thread);
+          if (stick || mine) this.toBottom();
+          else if (this.open) {
+            this.unseen++;
+            this.paintJump();
+          }
+        }
+        if (mine) break;
+        if (reading === m.id) this.deps.dm.send({ t: 'dm.read', id: m.id, n: m.line.n });
+        else if (this.visible && !this.muted && !this.deps.quiet?.()) {
+          if (!this.open) this.dmPeek(m.id, m.name, m.line.text);
+          this.deps.chime?.();
+        }
+        break;
+      }
+      case 'dm.thread':
+        if (at !== m.id) break;
+        this.dm.redraw();
+        this.toBottom();
+        break;
+      case 'dm.block':
+        this.paintBlocks();
+        this.paintMuteClock();
+        break;
+      case 'dm.gone':
+        this.drafts.delete(`dm${m.id}`);
+        if (this.dm.at?.id !== m.id) break;
+        if (at === m.id) this.select('dm');
+        else this.dm.at = null;
+        break;
+      case 'dm.no':
+        if (m.code === 'MUTED' && m.until) this.serverMute(m.until - m.now);
+        if (at !== m.to) {
+          this.system(this.active === 'table' ? 'table' : 'floor', m.msg);
+          break;
+        }
+        this.dm.system(m.msg);
+        // what didn't go out is back in the line, unless something else is by now
+        if (this.sent?.id === m.to && !this.input.value) this.input.value = this.sent.text;
+        this.sent = null;
+        this.showCount();
+        this.toBottom();
+        break;
+    }
+    this.dm.paint();
+    this.paintBadges();
+  }
+
+  /** Out of a conversation, to the list. */
+  private back(): void {
+    const id = this.dm.at?.id ?? null;
+    this.select('dm');
+    if (this.release) this.dm.focusRow(id);
+  }
+
+  /** Lines from people you've blocked, out of sight in the rooms (or in it again). */
+  private paintBlocks(): void {
+    for (const room of Object.values(this.rooms)) {
+      for (const p of room.list.querySelectorAll<HTMLElement>('[data-who]')) p.hidden = this.book.blocked.has(Number(p.dataset.who));
+    }
+  }
+
+  private openMenu(anchor: HTMLElement, name: string, items: MenuItem[]): void {
+    this.menu?.();
+    // whole again first if it was idle: that moves the name the menu goes by
+    this.menu = () => {};
+    this.paintLook();
+    this.menu = openMenu(this.root, anchor, name, items, () => {
+      this.menu = null;
+      this.paintLook();
+    });
+  }
+
   /** Open the box and start typing (a HUD button, a shortcut). */
   focus(): void {
     if (!this.visible) return;
+    // The list of conversations has nothing to type into: the key is for the room.
+    if (this.listUp()) this.select(this.table ? 'table' : 'floor');
     // Muted by the server there's nothing to type into: open it to show for how long, and keep
     // it open (Esc would otherwise go past it to the table behind).
     if (this.mutedLeft() > 0) {
@@ -435,6 +631,7 @@ export class ChatPanel {
 
   dispose(): void {
     this.offKeys();
+    this.menu?.();
     this.input.blur();
     this.release?.();
     this.release = null;
@@ -469,9 +666,9 @@ export class ChatPanel {
       this.peeks.replaceChildren();
       this.read(this.active);
       this.toBottom();
-    } else if (document.activeElement === this.input) {
+    } else {
       // After `open` is false, so the focusout that follows finds nothing left to do.
-      this.input.blur();
+      this.letGo();
     }
     this.paintLook();
     this.place();
@@ -485,18 +682,51 @@ export class ChatPanel {
     this.paintPin();
   }
 
-  private select(id: RoomId): void {
+  private tabOf(id: TabId): HTMLButtonElement {
+    return id === 'dm' ? this.dmTab : this.rooms[id].tab;
+  }
+
+  /** The Messages tab is up on its list, with no line to type in. */
+  private listUp(): boolean {
+    return this.active === 'dm' && this.dm.at === null;
+  }
+
+  /** Whose draft the line holds. */
+  private draftKey(): string {
+    return this.active === 'dm' ? `dm${this.dm.at?.id ?? ''}` : 'room';
+  }
+
+  /** Go to a tab; for the messages, to the conversation with `talk`, or to the list. */
+  private select(id: TabId, talk: { id: number; name: string } | null = null): void {
+    if (this.input.value) this.drafts.set(this.draftKey(), this.input.value);
+    else this.drafts.delete(this.draftKey());
     this.active = id;
-    for (const [rid, room] of Object.entries(this.rooms) as [RoomId, Room][]) {
-      const on = rid === id;
-      room.tab.setAttribute('aria-selected', String(on));
-      room.tab.tabIndex = on ? 0 : -1;
-      room.list.hidden = !on;
+    if (id === 'dm') this.dm.at = talk;
+    for (const [rid, room] of Object.entries(this.rooms) as [RoomId, Room][]) room.list.hidden = rid !== id;
+    for (const tid of ['floor', 'table', 'dm'] as const) {
+      const tab = this.tabOf(tid);
+      tab.setAttribute('aria-selected', String(tid === id));
+      tab.tabIndex = tid === id ? 0 : -1;
     }
-    this.input.placeholder = PLACEHOLDER[id];
+    this.input.value = this.drafts.get(this.draftKey()) ?? '';
+    this.showCount();
+    if (id === 'dm' && talk) {
+      this.book.open(talk.id, talk.name);
+      this.dm.redraw();
+    }
+    this.dm.show(id === 'dm');
+    const list = this.listUp();
+    // the keyboard goes from the line to the list before the line is put away
+    if (list && this.open && (this.release || !touchScreen())) this.dm.focusRow(null);
+    this.line.hidden = list;
+    // the emotes are for the room
+    this.quick.hidden = !this.deps.emote || id === 'dm';
+    this.input.setAttribute('aria-label', talk && id === 'dm' ? `Message to ${talk.name}` : 'Chat message');
     if (this.open) this.read(id);
     this.paintMuteClock();
+    if (list) this.scroller.scrollTop = 0;
     this.toBottom();
+    this.place();
   }
 
   private onKey = (e: KeyboardEvent): void => {
@@ -514,7 +744,9 @@ export class ChatPanel {
   private typingStarted(): void {
     if (this.release) return;
     this.release = holdKeyboard(this.root, () => {
+      if (this.active === 'dm' && this.dm.at) return this.back();
       this.input.blur();
+      if (document.activeElement instanceof HTMLElement && this.root.contains(document.activeElement)) document.activeElement.blur();
       this.afterTyping();
     });
     this.root.classList.add('typing');
@@ -531,6 +763,13 @@ export class ChatPanel {
     this.paintLook();
   }
 
+  /** The box is going: whatever in it has the keyboard gives it back (a list row put away with focus never says so). */
+  private letGo(): void {
+    const a = document.activeElement;
+    if (a instanceof HTMLElement && this.box.contains(a)) a.blur();
+    if (this.release) this.typingStopped();
+  }
+
   /** Done typing: a box opened by a key goes away again. */
   private afterTyping(): void {
     if (!this.pinned) this.show(false);
@@ -538,27 +777,35 @@ export class ChatPanel {
 
   private send(): void {
     const room = this.active;
+    const to = room === 'dm' ? this.dm.at : null;
+    if (room === 'dm' && !to) return;
     const text = cleanChat(this.input.value);
     if (text === null) {
       // Enter on an empty line puts it away.
-      if (!this.input.value.trim()) {
+      if (!this.input.value.trim() && !to) {
         this.input.value = '';
         this.input.blur();
       }
       return;
     }
-    if (this.mutedLeft() > 0) return;
-    if (!this.gate.take()) {
-      this.flash(`Wait ${Math.max(1, Math.ceil(this.gate.wait() / 1000))} s`);
+    if (this.mutedLeft() > 0 || this.input.disabled) return;
+    const gate = to ? this.dmGate : this.gate;
+    if (!gate.take()) {
+      this.flash(`Wait ${Math.max(1, Math.ceil(gate.wait() / 1000))} s`);
       return;
     }
     const link = room === 'table' ? this.table : this.deps.floor;
-    if (!link?.say(text)) {
+    if (to ? !this.deps.dm.send({ t: 'dm', to: to.id, text }) : !link?.say(text)) {
       this.flash('Not connected');
       return;
     }
     this.input.value = '';
     this.showCount();
+    // A conversation goes on: the line stays up for the next one.
+    if (to) {
+      this.sent = { id: to.id, text };
+      return;
+    }
     // Back to the game: the focusout puts a box opened by a key away again.
     this.input.blur();
   }
@@ -568,6 +815,10 @@ export class ChatPanel {
   private lineEl(line: ChatLine, room: Room, live: boolean): HTMLElement {
     const mine = line.id === this.deps.me();
     const p = el('p', 'chat-line');
+    if (!mine) {
+      p.dataset.who = String(line.id);
+      p.hidden = this.book.blocked.has(line.id);
+    }
     // a line said just now fades up once (not a backlog's, and not again when its room is shown)
     if (live) {
       p.classList.add('new');
@@ -581,12 +832,20 @@ export class ChatPanel {
     let name: HTMLElement;
     if (mine) name = el('span', hue, line.name);
     else {
-      // a quick reply: @name in the line (not a tab stop: typing the name does the same)
+      // its menu: a reply (@name in the line), a private message, a block (not a tab stop: there
+      // is one per line, and the list of who's online has the same)
       const b = el('button', hue, line.name);
       b.type = 'button';
       b.tabIndex = -1;
-      b.title = `Reply to ${line.name}`;
-      b.addEventListener('click', () => this.replyTo(line.name));
+      b.title = `Reply to ${line.name}, or message them`;
+      b.setAttribute('aria-haspopup', 'menu');
+      b.addEventListener('click', () =>
+        this.openMenu(b, line.name, [
+          { label: 'Reply', run: () => this.replyTo(line.name) },
+          { label: 'Message privately', run: () => this.message(line.id, line.name) },
+          ...this.playerItems(line.id, line.name),
+        ]),
+      );
       keepTyping(b);
       name = b;
     }
@@ -688,6 +947,20 @@ export class ChatPanel {
     } else {
       p.textContent = text ?? '';
     }
+    this.float(p);
+  }
+
+  /** A private message, while the panel is closed: press it to open the conversation. */
+  private dmPeek(id: number, name: string, text: string): void {
+    const p = el('div', 'chat-peek dm');
+    p.setAttribute('role', 'button');
+    p.title = 'Open the conversation';
+    p.append(el('span', 'chat-peek-room', 'Private'), el('span', `chat-name hue${nameHue(name)}`, name), el('span', 'chat-text', text));
+    p.addEventListener('click', () => this.message(id, name));
+    this.float(p);
+  }
+
+  private float(p: HTMLElement): void {
     this.peeks.append(p);
     while (this.peeks.childElementCount > PEEKS) this.peeks.firstElementChild!.remove();
     const out = window.setTimeout(() => {
@@ -702,8 +975,15 @@ export class ChatPanel {
     this.peekTimers.add(out);
   }
 
-  private read(id: RoomId): void {
-    this.rooms[id].log.read();
+  private read(id: TabId): void {
+    if (id !== 'dm') this.rooms[id].log.read();
+    else {
+      const t = this.dm.at && this.book.talk(this.dm.at.id);
+      // (opening one counts as reading it; the floor sends its lines once per connection)
+      if (t && !t.loaded) this.deps.dm.send({ t: 'dm.open', id: t.id });
+      else if (t?.unread && t.last) this.deps.dm.send({ t: 'dm.read', id: t.id, n: t.last.n });
+      if (t) t.unread = 0;
+    }
     this.paintBadges();
   }
 
@@ -720,6 +1000,12 @@ export class ChatPanel {
       room.badge.textContent = n > 99 ? '99+' : String(n);
       room.badge.classList.toggle('at', at > 0);
     }
+    // a private message is always for you
+    const dms = this.muted ? 0 : this.book.unread();
+    total += dms;
+    forMe += dms;
+    this.dmBadge.hidden = dms === 0;
+    this.dmBadge.textContent = dms > 99 ? '99+' : String(dms);
     this.dockBadge.hidden = total === 0;
     this.dockBadge.textContent = total > 99 ? '99+' : String(total);
     // a line for you among them: the badge turns (its number stays the count)
@@ -747,7 +1033,7 @@ export class ChatPanel {
 
   /** Idle (pinned, not typing) or not; on a touch screen the dock stays under an idle log. */
   private paintLook(): void {
-    const look = chatLook({ visible: this.visible, open: this.open, pinned: this.pinned, typing: this.release !== null });
+    const look = chatLook({ visible: this.visible, open: this.open, pinned: this.pinned, typing: this.release !== null || this.menu !== null });
     this.root.classList.toggle('idle', look === 'idle');
     this.dock.hidden = look === 'box' && !this.dock.classList.contains('in-hud');
     // the newest lines in view, whatever was scrolled to while typing
@@ -793,7 +1079,11 @@ export class ChatPanel {
 
   private paintMuteClock(): void {
     const left = this.mutedLeft();
-    this.input.disabled = left > 0;
+    const to = this.active === 'dm' ? this.dm.at : null;
+    const shut = to !== null && this.book.blocked.has(to.id);
+    // (disabling a focused field doesn't reliably fire its blur: the keyboard goes to Back first)
+    if (shut && document.activeElement === this.input) this.dm.backBtn.focus({ preventScroll: true });
+    this.input.disabled = left > 0 || shut;
     this.root.classList.toggle('silenced', left > 0);
     if (left > 0) {
       const s = Math.ceil(left / 1000);
@@ -801,7 +1091,7 @@ export class ChatPanel {
       return;
     }
     clearInterval(this.muteTimer);
-    this.input.placeholder = PLACEHOLDER[this.active];
+    this.input.placeholder = this.active !== 'dm' ? PLACEHOLDER[this.active] : shut ? `You blocked ${to.name}` : to ? `Message ${to.name}` : '';
   }
 
   // --- where it sits -------------------------------------------------------------------------------
@@ -812,7 +1102,7 @@ export class ChatPanel {
   }
 
   private toBottom(): void {
-    this.scroller.scrollTop = this.scroller.scrollHeight;
+    if (!this.listUp()) this.scroller.scrollTop = this.scroller.scrollHeight;
     this.seen();
   }
 
@@ -935,52 +1225,6 @@ function save(key: string, value: string | null): void {
   } catch {
     /* private mode: it just won't be remembered */
   }
-}
-
-// Line icons in the UI's style (menu/icons.ts), built as SVG elements: the CSP rules out inline
-// style attributes and data: URLs.
-const NS = 'http://www.w3.org/2000/svg';
-
-function icon(name: 'chat' | 'muted' | 'shown' | 'hidden' | 'down' | 'send' | 'pin'): SVGSVGElement {
-  const s = document.createElementNS(NS, 'svg');
-  s.setAttribute('viewBox', '0 0 24 24');
-  s.setAttribute('class', 'chat-ico');
-  s.setAttribute('aria-hidden', 'true');
-  s.setAttribute('focusable', 'false');
-  const path = (d: string) => {
-    const p = document.createElementNS(NS, 'path');
-    p.setAttribute('d', d);
-    s.append(p);
-  };
-  const bubble = 'M5 5.5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7.5L7 21v-3.5H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z';
-  switch (name) {
-    case 'chat':
-      path(bubble);
-      path('M7.5 10.5h9M7.5 13.5h5.5');
-      break;
-    case 'muted':
-      path(bubble);
-      path('M4 3.5l16.5 17');
-      break;
-    case 'shown':
-    case 'hidden':
-      path('M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z');
-      path('M12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 1 0 0-5.6z');
-      if (name === 'hidden') path('M4 3.5l16.5 17');
-      break;
-    case 'down':
-      path('M6.5 9.5l5.5 5.5 5.5-5.5');
-      break;
-    case 'send':
-      path('M4.5 12h14M13 6.5l5.5 5.5-5.5 5.5');
-      break;
-    case 'pin':
-      // a push pin, its point down
-      path('M9 3.5h6M10 3.5l-.6 6L6.5 13h11l-2.9-3.5-.6-6');
-      path('M12 13v7.5');
-      break;
-  }
-  return s;
 }
 
 /** A touch screen in use (the floor's touch controls are on), or a coarse pointer at all. */

@@ -22,9 +22,9 @@ export class RoomLog {
    * Take lines from the socket and return the ones not seen before, oldest first. The backlog a
    * room sends on joining is context, so the first one counts nothing as unread; a later one
    * (after a reconnect) is what was missed meanwhile, and counts. Your own lines never do, and
-   * nothing does while you're `reading` this room.
+   * nothing does while you're `reading` this room, nor what someone you `skip` (a block) says.
    */
-  take(lines: readonly ChatLine[], backlog: boolean, me: number | null, reading: boolean, forMe?: (l: ChatLine) => boolean): ChatLine[] {
+  take(lines: readonly ChatLine[], backlog: boolean, me: number | null, reading: boolean, forMe?: (l: ChatLine) => boolean, skip?: (l: ChatLine) => boolean): ChatLine[] {
     // A backlog that ends before our newest line is a different room (the storage was reset).
     if (backlog && lines.length && lines[lines.length - 1]!.n < this.last) this.clear();
     const first = this.last === 0;
@@ -34,7 +34,7 @@ export class RoomLog {
     this.lines.push(...fresh);
     if (this.lines.length > KEEP) this.lines.splice(0, this.lines.length - KEEP);
     if (!reading && !(backlog && first)) {
-      const others = fresh.filter((l) => l.id !== me);
+      const others = fresh.filter((l) => l.id !== me && !skip?.(l));
       this.unread += others.length;
       if (forMe) this.mentions += others.filter(forMe).length;
     }

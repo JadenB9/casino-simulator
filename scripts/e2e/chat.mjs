@@ -199,6 +199,12 @@ try {
   if (await b.page.waitForSelector('button:has-text("Join this table")', T(5_000)).then(() => true, () => false)) await b.page.keyboard.press('Enter');
   await a.page.waitForFunction(() => document.querySelectorAll('.party-member').length === 2, null, T(15_000));
   log(`lobby PIN ${pin}, both in`);
+  // sitting down asks for a buy-in: both only talk here
+  for (const p of [a, b]) {
+    if (!(await p.page.waitForSelector('.scrim .btn:has-text("Cancel")', { timeout: 3_000 }).catch(() => null))) continue;
+    await p.page.click('.scrim .btn:has-text("Cancel")');
+    await p.page.waitForSelector('.scrim', { state: 'detached' });
+  }
   check(await a.page.isVisible('#chat-tab-table') || (await a.page.$('#chat-tab-table:not([hidden])')) !== null, 'the Table tab appears at a lobby table');
   await a.page.click('.chat-dock');
   await a.page.click('.chat-input');

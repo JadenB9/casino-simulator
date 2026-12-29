@@ -487,7 +487,8 @@ export type FloorServerMsg =
   | { t: 'bank.in'; id: string; from: string; amount: Cents; note: string | null; at: number }
   // (v7.4: `about: 'drive'` on a refused get-in, so the client drops only that)
   | { t: 'err'; code: ErrorCode; msg: string; about?: 'drive' }
-  | ChatServerMsg;
+  | ChatServerMsg
+  | DmServerMsg;
 
 /**
  * Floor bounds in centimetres; positions outside are clamped. The building's outer walls
@@ -791,6 +792,73 @@ export function parseSay(raw: unknown): ChatClientMsg | null {
   // Generous: an emoji is two UTF-16 units, and cleaning (not this) decides what counts.
   if (!isObj(raw) || raw.t !== 'say' || typeof raw.text !== 'string' || raw.text.length > CHAT_MAX * 4) return null;
   return { t: 'say', text: raw.text };
+}
+
+// Private messages, on the floor's socket (server/src/floor/dm.ts): one player to another, kept a
+// while so someone who is out reads them when they're back. The lines are ChatLines cleaned and
+// masked like the rooms' and signed by the server; `n` counts up per pair. Only the two of them
+// ever hear any of this.
+
+/** The last lines kept per pair, and how long a line is kept. */
+export const DM_KEEP = 50;
+export const DM_KEEP_MS = 30 * 24 * 60 * 60_000;
+/** Conversations kept per account; past that the oldest one never answered goes first. */
+export const DM_TALKS = 40;
+/** Lines to someone who hasn't written back yet, and how many such people a day. */
+export const DM_UNANSWERED = 3;
+export const DM_NEW_A_DAY = 8;
+/** People one account may block. */
+export const DM_BLOCKS = 100;
+
+/** One conversation, for the list: the other player, what's unread, and the last line (cut short). */
+export interface DmTalk {
+  id: number;
+  name: string;
+  unread: number;
+  last: { n: number; id: number; text: string; at: number };
+}
+
+export type DmClientMsg =
+  | { t: 'dm'; to: number; text: string }
+  /** Open the conversation with a player: its lines come back, and count as read. */
+  | { t: 'dm.open'; id: number }
+  /** Read up to line `n` (it came while the conversation was open). */
+  | { t: 'dm.read'; id: number; n: number }
+  | { t: 'dm.block'; id: number; on: boolean };
+
+/**
+ * Why a line didn't go out. UNDELIVERED says no more on purpose: an account that is gone and a
+ * player who has blocked you look the same. BLOCKED is your own block. WAIT: they haven't answered.
+ */
+export type DmRefusal = 'RATE_LIMITED' | 'MUTED' | 'BAD_REQUEST' | 'UNDELIVERED' | 'BLOCKED' | 'WAIT';
+
+export type DmServerMsg =
+  /** Your conversations, newest first, and who you've blocked: once after each hello. */
+  | { t: 'dms'; talks: DmTalk[]; blocked: { id: number; name: string }[] }
+  /** A new line between you and player `id`, said by either of you. */
+  | { t: 'dm'; id: number; name: string; line: ChatLine }
+  /** What dm.open asked for, oldest first; `name` is null for a player you have no lines with. */
+  | { t: 'dm.thread'; id: number; name: string | null; lines: ChatLine[] }
+  | { t: 'dm.block'; id: number; name: string; on: boolean }
+  /** That player deleted their account: the conversation is gone. */
+  | { t: 'dm.gone'; id: number }
+  | { t: 'dm.no'; to: number; code: DmRefusal; msg: string; until?: number; now: number };
+
+export function parseDm(raw: unknown): DmClientMsg | null {
+  if (!isObj(raw)) return null;
+  switch (raw.t) {
+    case 'dm':
+      if (!isInt(raw.to) || raw.to <= 0 || typeof raw.text !== 'string' || raw.text.length > CHAT_MAX * 4) return null;
+      return { t: 'dm', to: raw.to, text: raw.text };
+    case 'dm.open':
+      return isInt(raw.id) && raw.id > 0 ? { t: 'dm.open', id: raw.id } : null;
+    case 'dm.read':
+      return isInt(raw.id) && raw.id > 0 && isInt(raw.n) && raw.n > 0 ? { t: 'dm.read', id: raw.id, n: raw.n } : null;
+    case 'dm.block':
+      return isInt(raw.id) && raw.id > 0 && typeof raw.on === 'boolean' ? { t: 'dm.block', id: raw.id, on: raw.on } : null;
+    default:
+      return null;
+  }
 }
 
 /**

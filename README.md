@@ -87,7 +87,9 @@ its own profile.
   bail at the jail's blackjack and Sic Bo tables (a fiftieth of what you're worth, $1,000 to
   $25,000; losses never take you below where you started), and you keep what you won.
 - **Other people.** Chat on the floor and at your table, pinned open while you walk if you like,
-  speech bubbles, and six free emotes (wave, cheer, clap, thumbs up, shrug and 67). Invite chosen
+  speech bubbles, and six free emotes (wave, cheer, clap, thumbs up, shrug and 67). A name in the
+  chat or in the list of who's online opens a private conversation with that player, kept for a
+  month for whoever is out, and blocks someone you'd rather not hear from. Invite chosen
   players or everyone to your table: they get a card for two minutes and join with a click (or
   Shift+J), PIN or not; do not disturb turns them off. Fifteen minutes without input and you're
   asked if you're still there, then stood up and shown the way back.

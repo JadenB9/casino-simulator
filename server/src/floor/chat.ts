@@ -13,7 +13,7 @@
 // Buckets and strikes live in memory, like every other bucket here (ratelimit.ts).
 //
 // The floor's socket plumbing is FloorChat, at the bottom; tables use ChatRoom directly
-// (table/host.ts).
+// (table/host.ts). Private messages (dm.ts) keep the same limits (SayLimits) and the floor's mutes.
 
 import { CHAT_BURST, CHAT_HISTORY, CHAT_MAX, CHAT_PER_S, CLOSE, cleanChat, type ChatLine, type ChatServerMsg, type FloorServerMsg } from '../../../shared/src/protocol.ts';
 import { Bucket } from '../ratelimit.ts';
@@ -44,9 +44,54 @@ interface Limit {
   usedAt: number;
 }
 
+/**
+ * Whether an account may say something now. Each place to talk (a room, private messages) keeps
+ * its own buckets and strikes, but a mute is the room's, so one earned in either holds for both.
+ */
+export class SayLimits {
+  private readonly limits = new Map<number, Limit>();
+
+  constructor(private readonly room: Pick<ChatRoom, 'mutedUntil' | 'mute'>) {}
+
+  /** Null to go ahead; else the notice for the sender alone, and whether to close their socket. */
+  check(accountId: number, now: number): { notice: ChatNotice; close?: true } | null {
+    const lim = this.limitOf(accountId, now);
+    const muted = this.room.mutedUntil(accountId, now);
+    if (muted) {
+      if (++lim.flood > FLOOD) return { notice: mutedNotice(muted, now), close: true };
+      return { notice: mutedNotice(muted, now) };
+    }
+    // Every attempt costs a token, a malformed one too.
+    if (!lim.bucket.take()) {
+      lim.strikes = now - lim.strikeAt > STRIKE_MS ? 1 : lim.strikes + 1;
+      lim.strikeAt = now;
+      if (lim.strikes >= STRIKES) {
+        lim.strikes = 0;
+        return { notice: mutedNotice(this.room.mute(accountId, now), now) };
+      }
+      return { notice: { t: 'chat.no', code: 'RATE_LIMITED', msg: 'Slow down: one line a second.', now } };
+    }
+    lim.flood = 0;
+    return null;
+  }
+
+  private limitOf(accountId: number, now: number): Limit {
+    let lim = this.limits.get(accountId);
+    if (!lim) {
+      if (this.limits.size >= LIMITS_KEPT) {
+        for (const [id, l] of this.limits) if (now - l.usedAt > LIMIT_IDLE_MS) this.limits.delete(id);
+      }
+      lim = { bucket: new Bucket(CHAT_BURST, CHAT_PER_S), strikes: 0, strikeAt: 0, flood: 0, usedAt: now };
+      this.limits.set(accountId, lim);
+    }
+    lim.usedAt = now;
+    return lim;
+  }
+}
+
 export class ChatRoom {
   private ready = false;
-  private readonly limits = new Map<number, Limit>();
+  private readonly limits = new SayLimits(this);
 
   constructor(private readonly sql: SqlStorage) {}
 
@@ -66,23 +111,8 @@ export class ChatRoom {
   /** Take a line from `who`: the line to hand to the room, or the notice for the sender alone. */
   say(who: { id: number; name: string }, raw: string, now = Date.now()): SayResult {
     this.ensure();
-    const lim = this.limitOf(who.id, now);
-    const muted = this.mutedUntil(who.id, now);
-    if (muted) {
-      if (++lim.flood > FLOOD) return { ok: false, notice: mutedNotice(muted, now), close: true };
-      return { ok: false, notice: mutedNotice(muted, now) };
-    }
-    // Every attempt costs a token, a malformed one too.
-    if (!lim.bucket.take()) {
-      lim.strikes = now - lim.strikeAt > STRIKE_MS ? 1 : lim.strikes + 1;
-      lim.strikeAt = now;
-      if (lim.strikes >= STRIKES) {
-        lim.strikes = 0;
-        return { ok: false, notice: mutedNotice(this.mute(who.id, now), now) };
-      }
-      return { ok: false, notice: { t: 'chat.no', code: 'RATE_LIMITED', msg: 'Slow down: one line a second.', now } };
-    }
-    lim.flood = 0;
+    const held = this.limits.check(who.id, now);
+    if (held) return { ok: false, ...held };
     const text = cleanChat(raw);
     if (text === null) return { ok: false, notice: { t: 'chat.no', code: 'BAD_REQUEST', msg: `Lines are 1 to ${CHAT_MAX} characters.`, now } };
     const n = (this.sql.exec<{ n: number | null }>(`SELECT max(n) AS n FROM chat_lines`).one().n ?? 0) + 1;
@@ -113,26 +143,15 @@ export class ChatRoom {
     this.ready = true;
   }
 
-  private mute(accountId: number, now: number): number {
+  /** Mute an account from now, longer each time within a day; returns when it ends. */
+  mute(accountId: number, now: number): number {
+    this.ensure();
     this.sql.exec(`DELETE FROM chat_mutes WHERE until < ?1`, now - MUTE_MEMORY_MS);
     const prev = this.sql.exec<{ n: number }>(`SELECT n FROM chat_mutes WHERE account_id = ?1`, accountId).toArray()[0];
     const n = (prev?.n ?? 0) + 1;
     const until = now + Math.min(MUTE_MAX_MS, MUTE_MS * 2 ** (n - 1));
     this.sql.exec(`INSERT OR REPLACE INTO chat_mutes (account_id, until, n) VALUES (?1, ?2, ?3)`, accountId, until, n);
     return until;
-  }
-
-  private limitOf(accountId: number, now: number): Limit {
-    let lim = this.limits.get(accountId);
-    if (!lim) {
-      if (this.limits.size >= LIMITS_KEPT) {
-        for (const [id, l] of this.limits) if (now - l.usedAt > LIMIT_IDLE_MS) this.limits.delete(id);
-      }
-      lim = { bucket: new Bucket(CHAT_BURST, CHAT_PER_S), strikes: 0, strikeAt: 0, flood: 0, usedAt: now };
-      this.limits.set(accountId, lim);
-    }
-    lim.usedAt = now;
-    return lim;
   }
 }
 

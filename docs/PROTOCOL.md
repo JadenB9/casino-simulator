@@ -78,6 +78,7 @@ junk (not JSON, an unknown `t`, a wrong shape).
 | floor `emote` | 3, then one every 2 s | dropped quietly, no strike |
 | floor strikes | 200, one forgiven a second | closed, 4008 |
 | chat `say` (both sockets) | per account per room: 3 lines, then 1 a second | `chat.no`; repeated, a mute ([Chat](#chat)) |
+| private messages `dm` | per account: 3 lines, then 1 a second; 3 to someone who hasn't answered, 8 such people a day | `dm.no`; repeated, a mute ([Private messages](#private-messages)) |
 | connecting to a table | per account: 10, then one every 3 s | closed, 4008 |
 | connecting to the floor | per account: 10, then one every 3 s; per address: 60, then 2 a second | closed, 4008 |
 | socket tickets | per account: 30, then 1 a second | 429 |
@@ -576,6 +577,33 @@ room: three lines in a burst, then one a second; five refused lines each within 
 earn a mute of a minute, doubling (up to 16) for each mute within a day; mutes are stored, so a
 reconnect doesn't lift them, and a client that keeps sending while muted is closed (4008). Chat
 frames count against the socket's frame limit like any other.
+
+### Private messages
+
+One player to another, on the floor's socket only (`server/src/floor/dm.ts`). A line goes to the
+two of them and nobody else hears that it did.
+
+| direction | t | fields |
+|---|---|---|
+| client to server | `dm` | `to, text` |
+| client to server | `dm.open` | `id` (its lines come back as `dm.thread`, and count as read) |
+| client to server | `dm.read` | `id, n` (read up to line `n`, which came while it was open) |
+| client to server | `dm.block` | `id, on` |
+| server to client | `dms` | `talks: { id, name, unread, last }[], blocked: { id, name }[]` (once, after each `hello`; newest first, `last.text` cut to 80 characters) |
+| server to client | `dm` | `id, name, line: ChatLine` (a line between you and player `id`, said by either) |
+| server to client | `dm.thread` | `id, name, lines: ChatLine[]` (`name` is null for a player you have no lines with) |
+| server to client | `dm.block` | `id, name, on` (to the one who blocked, never to the other) |
+| server to client | `dm.gone` | `id` (that player deleted their account) |
+| server to client | `dm.no` | `to, code: "RATE_LIMITED" \| "MUTED" \| "BAD_REQUEST" \| "UNDELIVERED" \| "BLOCKED" \| "WAIT", msg, until?, now` (to the sender only) |
+
+Lines are cleaned, masked, signed and rated as in a room, with buckets of their own; a mute earned
+in either place holds in both. To someone who hasn't written back a player gets three lines
+(`WAIT` after that), and opens with at most eight such people a day. A block stops lines both
+ways; the blocked player gets `UNDELIVERED`, word for word what an account that isn't there gets,
+and `BLOCKED` is only ever about your own block. The client also hides what a blocked player says
+in the rooms. Nobody is told what has been read. Kept: the last 50 lines a pair, for 30 days; 40
+conversations an account (a stranger's makes way first); 100 blocks. Deleting an account deletes
+its messages on both sides.
 
 ## Game actions, events and views
 

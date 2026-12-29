@@ -248,6 +248,7 @@ class App {
       free: () => this.hud !== null && this.table === null && this.world.seated === null && !this.away,
       law: this.law,
       openValet: () => this.openValet(),
+      chat: () => this.chat,
     });
     session.on((p) => this.cars.setOwned(p.owned, p.name));
     // v6 looks6: B steps off your ride and back on (a look save, so everyone sees it)
@@ -478,6 +479,7 @@ class App {
       character: (id) => (id === link.you?.id ? this.world.player.character : this.remotes?.character(id)),
       onFrame: (fn) => this.engine.onFrame(fn),
       camera: this.engine.camera,
+      sfx: this.sfx,
     });
     // Big wins are announced to people out on the floor, never to the winner at their table.
     this.lifeOff = this.life.connect(link, { onFloor: () => this.hud !== null && this.table === null && this.world.seated === null });
