@@ -3,7 +3,7 @@
    that thing which lets every click through. Above the HUD and the floor's passing notices, under
    sheets and dialogs (it steps out of sight while they're up anyway). */
 
-.guide-card { position: fixed; left: 16px; top: calc(var(--below-hud) + 12px); z-index: 28; width: min(344px, calc(100vw - 32px)); padding: 13px 16px 15px; border: 1px solid var(--line-strong); border-radius: 12px; background: rgba(var(--sheet-rgb), 0.97); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(var(--accent-hi-rgb), 0.08); color: var(--ink); animation: guide-in 0.35s var(--ease) both; }
+.guide-card { position: fixed; left: 16px; top: calc(var(--below-hud) + 12px); z-index: 28; width: min(344px, calc(var(--screen-w) - 32px)); padding: 13px 16px 15px; border: 1px solid var(--line-strong); border-radius: 12px; background: rgba(var(--sheet-rgb), 0.97); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(var(--accent-hi-rgb), 0.08); color: var(--ink); animation: guide-in 0.35s var(--ease) both; }
 .guide-card.pinned { left: 0; top: 0; }
 .guide-card.closing { opacity: 0; transition: opacity 0.2s; pointer-events: none; }
 @keyframes guide-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
@@ -49,5 +49,5 @@ body.calm .guide-ring { animation: none; }
 /* A phone upright: across the screen under the HUD (the stick has the bottom). */
 @media (max-width: 560px) {
   .guide-card { right: 16px; width: auto; top: calc(var(--below-hud) + 8px); }
-  .guide-card.pinned { right: auto; width: calc(100vw - 32px); }
+  .guide-card.pinned { right: auto; width: calc(var(--screen-w) - 32px); }
 }

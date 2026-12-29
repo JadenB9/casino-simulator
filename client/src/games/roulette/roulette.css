@@ -10,7 +10,7 @@
    Only the panels take the pointer and count as controls (table/fit.ts reads through .pass). */
 .rl-hud { position: fixed; top: var(--below-hud, 82px); left: 16px; right: 16px; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .rl-side { flex: none; display: grid; justify-items: end; gap: 8px; margin-top: calc(var(--below-party, var(--below-hud, 82px)) - var(--below-hud, 82px)); margin-left: auto; }
-.rl-history { flex: 0 1 auto; min-width: 0; padding: 8px 12px 10px; max-width: min(640px, calc(100vw - 420px)); }
+.rl-history { flex: 0 1 auto; min-width: 0; padding: 8px 12px 10px; max-width: min(640px, calc(var(--screen-w) - 420px)); }
 .rl-history-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
 .rl-history-count { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* the latest large on the left, the nineteen before it in two even rows of ten and nine */
@@ -94,9 +94,9 @@ body.calm .rl-result { animation: rl-rise-calm 0.35s both; }
 /* The racetrack. On a big screen it docks over the tray and the dealer's tip (out of the row's
    flow), and the Tips line rises over it while it's open; on a smaller one, where the tray takes
    two rows, it sits in the row under the HUD with the other panels (the media queries below). */
-.rl-track { position: fixed; left: 50%; bottom: 146px; transform: translateX(-50%); z-index: 6; display: grid; gap: 6px; width: min(640px, calc(100vw - 24px)); padding: 8px 12px 10px; }
+.rl-track { position: fixed; left: 50%; bottom: 146px; transform: translateX(-50%); z-index: 6; display: grid; gap: 6px; width: min(640px, calc(var(--screen-w) - 24px)); padding: 8px 12px 10px; }
 @media (min-width: 901px) and (min-height: 701px) {
-  :root:has(.rl-track:not([hidden])) { --tip-bottom: calc(146px + (min(640px, 100vw - 24px) - 24px) / 4 + 64px); }
+  :root:has(.rl-track:not([hidden])) { --tip-bottom: calc(146px + (min(640px, var(--screen-w) - 24px) - 24px) / 4 + 64px); }
 }
 .rl-track-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .rl-track-title { font-family: var(--display); font-size: 16px; color: var(--ink-hi); font-weight: 700; }
@@ -163,7 +163,7 @@ body.calm .rl-result { animation: rl-rise-calm 0.35s both; }
   .rl-result { gap: 10px; padding: 8px 12px 8px 8px; }
   .rl-result-badge { width: 46px; height: 46px; font-size: 23px; }
   .rl-result-call { font-size: 21px; }
-  .rl-tip { max-width: calc(100vw - 24px); }
+  .rl-tip { max-width: calc(var(--screen-w) - 24px); }
   /* under the meters, taking the strip's (and the players' list's) room while it's open so the layout keeps some */
   .rl-track { order: 2; flex: none; max-width: none; margin: 0; padding: 6px 8px 8px; }
   /* the deeper track: each number a bigger target under a finger */

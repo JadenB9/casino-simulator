@@ -103,9 +103,12 @@ export async function escrow(id: number, tableId: string): Promise<number | null
   return row ? row.amount : null;
 }
 
-/** Move the clock (it keeps running from there); deadlines then run with runDurableObjectAlarm. */
-export function clockAt(t: number): void {
-  vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+/**
+ * Move the clock; deadlines then run with runDurableObjectAlarm. It keeps running from there unless
+ * it's held `still`, for a check to the millisecond.
+ */
+export function clockAt(t: number, still = false): void {
+  vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: !still });
   vi.setSystemTime(t);
 }
 

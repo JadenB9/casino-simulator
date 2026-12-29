@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { SLOTS, WHEEL, type WheelNumber } from '../../../../shared/src/games/banditwheel/rules.ts';
 import { FACE_R, RING_IN, PEG_R } from './layout.ts';
+import { ONCE } from '../../render/paint.ts';
 
 /** mulberry32: a small seeded generator for texture noise. */
 export function seeded(seed: number): () => number {
@@ -42,7 +43,7 @@ function canvas(w: number, h = w): { c: HTMLCanvasElement; g: CanvasRenderingCon
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  return { c, g: c.getContext('2d')! };
+  return { c, g: c.getContext('2d', ONCE)! };
 }
 
 export function texture(c: HTMLCanvasElement, opts: { repeat?: boolean; srgb?: boolean; anisotropy?: number } = {}): THREE.CanvasTexture {
@@ -702,7 +703,7 @@ export function paintSign(width = 1024): HTMLCanvasElement {
   const letters = document.createElement('canvas');
   letters.width = width;
   letters.height = h;
-  const lg = letters.getContext('2d')!;
+  const lg = letters.getContext('2d', ONCE)!;
   lg.font = g.font;
   lg.textAlign = 'center';
   lg.textBaseline = 'middle';

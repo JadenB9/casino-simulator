@@ -6,7 +6,7 @@
 
 /* Hung from the top rather than centred, so a longer board grows downward instead of moving the
    list under the pointer. The boards down the left, the chosen one on the right. */
-.lb-sheet { --lb-top: clamp(0px, 7vh - 24px, 48px); width: min(860px, 100%); align-self: start; margin-top: var(--lb-top); max-height: calc(100vh - 48px - var(--lb-top)); }
+.lb-sheet { --lb-top: clamp(0px, 7vh - 24px, 48px); width: min(860px, 100%); align-self: start; margin-top: var(--lb-top); max-height: calc(var(--screen-h) - 48px - var(--lb-top)); }
 .lb-sheet .sheet-body { padding-top: 14px; }
 
 .lb-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
@@ -88,6 +88,16 @@
   .lb-table th.lb-of, .lb-table td.lb-of { width: 64px; }
 }
 
+/* A phone on its side: every line of height goes to the board. */
+@media (max-height: 480px) {
+  .lb-sheet { --lb-top: 0px; max-height: calc(var(--screen-h) - 16px); }
+  .lb-sheet .sheet-body { padding-top: 8px; }
+  .lb-bar { margin-bottom: 8px; padding-bottom: 8px; }
+  .lb-head { margin-bottom: 4px; }
+  .lb-note { display: none; }
+  .lb-table td { padding-top: 5px; padding-bottom: 5px; }
+}
+
 /* ---------------------------------------------------------------- emote wheel */
 
 /* Clear, not dimmed: a click anywhere off the wheel puts it away. Under the sheets (35). */
@@ -141,8 +151,8 @@
 body.calm .emo-wheel { animation: none; }
 body.calm .emo-btn { transition: none; }
 
-/* Touch screens: measured against the visible height (a phone browser's 100vh reaches behind its
+/* Touch screens: measured against the visible height (a phone browser's var(--screen-h) reaches behind its
    toolbars). */
 @media (pointer: coarse) {
-  .lb-sheet { max-height: calc(100dvh - 48px - var(--lb-top)); }
+  .lb-sheet { max-height: calc(var(--screen-h) - 48px - var(--lb-top)); }
 }

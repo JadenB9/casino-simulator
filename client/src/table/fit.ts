@@ -32,6 +32,7 @@ import './fit.css';
 import { Felt, type Region } from './felt.ts';
 import type { Pose } from './stage.ts';
 import { Dock } from './dock.ts';
+import { safeStrips } from '../ui/area.ts';
 
 /** Screen rectangle in CSS pixels. */
 export interface Rect {
@@ -63,15 +64,16 @@ export function marginFor(w: number, h: number): number {
 /**
  * The lens that brings a board whose picture at the game's own framing spans `b` (CSS px, on a
  * `w` x `h` screen) inside `safe`: the least widening that makes it fit, then the least slide
- * that puts it inside. Zoom is about the screen's centre, as a camera's is.
+ * that puts it inside. Zoom is about the screen's centre, as a camera's is. A board with `most`
+ * over 1 may be brought that much nearer than the game's own framing where there is room.
  */
-export function lensFor(b: Rect, safe: Rect, w: number, h: number): Lens {
+export function lensFor(b: Rect, safe: Rect, w: number, h: number, most = 1): Lens {
   const bw = b.right - b.left;
   const bh = b.bottom - b.top;
   const sw = safe.right - safe.left;
   const sh = safe.bottom - safe.top;
   if (!(sw > 0 && sh > 0)) return { zoom: MIN_ZOOM, dx: 0, dy: 0 };
-  const zoom = Math.max(MIN_ZOOM, Math.min(1, bw > 0 ? sw / bw : 1, bh > 0 ? sh / bh : 1));
+  const zoom = Math.max(MIN_ZOOM, Math.min(most, bw > 0 ? sw / bw : 1, bh > 0 ? sh / bh : 1));
   const cx = w / 2;
   const cy = h / 2;
   return { zoom, dx: slide(cx + zoom * (b.left - cx), cx + zoom * (b.right - cx), safe.left, safe.right), dy: slide(cy + zoom * (b.top - cy), cy + zoom * (b.bottom - cy), safe.top, safe.bottom) };
@@ -102,7 +104,7 @@ export function lensed(b: Rect, lens: Lens, w: number, h: number): Rect {
  * framing) fits the least changed (changeOf: widening and slide), then the roomiest. `margin` is
  * kept inside it all round. Obstacles are clipped to the screen first.
  */
-export function bestSpace(b: Rect, obstacles: Rect[], w: number, h: number, margin = marginFor(w, h)): { safe: Rect; lens: Lens } {
+export function bestSpace(b: Rect, obstacles: Rect[], w: number, h: number, margin = marginFor(w, h), most = 1): { safe: Rect; lens: Lens } {
   // whole pixels, rounded outward, so the edges searched are exactly the obstacles' edges
   const obs = obstacles
     .map((o) => ({ left: Math.max(0, Math.floor(o.left)), top: Math.max(0, Math.floor(o.top)), right: Math.min(w, Math.ceil(o.right)), bottom: Math.min(h, Math.ceil(o.bottom)) }))
@@ -127,7 +129,7 @@ export function bestSpace(b: Rect, obstacles: Rect[], w: number, h: number, marg
         }
         if (bottom - top <= 2 * margin) continue;
         const safe = { left: left + margin, top: top + margin, right: right - margin, bottom: bottom - margin };
-        const lens = lensFor(b, safe, w, h);
+        const lens = lensFor(b, safe, w, h, most);
         const score: [number, number, number] = [-changeOf(lens, w, h), (right - left) * (bottom - top), 0];
         if (!best || better(score, best.score)) best = { safe, lens, score };
       }
@@ -136,7 +138,7 @@ export function bestSpace(b: Rect, obstacles: Rect[], w: number, h: number, marg
   if (best) return { safe: best.safe, lens: best.lens };
   // no clear space at all (a panel over everything): fit the screen, controls or not
   const safe = { left: margin, top: margin, right: w - margin, bottom: h - margin };
-  return { safe, lens: lensFor(b, safe, w, h) };
+  return { safe, lens: lensFor(b, safe, w, h, most) };
 }
 
 /**
@@ -306,6 +308,11 @@ const NOT_CHROME = ['modal', 'scrim', 'toasts', 'toast', 'world-prompt', 'os-scr
 const POINTER_TIP = /^[a-z]+-tip$/;
 /** How long something that showed keeps its place after it hides, ms. */
 const REMEMBER = 12_000;
+/**
+ * The chat's button and the site's back chip don't come and go with a game's moments: on a phone
+ * they leave their corner once, as you sit down, and the board has it at once.
+ */
+export const wanders = (e: Element): boolean => e.matches('.j4-back, .chat, .chat *, .chat-dock, .he-seat');
 /** How often the controls are measured, ms (and at once when the window changes size). */
 const MEASURE_EVERY = 250;
 
@@ -379,6 +386,8 @@ function fitOff(): boolean {
  */
 export class BoardFit {
   private parts: readonly BoardPart[] | null = null;
+  /** How far past the game's own framing the lens may come in on the board (setBoard puts it back to 1: not at all). */
+  most = 1;
   private points: THREE.Vector3[] | null = null;
   private shotPose: Pose | null = null;
   private shotParts: readonly BoardPart[] | null = null;
@@ -414,6 +423,7 @@ export class BoardFit {
 
   /** The board: what must stay in view from the resting pose. Nothing given = the felts' regions. */
   setBoard(parts: readonly BoardPart[] | null): void {
+    this.most = 1;
     this.parts = parts && parts.length ? parts : null;
     this.points = null;
   }
@@ -482,7 +492,7 @@ export class BoardFit {
     const back = document.querySelector('.j4-back');
     const top = this.roots.flatMap((r) => [...r.children]);
     for (const { el, rect } of measureChrome(back ? [...top, back] : top, w, h)) this.seen.set(el, { rect, at: now });
-    for (const [el, s] of this.seen) if (now - s.at > REMEMBER) this.seen.delete(el);
+    for (const [el, s] of this.seen) if (now - s.at > (wanders(el) ? 0 : REMEMBER)) this.seen.delete(el);
   }
 
   private solve(w: number, h: number): Lens {
@@ -492,7 +502,8 @@ export class BoardFit {
     const world = pts.map((p) => p.clone().applyMatrix4(this.root.matrixWorld));
     const eye = this.eye();
     const { box, behind } = projectAt(world, eye, this.camera.fov, w, h);
-    const obstacles = [...this.seen.values()].map((s) => s.rect);
+    // (and the strips under an iPhone's notch and home bar, which the controls keep out of too)
+    const obstacles = [...[...this.seen.values()].map((s) => s.rect), ...safeStrips(w, h)];
     if (!box) {
       this.last = { safe: null, box: null, behind, obstacles };
       return NEUTRAL;
@@ -501,7 +512,7 @@ export class BoardFit {
     const key = [w, h, box.left, box.top, box.right, box.bottom, ...obstacles.flatMap((o) => [o.left, o.top, o.right, o.bottom])].map((x) => Math.round(x)).join(',');
     if (key !== this.key || !this.last.safe) {
       this.key = key;
-      const { safe, lens } = bestSpace(box, obstacles, w, h);
+      const { safe, lens } = bestSpace(box, obstacles, w, h, undefined, this.shotParts ? 1 : this.most);
       this.last = { safe, box, behind, obstacles };
       this.fitted = lens;
     }

@@ -3,12 +3,15 @@
 // goes: its corners are exported so the DOM screen (screen.ts) maps onto it exactly and the play
 // camera sits square to it. On the floor the glass shows the game's own attract picture.
 //
-// Every static part is merged per material when the model is built, so a desk costs five draw
-// calls up close however many boxes it's made of; the lounge holds two dozen of them.
+// The desk and everything on it is one piece of the furniture pack, shared by the lounge's two
+// dozen desks; the game's picture and its coloured light are put on it here.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Quality } from '../../render/engine3d.ts';
 import type { Pose } from '../../table/stage.ts';
+import { pieceGroup } from '../../world/pieces.ts';
+import { ONCE } from '../../render/paint.ts';
 
 /** The monitor's glass, metres: a 27-inch panel at 16:10, the shape of the DOM screen. */
 export const SCREEN_W = 0.58;
@@ -57,7 +60,7 @@ export function attractTexture(draw: (g: CanvasRenderingContext2D, w: number, h:
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 320;
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', ONCE)!;
   g.fillStyle = '#0e1a24';
   g.fillRect(0, 0, c.width, c.height);
   draw(g, c.width, c.height);
@@ -86,62 +89,64 @@ function merged(parts: Part[]): THREE.BufferGeometry {
   return out;
 }
 
-// Shared by every desk in the lounge; the trim colours are shared per colour.
-let mats: Record<'wood' | 'metal' | 'plastic', THREE.MeshStandardMaterial> | null = null;
 const accents = new Map<string, THREE.MeshStandardMaterial>();
 
-function materials(accent: string) {
-  mats ??= {
-    wood: new THREE.MeshStandardMaterial({ color: '#3a281b', roughness: 0.55, metalness: 0.02 }),
-    metal: new THREE.MeshStandardMaterial({ color: '#2b2c30', roughness: 0.35, metalness: 0.75 }),
-    plastic: new THREE.MeshStandardMaterial({ color: '#141518', roughness: 0.42, metalness: 0.1 }),
-  };
-  let a = accents.get(accent);
+/** A game's light, shared by its desks: it glows a little, so a row of them reads across the dim lounge. */
+function accentLight(colour: string): THREE.MeshStandardMaterial {
+  let a = accents.get(colour);
   if (!a) {
-    // the desk's light strip glows a little in the game's colour, so a row of desks reads across
-    // the dim lounge
-    a = new THREE.MeshStandardMaterial({ color: accent, roughness: 0.6, emissive: accent, emissiveIntensity: 0.28 });
-    accents.set(accent, a);
+    a = new THREE.MeshStandardMaterial({ color: colour, roughness: 0.6, emissive: colour, emissiveIntensity: 0.55 });
+    accents.set(colour, a);
   }
-  return { ...mats, accent: a };
+  return a;
 }
 
 export interface PcOptions {
+  quality: Quality;
   /** What the monitor shows on the floor (see attractTexture). */
   attract: THREE.Texture;
   /** The light strip's colour: each game has its own, so a row of desks reads at a glance. */
   accent?: string;
 }
 
+/** A plain desk and monitor, where the furniture pack isn't there. */
+function plainDesk(): THREE.Object3D {
+  return new THREE.Mesh(
+    merged([
+      box(1.2, 0.035, 0.7, [0, DESK_TOP - 0.0175, DESK_Z]),
+      ...[-0.54, 0.54].map((x) => box(0.05, DESK_TOP - 0.035, 0.6, [x, (DESK_TOP - 0.035) / 2, DESK_Z])),
+      box(SCREEN_W + 0.02, SCREEN_H + 0.02, 0.025, [0, SCREEN_CENTER.y, SCREEN_CENTER.z]),
+      box(0.05, 0.2, 0.03, [0, DESK_TOP + 0.1, SCREEN_CENTER.z - 0.03]),
+    ]),
+    new THREE.MeshStandardMaterial({ color: '#24262c', roughness: 0.5 }),
+  );
+}
+
+let light: THREE.BufferGeometry | null = null;
+
+/** The desk's light: under its front edge, round the mat, behind the monitor and up the tower's front. */
+function lightStrips(): THREE.BufferGeometry {
+  if (light) return light;
+  const mat = { x: 0.02, z: -0.115, w: 0.864, d: 0.294 };
+  const ring = new THREE.TorusGeometry(0.062, 0.0035, 6, 28);
+  light = merged([
+    box(1.06, 0.01, 0.012, [0, DESK_TOP - 0.042, DESK_Z + 0.33]),
+    ...[-1, 1].flatMap((e) => [
+      box(mat.w, 0.003, 0.003, [mat.x, DESK_TOP + 0.0016, mat.z + (e * mat.d) / 2]),
+      box(0.003, 0.003, mat.d - 0.003, [mat.x + (e * mat.w) / 2, DESK_TOP + 0.0016, mat.z]),
+      box(0.004, 0.33, 0.004, [0.35 + e * 0.082, 0.218, DESK_Z - 0.03 + 0.192]),
+    ]),
+    { geo: ring, at: [0, SCREEN_CENTER.y, SCREEN_CENTER.z - 0.036] },
+  ]);
+  light.userData.shared = true;
+  return light;
+}
+
 export function pcModel(opts: PcOptions): THREE.Group {
-  const m = materials(opts.accent ?? '#19d27c');
   const g = new THREE.Group();
   g.name = 'online-pc';
-
-  // Desk: top, modesty panel, two T-legs.
-  const deskWood = merged([box(1.2, 0.035, 0.7, [0, DESK_TOP - 0.0175, DESK_Z]), box(1.12, 0.32, 0.02, [0, DESK_TOP - 0.2, DESK_Z - 0.3])]);
-  const deskMetal = merged([
-    ...[-0.54, 0.54].flatMap((x) => [box(0.05, DESK_TOP - 0.035, 0.05, [x, (DESK_TOP - 0.035) / 2, DESK_Z]), box(0.06, 0.03, 0.62, [x, 0.015, DESK_Z])]),
-    // Monitor stand: foot plate and neck.
-    box(0.26, 0.012, 0.18, [0, DESK_TOP + 0.006, SCREEN_CENTER.z - 0.02]),
-    box(0.05, 0.19, 0.03, [0, DESK_TOP + 0.1, SCREEN_CENTER.z - 0.05]),
-  ]);
-  // Monitor shell, keyboard and mouse.
-  const plastic = merged([
-    box(SCREEN_W + 0.024, SCREEN_H + 0.024, 0.025, [0, SCREEN_CENTER.y, SCREEN_CENTER.z]),
-    box(0.44, 0.022, 0.14, [-0.04, DESK_TOP + 0.011, -0.05], [0.06, 0, 0]),
-    box(0.065, 0.03, 0.11, [0.33, DESK_TOP + 0.015, -0.04]),
-  ]);
-  // the light strip under the desk's front edge
-  const accent = merged([box(1.08, 0.012, 0.014, [0, DESK_TOP - 0.042, DESK_Z + 0.34])]);
-  for (const [geo, mat] of [
-    [deskWood, m.wood],
-    [deskMetal, m.metal],
-    [plastic, m.plastic],
-    [accent, m.accent],
-  ] as const) {
-    g.add(new THREE.Mesh(geo, mat));
-  }
+  // the desk, monitor, keyboard, mouse and tower (scripts/furniture/stations.mjs), and their light
+  g.add(pieceGroup('desk-online', opts.quality) ?? plainDesk(), new THREE.Mesh(lightStrips(), accentLight(opts.accent ?? '#19d27c')));
 
   // The glass: the attract picture on the floor; the DOM screen covers it while you play.
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN_W, SCREEN_H), new THREE.MeshBasicMaterial({ map: opts.attract, toneMapped: false }));

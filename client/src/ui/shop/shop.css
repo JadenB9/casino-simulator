@@ -256,7 +256,7 @@ body.calm .bq-item, body.calm .bq-cover-fill { transition: none; }
 
 /* Docked on the right over the floor, no dimming: what you buy goes off in view. */
 .sheet-scrim:has(> .fx-sheet) { display: flex; background: none; justify-content: flex-end; align-items: flex-start; padding: 76px 16px 16px; }
-.sheet.fx-sheet { width: min(460px, 100%); max-height: calc(100vh - 92px); overflow: auto; background: rgba(var(--glass-rgb), 0.92); }
+.sheet.fx-sheet { width: min(460px, 100%); max-height: calc(var(--screen-h) - 92px); overflow: auto; background: rgba(var(--glass-rgb), 0.92); }
 .fx-list { display: grid; gap: 6px; }
 .fx-row { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 6px 8px 6px 6px; border: 1px solid transparent; border-radius: 8px; transition: background 0.15s, border-color 0.15s; }
 .fx-row:hover { background: rgba(var(--lift-rgb), 0.03); }
@@ -305,6 +305,44 @@ body.calm .bq-item, body.calm .bq-cover-fill { transition: none; }
   .bar-cols { grid-template-columns: 1fr; }
   .bar-section + .bar-section { margin-top: 18px; }
 }
+
+/* A phone upright: the list gets the height. The figure's stage is lower, the search shares the
+   filters' row, and the foot is one line, what's picked at the left and Buy at the right. */
+@media (max-width: 560px) and (max-aspect-ratio: 1/1) {
+  .bq-stage { min-height: 24vh; }
+  .bq-panel { flex: none; height: 74vh; height: 74dvh; max-height: none; }
+  .bq-caption { bottom: 8px; left: 14px; right: 74px; transform: none; text-align: left; justify-items: start; }
+  .bq-cap-name { font-size: 18px; }
+  .bq-turn { left: auto; right: 10px; bottom: 50%; transform: translateY(50%); flex-direction: column; }
+  .bq-head { padding: 8px 16px 6px; }
+  .bq-money { display: flex; align-items: baseline; gap: 6px; }
+  .bq-money-own { display: none; }
+  .bq-tabs { gap: 5px; padding-top: 6px; padding-bottom: 0; }
+  .bq-tools { flex-wrap: nowrap; gap: 6px; padding-top: 6px; padding-bottom: 6px; }
+  .bq-search { flex: 1 1 74px; height: 40px; border-radius: 20px; }
+  .bq-filter { flex: none; }
+  .bq-filter .seg-btn { padding: 0 6px; white-space: nowrap; }
+  .bq-foot { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; padding-top: 8px; padding-bottom: 10px; }
+  .bq-sel { grid-column: 1; }
+  .bq-sel-price, .bq-sel-about { display: none; }
+  .bq-status { grid-column: 1; min-height: 0; margin: 0; font-size: 13px; line-height: 1.25; }
+  .bq-buttons { grid-column: 2; grid-row: 1 / span 2; }
+  .bq-primary { min-width: 138px; }
+}
+
+/* A phone on its side: the panel scrolls as one, its head and its foot staying put (the tabs and the
+   filters took all the height there is, and the list showed half a row). */
+@media (max-height: 480px) and (pointer: coarse) {
+  /* (its colour runs on under the notch and the home bar, which it stands in from) */
+  .bq-panel { overflow-y: auto; overscroll-behavior: contain; box-shadow: 80px 0 0 var(--sheet-solid), 0 80px 0 var(--sheet-solid), 80px 80px 0 var(--sheet-solid); }
+  .bq-head, .bq-foot { position: sticky; z-index: 4; background: var(--sheet-solid); }
+  .bq-head { top: 0; }
+  .bq-foot { bottom: 0; margin-top: auto; }
+  .bq-foot.vault { background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.12), rgba(var(--accent-rgb), 0.02)), var(--sheet-solid); }
+  .bq-list { flex: none; overflow: visible; }
+}
+/* Safari zooms the page in on a field in smaller letters than this. */
+@media (pointer: coarse) { .bq-search-input { font-size: 16px; } }
 
 /* A phone: the HUD's rows would sit on the showroom's figure and its caption (the boutique shows
    your balance itself), so it steps aside while the boutique is open. */

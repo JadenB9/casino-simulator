@@ -96,3 +96,20 @@ body.calm .vp-status.win { animation: none; color: #fff49a; }
 @media (max-aspect-ratio: 1/1) {
   .vp-layer ~ .tip-line { bottom: 54px; }
 }
+
+/* A touch screen's buttons (index.ts), under the cabinet's screen or, on its side, down its right. */
+.vp-deck { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 8px; padding: 10px; }
+.vp-deck .btn { min-height: 48px; white-space: nowrap; }
+.vp-deck .vp-deal { min-width: 120px; font-size: 18px; }
+@media (max-aspect-ratio: 1/1) { .vp-deck { bottom: 54px; } }
+@media (max-width: 560px) {
+  .vp-deck { width: calc(var(--screen-w) - 20px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .vp-deck .btn { padding-inline: 6px; }
+  .vp-deck .vp-deal { grid-column: 1 / -1; min-height: 56px; }
+  .vp-deck ~ .tip-line { bottom: 188px; }
+}
+@media (max-height: 480px) {
+  .vp-deck { left: auto; right: 10px; bottom: 8px; transform: none; width: 132px; display: grid; gap: 6px; padding: 8px; }
+  .vp-deck .btn { min-height: 44px; }
+  .vp-deck .vp-deal { min-width: 0; min-height: 60px; }
+}

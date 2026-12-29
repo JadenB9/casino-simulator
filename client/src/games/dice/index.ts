@@ -94,7 +94,7 @@ function drawAttract(g: CanvasRenderingContext2D, w: number, h: number): void {
 export const dice: GameClientModule = {
   game: 'dice',
   footprint: PC_FOOTPRINT,
-  createModel: () => pcModel({ attract: attractTexture(drawAttract), accent: ACCENT }),
+  createModel: ({ quality }) => pcModel({ quality, attract: attractTexture(drawAttract), accent: ACCENT }),
   seats: () => [{ position: PC_SEAT, yaw: Math.PI }],
   playPose: () => pcPose(),
 
@@ -183,6 +183,8 @@ export const dice: GameClientModule = {
     fields.append(multField.root, targetField.root, chanceField.root);
     main.append(stage, fields);
     screen.main.append(main);
+    screen.flatBoard({ w: [560, 900], h: 250 });
+    screen.flatExtras([fields], true);
 
     // The bet panel: the facts and the last rolls (the profit on a win is the bet's own line).
     const info = new InfoList('This bet');

@@ -18,6 +18,9 @@
 // layout and before the frame is painted, so nothing is ever drawn in the wrong place), when the
 // window changes, and from the board fit's own measuring as a backstop (check(): only when a box
 // has moved since). One pass reads every box, then writes: no layout is read between two writes.
+//
+// Every box here is in the UI root's own coordinates (what a fixed panel's left and bottom are
+// measured from): on an iPhone on its side the root stands 59 px in from each end of the screen.
 
 /** A bar: the chip tray, or a game's own bottom bar. */
 const BAR = '.tray, [data-dock="bar"]';
@@ -194,16 +197,21 @@ export class Dock {
     this.moved.clear();
     for (const p of pieces) p.el.classList.remove(AWAY);
     // then every read
-    const W = innerWidth;
-    const H = innerHeight;
+    const host = this.ui.getBoundingClientRect();
+    const W = host.width || innerWidth;
+    const H = host.height || innerHeight;
+    const at = (e: Element): Box & { width: number; height: number } => {
+      const r = e.getBoundingClientRect();
+      return { left: r.left - host.left, right: r.right - host.left, top: r.top - host.top, bottom: r.bottom - host.top, width: r.width, height: r.height };
+    };
     // (TOP's order: the History line first, then the dealer's line, which keeps clear of it)
     const tops = ['.th-history', '[data-dock="top"]', '.dealer-line'].flatMap((sel) => kids.filter((e) => e.matches(sel))).filter(visible);
     // (a table's panels, its buttons that stand on their own up there (a Rules button), and its
     // betting clock at the top in the middle, where the dealer's line comes)
-    const steady = kids.filter((o) => !o.matches(TOP) && (o.classList.contains('panel') || o.classList.contains('btn') || isClock(o)) && !TRANSIENT.some((c) => o.classList.contains(c)) && !ignored(o) && !o.closest('.chat') && visible(o)).map((o) => o.getBoundingClientRect());
+    const steady = kids.filter((o) => !o.matches(TOP) && (o.classList.contains('panel') || o.classList.contains('btn') || isClock(o)) && !TRANSIENT.some((c) => o.classList.contains(c)) && !ignored(o) && !o.closest('.chat') && visible(o)).map(at);
     const placedTops: Box[] = [];
     const below = tops.map((e) => {
-      const r = e.getBoundingClientRect();
+      const r = at(e);
       let top = r.top;
       // under every other table panel up here that it would meet (not what comes and goes: a
       // celebration's banner, a toast), and under a top panel placed before it
@@ -226,7 +234,7 @@ export class Dock {
         e.style.top = `${Math.round(top)}px`;
         this.moved.add(e);
       });
-    const bars = kids.filter((e) => e.matches(BAR) && visible(e)).map((e) => e.getBoundingClientRect());
+    const bars = kids.filter((e) => e.matches(BAR) && visible(e)).map(at);
     if (bars.length === 0) {
       writeTops();
       return this.settled();
@@ -238,11 +246,11 @@ export class Dock {
     const others: Box[] = [...bars];
     for (const e of kids) {
       if (docked.has(e) || e.matches(BAR) || e.matches(TOP) || !e.classList.contains('panel') || ignored(e) || e.closest('.chat') || !visible(e)) continue;
-      const r = e.getBoundingClientRect();
+      const r = at(e);
       if (r.top > H * 0.4) others.push(r);
     }
     const sized = shown.map((p) => {
-      const r = p.el.getBoundingClientRect();
+      const r = at(p.el);
       const b = getComputedStyle(p.el).bottom;
       return { at: p.at, w: r.width, h: r.height, left: r.left, floor: b.endsWith('px') ? H - parseFloat(b) : null };
     });

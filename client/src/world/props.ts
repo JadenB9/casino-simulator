@@ -9,13 +9,14 @@ import type { Quality } from '../render/engine3d.ts';
 import type { PropKind, PropPlace } from './decor.ts';
 import type { Chandelier } from './room.ts';
 import { hdr } from './materials.ts';
+import { BAY_H } from './counters.ts';
 import { BAR_STOOL, FURNITURE } from './furniture-spec.ts';
-import { PALM_PLANTER, PLANTER, PODIUM } from './layout.ts';
+import { FOUNTAIN, PALM_PLANTER, PLANTER, PODIUM } from './layout.ts';
 import { loadPieces, piece, pieceMaterial } from './pieces.ts';
 import { calmUniform } from '../app/comfort.ts';
 
 /** Each prop's piece in the furniture packs (pieces.ts), and the size it's built at: what `size` measures. */
-const PIECES: Record<PropKind, { piece: string; built: number }> = {
+export const PIECES: Record<PropKind, { piece: string; built: number }> = {
   stool: { piece: 'bar-stool', built: BAR_STOOL.h },
   couch: { piece: 'sofa', built: FURNITURE.sofa.w },
   coffee: { piece: 'coffee', built: FURNITURE.coffee.w },
@@ -28,6 +29,19 @@ const PIECES: Record<PropKind, { piece: string; built: number }> = {
   // (hung from its spot, which is where it meets the ceiling)
   chandelier: { piece: 'chandelier', built: 1 },
   pendant: { piece: 'pendant', built: 0.26 },
+  'counter-bar': { piece: 'counter-bar', built: BAY_H['counter-bar'] },
+  'counter-bank': { piece: 'counter-bank', built: BAY_H['counter-bank'] },
+  'counter-diner': { piece: 'counter-diner', built: BAY_H['counter-diner'] },
+  'counter-arcade': { piece: 'counter-arcade', built: BAY_H['counter-arcade'] },
+  teddy: { piece: 'teddy', built: 0.28 },
+  gift: { piece: 'gift', built: 0.2 },
+  'sweet-tin': { piece: 'sweet-tin', built: 0.187 },
+  popcorn: { piece: 'popcorn', built: 0.83 },
+  urn: { piece: 'urn', built: 0.435 },
+  squeeze: { piece: 'squeeze', built: 0.2 },
+  napkins: { piece: 'napkins', built: 0.14 },
+  fountain: { piece: 'fountain', built: FOUNTAIN.r },
+  'slot-end': { piece: 'slot-end', built: 1.86 },
   'podium-pit': { piece: 'podium-pit', built: PODIUM.w },
   'bottle-tall': { piece: 'bottle-tall', built: 0.34 },
   'bottle-red': { piece: 'bottle-red', built: 0.3 },
@@ -46,6 +60,8 @@ interface Part {
   geometry: THREE.BufferGeometry;
   material: THREE.Material;
   matrix: THREE.Matrix4;
+  /** It takes each instance's own colour (the pack's `dyed` material). */
+  dyed?: boolean;
 }
 
 /** One kind's instanced meshes (a mesh per part), where each piece stands and in which room. */
@@ -54,7 +70,10 @@ interface Set {
   parts: Part[];
   at: THREE.Matrix4[];
   rooms: string[];
+  colors: (THREE.Color | null)[];
 }
+
+const WHITE = new THREE.Color(1, 1, 1);
 
 export class Props {
   readonly group = new THREE.Group();
@@ -99,13 +118,13 @@ export class Props {
     this.drawn.clear();
     for (const [kind, list] of this.places) {
       const spec = PIECES[kind];
-      const parts = piece(spec.piece, q)?.map((p) => ({ geometry: p.geo, material: pieceMaterial(p.mat, q), matrix: p.matrix }));
+      const parts = piece(spec.piece, q)?.map((p) => ({ geometry: p.geo, material: pieceMaterial(p.mat, q), matrix: p.matrix, dyed: p.mat === 'dyed' }));
       if (!parts) continue;
       const at = list.map((p) => {
         const s = p.size / spec.built;
-        return new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y, p.z), new THREE.Quaternion().setFromAxisAngle(_up, p.ry), new THREE.Vector3(s, s, s));
+        return new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y, p.z), new THREE.Quaternion().setFromAxisAngle(_up, p.ry), new THREE.Vector3(s * (p.wide ?? 1), s, s));
       });
-      const group = this.instance(kind, parts, at, list.map((p) => p.room));
+      const group = this.instance(kind, parts, at, list.map((p) => p.room), list.map((p) => (p.color ? new THREE.Color(p.color) : null)));
       this.drawn.set(kind, { group, set: this.sets[this.sets.length - 1]! });
       this.group.add(group);
     }
@@ -184,7 +203,7 @@ export class Props {
     await this.pieces();
   }
 
-  private instance(name: string, parts: Part[], at: THREE.Matrix4[], rooms: string[]): THREE.Group {
+  private instance(name: string, parts: Part[], at: THREE.Matrix4[], rooms: string[], colors: (THREE.Color | null)[]): THREE.Group {
     const g = new THREE.Group();
     g.name = `prop:${name}`;
     const meshes: THREE.InstancedMesh[] = [];
@@ -196,7 +215,7 @@ export class Props {
       g.add(mesh);
       meshes.push(mesh);
     }
-    const set: Set = { meshes, parts, at, rooms };
+    const set: Set = { meshes, parts, at, rooms, colors };
     this.sets.push(set);
     this.fill(set);
     return g;
@@ -216,6 +235,7 @@ export class Props {
       let n = 0;
       set.at.forEach((a, i) => {
         if (this.visible && !this.visible.has(set.rooms[i]!)) return;
+        if (part.dyed) mesh.setColorAt(n, set.colors[i] ?? WHITE);
         mesh.setMatrixAt(n++, m.multiplyMatrices(a, part.matrix));
       });
       mesh.count = n;

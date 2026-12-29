@@ -1,19 +1,21 @@
-// The Casino War table as it stands on the floor: a wood body cut to the D, a padded rail around
-// the players' arc, the dealer's chip rack, the six-deck shoe on the dealer's left, the discard
+// The Casino War table as it stands on the floor: the half-moon table (table/body.ts),
+// the dealer's chip rack, the six-deck shoe on the dealer's left, the discard
 // holder on the right, a lit limits sign and the printed felt. Everything is built in code; the
 // table view lays its own full-resolution felt and the discard stack over it.
 
 import * as THREE from 'three';
-import { glass, leather, plastic, wood } from '../../table/surfaces.ts';
-import { CHIPS, formatMoney } from '../../../../shared/src/money.ts';
+import { glass, plastic } from '../../table/surfaces.ts';
+import { formatMoney } from '../../../../shared/src/money.ts';
 import { DEFAULT_RULES, DECKS } from '../../../../shared/src/games/war/rules.ts';
 import { tableConfig } from '../../../../shared/src/table-configs.ts';
 import type { TableConfig } from '../../../../shared/src/engine.ts';
 import { repaintable } from '../../table/limit-sign.ts';
 import type { Quality } from '../../render/engine3d.ts';
-import { CHIP_R, CHIP_H, chipRoll } from '../../table/chips.ts';
+import { moonOutline, tableBody } from '../../table/body.ts';
 import { CARD_H, CARD_W } from '../../table/cards.ts';
-import { TOP_Y, CENTER_Z, DEALER_Z, RAIL_R, RACK, SHOE, DISCARD, dShape, makeFelt } from './layout.ts';
+import { dealingShoe, pairedTray } from '../../table/fittings.ts';
+import { TOP_Y, CENTER_Z, DEALER_Z, RAIL_R, RACK, SHOE, DISCARD, makeFelt } from './layout.ts';
+import { ONCE } from '../../render/paint.ts';
 
 export const FLOOR_FELT = 'wr-floor-felt';
 
@@ -21,7 +23,7 @@ function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D)
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  draw(c.getContext('2d')!);
+  draw(c.getContext('2d', ONCE)!);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
@@ -29,9 +31,6 @@ function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D)
 }
 
 let shared: {
-  wood: THREE.Material;
-  leather: THREE.Material;
-  metal: THREE.Material;
   brass: THREE.Material;
   smoke: THREE.Material;
   acrylic: THREE.Material;
@@ -59,9 +58,6 @@ function materials() {
     }
   });
   shared = {
-    wood: wood('#4f2811'),
-    leather: leather('#1f1511', { sheenColor: '#4a3024' }),
-    metal: new THREE.MeshStandardMaterial({ color: '#1c1b1d', roughness: 0.35, metalness: 0.7 }),
     brass: new THREE.MeshStandardMaterial({ color: '#b8904a', metalness: 0.85, roughness: 0.32 }),
     smoke: plastic('#16110e', 0.24),
     acrylic: glass({ opacity: 0.28 }),
@@ -71,61 +67,18 @@ function materials() {
   return shared;
 }
 
-/** An arc around the table centre at height y, from one end of the dealer's edge to the other. */
-class RailCurve extends THREE.Curve<THREE.Vector3> {
-  constructor(
-    private readonly r: number,
-    private readonly y: number,
-    private readonly half: number,
-  ) {
-    super();
-  }
-  override getPoint(t: number, target = new THREE.Vector3()): THREE.Vector3 {
-    const a = -this.half + 2 * this.half * t;
-    return target.set(Math.sin(a) * this.r, this.y, CENTER_Z + Math.cos(a) * this.r);
-  }
-}
-
 function rack(): THREE.Group {
-  const g = new THREE.Group();
-  const tray = new THREE.Mesh(new THREE.BoxGeometry(RACK.w + 0.02, 0.012, RACK.d + 0.014), new THREE.MeshStandardMaterial({ color: '#15110e', roughness: 0.4, metalness: 0.3 }));
-  tray.position.set(RACK.x, TOP_Y + 0.004, RACK.z);
-  g.add(tray);
-  const specs = CHIPS.filter((c) => !c.payoutOnly).slice(0, 7);
-  const count = Math.round((RACK.d * 0.8) / CHIP_H);
-  const gap = RACK.w / (specs.length * 2);
-  // two tubes of each colour, lowest denomination at the dealer's right
-  specs.forEach((spec, i) => {
-    for (let k = 0; k < 2; k++) {
-      const m = chipRoll(spec, count);
-      m.rotation.x = Math.PI / 2;
-      m.position.set(RACK.x - RACK.w / 2 + gap * (i * 2 + k + 0.5), TOP_Y + 0.002 + CHIP_R * 0.55, RACK.z);
-      g.add(m);
-    }
-  });
+  const g = pairedTray(RACK);
+  g.position.set(RACK.x, TOP_Y, RACK.z);
   return g;
 }
 
-/** A six-deck shoe: a smoked wedge with its cards sloping down to the mouth, the top card showing. */
-function shoe(m: ReturnType<typeof materials>): THREE.Group {
+/** A six-deck shoe, its cards sloping down to the mouth, the top card showing. */
+function shoe(m: ReturnType<typeof materials>, quality: Quality): THREE.Group {
   const g = new THREE.Group();
-  const profile = new THREE.Shape();
-  profile.moveTo(0, 0);
-  profile.lineTo(0.22, 0);
-  profile.lineTo(0.22, 0.095);
-  profile.lineTo(0.055, 0.074);
-  profile.lineTo(0, 0.028);
-  profile.lineTo(0, 0);
-  const body = new THREE.Mesh(new THREE.ExtrudeGeometry(profile, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 1 }), m.smoke);
-  body.position.set(-0.03, 0, -0.05);
-  // the cards inside, seen through the open top, and the one at the mouth
-  const stack = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.06, CARD_W + 0.002), [m.edge, m.edge, m.back, m.edge, m.edge, m.edge]);
-  stack.position.set(0.1, 0.05, 0);
-  stack.rotation.z = 0.13;
-  const top = new THREE.Mesh(new THREE.BoxGeometry(CARD_H, 0.0015, CARD_W), [m.edge, m.edge, m.back, m.edge, m.edge, m.edge]);
-  top.rotation.z = 0.36;
-  top.position.set(0.012, 0.052, 0);
-  g.add(body, stack, top);
+  const body = dealingShoe(quality, m.back);
+  body.position.x = -0.03;
+  g.add(body);
   g.position.copy(SHOE.pos);
   g.rotation.y = SHOE.yaw;
   return g;
@@ -199,40 +152,9 @@ export function tableModel(quality: Quality): THREE.Group {
   const g = new THREE.Group();
   g.name = 'war-table';
 
-  // body: the D, a little larger than the felt, 12 cm deep
-  const bodyDepth = 0.12;
-  const body = new THREE.Mesh(new THREE.ExtrudeGeometry(dShape(RAIL_R + 0.03, DEALER_Z - 0.035), { depth: bodyDepth, bevelEnabled: false, curveSegments: 72 }), m.wood);
-  body.rotation.x = -Math.PI / 2;
-  // (its top 3 mm under the felt: at the felt's own 0.3 mm the wood fought through the whole felt)
-  body.position.y = TOP_Y - bodyDepth - 0.003;
-  g.add(body);
+  g.add(tableBody('table-half', quality, () => ({ outline: moonOutline(RAIL_R + 0.03, RAIL_R + 0.03, CENTER_Z, DEALER_Z - 0.035), top: TOP_Y, depth: 0.12 })));
 
-  // padded rail on the players' arc, capped where it meets the dealer's edge
-  const half = Math.acos((DEALER_Z - 0.01 - CENTER_Z) / RAIL_R);
-  const railY = TOP_Y + 0.022;
-  g.add(new THREE.Mesh(new THREE.TubeGeometry(new RailCurve(RAIL_R, railY, half), 120, 0.042, 14, false), m.leather));
-  for (const s of [-1, 1]) {
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.042, 14, 10), m.leather);
-    cap.position.set(s * Math.sin(half) * RAIL_R, railY, CENTER_Z + Math.cos(half) * RAIL_R);
-    g.add(cap);
-  }
-
-  // dealer's edge: a wood bumper the length of the straight side
-  const edgeHalf = Math.sqrt(RAIL_R ** 2 - (DEALER_Z - CENTER_Z) ** 2);
-  const bumper = new THREE.Mesh(new THREE.BoxGeometry(edgeHalf * 2, 0.03, 0.04), m.wood);
-  bumper.position.set(0, TOP_Y + 0.01, DEALER_Z - 0.018);
-  g.add(bumper);
-
-  g.add(rack(), shoe(m), discardHolder(m), limitSign(m));
-
-  // two pedestals
-  for (const x of [-0.55, 0.55]) {
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, TOP_Y - bodyDepth, 20), m.metal);
-    col.position.set(x, (TOP_Y - bodyDepth) / 2, -0.12);
-    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.23, 0.03, 28), m.metal);
-    foot.position.set(x, 0.015, -0.12);
-    g.add(col, foot);
-  }
+  g.add(rack(), shoe(m, quality), discardHolder(m), limitSign(m));
 
   const felt = makeFelt(DEFAULT_RULES, quality === 'high' ? 520 : 320);
   felt.mesh.position.y = TOP_Y + 0.0003;

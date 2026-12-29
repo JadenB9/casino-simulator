@@ -209,7 +209,7 @@ export async function workbench(name, spec, { d, stage }) {
   const top = 0.94;
   const n = pick(d, 5, 3);
   for (let k = 0; k < n; k++) board(w - 0.01, 0.055, (deep - 0.01) / n - 0.002, { y: top - 0.0275, z: -deep / 2 + 0.005 + ((deep - 0.01) / n) * (k + 0.5) }, 0.0008);
-  for (let k = 0; k < 3; k++) board(w - 0.16, 0.022, 0.19, { y: 0.24, z: -0.2 + k * 0.2 }, 0.004);
+  for (let k = 0; k < 3; k++) board(w - 0.156, 0.022, 0.19, { y: 0.24, z: -0.2 + k * 0.2 }, 0.004);
   const L = (q) => [[-q, -q], [q, -q], [q, -q + 0.006], [-q + 0.006, -q + 0.006], [-q + 0.006, q], [-q, q]];
   const [x, z] = [w / 2 - 0.06, deep / 2 - 0.06];
   for (const e of [-1, 1]) {

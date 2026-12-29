@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { glass, leather, wood } from '../../table/surfaces.ts';
 import type { Quality } from '../../render/engine3d.ts';
+import { ONCE } from '../../render/paint.ts';
 
 export const FELT_COLOR = '#16593a';
 
@@ -12,7 +13,7 @@ function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D)
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  draw(c.getContext('2d')!);
+  draw(c.getContext('2d', ONCE)!);
   const t = new THREE.CanvasTexture(c);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;

@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { GOLDRUSH, type GoldSymbol } from '../../../../shared/src/games/slots/goldrush.ts';
-import { at, box, merge, slab, uvFromBounds } from './cabinet.ts';
+import { at, box, slab, uvFromBounds } from './cabinet.ts';
 import { registerSkin } from './build.ts';
 import { disclaimers, rays, roundRect, text, type OverlaySpec, type Skin, type SkinLayout, type TopperParts } from './skin.ts';
 
@@ -459,7 +459,7 @@ function topper(l: SkinLayout): TopperParts {
   const board = slab(s, 0.05, 0.006, 0.0).applyMatrix4(at(0, l.top, 0));
   const face = new THREE.PlaneGeometry(l.width - 0.16, 0.23).toNonIndexed();
   uvFromBounds(face, PORTAL_FACE);
-  face.applyMatrix4(at(0, l.top + 0.165, 0.05 + 0.002));
+  face.applyMatrix4(at(0, l.top + 0.165, 0.05 + 0.0026));
   const trim = [
     // brass brackets where the board hangs, and the brass cap along the beam
     box(0.04, 0.05, 0.06, at(-l.width / 2 + 0.12, l.top + 0.305, 0.03)),
@@ -479,15 +479,7 @@ function topper(l: SkinLayout): TopperParts {
       colors.push(new THREE.Color(i % 2 ? '#ffb347' : '#ffe2a0'));
     }
   }
-  const strip = (x: number, y0: number, y1: number, z: number) => {
-    const g = box(0.01, y1 - y0, 0.01, at(x, (y0 + y1) / 2, z));
-    const c = new THREE.Color('#ff9f2e');
-    g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: g.getAttribute('position').count }, () => [c.r, c.g, c.b]).flat(), 3));
-    return g;
-  };
-  const e = l.width / 2 + 0.002;
-  const leds = merge([strip(-e, 0.12, 0.62, 0.252), strip(e, 0.12, 0.62, 0.252), strip(-e, 0.9, 1.46, 0.272), strip(e, 0.9, 1.46, 0.272)]);
-  return { body: [...posts, beam, board], trim, printed: [face], bulbs: { spots, colors, radius: 0.0095 }, leds };
+  return { body: [...posts, beam, board], trim, printed: [face], bulbs: { spots, colors, radius: 0.0095 }, glow: ['#ff9f2e', '#ff9f2e'] };
 }
 
 const LINE_COLORS = ['#ffd36b', '#ff8a3d', '#6dd3ff', '#9dff7a', '#ff6b8b', '#c79bff', '#ffe98a', '#4fe3c1', '#ffb0d0', '#b5e8ff'];

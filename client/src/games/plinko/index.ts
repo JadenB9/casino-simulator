@@ -69,7 +69,7 @@ function drawAttract(g: CanvasRenderingContext2D, w: number, h: number): void {
 export const plinko: GameClientModule = {
   game: 'plinko',
   footprint: PC_FOOTPRINT,
-  createModel: () => pcModel({ attract: attractTexture(drawAttract), accent: ACCENT }),
+  createModel: ({ quality }) => pcModel({ quality, attract: attractTexture(drawAttract), accent: ACCENT }),
   seats: () => [{ position: PC_SEAT, yaw: Math.PI }],
   playPose: () => pcPose(),
 
@@ -130,6 +130,7 @@ export const plinko: GameClientModule = {
       },
     });
     screen.main.append(board.root);
+    screen.flatBoard({ w: [600, 640], h: 380 }, undefined, (w, h, flat) => board.resize(w, h, flat));
 
     const riskSeg = new SegChoice(RISKS.map((r) => ({ value: r, label: RISK_NAMES[r] })), risk, (r) => {
       risk = r;

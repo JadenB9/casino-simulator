@@ -48,7 +48,7 @@ describe('happy hour at the bar', () => {
     const p = await player('hh_edges');
     const paid: number[] = [];
     for (const at of [h.start - 1, h.start, h.end - 1, h.end]) {
-      clockAt(at);
+      clockAt(at, true);
       const res = await order(p, 'beer');
       expect(res.status).toBe(200);
       paid.push((await res.json<any>()).order.price);

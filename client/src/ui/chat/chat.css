@@ -24,7 +24,7 @@
   flex-direction: column;
   align-items: flex-end;
   gap: 8px;
-  max-width: calc(100vw - 32px);
+  max-width: calc(var(--screen-w) - 32px);
   transition: bottom 0.25s var(--ease);
 }
 #ui .chat .chat-peeks { pointer-events: none; }
@@ -85,7 +85,7 @@
 .chat.muted .chat-dock { color: var(--ink-3); }
 
 /* Previews of the newest lines while the box is closed, above the dock, newest lowest. */
-.chat-peeks { display: grid; justify-items: end; gap: 6px; max-width: min(360px, calc(100vw - 32px)); }
+.chat-peeks { display: grid; justify-items: end; gap: 6px; max-width: min(360px, calc(var(--screen-w) - 32px)); }
 .chat-peek {
   max-width: 100%;
   padding: 6px 11px 7px;
@@ -116,7 +116,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  width: min(360px, calc(100vw - 32px));
+  width: min(360px, calc(var(--screen-w) - 32px));
   background: rgba(var(--glass-rgb), 0.96);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
@@ -295,7 +295,7 @@ html.touch-ui .chat.idle .chat-box {
   position: absolute;
   right: 96px;
   bottom: 0;
-  width: min(300px, calc(100vw - 290px));
+  width: min(300px, calc(var(--screen-w) - 290px));
   background: rgba(var(--glass-rgb), 0.42);
 }
 html.touch-ui .chat.idle .chat-head, html.touch-ui .chat.idle .chat-line-in, html.touch-ui .chat.idle .chat-box::before, html.touch-ui .chat.idle .chat-note { display: none; }
@@ -308,6 +308,7 @@ html.touch-ui .chat.idle .chat-log {
   mask-image: linear-gradient(transparent, #000 22px);
 }
 html.touch-ui .chat.idle .chat-line { font-size: 15px; }
+html.touch-ui .chat.idle:not(:has(.chat-list:not([hidden]) .chat-line)) .chat-box { visibility: hidden; }
 
 /* A short screen (a phone on its side): no quick emotes row, so the box fits between a table's
    bar and the HUD (the wheel and the HUD's button are there). */
@@ -316,12 +317,13 @@ html.touch-ui .chat.idle .chat-line { font-size: 15px; }
   .chat-quick + .chat-line-in { border-top: 1px solid var(--line); }
 }
 
-/* Narrow screens: clear of the site's back chip along the bottom edge. */
-@media (max-width: 520px) {
-  .chat { --chat-base: 56px; }
+/* A phone upright: the button in the strip along the bottom edge the site's back chip keeps (every
+   game's bar stands above it), so it's never over a game; the box opens over it. */
+@media (max-width: 560px) {
+  .chat { --chat-base: 5px; right: 10px; }
   .chat-kc { display: none; }
   /* upright, the idle lines go over the action button and its caption (world/touch.css), above the stick */
-  html.touch-ui .chat.idle .chat-box { right: 0; bottom: 194px; width: min(300px, calc(100vw - 32px)); }
+  html.touch-ui .chat.idle .chat-box { right: 0; bottom: 245px; width: min(300px, calc(var(--screen-w) - 32px)); }
 }
 
 /* ---------------------------------------------------------------- speech bubbles */
@@ -401,6 +403,18 @@ body.calm .chat-line, body.calm .chat-jump, body.calm .chat-peek, body.calm .cha
   .chat-input { height: 44px; }
   .chat-send { width: 44px; height: 44px; }
 }
+
+/* A phone upright: 44 px tall, the height of the strip it stands in. */
+@media (pointer: coarse) and (max-width: 560px) {
+  .chat-dock { height: 44px; padding-inline: 14px; }
+}
+/* At a table on a phone on its side there's no corner to spare: the button joins the HUD's (panel.ts),
+   as one of them, its count on its corner; the newest lines drop from under the HUD. */
+.chat-dock.in-hud { position: relative; display: grid; place-items: center; width: var(--hud-btn); height: var(--hud-btn); padding: 0; flex: none; }
+.chat-dock.in-hud .chat-dock-label, .chat-dock.in-hud .chat-kc { display: none; }
+.chat-dock.in-hud .chat-badge { position: absolute; top: -5px; right: -5px; margin: 0; }
+.chat-dock.in-hud[aria-expanded='true'] { color: #fff; border-color: transparent; background: var(--accent); }
+.chat.docked .chat-peeks { position: fixed; top: var(--below-hud); right: 10px; }
 
 /* v7.1: on a touch screen the close is big and plain to see */
 @media (pointer: coarse) {

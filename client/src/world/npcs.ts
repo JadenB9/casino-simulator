@@ -93,22 +93,79 @@ export function standBehind(hit: (x: number, y: number) => number | null, x: num
   return Number.isFinite(z) ? z : -0.9;
 }
 
-/** Rays against a station's model, in its own frame: the first surface met heading +z from far behind. */
-function modelHits(s: WorldStation): (x: number, y: number) => number | null {
-  const ray = new THREE.Raycaster();
-  const from = new THREE.Vector3();
-  const dir = new THREE.Vector3();
-  const local = new THREE.Vector3();
+/**
+ * The first surface of a station's model met heading +z from far behind the dealer, in its own frame,
+ * at every point standBehind looks from round x. Every triangle is laid over those hundred-odd points
+ * once: a ray at a time against each of a table's twenty thousand triangles took a second of the
+ * loading. As a ray does, it passes through a face from behind.
+ */
+function modelHits(s: WorldStation, x: number): (x: number, y: number) => number | null {
+  const xs = PROBE_X.map((dx) => x + dx);
+  const rows = PROBE_Y.length;
+  const front = new Float64Array(xs.length * rows).fill(Infinity);
   s.anchor.updateWorldMatrix(true, true);
-  const q = new THREE.Quaternion();
-  s.anchor.getWorldQuaternion(q);
-  return (x, y) => {
-    s.anchor.localToWorld(from.set(x, y, -4));
-    dir.set(0, 0, 1).applyQuaternion(q);
-    ray.set(from, dir);
-    ray.far = 8;
-    const hit = ray.intersectObject(s.model, true).find((h) => (h.object as THREE.Mesh).isMesh && !(h.object as THREE.SkinnedMesh).isSkinnedMesh);
-    return hit ? s.anchor.worldToLocal(local.copy(hit.point)).z : null;
+  const inv = new THREE.Matrix4().copy(s.anchor.matrixWorld).invert();
+  const m = new THREE.Matrix4();
+  const im = new THREE.Matrix4();
+  const v = new THREE.Vector3();
+  let p = new Float64Array(0);
+  /** One triangle, its corners at a, b and d in p; `out`: 1 seen from its front alone, -1 from its back, 0 from both. */
+  const lay = (a: number, b: number, d: number, out: number) => {
+    const [ax, ay, bx, by, dx, dy] = [p[a]!, p[a + 1]!, p[b]!, p[b + 1]!, p[d]!, p[d + 1]!];
+    // twice its area as the players see it (from +z): above 0 its front is toward them, not the dealer
+    const area = (bx - ax) * (dy - ay) - (dx - ax) * (by - ay);
+    if (area === 0 || area * out > 0) return;
+    for (let i = 0; i < xs.length; i++) {
+      const px = xs[i]!;
+      if (px < Math.min(ax, bx, dx) || px > Math.max(ax, bx, dx)) continue;
+      for (let j = 0; j < rows; j++) {
+        const py = PROBE_Y[j]!;
+        const u = ((px - ax) * (dy - ay) - (dx - ax) * (py - ay)) / area;
+        const w = ((bx - ax) * (py - ay) - (px - ax) * (by - ay)) / area;
+        if (u < 0 || w < 0 || u + w > 1) continue;
+        const z = p[a + 2]! + u * (p[b + 2]! - p[a + 2]!) + w * (p[d + 2]! - p[a + 2]!);
+        if (z > -4 && z < front[i * rows + j]!) front[i * rows + j] = z;
+      }
+    }
+  };
+  s.model.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || (mesh as THREE.SkinnedMesh).isSkinnedMesh) return;
+    // (some glows and cards are made for no ray to touch)
+    if (mesh.raycast !== THREE.Mesh.prototype.raycast && mesh.raycast !== THREE.InstancedMesh.prototype.raycast) return;
+    const { index, drawRange, groups } = mesh.geometry;
+    const pos = mesh.geometry.getAttribute('position');
+    if (!pos) return;
+    const inst = (mesh as THREE.InstancedMesh).isInstancedMesh ? (mesh as THREE.InstancedMesh) : null;
+    const end = Math.min(index ? index.count : pos.count, drawRange.start + drawRange.count);
+    const many = Array.isArray(mesh.material);
+    const mats = many ? (mesh.material as THREE.Material[]) : [mesh.material as THREE.Material];
+    if (p.length < pos.count * 3) p = new Float64Array(pos.count * 3);
+    m.multiplyMatrices(inv, mesh.matrixWorld);
+    for (let c = 0; c < (inst ? inst.count : 1); c++) {
+      if (inst) inst.getMatrixAt(c, im);
+      const to = inst ? im.premultiply(m) : m;
+      const turned = to.determinant() < 0 ? -1 : 1;
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(to);
+        p[i * 3] = v.x;
+        p[i * 3 + 1] = v.y;
+        p[i * 3 + 2] = v.z;
+      }
+      for (const g of many ? groups : [{ start: 0, count: Infinity, materialIndex: 0 }]) {
+        const side = mats[g.materialIndex ?? 0]?.side ?? THREE.FrontSide;
+        const out = side === THREE.DoubleSide ? 0 : side === THREE.BackSide ? -turned : turned;
+        const last = Math.min(end, g.start + g.count) - 2;
+        for (let k = Math.max(g.start, drawRange.start); k < last; k += 3) {
+          if (index) lay(index.getX(k) * 3, index.getX(k + 1) * 3, index.getX(k + 2) * 3, out);
+          else lay(k * 3, k * 3 + 3, k * 3 + 6, out);
+        }
+      }
+    }
+  });
+  return (px, py) => {
+    const z = front[xs.indexOf(px) * rows + PROBE_Y.indexOf(py)]!;
+    return Number.isFinite(z) ? z : null;
   };
 }
 
@@ -190,7 +247,7 @@ function dealerSpot(s: WorldStation, points: Float32Array): { x: number; z: numb
       x = cx + Math.sign(-cx || 1) * 0.36;
     }
   }
-  return { x, z: standBehind(modelHits(s), x), turn: 0 };
+  return { x, z: standBehind(modelHits(s, x), x), turn: 0 };
 }
 
 /** Every post on the floor: the tables' dealers, then the bartender and the cashier. */

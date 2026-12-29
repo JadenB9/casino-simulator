@@ -68,3 +68,16 @@
 
 /* calm: no glint across the gems */
 body.calm .dm-slot.lit .dm-gem::after { animation: none; }
+
+/* On a phone (online.css, "Flat"): the five gems and the hand's name; the paytable is in the panel. */
+.os-screen.flat .dm-stand { left: 0; right: 0; top: 10px; gap: 12px; }
+.os-screen.flat .dm-slot { width: 108px; height: 146px; }
+.os-screen.flat .dm-socket { width: 76px; height: 76px; }
+.os-screen.flat .dm-gem { width: 86px; height: 86px; }
+.os-screen.flat .dm-verdict { top: 172px; }
+.os-screen.flat .dm-verdict-idle, .os-screen.flat .dm-verdict-pay { font-size: 22px; }
+.os-more .dm-paytable { position: static; grid-template-columns: repeat(auto-fit, minmax(78px, 1fr)); gap: 6px; padding: 0; background: none; }
+.os-more .dm-pay { gap: 4px; padding: 9px 2px 8px; }
+.os-more .dm-dot { width: 9px; height: 9px; }
+.os-more .dm-pay-mult { font-size: 20px; }
+.os-more .dm-pay-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }

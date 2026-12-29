@@ -18,7 +18,7 @@
    through .pass to the panels). */
 .sb-hud { position: fixed; top: var(--below-hud, 82px); left: 16px; right: 16px; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .sb-side { flex: none; display: grid; justify-items: end; gap: 8px; margin-top: calc(var(--below-party, var(--below-hud, 82px)) - var(--below-hud, 82px)); margin-left: auto; }
-.sb-history { flex: 0 1 auto; min-width: 0; padding: 8px 12px 10px; max-width: min(620px, calc(100vw - 420px)); }
+.sb-history { flex: 0 1 auto; min-width: 0; padding: 8px 12px 10px; max-width: min(620px, calc(var(--screen-w) - 420px)); }
 .sb-history-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
 .sb-history-count { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* the log in figures, under the strip */
@@ -120,7 +120,7 @@ body.calm .sb-board { animation: sb-rise-calm 0.35s both; }
   .sb-roll.latest { margin-right: 0; }
   .sb-roll:nth-child(n + 12) { display: none; }
   .sb-players { order: 3; min-width: 0; }
-  .sb-tip { max-width: calc(100vw - 24px); }
+  .sb-tip { max-width: calc(var(--screen-w) - 24px); }
 }
 /* On its side: slimmer corner panels. */
 @media (max-height: 480px) {

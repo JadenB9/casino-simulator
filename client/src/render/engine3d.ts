@@ -14,16 +14,18 @@ export type Quality = 'high' | 'low';
 const QUALITY_KEY = 'casino.quality';
 
 /**
- * Phones and tablets: a touch screen is the main pointer. They start on Low graphics and never
- * render more than 1.5 device pixels per CSS pixel; a 3x phone screen would otherwise ask for
- * four times the pixels of a laptop's, on a much smaller GPU.
+ * Phones and tablets: a touch screen is the main pointer. They start on Low graphics, at up to two
+ * device pixels per CSS pixel, and draw fewer when their frames run slow (world/bloom.ts PixelRatio).
  */
 export function isMobile(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0;
 }
 
-/** The most device pixels per CSS pixel the renderer ever uses. */
-export const MOBILE_MAX_PIXEL_RATIO = 1.5;
+/**
+ * The most device pixels per CSS pixel the renderer ever uses. A 3x phone's own would be more than
+ * twice the pixels of two, for a difference you'd need a magnifying glass to see.
+ */
+export const MAX_PIXEL_RATIO = 2;
 
 export function savedQuality(): Quality {
   try {
@@ -84,8 +86,8 @@ export class Engine3D {
    */
   paused = false;
 
-  /** The ceiling on the pixel ratio: 1.5 on phones and tablets, 2 elsewhere. */
-  readonly maxPixelRatio: number;
+  /** The ceiling on the pixel ratio. */
+  readonly maxPixelRatio = MAX_PIXEL_RATIO;
 
   /** Whether the scene is drawn into a picture that is then graded onto the canvas (world/bloom.ts sets it). */
   offscreen: () => boolean = () => false;
@@ -109,7 +111,6 @@ export class Engine3D {
     installGI();
     installSoftShadows();
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: opts.antialias ?? high, powerPreference: 'high-performance' });
-    this.maxPixelRatio = isMobile() ? MOBILE_MAX_PIXEL_RATIO : 2;
     // A shader drawn into a picture of ours is not the one drawn to the canvas (that one tone-maps
     // and encodes as well), and three compiles for whichever it is set to draw to.
     const compileAsync = this.renderer.compileAsync.bind(this.renderer);
@@ -124,7 +125,7 @@ export class Engine3D {
     // the same ceiling, so a phone never renders at its full 3x.
     const setPixelRatio = this.renderer.setPixelRatio.bind(this.renderer);
     this.renderer.setPixelRatio = (value: number) => setPixelRatio(Math.min(value, this.maxPixelRatio));
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, high ? 2 : 1));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, high || isMobile() ? 2 : 1));
     // the film the game is shot on (world/bloom.ts develops it): bright light rolls off to white
     this.renderer.toneMapping = THREE.AgXToneMapping;
     this.renderer.toneMappingExposure = EXPOSURE;
@@ -179,7 +180,7 @@ export class Engine3D {
   }
 
   private dprChanged = (): void => {
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.quality === 'high' ? 2 : 1));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.quality === 'high' || isMobile() ? 2 : 1));
     this.resize();
     for (const fn of this.dprs) fn(window.devicePixelRatio);
     this.watchDpr();

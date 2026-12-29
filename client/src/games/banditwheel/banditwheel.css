@@ -198,3 +198,28 @@
   .bw-tally-sq { width: 14px; height: 14px; }
   .bw-players { display: none; }
 }
+
+/* A phone upright: above the strip with the back chip and the chat button. The winnings and the
+   stack share one line, and the name goes (it's on the wheel's own sign). */
+@media (max-width: 560px) and (max-aspect-ratio: 1/1) {
+  .bw-panel { bottom: 54px; }
+  .bw-head { display: none; }
+  .bw-row:last-child { grid-template-columns: 1fr auto; }
+  .bw-row:last-child .bw-box { padding: 4px 9px; }
+  .bw-win { grid-auto-flow: column; justify-content: start; align-items: baseline; gap: 10px; }
+  .bw-meters { grid-auto-flow: column; gap: 12px; }
+  .bw-meters > * { display: flex; align-items: baseline; gap: 5px; }
+  :root:has(.bw-panel) { --tip-bottom: 390px; }
+}
+/* On its side in a browser there's less height still: slimmer boxes, the same line at the foot. */
+@media (max-height: 400px) {
+  .bw-panel { bottom: 4px; }
+  .bw-box { padding: 3px 9px; }
+  .bw-secs svg { width: 36px; height: 36px; }
+  .bw-secs-num { font-size: 18px; }
+  .bw-time-label { font-size: 16px; }
+  .bw-slot-face { width: 36px; height: 36px; }
+  .bw-slot-all { display: none; }
+  .bw-win { grid-auto-flow: column; justify-content: start; align-items: baseline; gap: 10px; }
+  .bw-meters > * { display: flex; align-items: baseline; gap: 5px; }
+}

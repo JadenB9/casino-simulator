@@ -64,3 +64,7 @@
 
 /* calm: tiles turn without the sparkle or the flash */
 body.calm .mn-tile.land::before { display: none; }
+
+/* On a phone (online.css, "Flat"): the grid alone, its field gone, so a tile is a thumb's size. */
+.os-screen.flat .mn-board { padding-top: 0; }
+.os-screen.flat .mn-grid { padding: 0; border: 0; background: none; box-shadow: none; }

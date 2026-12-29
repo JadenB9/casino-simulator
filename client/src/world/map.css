@@ -13,7 +13,7 @@
 .map-plan { min-width: 0; }
 
 /* the two tabs over the list beside the plan */
-.map-side { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px; min-width: 0; max-height: calc(100dvh - 190px); }
+.map-side { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px; min-width: 0; max-height: calc(var(--screen-h) - 190px); }
 .map-tabs { display: flex; gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--well); }
 .map-tab { flex: 1; min-height: 36px; padding: 0 10px; border: 0; border-radius: 4px; background: none; color: var(--ink-2); font: 600 15px var(--ui); cursor: pointer; transition: background 0.15s, color 0.15s; }
 .map-tab:hover { color: var(--ink); }
@@ -46,8 +46,8 @@
 .map-game-far { grid-area: far; font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 
 /* The whole plan in view, however tall the building grows: as wide as there's room, never taller than the window allows */
-.map-svg { display: block; width: auto; max-width: 100%; height: auto; max-height: calc(100dvh - 260px); margin: 0 auto; background: #0b111c; border: 1px solid var(--line); border-radius: 4px; }
-.map-directory .map-svg { max-height: calc(100dvh - 200px); }
+.map-svg { display: block; width: auto; max-width: 100%; height: auto; max-height: calc(var(--screen-h) - 260px); margin: 0 auto; background: #0b111c; border: 1px solid var(--line); border-radius: 4px; }
+.map-directory .map-svg { max-height: calc(var(--screen-h) - 200px); }
 .map-room { stroke: rgba(0, 0, 0, 0.35); stroke-width: 0.1; opacity: 0.62; cursor: pointer; transition: opacity 0.15s; }
 .map-room:hover { opacity: 0.8; }
 .map-room.here { opacity: 0.78; }
@@ -92,7 +92,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  max-width: calc(100vw - 32px);
+  max-width: calc(var(--screen-w) - 32px);
   padding: 5px 6px 5px 10px;
   border: 1px solid var(--line-strong);
   border-radius: 999px;
@@ -130,7 +130,11 @@ html.touch-ui .map-way-stop { width: 40px; height: 40px; }
   .map-svg { max-height: 58dvh; }
 }
 @media (max-height: 480px) {
-  .map-svg { max-height: calc(100dvh - 150px); }
+  .map-svg { max-height: calc(var(--screen-h) - 150px); }
+  /* the list runs on down the panel, the plan staying beside it */
+  .map-side { max-height: none; }
+  .map-tabpanel { overflow: visible; }
+  .map-plan { position: sticky; top: 0; }
 }
 
 /* Reduce flashing & motion (app/comfort.ts) */

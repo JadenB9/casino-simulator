@@ -18,6 +18,8 @@ export interface Frame {
 }
 
 const M = { left: 58, right: 26, top: 24, bottom: 36 };
+/** A graph this narrow is a phone's (crash.css), drawn at about two thirds: its labels are larger. */
+const NARROW = 780;
 /** The most points the curve is drawn with. */
 const MAX_SAMPLES = 240;
 const LINE = '#ffb020';
@@ -84,7 +86,7 @@ export class CrashGraph {
     const Y = (mult: number) => M.top + ph - ((mult - 1) / (yMax - 1)) * ph;
 
     // Grid and labels.
-    g.font = '600 13px system-ui, sans-serif';
+    g.font = `600 ${w < NARROW ? 19 : 13}px system-ui, sans-serif`;
     g.textBaseline = 'middle';
     g.lineWidth = 1;
     const ys = niceStep(yMax - 1, 5);

@@ -40,6 +40,8 @@ ctx.stage.board(regionPoints(felt, (id) => id.startsWith('R|')), around(DEALER_C
 
 // a machine: its face; a computer: the monitor's glass (OnlineScreen.follow() does this itself)
 ctx.stage.board(playFace(layout));
+// where a phone's few centimetres want it nearer than the game's own framing: up to 1.6 times
+ctx.stage.boardNear(1.6, playFace(layout, true));
 
 // a view that swings the camera to another shot says what that shot must show, and ends it
 stage.shot(WHEEL_POSE, ring([WHEEL_X, TOP_Y, 0], WHEEL_R));

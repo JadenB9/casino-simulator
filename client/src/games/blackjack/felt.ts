@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { Felt, type FeltSpec } from '../../table/felt.ts';
 import { DEALER_Z, FELT_RX, FELT_RZ, INSURANCE_ARC, PAYS_ARC, RULE_ARC, SEATS, SPOT_R, spotAt } from './layout.ts';
+import { ONCE } from '../../render/paint.ts';
 
 export const FELT_GREEN = '#134b32';
 const INK = 'rgba(236, 210, 150, 0.9)';
@@ -167,7 +168,7 @@ export function floorFeltMaterial(): THREE.MeshStandardMaterial {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   const paint = () => {
-    const g = canvas.getContext('2d')!;
+    const g = canvas.getContext('2d', ONCE)!;
     g.fillStyle = FELT_GREEN;
     g.fillRect(0, 0, canvas.width, canvas.height);
     g.save();

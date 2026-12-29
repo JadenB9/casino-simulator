@@ -11,7 +11,7 @@
 // so its clone is wrapped to hand every material the very same objects for these.
 
 import * as THREE from 'three';
-import { LAYERS, PACK_GAIN, PACK_STOPS, PER_M, TEXELS, WALL_PAD } from '../world/light/atlas.ts';
+import { LAYERS, PACK_GAIN, PACK_STOPS, PER_M, TEXELS, WALL_PAD, WALL_SKIN } from '../world/light/atlas.ts';
 import { CITY_PARS, cityLitUniforms } from './city-light.ts';
 
 /** The reflections' octahedral map: the sharp level's side, and how many levels go beside it. */
@@ -112,10 +112,10 @@ vec2 giSurfaceAt( vec3 p, vec3 n, vec4 room, vec4 info ) {
   float d = ( room.w - room.z ) * T;
   float v = clamp( p.y * T, 0.5, info.x * T - 0.5 );
   float along = -1.0;
-  if ( n.z > 0.9 && p.z - room.z < 0.16 ) along = clamp( ( p.x - room.x ) * T, 0.5, w - 0.5 );
-  else if ( n.z < -0.9 && room.w - p.z < 0.16 ) along = clamp( ( p.x - room.x ) * T, 0.5, w - 0.5 ) + w + ${f(WALL_PAD)};
-  else if ( n.x > 0.9 && p.x - room.x < 0.16 ) along = clamp( ( p.z - room.z ) * T, 0.5, d - 0.5 ) + 2.0 * ( w + ${f(WALL_PAD)} );
-  else if ( n.x < -0.9 && room.y - p.x < 0.16 ) along = clamp( ( p.z - room.z ) * T, 0.5, d - 0.5 ) + 2.0 * ( w + ${f(WALL_PAD)} ) + d + ${f(WALL_PAD)};
+  if ( n.z > 0.9 && p.z - room.z < ${f(WALL_SKIN)} ) along = clamp( ( p.x - room.x ) * T, 0.5, w - 0.5 );
+  else if ( n.z < -0.9 && room.w - p.z < ${f(WALL_SKIN)} ) along = clamp( ( p.x - room.x ) * T, 0.5, w - 0.5 ) + w + ${f(WALL_PAD)};
+  else if ( n.x > 0.9 && p.x - room.x < ${f(WALL_SKIN)} ) along = clamp( ( p.z - room.z ) * T, 0.5, d - 0.5 ) + 2.0 * ( w + ${f(WALL_PAD)} );
+  else if ( n.x < -0.9 && room.y - p.x < ${f(WALL_SKIN)} ) along = clamp( ( p.z - room.z ) * T, 0.5, d - 0.5 ) + 2.0 * ( w + ${f(WALL_PAD)} ) + d + ${f(WALL_PAD)};
   vec2 at = along < 0.0 || p.y > info.x ? vec2( -1.0 ) : info.zw + vec2( along, v );
   if ( n.y > 0.9 && p.y < 0.14 ) at = flat2;
   if ( n.y < -0.9 && p.y > info.x - 0.12 ) at = flat2 + vec2( giSite.z * T, 0.0 );

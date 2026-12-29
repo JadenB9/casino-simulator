@@ -12,6 +12,7 @@ import type { Quality } from '../../render/engine3d.ts';
 import { WHEEL as STOPS_ORDER, STOPS } from '../../../../shared/src/games/bigsix/rules.ts';
 import { SYMBOL_COLOR, billValue, drawNote, drawStar, drawCrown } from './art.ts';
 import { GEO, SECTOR } from './spin.ts';
+import { ONCE } from '../../render/paint.ts';
 
 export const ROTOR_NAME = 'bigsix-rotor';
 export const FLAP_NAME = 'bigsix-flap';
@@ -152,7 +153,7 @@ function faceTexture(quality: Quality): THREE.CanvasTexture {
   const size = quality === 'high' ? 2048 : 1024;
   const c = document.createElement('canvas');
   c.width = c.height = size;
-  paintFace(c.getContext('2d')!, size);
+  paintFace(c.getContext('2d', ONCE)!, size);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   // as sharp as the renderer allows (three.js caps it at the GPU's most), for the stops seen at an angle
@@ -164,7 +165,7 @@ function hubTexture(): THREE.CanvasTexture {
   const size = 256;
   const c = document.createElement('canvas');
   c.width = c.height = size;
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', ONCE)!;
   g.translate(size / 2, size / 2);
   const grad = g.createRadialGradient(-30, -40, 10, 0, 0, size / 2);
   grad.addColorStop(0, '#5a2a18');
@@ -188,7 +189,7 @@ function crestTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 1024;
   c.height = 320;
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', ONCE)!;
   g.fillStyle = '#140a06';
   g.fillRect(0, 0, c.width, c.height);
   g.strokeStyle = '#d8b06a';
@@ -242,7 +243,7 @@ function buildRotor(quality: Quality, mats: Mats): THREE.Group {
   const tex = faceTexture(quality);
   const faceMat = new THREE.MeshStandardMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.2, roughness: 0.42, metalness: 0 });
   const face = new THREE.Mesh(new THREE.CircleGeometry(FACE_R, seg), faceMat);
-  face.position.z = 0.0012;
+  face.position.z = 0.0024;
   rotor.add(face);
 
   const rim = new THREE.Mesh(new THREE.TorusGeometry((FACE_R + RIM_R) / 2, (RIM_R - FACE_R) / 2 + 0.002, quality === 'high' ? 16 : 8, seg), mats.lacquer);
@@ -254,7 +255,7 @@ function buildRotor(quality: Quality, mats: Mats): THREE.Group {
     new THREE.MeshBasicMaterial({ color: new THREE.Color(1.25, 1.05, 0.7), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
   );
   glow.name = GLOW_NAME;
-  glow.position.z = 0.0022;
+  glow.position.z = 0.0034;
   glow.visible = false;
   rotor.add(glow);
 
@@ -410,7 +411,7 @@ export function buildWheel(quality: Quality, floorY: number): THREE.Group {
     new THREE.PlaneGeometry(0.6, 0.1875),
     new THREE.MeshStandardMaterial({ map: crestTex, emissive: '#ffffff', emissiveMap: crestTex, emissiveIntensity: 0.7, roughness: 0.5 }),
   );
-  crest.position.set(0, CREST_Y, -0.0245);
+  crest.position.set(0, CREST_Y, -0.0225);
   const crestTrim = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.012, 0.08), mats.brass);
   crestTrim.position.set(0, CREST_Y - 0.126, -0.06);
   const neck = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.06), mats.darkWood);

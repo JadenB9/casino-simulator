@@ -96,6 +96,8 @@ export class Batch {
       const indices = geos.reduce((n, [, g]) => n + (g.index?.count ?? 0), 0);
       const mesh = new THREE.BatchedMesh(geos.length, vertices, indices || vertices, mat);
       mesh.name = `${name}:${mat.name || mat.type}`;
+      // (see-through layers that sit close together say which is drawn first)
+      mesh.renderOrder = (mat.userData.order as number | undefined) ?? 0;
       for (const [room, g] of geos) {
         const id = mesh.addInstance(mesh.addGeometry(g));
         mesh.setMatrixAt(id, identity);

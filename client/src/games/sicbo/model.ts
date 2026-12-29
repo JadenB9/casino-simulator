@@ -3,7 +3,7 @@
 // is drawn box by box from layout.ts, the same data the click zones, the chips and the lights use.
 
 import * as THREE from 'three';
-import { leather as hide, wood as veneer } from '../../table/surfaces.ts';
+import { boxOutline, tableBody } from '../../table/body.ts';
 import { tableConfig } from '../../../../shared/src/table-configs.ts';
 import { spotByKey, paysLabel } from '../../../../shared/src/games/sicbo/rules.ts';
 import { formatMoney } from '../../../../shared/src/money.ts';
@@ -14,6 +14,7 @@ import { Felt } from '../../table/felt.ts';
 import { areas, LW, X0, ZA, ZE, type Area } from './layout.ts';
 import { paintDie } from './art.ts';
 import { buildShaker } from './shaker.ts';
+import { ONCE } from '../../render/paint.ts';
 
 export const TOP_Y = 0.78;
 export const TABLE_W = 2.5;
@@ -170,22 +171,6 @@ export function layoutFelt(resolution: number): Felt {
   return new Felt({ width: FELT_W, depth: FELT_D, color: FELT_COLOR, resolution, paint: paintLayout, regions: [] });
 }
 
-function roundedShape(w: number, d: number, r: number): THREE.Shape {
-  const s = new THREE.Shape();
-  const x = -w / 2;
-  const y = -d / 2;
-  s.moveTo(x + r, y);
-  s.lineTo(x + w - r, y);
-  s.quadraticCurveTo(x + w, y, x + w, y + r);
-  s.lineTo(x + w, y + d - r);
-  s.quadraticCurveTo(x + w, y + d, x + w - r, y + d);
-  s.lineTo(x + r, y + d);
-  s.quadraticCurveTo(x, y + d, x, y + d - r);
-  s.lineTo(x, y + r);
-  s.quadraticCurveTo(x, y, x + r, y);
-  return s;
-}
-
 /** The limits sign's face: every class of bet with its minimum and maximum at a table of these limits. */
 function paintSign(g: CanvasRenderingContext2D, cfg: TableConfig): void {
   const c = g.canvas;
@@ -227,7 +212,7 @@ function limitSign(): THREE.Mesh {
   const c = document.createElement('canvas');
   c.width = 640;
   c.height = 440;
-  paintSign(c.getContext('2d')!, tableConfig('sicbo', '', 'multi'));
+  paintSign(c.getContext('2d', ONCE)!, tableConfig('sicbo', '', 'multi'));
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
@@ -241,42 +226,9 @@ function limitSign(): THREE.Mesh {
 /** The table, centred at the origin, players on the +z side, the shaker toward -z. */
 export function tableModel(quality: Quality): THREE.Group {
   const g = new THREE.Group();
-  const wood = veneer('#4a2614');
-  const darkWood = veneer('#301810', { roughness: 0.52, clearcoat: 0.4 });
-  const leather = hide('#1f1412');
   const brass = new THREE.MeshStandardMaterial({ color: '#c9a24b', roughness: 0.3, metalness: 1 });
 
-  const top = new THREE.Mesh(new THREE.ExtrudeGeometry(roundedShape(TABLE_W, TABLE_D, 0.2), { depth: 0.05, bevelEnabled: false, curveSegments: 16 }), wood);
-  top.rotation.x = -Math.PI / 2;
-  top.position.y = TOP_Y - 0.05;
-  g.add(top);
-
-  const ring = roundedShape(TABLE_W - 0.02, TABLE_D - 0.02, 0.19);
-  ring.holes.push(roundedShape(FELT_W + 0.01, FELT_D + 0.01, 0.1));
-  const rail = new THREE.Mesh(
-    new THREE.ExtrudeGeometry(ring, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.012, bevelSegments: quality === 'high' ? 5 : 2, curveSegments: 20 }),
-    leather,
-  );
-  rail.rotation.x = -Math.PI / 2;
-  rail.position.y = TOP_Y + 0.012;
-  g.add(rail);
-  const trim = new THREE.Mesh(new THREE.ExtrudeGeometry(roundedShape(TABLE_W + 0.012, TABLE_D + 0.012, 0.205), { depth: 0.012, bevelEnabled: false, curveSegments: 16 }), brass);
-  trim.rotation.x = -Math.PI / 2;
-  trim.position.y = TOP_Y - 0.062;
-  g.add(trim);
-
-  const skirt = new THREE.Mesh(new THREE.ExtrudeGeometry(roundedShape(TABLE_W - 0.24, TABLE_D - 0.24, 0.12), { depth: 0.11, bevelEnabled: false }), darkWood);
-  skirt.rotation.x = -Math.PI / 2;
-  skirt.position.y = TOP_Y - 0.17;
-  g.add(skirt);
-  const legGeo = new THREE.CylinderGeometry(0.03, 0.022, TOP_Y - 0.17, 16);
-  for (const x of [-1.02, 0, 1.02]) {
-    for (const z of [-0.46, 0.46]) {
-      const leg = new THREE.Mesh(legGeo, darkWood);
-      leg.position.set(x, (TOP_Y - 0.17) / 2, z);
-      g.add(leg);
-    }
-  }
+  g.add(tableBody('table-sicbo', quality, () => ({ outline: boxOutline(TABLE_W, TABLE_D), top: TOP_Y, depth: 0.12 })));
 
   const felt = layoutFelt(quality === 'high' ? 560 : 360);
   felt.mesh.name = MODEL_FELT;

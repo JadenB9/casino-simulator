@@ -10,7 +10,7 @@
   grid-template-columns: auto auto;
   align-items: center;
   column-gap: 12px;
-  max-width: calc(100vw - 32px);
+  max-width: calc(var(--screen-w) - 32px);
   padding: 9px 18px 9px 12px;
   background: var(--glass);
   border: 1px solid var(--line-strong);
@@ -175,8 +175,8 @@ body.calm .emote-bubble.leaving { animation: emote-out-still 0.4s ease-in forwar
    quieter than the prompt; a button, so a click does it too. A touch screen has its own. */
 #ui .ride-hint {
   position: fixed;
-  left: max(16px, env(safe-area-inset-left));
-  bottom: max(36px, calc(env(safe-area-inset-bottom) + 16px));
+  left: 16px;
+  bottom: 36px;
   display: flex;
   align-items: center;
   gap: 2px;

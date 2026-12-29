@@ -84,3 +84,14 @@
 
 /* calm: the waiting row's edge holds steady, lit, instead of breathing */
 body.calm .tw-row.active .tw-tile.open::before { animation: none; opacity: 0.7; }
+
+/* On a phone (online.css, "Flat"): the rows alone, the width of the screen. A row is a thin strip
+   there, so the one you're on takes a thumb above and below it. */
+.os-screen.flat .tw-board { padding: 0 8px; }
+.os-screen.flat .tw-tower { width: 100%; padding: 0; border: 0; background: none; box-shadow: none; }
+.os-screen.flat .tw-crest { display: none; }
+.os-screen.flat .tw-row { grid-template-columns: 74px 1fr; }
+.os-screen.flat .tw-row-mult { font-size: 24px; }
+.os-screen.flat .tw-tile-mult { font-size: 26px; }
+.os-screen.flat .tw-row.active { position: relative; z-index: 2; }
+.os-screen.flat .tw-row.active .tw-tile.open:not(.chosen)::after { content: ''; position: absolute; inset: -30px -4px; }

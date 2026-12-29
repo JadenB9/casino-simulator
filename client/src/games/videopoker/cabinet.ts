@@ -1,12 +1,15 @@
-// The machine as it stands on the floor, built from boxes and printed glass: a slant-top upright
-// whose 4:3 screen tips back toward a seated player, a lit button deck and padded armrest in front,
-// belly glass below, a lit sign and candle on top. The screen and the buttons are
-// named so the play view can find them, and the screen's geometry is exported so the play camera
-// and the DOM screen line up with it exactly.
+// The machine as it stands on the floor: a slant-top upright from the furniture pack
+// (scripts/furniture/stations.mjs) whose 4:3 screen tips back toward a seated player, with the lit
+// button deck in front, the belly glass below and the lit sign on top put in here. The screen and the
+// buttons are named so the play view can find them, and the screen's geometry is exported so the play
+// camera and the DOM screen line up with it exactly.
 
 import * as THREE from 'three';
+import type { Quality } from '../../render/engine3d.ts';
 import type { Pose } from '../../table/stage.ts';
+import { pieceGroup } from '../../world/pieces.ts';
 import { PAYTABLE, HAND_NAMES } from '../../../../shared/src/games/videopoker/hands.ts';
+import { ONCE } from '../../render/paint.ts';
 
 export const SCREEN_W = 0.44;
 export const SCREEN_H = 0.33;
@@ -75,7 +78,7 @@ function canvas(w: number, h: number): { c: HTMLCanvasElement; g: CanvasRenderin
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  return { c, g: c.getContext('2d')! };
+  return { c, g: c.getContext('2d', ONCE)! };
 }
 
 function texture(c: HTMLCanvasElement): THREE.CanvasTexture {
@@ -249,8 +252,8 @@ function topperSign(): THREE.CanvasTexture {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillStyle = '#ffd766';
-    g.font = '58px Limelight, Georgia, serif';
-    g.fillText('JACKS OR BETTER', 256, 72);
+    g.font = '49px Limelight, Georgia, serif';
+    g.fillText('JACKS OR BETTER', 256, 70);
     g.font = '600 20px "Barlow Condensed", sans-serif';
     g.fillStyle = '#f4efe4';
     g.fillText('VIDEO POKER', 256, 120);
@@ -261,12 +264,8 @@ function topperSign(): THREE.CanvasTexture {
 // Geometry and materials shared by every machine on the floor. Buttons and the screen get their
 // own materials per machine because the play view lights them.
 const box = new THREE.BoxGeometry(1, 1, 1);
-const cyl = new THREE.CylinderGeometry(1, 1, 1, 32);
 const lacquer = new THREE.MeshStandardMaterial({ color: '#131016', roughness: 0.62, metalness: 0.12 });
-const trim = new THREE.MeshStandardMaterial({ color: '#b8894a', roughness: 0.3, metalness: 0.85 });
-const leather = new THREE.MeshStandardMaterial({ color: '#5a1418', roughness: 0.55 });
-const rubber = new THREE.MeshStandardMaterial({ color: '#0c0b0d', roughness: 0.8 });
-const bezel = new THREE.MeshStandardMaterial({ color: '#08080a', roughness: 0.25, metalness: 0.4 });
+const collar = new THREE.MeshStandardMaterial({ color: '#c9ccd2', roughness: 0.25, metalness: 1 });
 let glassTex: THREE.CanvasTexture | null = null;
 let topperTex: THREE.CanvasTexture | null = null;
 
@@ -277,8 +276,38 @@ function part(geo: THREE.BufferGeometry, mat: THREE.Material, size: [number, num
   return m;
 }
 
+const bodies = new Map<number, THREE.BufferGeometry>();
+
+/** A button's chrome collar, its corners rounded and its rim eased, standing on y = 0. */
+function buttonBody(w: number): THREE.BufferGeometry {
+  let geo = bodies.get(w);
+  if (!geo) {
+    const [hw, hd, r, e] = [w / 2 + 0.0015, BUTTON_D / 2 + 0.0015, 0.005, 0.0015];
+    const shape = new THREE.Shape();
+    shape.moveTo(-hw + r, -hd).lineTo(hw - r, -hd).quadraticCurveTo(hw, -hd, hw, -hd + r).lineTo(hw, hd - r).quadraticCurveTo(hw, hd, hw - r, hd);
+    shape.lineTo(-hw + r, hd).quadraticCurveTo(-hw, hd, -hw, hd - r).lineTo(-hw, -hd + r).quadraticCurveTo(-hw, -hd, -hw + r, -hd);
+    geo = new THREE.ExtrudeGeometry(shape, { depth: BUTTON_H - e * 2, bevelEnabled: true, bevelSize: e, bevelThickness: e, bevelSegments: 2, curveSegments: 3 });
+    geo.rotateX(-Math.PI / 2).translate(0, e, 0);
+    bodies.set(w, geo);
+  }
+  return geo;
+}
+
+/** The cabinet itself (scripts/furniture/stations.mjs), or plain blocks where the furniture pack isn't there. */
+function upright(quality: Quality): THREE.Object3D {
+  const made = pieceGroup('poker-upright', quality);
+  if (made) return made;
+  const g = new THREE.Group();
+  g.add(part(box, lacquer, [0.64, 0.84, 0.55], [0, 0.42, -0.08]), part(box, lacquer, [0.66, 0.06, 0.34], [0, DECK_TOP - 0.03, 0.23]), part(box, lacquer, [0.64, 0.72, 0.24], [0, 1.2, -0.24]));
+  const head = part(box, lacquer, [0.64, 0.5, 0.12], [0, 0, 0]);
+  head.position.copy(SCREEN_CENTER).add(new THREE.Vector3(0, -0.02, -0.06));
+  head.rotation.x = -TILT;
+  g.add(head);
+  return g;
+}
+
 /** The machine, facing +z (its stool is furniture: world/furniture-spec.ts BUILT_IN). */
-export function cabinetModel(): THREE.Group {
+export function cabinetModel(quality: Quality): THREE.Group {
   glassTex ??= bellyGlass();
   topperTex ??= topperSign();
   const outer = new THREE.Group();
@@ -286,27 +315,18 @@ export function cabinetModel(): THREE.Group {
   const g = new THREE.Group();
   g.position.z = SHIFT_Z;
   outer.add(g);
+  g.add(upright(quality));
 
-  // Base: kick plate, body, belly glass, trim.
-  g.add(part(box, rubber, [0.62, 0.08, 0.5], [0, 0.04, -0.08]));
-  g.add(part(box, lacquer, [0.64, 0.72, 0.56], [0, 0.44, -0.08]));
-  const belly = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), new THREE.MeshStandardMaterial({ map: glassTex, emissiveMap: glassTex, emissive: '#ffffff', emissiveIntensity: 0.55, roughness: 0.2 }));
+  const belly = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), new THREE.MeshStandardMaterial({ map: glassTex, emissiveMap: glassTex, emissive: '#ffffff', emissiveIntensity: 0.55, roughness: 0.15 }));
   belly.position.set(0, 0.45, 0.2005);
   g.add(belly);
-  g.add(part(box, trim, [0.52, 0.012, 0.012], [0, 0.705, 0.2]));
-  g.add(part(box, trim, [0.52, 0.012, 0.012], [0, 0.195, 0.2]));
 
-  // Button deck, armrest and the buttons themselves.
-  g.add(part(box, lacquer, [0.66, 0.06, 0.34], [0, DECK_TOP - 0.03, 0.23]));
-  g.add(part(box, trim, [0.66, 0.008, 0.008], [0, DECK_TOP, 0.4]));
-  const arm = part(cyl, leather, [0.04, 0.7, 0.04], [0, DECK_TOP - 0.01, 0.43]);
-  arm.rotation.z = Math.PI / 2;
-  g.add(arm);
+  // the buttons on the deck, each a lit lens in a chrome collar
   for (const spec of BUTTONS) {
     const tex = buttonLabel(spec);
     const btn = new THREE.Group();
     btn.name = `vp-btn-${spec.id}`;
-    const body = part(box, new THREE.MeshStandardMaterial({ color: '#2a2622', roughness: 0.5 }), [spec.w + 0.006, BUTTON_H, BUTTON_D + 0.006], [0, BUTTON_H / 2, 0]);
+    const body = new THREE.Mesh(buttonBody(spec.w), collar);
     const lens = new THREE.Mesh(new THREE.PlaneGeometry(spec.w, BUTTON_D), new THREE.MeshStandardMaterial({ map: tex, color: '#6a6a6a', emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: 0.25, roughness: 0.3 }));
     lens.name = 'lens';
     lens.rotation.x = -Math.PI / 2;
@@ -316,37 +336,19 @@ export function cabinetModel(): THREE.Group {
     g.add(btn);
   }
 
-  // Head: the tilted screen housing with its bezel and speaker slots.
+  // the picture in the tilted head's frame
   const head = new THREE.Group();
   head.position.copy(SCREEN_CENTER);
   head.rotation.x = -TILT;
-  head.add(part(box, lacquer, [0.64, 0.5, 0.28], [0, 0.02, -0.14]));
-  // the bezel's face a few millimetres behind the screen, so the two never share a depth
-  head.add(part(box, bezel, [0.5, 0.39, 0.01], [0, 0, -0.0015]));
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN_W, SCREEN_H), new THREE.MeshBasicMaterial({ map: attractScreen() }));
   screen.name = 'vp-screen';
   screen.position.z = 0.007;
   head.add(screen);
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 6; i++) head.add(part(box, rubber, [0.03, 0.006, 0.004], [side * 0.285, 0.1 - i * 0.022, 0.002]));
-  }
-  head.add(part(box, trim, [0.64, 0.01, 0.01], [0, 0.27, 0]));
   g.add(head);
 
-  // Spine behind the head, the lit sign and the candle.
-  g.add(part(box, lacquer, [0.64, 0.62, 0.26], [0, 1.05, -0.23]));
-  g.add(part(box, lacquer, [0.66, 0.22, 0.2], [0, 1.46, -0.2]));
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.176), new THREE.MeshStandardMaterial({ map: topperTex, emissiveMap: topperTex, emissive: '#ffffff', emissiveIntensity: 0.9, roughness: 0.3 }));
   sign.position.set(0, 1.46, -0.0995);
   g.add(sign);
-  g.add(part(box, trim, [0.66, 0.012, 0.012], [0, 1.35, -0.1]));
-  g.add(part(cyl, trim, [0.03, 0.03, 0.03], [0, 1.585, -0.2]));
-  g.add(part(cyl, new THREE.MeshStandardMaterial({ color: '#2d5bff', emissive: '#2d5bff', emissiveIntensity: 0.9 }), [0.024, 0.07, 0.024], [0, 1.635, -0.2]));
-  g.add(part(cyl, new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#fff6e0', emissiveIntensity: 0.9 }), [0.024, 0.05, 0.024], [0, 1.695, -0.2]));
-
-  // Bill acceptor on the deck's right, with its green bezel.
-  g.add(part(box, rubber, [0.07, 0.05, 0.05], [0.25, DECK_TOP + 0.025, 0.08]));
-  g.add(part(box, new THREE.MeshStandardMaterial({ color: '#1b8f3a', emissive: '#1b8f3a', emissiveIntensity: 0.6 }), [0.05, 0.004, 0.002], [0.25, DECK_TOP + 0.03, 0.106]));
 
   g.traverse((o) => {
     if (o instanceof THREE.Mesh) {

@@ -8,7 +8,9 @@
 // text a few pixels high, so there the page lies flat over the scene instead (the `flat` layout):
 // it fills the part of the screen the HUD, the chat and the back chip leave free, its panel at the
 // screen's own size (thumb-sized buttons, readable text) and the board scaled into what's left,
-// beside the panel on a phone on its side, above it upright.
+// beside the panel on a phone on its side, above it upright. Each game rearranges its board for
+// that in its own stylesheet (`.os-screen.flat`), says how big the result is (flatBoard) and hands
+// what's too small to read at a board's scale, a paytable or number fields, to the panel (flatExtras).
 //
 //   .os-top    the site's name, the game's name, and the chips you have at this computer
 //   .os-side   the bet panel: the bet, the game's choices, the main button, its facts, the tally
@@ -20,8 +22,9 @@ import * as THREE from 'three';
 import './online.css';
 import { DOLLAR, formatMoney, type Cents } from '../../../../shared/src/money.ts';
 import { el } from '../../ui/kit.ts';
-import { bestSpace, fitOf, measureChrome, type Rect } from '../../table/fit.ts';
+import { bestSpace, fitOf, measureChrome, wanders, type Rect } from '../../table/fit.ts';
 import { session } from '../../app/session.ts';
+import { safeStrips, uiArea } from '../../ui/area.ts';
 import type { SeatMsg, TableSnapshot, TableViewCtx } from '../contract.ts';
 
 export const SCREEN_PX = { w: 1280, h: 800 } as const;
@@ -38,14 +41,25 @@ export function flatScreen(w = innerWidth, h = innerHeight): boolean {
   return w < 900 || h < 560 || w / h < 1.05;
 }
 
-/** A flat page's top bar and board row heights, and the least room its panel keeps upright, px. */
+/** A flat page's top bar and board row heights (online.css), px. */
 const FLAT_TOP = 46;
 const FLAT_HEAD = 42;
-const FLAT_PANEL_MIN = 236;
+/** Upright, a page shorter than this (a small phone in a browser) keeps those two on one row. */
+const FLAT_SHORT = 440;
+/** The panel's width beside the board on a phone on its side, px. */
+const FLAT_PANEL_W = [276, 340] as const;
+/** The largest a board is drawn (a tablet has room for more than its design size). */
+const FLAT_K_MAX = 1.15;
 /** How often a flat page measures the controls around it, ms (and at once on a resize). */
 const MEASURE_MS = 250;
 /** Something that showed keeps its place this long after it hides, so the page doesn't breathe. */
 const REMEMBER_MS = 12_000;
+
+/** A board's size when its page lies flat, design px: the width it needs and the most it can use, and its height. */
+export interface FlatBoard {
+  w: readonly [number, number];
+  h: number;
+}
 
 export class OnlineScreen {
   readonly root = el('div', 'os-screen');
@@ -67,8 +81,12 @@ export class OnlineScreen {
   private measuredAt = -Infinity;
   private seen = new Map<Element, { rect: Rect; at: number }>();
   private size = { w: 0, h: 0 };
-  /** The middle of the board a flat page keeps, design px wide (see flatWidth). */
-  private cropW: number = BOARD_PX.w;
+  /** The board's size on a flat page, upright and on its side (flatBoard). */
+  private flatUp: FlatBoard = { w: [BOARD_PX.w, BOARD_PX.w], h: BOARD_PX.h };
+  private flatSide: FlatBoard = this.flatUp;
+  private sized: ((w: number, h: number, flat: boolean) => void) | null = null;
+  /** What moves from the board to the panel while flat, and where each goes back to. */
+  private extras: { box: HTMLElement; homes: { el: HTMLElement; mark: Comment }[] }[] = [];
 
   constructor(title: string) {
     const top = el('div', 'os-top');
@@ -105,14 +123,39 @@ export class OnlineScreen {
   }
 
   /**
-   * How much of the board's width a flat page keeps, design px from its middle: a board of taps
-   * narrower than the page (Mines' grid, Tower) then comes up bigger on a phone.
+   * How big the board is when the page lies flat, as its stylesheet rearranges it there: upright,
+   * and on its side when that differs. `sized` hears its size in design px whenever it changes
+   * (for a board that draws itself), the monitor's own included.
    */
-  flatWidth(w: number): void {
-    const c = Math.max(240, Math.min(BOARD_PX.w, Math.round(w)));
-    if (c === this.cropW) return;
-    this.cropW = c;
+  flatBoard(up: FlatBoard, side: FlatBoard = up, sized?: (w: number, h: number, flat: boolean) => void): void {
+    this.flatUp = up;
+    this.flatSide = side;
+    this.sized = sized ?? null;
     this.flatKey = '';
+  }
+
+  /**
+   * Parts of the board that a flat page shows in the panel instead, at the screen's own size:
+   * number fields straight under the main button (`first`), a paytable or stats further down.
+   */
+  flatExtras(els: HTMLElement[], first = false): void {
+    const box = el('div', `os-more${first ? ' first' : ''}`);
+    this.extras.push({ box, homes: els.map((e) => ({ el: e, mark: document.createComment('') })) });
+    if (this.flat) this.moveExtras(true);
+  }
+
+  private moveExtras(on: boolean): void {
+    for (const { box, homes } of this.extras) {
+      if (on === (box.parentElement === this.side)) continue;
+      for (const h of homes) {
+        if (on) {
+          h.el.replaceWith(h.mark);
+          box.append(h.el);
+        } else h.mark.replaceWith(h.el);
+      }
+      if (on) this.side.append(box);
+      else box.remove();
+    }
   }
 
   /**
@@ -195,10 +238,13 @@ export class OnlineScreen {
       this.root.style.transform = 'none';
       // the result and the history read at the screen's own size, over the board
       this.stage.prepend(this.head);
+      this.moveExtras(true);
     } else {
-      for (const p of ['left', 'top', 'width', 'height', '--os-k', '--os-bw', '--os-bh', '--os-sw', '--os-x0']) this.root.style.removeProperty(p);
-      this.root.classList.remove('upright', 'sideways');
+      for (const p of ['left', 'top', 'width', 'height', '--os-k', '--os-bw', '--os-bh', '--os-sw', '--os-mw', '--os-mh']) this.root.style.removeProperty(p);
+      this.root.classList.remove('upright', 'sideways', 'short');
       this.main.prepend(this.head);
+      this.moveExtras(false);
+      this.sized?.(BOARD_PX.w, BOARD_PX.h, false);
     }
   }
 
@@ -221,8 +267,8 @@ export class OnlineScreen {
     const back = document.querySelector('.j4-back');
     const els = [...(ui ? [...ui.children] : []), ...(back ? [back] : [])];
     for (const { el: e, rect } of measureChrome([...els, ...unboxed(els)], w, h)) this.seen.set(e, { rect, at: now });
-    for (const [e, s] of this.seen) if (now - s.at > REMEMBER_MS || !e.isConnected) this.seen.delete(e);
-    const obstacles = [...this.seen.values()].map((s) => s.rect);
+    for (const [e, s] of this.seen) if (now - s.at > (wanders(e) ? 0 : REMEMBER_MS) || !e.isConnected) this.seen.delete(e);
+    const obstacles = [...[...this.seen.values()].map((s) => s.rect), ...safeStrips(w, h)];
     // the clear-space search only when the screen or what's on it changed
     const key = [w, h, ...obstacles.flatMap((o) => [o.left, o.top, o.right, o.bottom])].map((x) => Math.round(x)).join(',');
     if (key === this.flatKey) return;
@@ -234,35 +280,43 @@ export class OnlineScreen {
     const { safe } = bestSpace(b, obstacles, w, h);
     const sw = Math.max(0, safe.right - safe.left);
     const sh = Math.max(0, safe.bottom - safe.top);
-    // The board's top row moves above the board when flat (FLAT_TOP, FLAT_HEAD in online.css), so
-    // the board's own top is cropped off.
-    const bh = BOARD_PX.h - HEAD_PX;
-    const bw = this.cropW;
-    const rows = FLAT_TOP + FLAT_HEAD;
+    const spec = upright ? this.flatUp : this.flatSide;
+    const short = upright && sh < FLAT_SHORT;
     let k: number;
     let panelW = 0;
     if (upright) {
-      // the panel keeps room under the board for at least the bet and the main button
-      k = Math.min(sw / bw, (sh - rows - FLAT_PANEL_MIN) / bh);
+      // the panel keeps room under the board for at least the bet and the main button, and for more
+      // of itself on a tablet
+      const rows = short ? FLAT_HEAD : FLAT_TOP + FLAT_HEAD;
+      const panel = short ? 172 : Math.max(204, Math.min(420, sh * 0.4));
+      k = Math.min(sw / spec.w[0], (sh - rows - panel) / spec.h);
     } else {
-      // on its side the height decides the board; the panel takes what's left beside it
-      k = (sh - rows) / bh;
-      panelW = Math.round(Math.min(400, Math.max(250, sw - bw * k)));
-      k = Math.min(k, (sw - panelW) / bw);
+      // on its side the panel runs the whole height at the left, the board has the rest: as tall as
+      // it fits, the panel as wide as that leaves it
+      k = Math.min((sh - FLAT_HEAD) / spec.h, (sw - FLAT_PANEL_W[0]) / spec.w[0]);
     }
-    k = Math.max(0.2, k);
+    k = Math.max(0.2, Math.min(FLAT_K_MAX, k));
+    if (!upright) panelW = Math.round(Math.max(FLAT_PANEL_W[0], Math.min(FLAT_PANEL_W[1], sw - spec.w[0] * k)));
+    // (whole design px, so nothing on the board lands between two of them)
+    const bw = Math.floor(Math.max(spec.w[0], Math.min(spec.w[1], (sw - panelW) / k)));
+    const bh = spec.h;
+    // (#ui's own coordinates: on an iPhone on its side it stands in from the screen's ends)
+    const area = uiArea();
     const s = this.root.style;
-    s.left = `${Math.round(safe.left)}px`;
-    s.top = `${Math.round(safe.top)}px`;
+    s.left = `${Math.round(safe.left - area.left)}px`;
+    s.top = `${Math.round(safe.top - area.top)}px`;
     s.width = `${Math.round(sw)}px`;
     s.height = `${Math.round(sh)}px`;
     s.setProperty('--os-k', k.toFixed(4));
     s.setProperty('--os-bw', `${Math.floor(bw * k)}px`);
-    s.setProperty('--os-x0', `${(BOARD_PX.w - bw) / 2}px`);
+    s.setProperty('--os-mw', `${bw}px`);
+    s.setProperty('--os-mh', `${bh}px`);
     s.setProperty('--os-bh', `${Math.floor(bh * k)}px`);
     s.setProperty('--os-sw', `${panelW}px`);
     this.root.classList.toggle('upright', upright);
     this.root.classList.toggle('sideways', !upright);
+    this.root.classList.toggle('short', short);
+    this.sized?.(bw, bh, true);
   }
 
   dispose(): void {
@@ -289,14 +343,15 @@ function unboxed(roots: Element[]): Element[] {
 
 const v = new THREE.Vector3();
 
-/** A point in the station's local space to CSS pixels, or null when it's behind the camera. */
+/** A point in the station's local space to CSS pixels in #ui, or null when it's behind the camera. */
 export function toScreen(local: THREE.Vector3, root: THREE.Object3D, camera: THREE.Camera): { x: number; y: number } | null {
   v.copy(local);
   root.localToWorld(v);
   v.applyMatrix4(camera.matrixWorldInverse);
   if (v.z > -0.01) return null;
   v.applyMatrix4((camera as THREE.PerspectiveCamera).projectionMatrix);
-  return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
+  const a = uiArea();
+  return { x: ((v.x + 1) / 2) * innerWidth - a.left, y: ((1 - v.y) / 2) * innerHeight - a.top };
 }
 
 export interface BetBoxOptions {

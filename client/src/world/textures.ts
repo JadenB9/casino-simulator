@@ -2,6 +2,8 @@
 // visit: the online lounge's carpet tiles and acoustic wall, the yard's concrete, rusted
 // corrugated sheet and raw planks, the bar's plank floor and the boutique's pale panelled wall.
 
+import { ONCE } from '../render/paint.ts';
+
 /** Small, fast, seeded PRNG (mulberry32). */
 function rng(seed: number): () => number {
   let a = seed >>> 0;
@@ -18,7 +20,7 @@ export function canvas(w: number, h = w): [HTMLCanvasElement, CanvasRenderingCon
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  return [c, c.getContext('2d')!];
+  return [c, c.getContext('2d', ONCE)!];
 }
 
 /** Multiply every pixel by a little noise (pile, grain, grit). */

@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { WHEEL, colorOf, pocketLabel, type Variant } from '../../../../shared/src/games/roulette/rules.ts';
 import type { Quality } from '../../render/engine3d.ts';
 import { DIMS, TAU } from './spin.ts';
+import { ONCE } from '../../render/paint.ts';
 
 /** The wheel's colours (sRGB): a deep casino red, not an orange one, and the zeros' green. */
 export const WHEEL_COLORS = { red: '#8a0b14', black: '#101011', green: '#08663a' } as const;
@@ -37,7 +38,7 @@ function canvasOf(w: number, h: number): [HTMLCanvasElement, CanvasRenderingCont
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  return [c, c.getContext('2d')!];
+  return [c, c.getContext('2d', ONCE)!];
 }
 
 function texture(c: HTMLCanvasElement, color: boolean): THREE.CanvasTexture {

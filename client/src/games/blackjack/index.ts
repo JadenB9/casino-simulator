@@ -9,7 +9,7 @@ import { spotsInPlay } from '../multihand/frame.ts';
 export const blackjack: GameClientDef = {
   game: 'blackjack',
   footprint: { width: 2.3, depth: 1.15 },
-  createModel: () => tableModel(),
+  createModel: ({ quality }) => tableModel(quality),
   seats: () => Array.from({ length: SEATS }, (_, seat) => seatPosition(seat)),
   // A solo player on several circles gets a camera that takes them all in.
   playPose: (_variant, seat) => {

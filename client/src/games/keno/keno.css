@@ -63,3 +63,15 @@
 
 /* calm: a drawn number drops in without the ring round it */
 body.calm .kn-tile.land::after { display: none; }
+
+/* On a phone (online.css, "Flat"): the board of numbers to the edges, ten across on its side, and
+   the pays under it in figures that still read at that size. */
+.os-screen.flat .kn-grid { top: 4px; }
+.os-screen.flat.sideways .kn-grid { grid-template-columns: repeat(10, 94px); }
+.os-screen.flat .kn-tile { font-size: 38px; }
+.os-screen.flat .kn-pays { left: 6px; right: 6px; bottom: 2px; padding: 0; background: none; }
+.os-screen.flat .kn-pay { gap: 0; }
+.os-screen.flat .kn-pay-mult { height: 44px; font-size: 27px; }
+.os-screen.flat .kn-pay-hits { height: 32px; font-size: 24px; }
+.os-screen.flat .kn-pays-empty { height: 76px; font-size: 30px; }
+.os-screen.flat .kn-main .os-pop { top: 200px; }

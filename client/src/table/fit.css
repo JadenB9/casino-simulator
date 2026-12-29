@@ -10,7 +10,7 @@
 
 /* Never wider than the screen: a tray that can't keep one row wraps rather than run off an edge.
    (Its own width, not the half screen a box at `left: 50%` has to shrink into, while it fits.) */
-.tray.panel { width: max-content; max-width: calc(100vw - 16px); flex-wrap: wrap; justify-content: center; row-gap: 8px; }
+.tray.panel { width: max-content; max-width: calc(var(--screen-w) - 16px); flex-wrap: wrap; justify-content: center; row-gap: 8px; }
 
 /* A phone upright: two rows, the chips (and Max) over the buttons, Deal at the end of the buttons'
    row (it had a third row to itself). */
@@ -19,12 +19,25 @@
   .tray.panel .acts .btn,
   .tray.panel > .btn.primary { flex: 1 1 0; min-width: 0; padding: 0 6px; white-space: nowrap; }
   .tray.panel > .btn.primary { flex-grow: 1.6; }
+  /* however many chips the table takes, one row of them (craps has eight, and Max) */
+  #ui .tray.panel .chip-btn { flex: 1 1 0; min-width: 0; max-width: 46px; min-height: 0; }
+  .tray.panel .chips .max-btn { flex: none; padding: 0 10px; margin-left: 2px; }
 }
 
 /* On its side: right of the back chip's corner, one row while it fits (a slimmer button each). */
 @media (max-height: 480px) {
-  .tray.panel { max-width: calc(100vw - 104px); }
+  .tray.panel { max-width: calc(var(--screen-w) - 104px); }
   .tray.panel .btn { padding: 0 9px; }
+}
+/* A phone on its side has no back chip at a table (ui/mobile.css): the whole width is the tray's,
+   and always one row, or it covers half the table. Its chips give a little before that. */
+@media (max-height: 480px) and (pointer: coarse) {
+  .tray.panel { left: 50%; right: auto; transform: translateX(-50%); max-width: calc(var(--screen-w) - 8px); flex-wrap: nowrap; gap: 6px; padding: 5px 8px; }
+  .tray.panel .chips { flex: 0 1 auto; min-width: 0; gap: 3px; }
+  #ui .tray.panel .chip-btn { flex: 0 1 42px; width: 42px; min-width: 30px; height: auto; min-height: 0; aspect-ratio: 1; align-self: center; }
+  .tray.panel .btn { flex: none; padding: 0 8px; font-size: 15px; }
+  .tray.panel .chips .max-btn { padding: 0 9px; margin-left: 2px; }
+  .tray.panel > .btn.primary { min-width: 76px; }
 }
 
 /* A panel the dock has set aside for want of room (dock.ts): back when the bar gives it room. */

@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { CHERRIES, type CherrySymbol } from '../../../../shared/src/games/slots/cherries.ts';
-import { at, box, cyl, merge, panel, roundedRect, slab } from './cabinet.ts';
+import { at, box, cyl, panel, roundedRect, slab } from './cabinet.ts';
 import { registerSkin, payMatrix } from './build.ts';
 import { disclaimers, rays, roundRect, text, type OverlaySpec, type Skin, type SkinLayout, type TopperParts } from './skin.ts';
 
@@ -495,7 +495,7 @@ const LAYOUT: SkinLayout = {
   ],
   bevel: 0.01,
   body: { color: '#a3101c', metalness: 0.25, roughness: 0.22, coat: 0.9 },
-  trim: { color: '#efe1c0', metalness: 0.3, roughness: 0.35 },
+  trim: { color: '#dfe2e6', metalness: 1, roughness: 0.2 },
   plate: { w: 0.7, h: 0.54, cy: 1.17, zBack: 0.27, depth: 0.062 },
   window: { w: 0.66, h: 0.258, cy: 1.2 },
   // pitch matches the overlay's five columns between its 64 px marker strips
@@ -514,7 +514,7 @@ function topper(l: SkinLayout): TopperParts {
   const s = new THREE.Shape();
   roundedRect(s, -l.width / 2 + 0.02, 0, l.width - 0.04, 0.22, 0.05);
   const body = [slab(s, 0.12, 0.008, -0.02).applyMatrix4(at(0, l.top, 0))];
-  const printed = [panel(l.width - 0.1, 0.17, { x: 0, y: 640, w: 1024, h: 384 }, at(0, l.top + 0.11, 0.1 + 0.002))];
+  const printed = [panel(l.width - 0.1, 0.17, { x: 0, y: 640, w: 1024, h: 384 }, at(0, l.top + 0.11, 0.1 + 0.0026))];
   // the pointer over the wheel and the wheel's hub cap, chrome
   const wm = wheelMatrix(l);
   const pointer = new THREE.Shape();
@@ -540,7 +540,7 @@ function topper(l: SkinLayout): TopperParts {
     spots.push(new THREE.Vector3(x, l.top + 0.016, 0.105));
     colors.push(new THREE.Color(i % 2 ? '#ff5a4f' : '#fff1c9'));
   }
-  return { body, trim, printed, bulbs: { spots, colors, radius: 0.0085 } };
+  return { body, trim, printed, bulbs: { spots, colors, radius: 0.0085 }, glow: ['#ffe3a6', '#ffe3a6'] };
 }
 
 const LINE_COLORS = ['#d11a2a', '#1f6fd1', '#1f8a3a', '#d98a0b', '#8a2be2', '#e0457b', '#0f8b8d', '#b35c00', '#5b3fd1', '#c2185b'];

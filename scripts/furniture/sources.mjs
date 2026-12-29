@@ -1,7 +1,7 @@
 // What the furniture pack takes from Poly Haven (all CC0 1.0): the one list scripts/furniture/
 // fetch.mjs downloads by and both asset scripts credit by. `maps` are a texture's files there
 // under the names textures.mjs reads; `files` are the pictures they end up as in client/public/assets/
-// (a model's shape goes into the two packs, models/furniture-high.glb and furniture-low.glb).
+// (a model's shape goes into the two packs, models/furniture-high.bin and furniture-low.bin).
 
 export const SOURCES = [
   { id: 'leather_red_02', kind: 'texture', by: 'Rob Tuytel', what: 'leather', maps: { coll2: 'coll2', nor_gl: 'nor', Rough: 'rough' }, files: 'textures/furniture/leather-*.webp' },

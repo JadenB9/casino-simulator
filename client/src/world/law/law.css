@@ -4,7 +4,7 @@
   position: fixed;
   top: var(--below-hud);
   right: 16px;
-  width: min(300px, calc(100vw - 32px));
+  width: min(300px, calc(var(--screen-w) - 32px));
   padding: 10px 14px 12px;
   display: grid;
   gap: 5px;

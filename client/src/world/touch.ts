@@ -22,6 +22,7 @@ import { CATALOG } from '../../../shared/src/games/catalog.ts';
 import { rideChoice, rideLabel } from './rides.ts';
 import { promptText } from './interact.ts';
 import './touch.css';
+import { uiArea } from '../ui/area.ts';
 
 /** How far the knob travels from the centre, px. */
 const TRAVEL = 46;
@@ -330,8 +331,9 @@ export class TouchControls {
     const inStickZone = e.clientX < innerWidth * STICK_X && e.clientY > innerHeight * STICK_Y;
     if (inStickZone && !this.stick) {
       // The ring comes to the thumb, kept whole on screen and clear of the back chip.
-      const cx = Math.max(RING + 8, Math.min(innerWidth * STICK_X, e.clientX));
-      const cy = Math.max(RING + 8, Math.min(innerHeight - CHIP_TOP - RING, e.clientY));
+      const a = uiArea();
+      const cx = Math.max(RING + 8, Math.min(innerWidth * STICK_X, e.clientX) - a.left);
+      const cy = Math.max(RING + 8, Math.min(a.height - CHIP_TOP - RING, e.clientY - a.top));
       this.stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY };
       this.ring.classList.add('held');
       this.ring.style.left = `${cx - RING}px`;

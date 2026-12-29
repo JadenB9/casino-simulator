@@ -79,7 +79,7 @@ function drawAttract(g: CanvasRenderingContext2D, w: number, h: number): void {
 export const diamonds: GameClientModule = {
   game: 'diamonds',
   footprint: PC_FOOTPRINT,
-  createModel: () => pcModel({ attract: attractTexture(drawAttract), accent: ACCENT }),
+  createModel: ({ quality }) => pcModel({ quality, attract: attractTexture(drawAttract), accent: ACCENT }),
   seats: () => [{ position: PC_SEAT, yaw: Math.PI }],
   playPose: () => pcPose(),
 
@@ -137,6 +137,8 @@ export const diamonds: GameClientModule = {
     verdict.setAttribute('aria-live', 'polite');
     board.append(table, stand, verdict);
     screen.main.append(board);
+    screen.flatBoard({ w: [612, 900], h: 240 });
+    screen.flatExtras([table]);
 
     // The bet panel.
     const info = new InfoList('The hand');

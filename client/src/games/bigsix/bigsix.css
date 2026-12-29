@@ -7,7 +7,7 @@
    through .pass to the panels). */
 .bs-hud { position: fixed; top: var(--below-hud, 82px); left: 16px; right: 16px; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .bs-side { flex: none; display: grid; justify-items: end; gap: 8px; margin-top: calc(var(--below-party, var(--below-hud, 82px)) - var(--below-hud, 82px)); margin-left: auto; }
-.bs-history { flex: 0 1 auto; min-width: 0; padding: 8px 12px 10px; max-width: min(700px, calc(100vw - 420px)); }
+.bs-history { flex: 0 1 auto; min-width: 0; padding: 8px 12px 10px; max-width: min(700px, calc(var(--screen-w) - 420px)); }
 .bs-history-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
 .bs-history-count { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* how often each symbol came up, under the strip */
@@ -87,7 +87,7 @@ body.calm .bs-result { animation: bs-rise-calm 0.35s both; }
   .bs-history { order: 2; padding: 7px 10px 8px; }
   .bs-history-row { gap: 4px; }
   .bs-players { order: 3; min-width: 0; }
-  .bs-tip { max-width: calc(100vw - 24px); }
+  .bs-tip { max-width: calc(var(--screen-w) - 24px); }
 }
 /* On its side: slimmer corner panels. */
 @media (max-height: 480px) {

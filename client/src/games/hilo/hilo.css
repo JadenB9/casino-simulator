@@ -66,3 +66,14 @@
 .hl-guess-odds { font-family: var(--os-num); font-size: 15px; line-height: 1.1; color: var(--os-ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .os-action.hl-skip { height: 44px; font-size: 15px; font-weight: 700; }
+
+/* On a phone (online.css, "Flat"): the table alone; what each guess pays and the round's trail are
+   in the panel. */
+.os-screen.flat .hl-board { display: block; padding: 0; }
+.os-screen.flat .hl-stage { height: 100%; grid-template-columns: 92px 158px 214px 92px; border: 0; border-radius: 0; }
+.os-screen.flat .hl-edge { padding: 14px 4px; }
+.os-screen.flat .hl-edge-text { font-size: 18px; font-weight: 600; line-height: 1.15; }
+.os-more .hl-trail .os-trail-list { overflow-x: auto; }
+.os-more .hl-stats { gap: 6px; }
+.os-more .hl-stats .os-stat { padding: 8px; }
+.os-more .hl-stats .os-stat-value { font-size: 18px; }

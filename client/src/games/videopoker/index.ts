@@ -15,7 +15,7 @@ import { MAX_COINS, JACKS_OR_BETTER, FULL_HOUSE, FOUR_OF_A_KIND, STRAIGHT_FLUSH,
 import { formatCompact, formatMoney, type Cents } from '../../../../shared/src/money.ts';
 import { tween, wait, ease, finishAll } from '../../table/tween.ts';
 import { celebrate } from '../../table/celebrate.ts';
-import { el } from '../../ui/kit.ts';
+import { button, el } from '../../ui/kit.ts';
 import { RoundHistory } from '../../table/history.ts';
 import { cabinetModel, machinePose, screenCorners, BUTTONS, FOOTPRINT, SEAT, DECK_POINT, type ButtonId } from './cabinet.ts';
 import { MachineScreen, GLASS_NAMES, toScreen } from './screen.ts';
@@ -45,7 +45,7 @@ function rollupMs(rank: number, credits: number, winning: boolean): number {
 export const videopoker: GameClientModule = {
   game: 'videopoker',
   footprint: FOOTPRINT,
-  createModel: () => cabinetModel(),
+  createModel: ({ quality }) => cabinetModel(quality),
   seats: () => [{ position: SEAT, yaw: Math.PI }],
   playPose: () => machinePose(),
 
@@ -58,6 +58,15 @@ export const videopoker: GameClientModule = {
     );
     layer.append(screen.root);
     ctx.ui.append(layer);
+    // On a touch screen the cabinet's buttons are too small for a thumb: the same four, below it.
+    const touch = matchMedia('(pointer: coarse)').matches;
+    const deck = el('div', 'vp-deck panel');
+    const coinBtn = button('', () => nextDenom(), { title: 'Coin value' });
+    const oneBtn = button('Bet one', () => betOne(1), { title: 'One more coin on the hand' });
+    const maxBtn = button(`Bet ${MAX_COINS}`, () => betMax(), { title: `Bet ${MAX_COINS} coins and deal` });
+    const dealBtn = button('Deal', () => dealOrDraw(), { cls: 'primary vp-deal' });
+    deck.append(coinBtn, oneBtn, maxBtn, dealBtn);
+    if (touch) ctx.ui.append(deck);
     // the last hands this sitting and what they paid (table/history.ts)
     const hands = new RoundHistory(ctx.ui, 'Hands');
     const corners = screenCorners();
@@ -81,7 +90,8 @@ export const videopoker: GameClientModule = {
     }
     const pickable = [...buttons.values()].map((b) => b.group);
     // what stays in view at any window size (table/fit.ts): the screen and the button deck under it
-    ctx.stage.board(corners, pickable);
+    // (on a touch screen just the screen, as large as it goes: the buttons are in the panel below)
+    ctx.stage.board(corners, matchMedia('(pointer: coarse)').matches ? [] : pickable);
 
     let phase: VideoPokerView['phase'] = 'idle';
     let round = -1;
@@ -133,6 +143,9 @@ export const videopoker: GameClientModule = {
       }
       screen.setHoldable(dealt && !busy);
       screen.setDenom(formatCompact(denom), !dealt && !busy);
+      coinBtn.textContent = `Coin ${formatCompact(denom)}`;
+      for (const b of [coinBtn, oneBtn, maxBtn]) b.disabled = dealt || busy;
+      dealBtn.textContent = dealt ? 'Draw' : 'Deal';
     };
 
     const press = (id: ButtonId) => {
@@ -365,7 +378,7 @@ export const videopoker: GameClientModule = {
     addEventListener('pointerdown', onPointerDown);
     addEventListener('pointermove', onPointerMove);
 
-    ctx.kit.say('Jacks or Better 9/6 · Space deals and draws · 1-5 hold · ↑ bets one · B bets max', 4200);
+    ctx.kit.say(touch ? 'Jacks or Better 9/6 · Deal, tap the cards to hold, then Draw' : 'Jacks or Better 9/6 · Space deals and draws · 1-5 hold · ↑ bets one · B bets max', 4200);
 
     return {
       onTable(snap) {
@@ -463,6 +476,7 @@ export const videopoker: GameClientModule = {
         clearTip();
         screen.dispose();
         layer.remove();
+        deck.remove();
         hands.dispose();
         if (glassMat) {
           glassMat.map = attract;

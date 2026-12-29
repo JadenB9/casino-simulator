@@ -6,6 +6,7 @@ import { el } from '../../ui/kit.ts';
 import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
 import { colorOf, pocketLabel, describePocket, type Variant } from '../../../../shared/src/games/roulette/rules.ts';
 import { wheelStats, shares } from './stats.ts';
+import { putTip, uiArea } from '../../ui/area.ts';
 
 /**
  * The last twenty numbers, and under them the board's figures from the table's longer log: how
@@ -160,10 +161,9 @@ export class Tip {
     // keep it on screen
     const w = this.root.offsetWidth || 180;
     const h = this.root.offsetHeight || 40;
-    const left = above ? x - w / 2 : x + 22 + w > innerWidth ? x - 22 - w : x + 22;
+    const left = above ? x - w / 2 : x + 22 + w > uiArea().right ? x - 22 - w : x + 22;
     const top = above ? y - h - 48 : y - 34 - h;
-    this.root.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, left))}px`;
-    this.root.style.top = `${Math.max(8, top)}px`;
+    putTip(this.root, w, h, left, top);
   }
 
   hide(): void {

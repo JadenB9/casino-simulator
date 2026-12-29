@@ -1,8 +1,8 @@
 // The Hold'em table as it stands on the floor: a racetrack oval with green speed cloth, a walnut
 // racetrack round the felt, a padded black leather rail with stitched seams (broken at the middle
 // of the far side for the dealer), the dealer's chip tray with the deck on their left and the
-// muck on their right, a steel cup holder in the rail at every seat, a walnut apron on two
-// turned pedestals, and nine chairs pulled up to it. Built in code (the chairs are the furniture
+// muck on their right, a steel cup holder in the rail at every seat, a walnut apron on the
+// furniture pack's two drums (table/body.ts), and nine chairs pulled up to it. Built in code (the chairs are the furniture
 // pack's, world/pieces.ts); the textures are shared.
 //
 // Heights and radii are from the felt's oval (table.ts): everything is swept round the same two
@@ -13,6 +13,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { CHIPS } from '../../../../shared/src/money.ts';
 import { CHIP_R, chipRoll } from '../../table/chips.ts';
+import { boxOutline, tableBody } from '../../table/body.ts';
 import { CARD_W, CARD_H } from '../../table/cards.ts';
 import type { Quality } from '../../render/engine3d.ts';
 import { oval, SL, RR, TOP_Y, TRIM, RAIL_IN, RAIL_W, RAIL_OUT, DEALER_GAP, CHAIR_R, chairSpots, nearestOnOval, feltGeometry, floorFelt } from './table.ts';
@@ -216,7 +217,7 @@ export function tableModel(quality: Quality): THREE.Group {
   const under = ovalDisc(APRON_R - 0.02, TOP_Y + APRON_BOTTOM, true);
   g.add(new THREE.Mesh(mergeGeometries([apron, plain(under)], false)!, mats.walnut));
 
-  g.add(dealerStation(mats), pedestals(mats, high), cupHolders(mats, high), chairs(quality));
+  g.add(dealerStation(mats), tableBody('table-holdem', quality, () => ({ outline: boxOutline(1.4, 0.4), top: TOP_Y + APRON_BOTTOM, depth: 0.5 })), cupHolders(mats, high), chairs(quality));
   return g;
 }
 
@@ -332,43 +333,6 @@ function cardHolder(parts: Record<'walnut' | 'tray' | 'acrylic' | 'back' | 'edge
 }
 
 // ---------------------------------------------------------------------------------------------
-
-/** Two turned walnut columns on black feet, brass where they meet. */
-function pedestals(mats: PokerMaterials, high: boolean): THREE.Group {
-  const g = new THREE.Group();
-  const top = TOP_Y + APRON_BOTTOM;
-  const foot = 0.035;
-  const turned = [
-    [0.075, 0],
-    [0.11, 0.02],
-    [0.1, 0.06],
-    [0.085, 0.12],
-    [0.08, top - foot - 0.08],
-    [0.1, top - foot - 0.03],
-    [0.14, top - foot],
-  ].map(([r, y]) => new THREE.Vector2(r!, y!));
-  const seg = high ? 32 : 16;
-  const woods: THREE.BufferGeometry[] = [];
-  const blacks: THREE.BufferGeometry[] = [];
-  const brasses: THREE.BufferGeometry[] = [];
-  for (const x of [-SL * 0.72, SL * 0.72]) {
-    const col = new THREE.LatheGeometry(turned, seg);
-    col.translate(x, foot, 0);
-    woods.push(col);
-    const base = new THREE.CylinderGeometry(0.3, 0.32, foot, seg);
-    base.translate(x, foot / 2, 0);
-    blacks.push(base);
-    const ring = new THREE.TorusGeometry(0.078, 0.008, 8, seg);
-    ring.rotateX(Math.PI / 2);
-    ring.translate(x, foot + 0.004, 0);
-    brasses.push(ring);
-  }
-  g.add(new THREE.Mesh(mergeGeometries(woods, false)!, mats.walnut));
-  g.add(new THREE.Mesh(mergeGeometries(blacks, false)!, mats.tray));
-  g.add(new THREE.Mesh(mergeGeometries(brasses, false)!, mats.brass));
-  g.name = 'holdem-pedestals';
-  return g;
-}
 
 /**
  * A brushed steel cup holder set into the rail's crown at each chair, to the sitter's right,

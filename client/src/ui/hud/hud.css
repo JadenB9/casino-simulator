@@ -83,6 +83,11 @@ button.hud-online:focus-visible { outline: 2px solid var(--focus); outline-offse
   .hud-left { flex-shrink: 0; }
   .hud-right { gap: 5px; }
 }
+/* and at a table, with your chips beside your money and Leave and the chat among the tools, who's
+   online and the settings wait in More */
+@media (max-height: 480px) and (pointer: coarse) {
+  .hud:has(.hud-table:not([hidden])) :is(.hud-online, .hud-btn[data-tool='settings']) { display: none; }
+}
 
 /* A phone upright: your money, who's online, the map, the emotes and More on one row (the rest
    are in More). */
@@ -200,7 +205,7 @@ body.calm .palette { animation-name: calm-fade-in; }
 /* The play reminder (reminder.ts): a card under the HUD's left bar, never over the whole screen
    and never past its edges; the board fit (table/fit.ts) keeps the table clear of it. It fades in
    once (calm: it just appears). */
-.reminder { position: fixed; top: var(--below-hud); left: 16px; z-index: var(--z-panel); display: grid; gap: 10px; width: 300px; max-width: calc(100vw - 32px); max-height: calc(100vh - var(--below-hud) - 16px); overflow: auto; padding: 14px 16px 16px; animation: reminder-in 0.4s var(--ease); }
+.reminder { position: fixed; top: var(--below-hud); left: 16px; z-index: var(--z-panel); display: grid; gap: 10px; width: 300px; max-width: calc(var(--screen-w) - 32px); max-height: calc(var(--screen-h) - var(--below-hud) - 16px); overflow: auto; padding: 14px 16px 16px; animation: reminder-in 0.4s var(--ease); }
 .reminder-title { font-family: var(--display); font-size: 17px; color: var(--ink-hi); font-weight: 700; }
 .reminder-figs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .reminder-fig { display: grid; gap: 2px; }
@@ -211,3 +216,10 @@ body.calm .palette { animation-name: calm-fade-in; }
 .reminder-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 @keyframes reminder-in { from { opacity: 0; } }
 body.calm .reminder { animation: none; }
+
+/* A phone on its side has four narrow columns: what a row says beside its name goes under it. */
+@media (max-height: 480px) {
+  .hud-more-row { flex-wrap: wrap; row-gap: 0; column-gap: 10px; }
+  .hud-more-row .hud-more-name { flex: 1 1 calc(100% - 48px); }
+  .hud-more-row .hud-more-state:not(:empty) { flex: 1 0 calc(100% - 48px); margin: -5px 0 3px 38px; font-size: 12px; line-height: 1.1; }
+}

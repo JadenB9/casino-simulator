@@ -57,7 +57,7 @@
    games on a phone, scrolls the table inside rather than growing off the screen) */
 .sheet-scrim { position: fixed; inset: 0; z-index: 35; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 24px 16px; background: rgba(var(--scrim-rgb), 0.62); animation: scrim-in 0.2s var(--ease); }
 .sheet-scrim.closing { opacity: 0; transition: opacity 0.16s; pointer-events: none; }
-.sheet { position: relative; display: flex; flex-direction: column; width: min(560px, 100%); max-height: calc(100vh - 48px); overflow: hidden; background: var(--sheet-solid); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-3); animation: sheet-in 0.26s var(--ease); outline: none; }
+.sheet { position: relative; display: flex; flex-direction: column; width: min(560px, 100%); max-height: calc(var(--screen-h) - 48px); overflow: hidden; background: var(--sheet-solid); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-3); animation: sheet-in 0.26s var(--ease); outline: none; }
 .sheet-head { display: flex; align-items: center; gap: 16px; padding: 16px 20px 15px 24px; background: rgba(var(--lift-rgb), 0.045); }
 .sheet-titles { flex: 1; min-width: 0; }
 .sheet-title { margin: 0; font-family: var(--display); font-size: 22px; font-weight: 700; line-height: 1.2; color: var(--ink-hi); overflow-wrap: anywhere; }
@@ -85,7 +85,8 @@
 .backdrop-canvas { position: absolute; inset: -2%; width: 104%; height: 104%; display: block; animation: backdrop-drift 50s ease-in-out infinite alternate; }
 @keyframes backdrop-drift { to { transform: scale(1.045) translate3d(-1.2%, -0.6%, 0); } }
 /* Over the floor the room keeps its colours: only its edges and the card's side dim a little. */
-.front-shade { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(125% 100% at 64% 46%, rgba(0, 0, 0, 0) 50%, rgba(0, 0, 0, 0.46) 100%), linear-gradient(90deg, rgba(0, 0, 0, 0.34) 0%, rgba(0, 0, 0, 0.1) 38%, rgba(0, 0, 0, 0) 58%); }
+/* (fixed, and out to the glass's edges: #ui stands in from an iPhone's notch and home bar) */
+.front-shade { position: fixed; inset: calc(-1 * var(--safe-top)) calc(-1 * var(--safe-right)) calc(-1 * var(--safe-bottom)) calc(-1 * var(--safe-left)); pointer-events: none; background: radial-gradient(125% 100% at 64% 46%, rgba(0, 0, 0, 0) 50%, rgba(0, 0, 0, 0.46) 100%), linear-gradient(90deg, rgba(0, 0, 0, 0.34) 0%, rgba(0, 0, 0, 0.1) 38%, rgba(0, 0, 0, 0) 58%); }
 
 /* The card: the sheets' surface, a little more air. It scrolls itself if a screen is ever too
    short for it, never the page. */
@@ -159,11 +160,11 @@ body.calm .front-rise { animation-name: front-fade; }
 /* ---------------------------------------------------------------- phones and tablets */
 
 /* Touch screens: sheet controls a thumb's width, and sheets measured against the visible height
-   (a phone browser's 100vh reaches behind its toolbars). */
+   (a phone browser's var(--screen-h) reaches behind its toolbars). */
 @media (pointer: coarse) {
   .seg-btn { height: 44px; }
   .x-btn { height: 44px; min-width: 44px; justify-content: center; }
-  .sheet { max-height: calc(100dvh - 48px); }
+  .sheet { max-height: calc(var(--screen-h) - 48px); }
 }
 /* A phone on its side: 390 px of height. The card turns into two columns (the title and the
    notes on the left, the form or the choices on the right), right of the back chip and left of
@@ -191,7 +192,7 @@ body.calm .front-rise { animation-name: front-fade; }
 }
 @media (max-height: 480px) {
   .sheet-scrim { padding: 8px 12px; }
-  .sheet { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
+  .sheet { max-height: calc(var(--screen-h) - 16px); }
   .sheet-head { padding: 12px 18px 10px; }
   .sheet-title { font-size: 19px; }
   .sheet-body { padding: 12px 18px 14px; }
@@ -212,7 +213,7 @@ body.calm .front-rise { animation-name: front-fade; }
   .menu-item.primary .menu-label { font-size: 20px; white-space: nowrap; }
   .menu-label { font-size: 18px; }
   .sheet-scrim { padding: 12px 10px; }
-  .sheet { max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); }
+  .sheet { max-height: calc(var(--screen-h) - 24px); }
   .sheet-head { padding: 16px 16px 12px; }
   .sheet-body { padding: 14px 16px 18px; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -67,6 +67,8 @@ export async function runDevFloor(params: URLSearchParams): Promise<FloorWorld> 
   const quality: Quality = q === 'low' || q === 'high' ? q : savedQuality();
   const engine = new Engine3D(document.getElementById('scene') as HTMLCanvasElement, document.getElementById('labels')!, quality, { antialias: false });
   const fill = document.getElementById('boot-fill');
+  // nothing is drawn behind the loading bar, as in the game (app/boot.ts)
+  engine.paused = true;
   const world = await createWorld(engine, {
     quality,
     name: 'You',
@@ -74,6 +76,7 @@ export async function runDevFloor(params: URLSearchParams): Promise<FloorWorld> 
     onProgress: (k) => fill && (fill.style.width = `${Math.round(k * 100)}%`),
   });
   engine.onFrame((dt) => world.update(dt));
+  engine.paused = false;
   document.getElementById('boot')?.classList.add('done');
   for (const problem of checkLayout(world.plan)) console.warn(`floor plan: ${problem}`);
 

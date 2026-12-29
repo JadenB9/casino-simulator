@@ -9,6 +9,7 @@ import { numberWord, stickCall } from '../../../../shared/src/games/craps/calls.
 import type { PointNumber } from '../../../../shared/src/games/craps/rules.ts';
 import type { CrapsView } from '../../../../shared/src/games/craps/protocol.ts';
 import { QUICKS, type QuickId } from './quick.ts';
+import { putTip } from '../../ui/area.ts';
 
 function dieCanvas(face: number, size = 22): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -144,8 +145,7 @@ export class CrapsHud {
     const h = this.tip.offsetHeight || 80;
     const left = above ? x - w / 2 : x + 16;
     const top = above ? y - h - 44 : y - 12;
-    this.tip.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, left))}px`;
-    this.tip.style.top = `${Math.max(8, Math.min(innerHeight - h - 8, top))}px`;
+    putTip(this.tip, w, h, left, top, true);
   }
 
   private tipKey = '';

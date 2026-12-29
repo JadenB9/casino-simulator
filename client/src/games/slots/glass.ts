@@ -5,6 +5,7 @@
 import { NEON, SEVENS, WILD, type MachineId, type NeonSymbol } from '../../../../shared/src/games/slots/machines.ts';
 import { drawNeonSymbol, drawStepperSymbol, neonColor, STRIP_CREAM } from './symbols.ts';
 import { meterText } from './segments.ts';
+import { ONCE } from '../../render/paint.ts';
 
 type G = CanvasRenderingContext2D;
 
@@ -26,6 +27,10 @@ export const REGIONS = {
   buttons: [0, 1, 2, 3].map((i) => ({ x: 1024 + i * 240, y: 656, w: 224, h: 104 })),
   black: { x: 1040, y: 792, w: 48, h: 48 },
   dark: { x: 1104, y: 792, w: 48, h: 48 },
+  // the lower door's fittings (shell.ts): the speakers' cloth, the bill validator's face, the ticket slot
+  grille: { x: 1168, y: 784, w: 224, h: 224 },
+  bill: { x: 1408, y: 784, w: 140, h: 224 },
+  slot: { x: 1564, y: 784, w: 224, h: 36 },
 } as const;
 
 export const BUTTONS = [
@@ -407,11 +412,61 @@ function deckButton(g: G, r: Rect, id: DeckButton, label: string): void {
   g.fillText(label, r.x + r.w / 2, r.y + r.h / 2 + 2);
 }
 
+/** The fittings every machine's lower door has, whatever its glass: speaker cloth, bill validator, ticket slot. */
+export function paintFittings(g: G): void {
+  const { grille, bill, slot } = REGIONS;
+  g.fillStyle = '#0c0c0e';
+  g.fillRect(grille.x, grille.y, grille.w, grille.h);
+  // rows of holes, every other row half a step over
+  const step = 15;
+  for (let j = 0; j * step * 0.866 < grille.h; j++) {
+    for (let i = 0; i * step < grille.w + step; i++) {
+      const x = grille.x + i * step + (j % 2 ? step / 2 : 0);
+      const y = grille.y + 6 + j * step * 0.866;
+      if (x > grille.x + grille.w - 5 || y > grille.y + grille.h - 5) continue;
+      g.fillStyle = '#4c4c52';
+      g.beginPath();
+      g.arc(x, y, 5.6, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#000';
+      g.beginPath();
+      g.arc(x, y - 0.8, 4.4, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  g.fillStyle = '#0a0b0c';
+  g.fillRect(bill.x, bill.y, bill.w, bill.h);
+  // green arrows running up into the mouth, the brightest nearest it
+  for (let i = 0; i < 4; i++) {
+    const y = bill.y + 112 + i * 27;
+    g.fillStyle = `rgba(70,255,140,${1 - i * 0.22})`;
+    g.beginPath();
+    g.moveTo(bill.x + bill.w / 2, y - 14);
+    g.lineTo(bill.x + bill.w / 2 + 34, y + 10);
+    g.lineTo(bill.x + bill.w / 2 - 34, y + 10);
+    g.closePath();
+    g.fill();
+  }
+  g.fillStyle = '#eafff2';
+  g.fillRect(bill.x + 14, bill.y + 62, bill.w - 28, 7);
+  g.fillStyle = '#000';
+  g.fillRect(bill.x + 14, bill.y + 44, bill.w - 28, 18);
+  g.fillStyle = '#dfe3e8';
+  g.font = `600 22px 'Barlow Condensed', sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('INSERT BILL', bill.x + bill.w / 2, bill.y + 24);
+  g.fillStyle = '#101214';
+  g.fillRect(slot.x, slot.y, slot.w, slot.h);
+  g.fillStyle = '#ffd27a';
+  g.fillRect(slot.x + 10, slot.y + 13, slot.w - 20, 9);
+}
+
 /** Paint a machine's atlas at `scale` (1 = 2048 x 1024). */
 export function paintAtlas(canvas: HTMLCanvasElement, machine: MachineId, scale: number): void {
   canvas.width = Math.round(ATLAS_W * scale);
   canvas.height = Math.round(ATLAS_H * scale);
-  const g = canvas.getContext('2d')!;
+  const g = canvas.getContext('2d', ONCE)!;
   g.setTransform(scale, 0, 0, scale, 0, 0);
   g.fillStyle = '#000';
   g.fillRect(0, 0, ATLAS_W, ATLAS_H);
@@ -424,6 +479,7 @@ export function paintAtlas(canvas: HTMLCanvasElement, machine: MachineId, scale:
   g.fillRect(P.black.x, P.black.y, P.black.w, P.black.h);
   g.fillStyle = '#17141a';
   g.fillRect(P.dark.x, P.dark.y, P.dark.w, P.dark.h);
+  paintFittings(g);
 }
 
 // ---------------------------------------------------------------------------------------------

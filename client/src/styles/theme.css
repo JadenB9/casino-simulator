@@ -154,6 +154,9 @@
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
+  /* the screen less the safe area: use these for var(--screen-w) and var(--screen-h) inside #ui (ui/area.ts) */
+  --screen-w: calc(100vw - var(--safe-left) - var(--safe-right));
+  --screen-h: calc(100vh - var(--safe-top) - var(--safe-bottom));
   /* the HUD: its distance from the screen's edges, its buttons, and the gap under it */
   --hud-pad: 14px;
   --hud-btn: 40px;
@@ -164,6 +167,10 @@
 }
 @media (pointer: coarse) {
   :root { --tap: 44px; --hud-btn: 48px; }
+}
+/* Safari's 100vh is the screen with its toolbar gone; dvh is what's really in view */
+@supports (height: var(--screen-h)) {
+  :root { --screen-h: calc(100dvh - var(--safe-top) - var(--safe-bottom)); }
 }
 
 /* Light: white panels on cool grey, the blue and the money gone deeper (AA for every text weight),
@@ -284,7 +291,7 @@ html.gfx-low .panel { backdrop-filter: none; background: rgba(var(--glass-rgb), 
    toast is a panel with a blue edge on its left (red for an error), newest at the bottom,
    at most a few at a time; it never reaches the HUD, the chat dock or a table's bottom bar. At a
    table the column starts a row lower, below the dealer's line. */
-.notice-stack { position: fixed; top: calc(var(--below-hud) + 2px); left: 50%; z-index: var(--z-toast); display: flex; flex-direction: column; align-items: center; gap: 8px; width: max-content; max-width: min(560px, calc(100vw - 32px)); transform: translateX(-50%); pointer-events: none; }
+.notice-stack { position: fixed; top: calc(var(--below-hud) + 2px); left: 50%; z-index: var(--z-toast); display: flex; flex-direction: column; align-items: center; gap: 8px; width: max-content; max-width: min(560px, calc(var(--screen-w) - 32px)); transform: translateX(-50%); pointer-events: none; }
 :root:has(.dealer-line:not([hidden])) .notice-stack { top: calc(var(--below-hud) + 52px); }
 .notice-stack > * { pointer-events: none; }
 .notice-zoom { display: contents; }
@@ -307,7 +314,7 @@ body.calm .toast.out { transform: none; }
 
 /* dealer call line */
 /* Under the HUD, between the game's left and right panels. */
-.dealer-line { position: fixed; top: var(--below-hud); left: 50%; transform: translateX(-50%); max-width: min(520px, calc(100vw - 32px)); padding: 7px 16px; font-family: var(--display); font-size: 17px; text-align: center; text-wrap: balance; font-weight: 700; }
+.dealer-line { position: fixed; top: var(--below-hud); left: 50%; transform: translateX(-50%); max-width: min(520px, calc(var(--screen-w) - 32px)); padding: 7px 16px; font-family: var(--display); font-size: 17px; text-align: center; text-wrap: balance; font-weight: 700; }
 
 /* chip tray */
 .tray { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
@@ -343,7 +350,7 @@ body.calm .modal { animation-name: calm-fade-in; }
 .timer .left { stroke: var(--coin); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; }
 
 /* Tips: one line above the table's controls, and a ring on the control it recommends. */
-.tip-line { position: fixed; left: 50%; bottom: var(--tip-bottom, 104px); transform: translateX(-50%); max-width: min(560px, calc(100vw - 32px)); display: flex; gap: 10px; align-items: baseline; padding: 7px 14px; font-size: 15px; color: var(--ink); text-wrap: balance; pointer-events: none; }
+.tip-line { position: fixed; left: 50%; bottom: var(--tip-bottom, 104px); transform: translateX(-50%); max-width: min(560px, calc(var(--screen-w) - 32px)); display: flex; gap: 10px; align-items: baseline; padding: 7px 14px; font-size: 15px; color: var(--ink); text-wrap: balance; pointer-events: none; }
 .tip-label { font-size: 13px; color: var(--accent-hi); }
 .tip-pick { box-shadow: 0 0 0 3px var(--coin), 0 0 18px rgba(var(--coin-rgb), 0.45) !important; }
 

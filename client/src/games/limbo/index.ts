@@ -65,7 +65,7 @@ function drawAttract(g: CanvasRenderingContext2D, w: number, h: number): void {
 export const limbo: GameClientModule = {
   game: 'limbo',
   footprint: PC_FOOTPRINT,
-  createModel: () => pcModel({ attract: attractTexture(drawAttract), accent: ACCENT }),
+  createModel: ({ quality }) => pcModel({ quality, attract: attractTexture(drawAttract), accent: ACCENT }),
   seats: () => [{ position: PC_SEAT, yaw: Math.PI }],
   playPose: () => pcPose(),
 
@@ -124,6 +124,8 @@ export const limbo: GameClientModule = {
     fields.append(targetField.root, chanceField.root);
     main.append(stage, fields);
     screen.main.append(main);
+    screen.flatBoard({ w: [610, 900], h: 240 });
+    screen.flatExtras([fields], true);
 
     // The bet panel: the facts and the last bets (the profit on a win is the bet's own line).
     const info = new InfoList('This bet');

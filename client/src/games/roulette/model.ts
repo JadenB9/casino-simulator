@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { type Variant, DOUBLE_ZERO, asVariant, colorOf } from '../../../../shared/src/games/roulette/rules.ts';
 import { tableConfig } from '../../../../shared/src/table-configs.ts';
 import type { TableConfig } from '../../../../shared/src/engine.ts';
+import { boxOutline, tableBody } from '../../table/body.ts';
 import { repaintable } from '../../table/limit-sign.ts';
 import { formatMoney } from '../../../../shared/src/money.ts';
 import type { Quality } from '../../render/engine3d.ts';
@@ -15,6 +16,7 @@ import { layoutOf, zeroRects, XZ, X0, XR, XC, ZT, ZN, ZD, ZE, rowEdge, colEdge, 
 import { buildWheel, WHEEL_R } from './wheel.ts';
 import { feltWeave } from './textures.ts';
 import { paddedRail, woodMaterial, wheelHead, chipRack } from './table.ts';
+import { ONCE } from '../../render/paint.ts';
 
 export const TOP_Y = 0.78;
 export const TABLE_W = 2.86;
@@ -174,22 +176,6 @@ export function layoutFelt(v: Variant, resolution: number, quality: Quality = 'h
   return felt;
 }
 
-function roundedShape(w: number, d: number, r: number): THREE.Shape {
-  const s = new THREE.Shape();
-  const x = -w / 2;
-  const y = -d / 2;
-  s.moveTo(x + r, y);
-  s.lineTo(x + w - r, y);
-  s.quadraticCurveTo(x + w, y, x + w, y + r);
-  s.lineTo(x + w, y + d - r);
-  s.quadraticCurveTo(x + w, y + d, x + w - r, y + d);
-  s.lineTo(x + r, y + d);
-  s.quadraticCurveTo(x, y + d, x, y + d - r);
-  s.lineTo(x, y + r);
-  s.quadraticCurveTo(x, y, x + r, y);
-  return s;
-}
-
 /** The sign's face for a table at these limits (the floor's shows the Standard table's). */
 function paintSign(g: CanvasRenderingContext2D, cfg: TableConfig): void {
   const c = g.canvas;
@@ -230,7 +216,7 @@ function limitSign(v: Variant): THREE.Mesh {
   const c = document.createElement('canvas');
   c.width = 640;
   c.height = 440;
-  paintSign(c.getContext('2d')!, tableConfig('roulette', v, 'multi'));
+  paintSign(c.getContext('2d', ONCE)!, tableConfig('roulette', v, 'multi'));
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
@@ -246,35 +232,13 @@ export function tableModel(v: Variant, quality: Quality): THREE.Group {
   const g = new THREE.Group();
   const wood = woodMaterial(quality, '#b39486');
   const darkWood = woodMaterial(quality, '#7d5f50');
-  const legWood = woodMaterial(quality, '#7d5f50', true);
   const brass = new THREE.MeshStandardMaterial({ color: '#b8923f', roughness: 0.32, metalness: 1 });
 
-  const top = new THREE.Mesh(new THREE.ExtrudeGeometry(roundedShape(TABLE_W, TABLE_D, 0.16), { depth: 0.05, bevelEnabled: false, curveSegments: 16 }), wood);
-  top.rotation.x = -Math.PI / 2;
-  top.position.y = TOP_Y - 0.05;
-  g.add(top);
+  g.add(tableBody('table-roulette', quality, () => ({ outline: boxOutline(TABLE_W, TABLE_D), top: TOP_Y, depth: 0.12 })));
 
   const rail = paddedRail(FELT_W + 0.012, FELT_D + 0.012, [RACK_X - RACK_W / 2 - 0.004, RACK_X + RACK_W / 2 + 0.004], quality);
   rail.position.y = TOP_Y;
   g.add(rail);
-  const trim = new THREE.Mesh(new THREE.ExtrudeGeometry(roundedShape(TABLE_W + 0.012, TABLE_D + 0.012, 0.165), { depth: 0.012, bevelEnabled: false, curveSegments: 16 }), brass);
-  trim.rotation.x = -Math.PI / 2;
-  trim.position.y = TOP_Y - 0.062;
-  g.add(trim);
-
-  const skirt = new THREE.Mesh(new THREE.ExtrudeGeometry(roundedShape(TABLE_W - 0.2, TABLE_D - 0.2, 0.1), { depth: 0.11, bevelEnabled: false }), darkWood);
-  skirt.rotation.x = -Math.PI / 2;
-  skirt.position.y = TOP_Y - 0.17;
-  g.add(skirt);
-  const legGeo = new THREE.CylinderGeometry(0.03, 0.022, TOP_Y - 0.17, 16);
-  for (const x of [-1.2, 0, 1.2]) {
-    for (const z of [-0.36, 0.36]) {
-      const leg = new THREE.Mesh(legGeo, legWood);
-      leg.position.set(x, (TOP_Y - 0.17) / 2, z);
-      g.add(leg);
-    }
-  }
-
   const felt = layoutFelt(v, quality === 'high' ? 560 : 360, quality);
   felt.mesh.name = MODEL_FELT;
   felt.mesh.position.y = TOP_Y + 0.0004;

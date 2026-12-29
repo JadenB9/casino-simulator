@@ -21,7 +21,7 @@ body.calm .game-tile, body.calm .game-tile .game-pic { transform: none; transiti
 .game-wall.beside .game-wall-head { font-size: 19px; color: #fff; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7); }
 .game-wall.beside .game-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 /* (never so tall that the second row leaves the top of a short, wide screen) */
-.game-wall.beside .game-tile { max-height: calc((100vh - 200px) / 2); width: 100%; aspect-ratio: auto; height: clamp(170px, calc(((min(100vw, 1700px) - 620px) / 4) * 1.24), 300px); }
+.game-wall.beside .game-tile { max-height: calc((var(--screen-h) - 200px) / 2); width: 100%; aspect-ratio: auto; height: clamp(170px, calc(((min(var(--screen-w), 1700px) - 620px) / 4) * 1.24), 300px); }
 
 /* in the card: a strip that slides sideways, its ends off the card's edges */
 .game-wall:not(.beside) .game-tiles { grid-auto-flow: column; grid-auto-columns: 108px; gap: 9px; margin: 0 -28px; padding: 3px 28px 6px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-left: 28px; scrollbar-width: none; }

@@ -66,3 +66,11 @@
 
 /* calm: the tag lands without the hop */
 body.calm .dc-marker.win, body.calm .dc-marker.lose { animation: none; }
+
+/* On a phone (online.css, "Flat"): the slider has the board, the fields are in the panel. */
+.os-screen.flat .dc-stage { left: 16px; right: 16px; top: 78px; }
+.os-screen.flat .dc-scale span { font-size: 22px; }
+.os-screen.flat .dc-zone { margin-top: 18px; font-size: 20px; }
+.os-more .dc-fields { position: static; gap: 8px; padding: 0; background: none; }
+.os-more .dc-fields .os-num:first-child { grid-column: 1 / -1; }
+.os-more .dc-fields { grid-template-columns: 1fr 1fr; }

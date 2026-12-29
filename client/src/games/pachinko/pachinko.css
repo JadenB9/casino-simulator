@@ -47,17 +47,30 @@ body.calm .pa-paytag { animation-name: pa-paytag-calm; }
   /* the pay card goes behind Pays, and comes up over the deck when it's pressed (view.ts places it) */
   .pa-deck .pa-pays-btn { display: inline-flex; }
   .pa-side:not(.open) { display: none; }
-  .pa-side.open { top: auto; right: 50%; translate: 50% 0; z-index: 26; width: min(300px, calc(100vw - 20px)); background: rgba(var(--sheet-rgb), 0.97); animation: pa-pop-in 0.18s var(--ease); }
+  .pa-side.open { top: auto; right: 50%; translate: 50% 0; z-index: 26; width: min(300px, calc(var(--screen-w) - 20px)); background: rgba(var(--sheet-rgb), 0.97); animation: pa-pop-in 0.18s var(--ease); }
 }
 @keyframes pa-pop-in { from { opacity: 0; transform: translateY(6px); } }
 @media (max-width: 720px) {
-  .pa-deck { flex-wrap: wrap; justify-content: center; width: calc(100vw - 20px); max-width: 460px; bottom: 54px; gap: 8px 10px; }
+  .pa-deck { flex-wrap: wrap; justify-content: center; width: calc(var(--screen-w) - 20px); max-width: 460px; bottom: 54px; gap: 8px 10px; }
   .pa-deck .sep { display: none; }
   .pa-dial { width: 120px; }
 }
+/* upright: the batch across the top, the handle and Launch under it, the meters and Pays last */
+@media (max-width: 560px) and (max-aspect-ratio: 1/1) {
+  .pa-deck { justify-content: space-between; padding: 10px 14px; gap: 10px; }
+  .pa-deck > .pa-group:first-child { flex: 1 0 100%; grid-template-columns: auto auto; justify-content: space-between; }
+  .pa-deck > .pa-group:first-child .pa-bet { grid-row: 2; grid-column: 1 / -1; }
+  .pa-bet-value { flex: 1; }
+  .pa-bet .pa-step { width: 48px; }
+  .pa-bet .max-btn { min-width: 72px; }
+  .pa-power { flex: 1; grid-template-columns: 1fr 34px; }
+  .pa-dial { width: 100%; }
+  .pa-launch { min-width: 132px; height: 50px; }
+  .pa-meters { flex: 1; justify-content: space-between; }
+}
 /* On its side: one slim row right of the back chip. */
 @media (max-height: 480px) {
-  .pa-deck { left: auto; right: 10px; bottom: max(8px, env(safe-area-inset-bottom, 0px)); transform: none; max-width: calc(100vw - 150px); flex-wrap: nowrap; width: auto; gap: 8px; padding: 6px 10px; }
+  .pa-deck { left: 50%; bottom: 8px; width: max-content; max-width: calc(var(--screen-w) - 8px); flex-wrap: nowrap; gap: 8px; padding: 6px 10px; }
   .pa-note { display: none; }
   /* the groups' labels go (the dial and the batch read without them), the pieces slim to one row */
   .pa-group > .label { display: none; }

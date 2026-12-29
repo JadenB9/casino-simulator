@@ -18,10 +18,11 @@ import { FURNITURE } from './furniture-spec.ts';
 import type { WorldStation } from './stations.ts';
 import { CATALOG } from '../../../shared/src/games/catalog.ts';
 import type { SignSpec } from './signs.ts';
+import { panelled } from './counters.ts';
 import { buildThemes } from './decor-themes.ts';
 
 export type PropKind =
-  | 'stool' | 'couch' | 'coffee' | 'lamp-floor' | 'chandelier' | 'pendant' | 'podium-pit'
+  | 'stool' | 'couch' | 'coffee' | 'lamp-floor' | 'chandelier' | 'pendant' | 'podium-pit' | 'slot-end' | 'counter-bar' | 'counter-bank' | 'counter-diner' | 'counter-arcade' | 'fountain' | 'teddy' | 'gift' | 'sweet-tin' | 'popcorn' | 'urn' | 'squeeze' | 'napkins'
   | 'palm' | 'plant-a' | 'plant-b' | 'planter' | 'planter-palm'
   | 'bottle-tall' | 'bottle-red' | 'bottle-white' | 'bottle-whisky' | 'bottle-cognac' | 'bottle-gin' | 'bottle-liqueur' | 'bottle-rum'
   | 'glass-cocktail' | 'glass-rocks' | 'glass-wine';
@@ -36,6 +37,10 @@ export interface PropPlace {
   size: number;
   /** The room it stands in (hidden with it). */
   room: string;
+  /** Drawn this much wider than `size` makes it (a counter's bay, to come out even). */
+  wide?: number;
+  /** The colour of its dyed parts (a prize's paper or plush). */
+  color?: string;
 }
 
 export interface Decor {
@@ -126,17 +131,12 @@ export function buildDecor(plan: FloorPlan, stations: WorldStation[], b: Batch, 
     // spine between the back-to-back machines
     box(0, 0.75, 0, L, 1.36, 0.16, lacquer);
     box(0, 1.44, 0, L + 0.02, 0.03, 0.2, brass);
-    // end caps with vertical light bars
+    // the ends: a buttoned leather panel between chrome posts (the furniture pack's), a line of light
+    // up each side of it
     for (const e of [-1, 1]) {
-      // black lacquer frame, a red inset panel edged in brass, light bars down both corners
-      box(e * (L / 2 + 0.12), 0.98, 0, 0.2, 1.84, Dp + 0.02, lacquer);
-      box(e * (L / 2 + 0.225), 0.98, 0, 0.01, 1.4, Dp - 0.5, m.get('lacquer-red'));
-      box(e * (L / 2 + 0.228), 0.98, (Dp - 0.5) / 2, 0.012, 1.42, 0.02, brass);
-      box(e * (L / 2 + 0.228), 0.98, -(Dp - 0.5) / 2, 0.012, 1.42, 0.02, brass);
-      box(e * (L / 2 + 0.228), 0.98 + 0.71, 0, 0.012, 0.02, Dp - 0.48, brass);
-      box(e * (L / 2 + 0.228), 0.98 - 0.71, 0, 0.012, 0.02, Dp - 0.48, brass);
-      for (const side of [-1, 1]) box(e * (L / 2 + 0.12), 0.98, side * (Dp / 2 + 0.018), 0.05, 1.6, 0.014, led2);
-      box(e * (L / 2 + 0.12), 1.91, 0, 0.24, 0.03, Dp + 0.06, brass);
+      const p = at(e * (L / 2 + 0.13), 0.0782, 0);
+      out.props.push({ kind: 'slot-end', x: p.x, y: p.y, z: p.z, ry: bank.yaw + (e * Math.PI) / 2, size: 1.86, room });
+      for (const side of [-1, 1]) box(e * (L / 2 + 0.236), 1.008, side * (Dp / 2 - 0.066), 0.016, 1.6, 0.014, led2);
     }
     // topper: a sign box on a chrome mast above the spine
     const mast = at(0, 1.9, 0);
@@ -165,8 +165,10 @@ export function buildDecor(plan: FloorPlan, stations: WorldStation[], b: Batch, 
       const len = z1 - z0;
       const zc = (z0 + z1) / 2;
       b.box(wood, bx, 0.53, zc, bar.depth, 1.02, len, 1.2);
-      // the kick plate stops short of the counter's ends, so its ends never share their plane
-      b.box(lacquer, bar.front + 0.05, 0.06, zc, 0.12, 0.12, len - 0.01);
+      // panelled along the front and round both ends (a seat at a machine looks along them)
+      panelled(out, 'counter-bar', [bar.front, z0], [bar.front, z1], 1.03, room);
+      panelled(out, 'counter-bank', [bar.front + bar.depth, z0], [bar.front, z0], 1.03, room);
+      panelled(out, 'counter-bank', [bar.front, z1], [bar.front + bar.depth, z1], 1.03, room);
       b.box(marble, bx - 0.05, BAR_TOP - 0.025, zc, bar.depth + 0.18, 0.05, len + 0.06, 1.4);
       b.add(new THREE.CylinderGeometry(0.045, 0.045, len, 10), leather, { x: bar.front - 0.1, y: BAR_TOP + 0.02, z: zc, rx: Math.PI / 2 });
       b.add(new THREE.CylinderGeometry(0.022, 0.022, len, 10), brass, { x: bar.front - 0.24, y: 0.2, z: zc, rx: Math.PI / 2 });
@@ -249,7 +251,7 @@ export function buildDecor(plan: FloorPlan, stations: WorldStation[], b: Batch, 
     const top = ceilingAt(plan, cage.x, cage.z);
     b.box(wood, cx, 0.55, c.z1 - 0.32, width, 1.1, 0.64, 1.2);
     b.box(marble, cx, 1.12, c.z1 - 0.3, width + 0.04, 0.05, 0.72, 1.4);
-    b.box(brass, cx, 1.02, c.z1 + 0.012, width, 0.03, 0.02);
+    panelled(out, 'counter-bank', [c.x0, c.z1], [c.x1, c.z1], 1.095, room);
     // the cage front: brass bars with a teller window at each banker
     const bar1 = new THREE.CylinderGeometry(0.009, 0.009, 1, 6);
     const cageM = m.get('cage');
@@ -301,12 +303,14 @@ export function buildDecor(plan: FloorPlan, stations: WorldStation[], b: Batch, 
     const cx = (k.x0 + k.x1) / 2;
     const cz = (k.z0 + k.z1) / 2;
     const len = k.z1 - k.z0;
-    b.box(m.get('marble-light'), cx, 0.47, cz, k.x1 - k.x0, 0.94, len, 1.2);
+    b.box(wood, cx, 0.47, cz, k.x1 - k.x0, 0.94, len, 1.2);
+    panelled(out, 'counter-bank', [k.x0, k.z0], [k.x0, k.z1], 0.945, room);
+    panelled(out, 'counter-bank', [k.x1, k.z0], [k.x0, k.z0], 0.945, room);
+    panelled(out, 'counter-bank', [k.x0, k.z1], [k.x1, k.z1], 0.945, room);
     // a black marble top on a brass band (a slab of solid brass read as flat olive paint)
-    b.box(m.get('marble-black'), cx, 0.97, cz, k.x1 - k.x0 + 0.06, 0.05, len + 0.06);
-    b.box(brass, cx, 0.957, cz, k.x1 - k.x0 + 0.07, 0.018, len + 0.07);
-    b.box(brass, k.x0 - 0.005, 0.1, cz, 0.01, 0.06, len);
-    glow.box(GLOW.shelf, k.x0 - 0.02, 0.9, cz, 0.012, 0.012, len - 0.1);
+    b.box(m.get('marble-black'), cx, 0.97, cz, k.x1 - k.x0 + 0.12, 0.05, len + 0.12);
+    b.box(brass, cx, 0.957, cz, k.x1 - k.x0 + 0.13, 0.018, len + 0.13);
+    glow.box(GLOW.shelf, k.x0 - 0.05, 0.941, cz, 0.012, 0.01, len - 0.1);
     // a brass service bell on the counter's front edge, where you'd ask
     const bell = { x: k.x0 + 0.16, z: cz };
     b.add(new THREE.CylinderGeometry(0.05, 0.055, 0.012, 20), m.get('marble-black'), { x: bell.x, y: 1.001, z: bell.z });

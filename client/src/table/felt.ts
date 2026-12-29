@@ -11,6 +11,7 @@
 
 import * as THREE from 'three';
 import { savedQuality } from '../render/engine3d.ts';
+import { ONCE } from '../render/paint.ts';
 
 const high = savedQuality() === 'high';
 
@@ -43,7 +44,7 @@ export class Felt {
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(spec.width * ppm);
     canvas.height = Math.round(spec.depth * ppm);
-    const g = canvas.getContext('2d')!;
+    const g = canvas.getContext('2d', ONCE)!;
     g.fillStyle = spec.color;
     g.fillRect(0, 0, canvas.width, canvas.height);
     dye(g, canvas.width, canvas.height);
@@ -143,7 +144,7 @@ function nap(g: CanvasRenderingContext2D, w: number, h: number): void {
   const N = 384;
   const c = document.createElement('canvas');
   c.width = c.height = N;
-  const t = c.getContext('2d')!;
+  const t = c.getContext('2d', ONCE)!;
   let seed = 23;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
   const img = t.createImageData(N, N);
@@ -228,7 +229,7 @@ function fibreTexture(): THREE.Texture {
   }
   const c = document.createElement('canvas');
   c.width = c.height = N;
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', ONCE)!;
   const img = g.createImageData(N, N);
   const h = (x: number, y: number) => height[((y + N) % N) * N + ((x + N) % N)]!;
   for (let y = 0; y < N; y++) {

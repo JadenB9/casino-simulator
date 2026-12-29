@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { MeshBVH, MeshBVHUniformStruct, BVHShaderGLSL, SAH } from 'three-mesh-bvh';
 import type { FloorPlan } from '../layout.ts';
-import { LAYERS, PER_M, TEXELS, ceilingHeight, lightAtlas, packLight, wallStart, type LightAtlas } from './atlas.ts';
+import { LAYERS, PER_M, TEXELS, WALL_SKIN, ceilingHeight, lightAtlas, packLight, wallStart, type LightAtlas } from './atlas.ts';
 import type { Fixture } from './fixtures.ts';
 
 export interface BakeInput {
@@ -622,7 +622,7 @@ export async function bakeLight(input: BakeInput): Promise<BakeOutput> {
         for (let a = 0; a < long; a++) {
           const along = (a + 0.5) / TEXELS;
           const y = Math.min((v + 0.5) / TEXELS, r.low - 0.02);
-          const off = 0.09;
+          const off = WALL_SKIN;
           if (wall === 0) put(u0 + a, r.v + v, r.x0 + along, y, r.z0 + off, r.index, [0, 0, 1]);
           else if (wall === 1) put(u0 + a, r.v + v, r.x0 + along, y, r.z1 - off, r.index, [0, 0, -1]);
           else if (wall === 2) put(u0 + a, r.v + v, r.x0 + off, y, r.z0 + along, r.index, [1, 0, 0]);

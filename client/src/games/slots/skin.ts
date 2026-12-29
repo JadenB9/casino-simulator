@@ -5,8 +5,9 @@
 
 import type * as THREE from 'three';
 import type { ReelLook } from './reels.ts';
-import { REGIONS, BUTTONS, type DeckButton, type Rect } from './glass.ts';
+import { REGIONS, paintFittings, BUTTONS, type DeckButton, type Rect } from './glass.ts';
 import { meterText } from './segments.ts';
+import { ONCE } from '../../render/paint.ts';
 
 export type SkinId = 'diamonds' | 'cherries' | 'goldrush' | 'pigs';
 export type ZY = [z: number, y: number];
@@ -42,8 +43,8 @@ export interface TopperParts {
   /** uvs point into the atlas (REGIONS.topper and the swatches). */
   printed: THREE.BufferGeometry[];
   bulbs: { spots: THREE.Vector3[]; colors: THREE.Color[]; radius: number };
-  /** Vertex-coloured glow strips, if any. */
-  leds?: THREE.BufferGeometry;
+  /** The colour of the light down each front corner. */
+  glow: [left: string, right: string];
 }
 
 export interface MeterTheme {
@@ -160,7 +161,7 @@ export const ATLAS = { w: 2048, h: 1024 };
 export function paintSkinAtlas(canvas: HTMLCanvasElement, skin: Skin, scale: number): void {
   canvas.width = Math.round(ATLAS.w * scale);
   canvas.height = Math.round(ATLAS.h * scale);
-  const g = canvas.getContext('2d')!;
+  const g = canvas.getContext('2d', ONCE)!;
   g.setTransform(scale, 0, 0, scale, 0, 0);
   g.fillStyle = '#000';
   g.fillRect(0, 0, ATLAS.w, ATLAS.h);
@@ -174,6 +175,7 @@ export function paintSkinAtlas(canvas: HTMLCanvasElement, skin: Skin, scale: num
   g.fillRect(P.black.x, P.black.y, P.black.w, P.black.h);
   g.fillStyle = skin.stripGround;
   g.fillRect(P.dark.x, P.dark.y, P.dark.w, P.dark.h);
+  paintFittings(g);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -193,7 +195,7 @@ export function paintStrips(skin: Skin, src: StripSource, scale: number): HTMLCa
   const canvas = document.createElement('canvas');
   canvas.width = w * src.strips.length;
   canvas.height = h * stops;
-  const g = canvas.getContext('2d')!;
+  const g = canvas.getContext('2d', ONCE)!;
   g.fillStyle = skin.stripGround;
   g.fillRect(0, 0, canvas.width, canvas.height);
   src.strips.forEach((strip, r) => {
@@ -222,7 +224,7 @@ export function blurStrips(src: HTMLCanvasElement, spanPx: number): HTMLCanvasEl
   const c = document.createElement('canvas');
   c.width = Math.max(1, src.width >> 1);
   c.height = Math.max(1, src.height >> 1);
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', ONCE)!;
   const n = 14;
   for (let i = 0; i < n; i++) {
     const off = ((i / (n - 1) - 0.5) * spanPx) / 2;

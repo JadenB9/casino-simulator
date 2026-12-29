@@ -4,7 +4,7 @@
 // (`room`: whose grade, bloom.ts GRADES). `window.post` has the Bloom and the engine.
 
 import * as THREE from 'three';
-import { Engine3D, type Quality } from '../render/engine3d.ts';
+import { Engine3D, isMobile, type Quality } from '../render/engine3d.ts';
 import { setGraphicsPref } from '../render/graphics.ts';
 import { Bloom, PixelRatio } from './bloom.ts';
 import { shadowGeometry, shadowMaterial, shadowTexture, boxReach } from './grounding.ts';
@@ -39,7 +39,7 @@ engine.camera.lookAt(0, 0.9, -0.4);
 const bloom = new Bloom(engine);
 bloom.setEnabled(quality === 'high');
 bloom.setRoom(q.get('room') ?? 'pit');
-const pr = new PixelRatio(engine.renderer, engine.maxPixelRatio);
+const pr = new PixelRatio(engine.renderer, engine.maxPixelRatio, isMobile());
 pr.set(quality === 'high');
 engine.onFrame((dt) => {
   engine.renderer.info.reset();

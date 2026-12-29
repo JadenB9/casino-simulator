@@ -59,8 +59,8 @@
 .bar-does-list { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin-left: auto; }
 .bar-does { display: inline-flex; align-items: center; gap: 4px; height: 19px; padding: 0 7px 0 5px; border: 1px solid rgba(var(--accent-rgb), 0.3); border-radius: 10px; font-size: 11.5px; white-space: nowrap; color: var(--ink-2); }
 .bar-does .ico { width: 12px; height: 12px; color: var(--accent); }
-.bar-does.tipsy .ico { color: var(--lose); }
-.bar-does.quick .ico { color: var(--win); }
+.bar-does.does-tipsy .ico { color: var(--lose); }
+.bar-does.does-quick .ico { color: var(--win); }
 .dine-glyph { display: block; }
 .dine-item:hover .dine-glyph { filter: brightness(1.2); }
 

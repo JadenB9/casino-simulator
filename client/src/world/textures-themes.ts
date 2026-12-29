@@ -207,87 +207,165 @@ export function drawSlats(size: number, seed: number): HTMLCanvasElement {
   return c;
 }
 
+/** A ridge line across `n` points: a broken fractal, 0 to 1, its peaks sharp and its valleys soft. */
+function ridge(n: number, rand: () => number, rough: number): number[] {
+  const y = new Array<number>(n + 1).fill(0);
+  let amp = 1;
+  for (let span = n / 4; span >= 1; span /= 2) {
+    const knots = Array.from({ length: Math.ceil(n / span) + 2 }, () => rand());
+    for (let i = 0; i <= n; i++) {
+      const k = Math.floor(i / span);
+      const t = i / span - k;
+      const v = knots[k]! + (knots[k + 1]! - knots[k]!) * t;
+      y[i]! += amp * (1 - Math.abs(2 * v - 1));
+    }
+    amp *= rough;
+  }
+  const top = Math.max(...y);
+  const low = Math.min(...y);
+  return y.map((v) => (v - low) / (top - low));
+}
+
 /**
- * The moon gate's painting: mountains in ink washes over gold leaf, a pine on a rock, mist between
- * the ridges and a red seal in a corner. Drawn square; the gate shows the circle inside it.
+ * The moon gate's painting: mountains in ink washes over gold leaf, a pine leaning off a crag, mist
+ * between the ridges, a red sun and a seal. Drawn square; the gate shows the circle inside it.
  */
 export function drawLandscape(size: number, seed: number): HTMLCanvasElement {
   const [c, ctx] = canvas(size);
   const rand = rng(seed);
+  const S = (v: number) => v * size;
   const g = ctx.createLinearGradient(0, 0, 0, size);
-  g.addColorStop(0, '#e8cf8a');
-  g.addColorStop(1, '#c49a4e');
+  g.addColorStop(0, '#d9b765');
+  g.addColorStop(0.55, '#ecd595');
+  g.addColorStop(1, '#c79d50');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, size, size);
   // gold leaf squares, laid slightly out of true
-  const leaf = size / 8;
-  for (let i = 0; i < 8; i++) {
-    for (let j = 0; j < 8; j++) {
-      ctx.fillStyle = `rgba(255,236,170,${rand() * 0.14})`;
-      ctx.fillRect(i * leaf, j * leaf, leaf, leaf);
-      ctx.strokeStyle = 'rgba(140,100,40,0.18)';
-      ctx.strokeRect(i * leaf + 0.5, j * leaf + 0.5, leaf, leaf);
+  const leaf = size / 9;
+  for (let i = -1; i < 10; i++) {
+    for (let j = -1; j < 10; j++) {
+      const [x, y] = [i * leaf + (rand() - 0.5) * 3, j * leaf + (rand() - 0.5) * 3];
+      ctx.fillStyle = rand() < 0.5 ? `rgba(255,240,186,${rand() * 0.2})` : `rgba(140,92,26,${rand() * 0.12})`;
+      ctx.fillRect(x, y, leaf, leaf);
+      ctx.strokeStyle = 'rgba(128,88,30,0.16)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 0.5, y + 0.5, leaf, leaf);
     }
   }
-  // three ranges of mountains, farthest palest
-  const ranges = [
-    { base: 0.62, height: 0.34, ink: 'rgba(60,70,70,0.35)' },
-    { base: 0.74, height: 0.3, ink: 'rgba(40,48,46,0.55)' },
-    { base: 0.9, height: 0.26, ink: 'rgba(22,26,24,0.8)' },
-  ];
-  for (const r of ranges) {
-    ctx.fillStyle = r.ink;
+  // the sun, behind the far range
+  ctx.fillStyle = 'rgba(186,44,30,0.88)';
+  ctx.beginPath();
+  ctx.arc(S(0.67), S(0.3), S(0.085), 0, Math.PI * 2);
+  ctx.fill();
+  // five ranges, the farthest palest: each a wash down from its ridge, dry strokes on its faces, mist at its foot
+  const N = 128;
+  for (let k = 0; k < 5; k++) {
+    const near = k / 4;
+    const foot = 0.56 + near * 0.36;
+    const tall = 0.2 + (k === 1 ? 0.14 : 0) - near * 0.05;
+    const line = ridge(N, rand, 0.46).map((v, i) => foot - tall * v * (0.55 + 0.45 * Math.sin((i / N) * Math.PI * (1.3 + k * 0.4) + k * 2.1) ** 2));
+    const ink = [[96, 104, 96], [74, 86, 80], [52, 66, 60], [34, 46, 42], [20, 26, 24]][k]!;
+    const wash = ctx.createLinearGradient(0, S(foot - tall), 0, S(foot + 0.05));
+    const a = 0.42 + near * 0.5;
+    wash.addColorStop(0, `rgba(${ink},${a})`);
+    wash.addColorStop(0.6, `rgba(${ink},${a * 0.62})`);
+    wash.addColorStop(1, `rgba(${ink},${k === 4 ? a : 0})`);
+    ctx.fillStyle = wash;
     ctx.beginPath();
     ctx.moveTo(0, size);
-    let x = 0;
-    ctx.lineTo(0, size * r.base);
-    while (x < size) {
-      const w = size * (0.08 + rand() * 0.14);
-      const peak = size * (r.base - r.height * (0.4 + rand() * 0.6));
-      ctx.quadraticCurveTo(x + w * 0.5, peak, x + w, size * (r.base - rand() * 0.05));
-      x += w;
-    }
+    line.forEach((y, i) => ctx.lineTo(S(i / N), S(y)));
     ctx.lineTo(size, size);
     ctx.closePath();
     ctx.fill();
-    // mist lying in front of the range
-    const mist = ctx.createLinearGradient(0, size * (r.base - 0.04), 0, size * (r.base + 0.06));
-    mist.addColorStop(0, 'rgba(240,222,170,0)');
-    mist.addColorStop(0.5, 'rgba(240,222,170,0.55)');
-    mist.addColorStop(1, 'rgba(240,222,170,0)');
-    ctx.fillStyle = mist;
-    ctx.fillRect(0, size * (r.base - 0.04), size, size * 0.1);
+    ctx.lineCap = 'round';
+    for (let i = 1; i < N; i++) {
+      // the ridge itself, in broken ink, and the strokes that fall from it
+      if (rand() < 0.86) {
+        ctx.strokeStyle = `rgba(${ink},${0.3 + near * 0.45 + rand() * 0.2})`;
+        ctx.lineWidth = S(0.0016 + rand() * 0.0034);
+        ctx.beginPath();
+        ctx.moveTo(S((i - 1) / N), S(line[i - 1]!));
+        ctx.lineTo(S(i / N), S(line[i]!));
+        ctx.stroke();
+      }
+      if (rand() < 0.62) {
+        const down = tall * (0.1 + rand() * 0.45);
+        const lean = (line[i]! > line[i - 1]! ? 1 : -1) * (0.2 + rand() * 0.4);
+        ctx.strokeStyle = `rgba(${ink},${0.1 + near * 0.2 + rand() * 0.12})`;
+        ctx.lineWidth = S(0.002 + rand() * 0.005);
+        ctx.beginPath();
+        ctx.moveTo(S(i / N), S(line[i]! + 0.004));
+        ctx.quadraticCurveTo(S(i / N + down * lean * 0.3), S(line[i]! + down * 0.5), S(i / N + down * lean), S(line[i]! + down));
+        ctx.stroke();
+      }
+    }
   }
-  // a pine leaning out from a rock on the left
-  ctx.strokeStyle = '#1a1512';
-  ctx.lineWidth = size * 0.018;
-  ctx.lineCap = 'round';
+  // a crag on the left and the pine leaning off it
+  ctx.fillStyle = 'rgba(18,22,20,0.94)';
   ctx.beginPath();
-  ctx.moveTo(size * 0.2, size * 0.86);
-  ctx.bezierCurveTo(size * 0.24, size * 0.7, size * 0.3, size * 0.58, size * 0.42, size * 0.5);
-  ctx.stroke();
-  ctx.fillStyle = 'rgba(24,40,30,0.85)';
-  for (const [px, py, pr] of [
-    [0.3, 0.6, 0.07],
-    [0.38, 0.52, 0.08],
-    [0.46, 0.47, 0.06],
-    [0.25, 0.7, 0.05],
-  ] as const) {
-    ctx.beginPath();
-    ctx.ellipse(size * px, size * py, size * pr * 1.6, size * pr * 0.55, -0.2, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  // the sun, and the red seal
-  ctx.fillStyle = 'rgba(190,40,30,0.8)';
-  ctx.beginPath();
-  ctx.arc(size * 0.7, size * 0.26, size * 0.07, 0, Math.PI * 2);
+  ctx.moveTo(0, size);
+  for (const [x, y] of [[0.06, 0.7], [0.12, 0.66], [0.17, 0.69], [0.2, 0.75], [0.25, 0.77], [0.29, 0.84], [0.36, 0.88], [0.42, 1]] as const) ctx.lineTo(S(x + (rand() - 0.5) * 0.01), S(y));
+  ctx.closePath();
   ctx.fill();
+  const limb = (pts: readonly (readonly [number, number])[], w0: number, w1: number) => {
+    for (let i = 0; i < 40; i++) {
+      const at = (t: number) => {
+        const u = 1 - t;
+        return [0, 1].map((q) => u * u * u * pts[0]![q]! + 3 * u * u * t * pts[1]![q]! + 3 * u * t * t * pts[2]![q]! + t * t * t * pts[3]![q]!) as [number, number];
+      };
+      const [x0, y0] = at(i / 40);
+      const [x1, y1] = at((i + 1) / 40);
+      ctx.strokeStyle = '#1a1713';
+      ctx.lineWidth = S(w0 + ((w1 - w0) * i) / 40) * (0.85 + rand() * 0.3);
+      ctx.beginPath();
+      ctx.moveTo(S(x0), S(y0));
+      ctx.lineTo(S(x1), S(y1));
+      ctx.stroke();
+    }
+  };
+  limb([[0.15, 0.7], [0.18, 0.56], [0.24, 0.52], [0.36, 0.4]], 0.026, 0.01);
+  limb([[0.22, 0.55], [0.28, 0.55], [0.36, 0.55], [0.45, 0.51]], 0.012, 0.004);
+  limb([[0.2, 0.58], [0.17, 0.5], [0.15, 0.45], [0.12, 0.42]], 0.012, 0.004);
+  limb([[0.31, 0.45], [0.36, 0.44], [0.42, 0.42], [0.48, 0.38]], 0.009, 0.003);
+  // its needles, in flat clouds of short strokes fanning up
+  for (const [px, py, w] of [[0.36, 0.385, 0.1], [0.45, 0.5, 0.09], [0.13, 0.41, 0.085], [0.48, 0.375, 0.07], [0.27, 0.47, 0.07], [0.33, 0.55, 0.06]] as const) {
+    for (let i = 0; i < 300; i++) {
+      const t = rand() * 2 - 1;
+      const x = px + t * w;
+      const y = py + (rand() - 0.75) * w * 0.44 * Math.sqrt(1 - t * t);
+      const a = -Math.PI / 2 + (rand() - 0.5) * 1.9;
+      const l = 0.007 + rand() * 0.011;
+      ctx.strokeStyle = rand() < 0.3 ? 'rgba(52,84,58,0.7)' : 'rgba(18,34,26,0.75)';
+      ctx.lineWidth = S(0.0022);
+      ctx.beginPath();
+      ctx.moveTo(S(x), S(y));
+      ctx.lineTo(S(x + Math.cos(a) * l), S(y + Math.sin(a) * l));
+      ctx.stroke();
+    }
+  }
+  // cranes over the valley
+  ctx.strokeStyle = 'rgba(40,34,28,0.8)';
+  ctx.lineWidth = S(0.0034);
+  for (const [x, y, k] of [[0.5, 0.2, 1], [0.56, 0.235, 0.8], [0.45, 0.25, 0.7]] as const) {
+    ctx.beginPath();
+    ctx.moveTo(S(x - 0.03 * k), S(y - 0.012 * k));
+    ctx.quadraticCurveTo(S(x - 0.012 * k), S(y - 0.016 * k), S(x), S(y));
+    ctx.quadraticCurveTo(S(x + 0.012 * k), S(y - 0.02 * k), S(x + 0.032 * k), S(y - 0.02 * k));
+    ctx.stroke();
+  }
+  // the seal
   ctx.fillStyle = '#a8231c';
-  ctx.fillRect(size * 0.8, size * 0.8, size * 0.07, size * 0.07);
+  ctx.fillRect(S(0.8), S(0.7), S(0.045), S(0.045));
   ctx.strokeStyle = '#f0d8a0';
-  ctx.lineWidth = size * 0.006;
-  ctx.strokeRect(size * 0.81, size * 0.81, size * 0.05, size * 0.05);
-  grain(ctx, size, size, 0.06, rand);
+  ctx.lineWidth = S(0.004);
+  ctx.strokeRect(S(0.8065), S(0.7065), S(0.032), S(0.032));
+  ctx.beginPath();
+  ctx.moveTo(S(0.8225), S(0.71));
+  ctx.lineTo(S(0.8225), S(0.735));
+  ctx.moveTo(S(0.813), S(0.7225));
+  ctx.lineTo(S(0.832), S(0.7225));
+  ctx.stroke();
+  grain(ctx, size, size, 0.07, rand);
   return c;
 }
 
@@ -381,26 +459,37 @@ export function drawLacquerCoffer(size: number): HTMLCanvasElement {
   return c;
 }
 
-/**
- * Water seen from above: a deep teal with the bright, wandering lines light makes on a pool's
- * floor, drawn from a few overlapping sine fields so it tiles and never shows a seam.
- */
+/** Still water lit from below: a dark pool under a net of soft light, thin where its cells meet. One repeating tile. */
 export function drawRipples(size: number): HTMLCanvasElement {
   const [c, ctx] = canvas(size);
+  const rand = rng(911);
+  const G = 10;
+  const at = Array.from({ length: G * G }, () => [rand(), rand()] as const);
   const img = ctx.createImageData(size, size);
   const d = img.data;
-  const T = Math.PI * 2;
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const u = (x / size) * T;
-      const v = (y / size) * T;
-      // whole periods in both directions: the tile repeats cleanly
-      const f = Math.sin(3 * u + Math.sin(2 * v)) + Math.sin(2 * v + Math.sin(3 * u + 1)) + 0.6 * Math.sin(5 * u - 4 * v);
-      const line = Math.pow(1 - Math.min(1, Math.abs(f) / 0.55), 3);
+      // each pixel's nearest and next nearest cell middles, the tile wrapped round
+      const u = (x / size) * G + 0.16 * Math.sin((y / size) * Math.PI * 4);
+      const v = (y / size) * G + 0.16 * Math.sin((x / size) * Math.PI * 4);
+      const cx = Math.floor(u);
+      const cy = Math.floor(v);
+      let f1 = 9;
+      let f2 = 9;
+      for (let j = -1; j <= 1; j++) {
+        for (let i = -1; i <= 1; i++) {
+          const p = at[(((cy + j) % G) + G) % G * G + ((((cx + i) % G) + G) % G)]!;
+          const e = Math.hypot(cx + i + p[0] - u, cy + j + p[1] - v);
+          if (e < f1) [f1, f2] = [e, f1];
+          else if (e < f2) f2 = e;
+        }
+      }
+      const edge = Math.max(0, 1 - (f2 - f1) / 0.42);
+      const net = edge ** 3 * 0.42 + (1 - f1) * 0.2;
       const i = (y * size + x) * 4;
-      d[i] = 22 + line * 170;
-      d[i + 1] = 88 + line * 150;
-      d[i + 2] = 96 + line * 140;
+      d[i] = 14 + net * 120;
+      d[i + 1] = 58 + net * 140;
+      d[i + 2] = 66 + net * 138;
       d[i + 3] = 255;
     }
   }
@@ -408,25 +497,58 @@ export function drawRipples(size: number): HTMLCanvasElement {
   return c;
 }
 
-/** Falling water: bright vertical threads of differing weight over a thin, pale sheet (alpha in the canvas). */
+/**
+ * A stream off a fountain's lip: threads of white running down a clear sheet, gone at both its sides.
+ * The tile runs on from top to bottom (it's scrolled), and holds three streams side by side so
+ * neighbours differ.
+ */
 export function drawFalls(w: number, h: number, seed: number): HTMLCanvasElement {
   const [c, ctx] = canvas(w, h);
   const rand = rng(seed);
-  ctx.fillStyle = 'rgba(200,235,240,0.18)';
-  ctx.fillRect(0, 0, w, h);
-  for (let i = 0; i < 70; i++) {
+  const one = w / 3;
+  for (let k = 0; k < 3; k++) {
+    const body = ctx.createLinearGradient(k * one, 0, (k + 1) * one, 0);
+    for (const [at, a] of [[0, 0], [0.2, 0.2], [0.5, 0.3], [0.8, 0.2], [1, 0]] as const) body.addColorStop(at, `rgba(196,226,232,${a})`);
+    ctx.fillStyle = body;
+    ctx.fillRect(k * one, 0, one, h);
+    for (let i = 0; i < 34; i++) {
+      const t = 0.08 + rand() * 0.84;
+      const x = (k + t) * one;
+      const lw = 0.6 + rand() * 1.9;
+      const y0 = rand() * h;
+      const len = h * (0.14 + rand() * 0.5);
+      const g = ctx.createLinearGradient(0, y0, 0, y0 + len);
+      const a = (0.3 + rand() * 0.65) * Math.sin(t * Math.PI) ** 0.6;
+      g.addColorStop(0, 'rgba(255,255,255,0)');
+      g.addColorStop(0.35 + rand() * 0.3, `rgba(244,252,255,${a})`);
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x, y0, lw, len);
+      const up = ctx.createLinearGradient(0, y0 - h, 0, y0 - h + len);
+      up.addColorStop(0, 'rgba(255,255,255,0)');
+      up.addColorStop(0.5, `rgba(244,252,255,${a})`);
+      up.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = up;
+      ctx.fillRect(x, y0 - h, lw, len);
+    }
+  }
+  return c;
+}
+
+/** The white water where streams land: bubbles crowding the middle of a strip that runs round the ring. */
+export function drawFoam(w: number, h: number): HTMLCanvasElement {
+  const [c, ctx] = canvas(w, h);
+  const rand = rng(337);
+  for (let i = 0; i < 2600; i++) {
+    const t = (rand() + rand() + rand()) / 3;
     const x = rand() * w;
-    const lw = 1 + rand() * 3;
-    const y0 = rand() * h;
-    const len = h * (0.3 + rand() * 0.7);
-    const g = ctx.createLinearGradient(0, y0, 0, y0 + len);
-    g.addColorStop(0, 'rgba(255,255,255,0)');
-    g.addColorStop(0.5, `rgba(235,250,255,${0.35 + rand() * 0.5})`);
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = g;
-    // drawn twice, a tile apart, so the threads wrap round top to bottom
-    ctx.fillRect(x, y0, lw, len);
-    ctx.fillRect(x, y0 - h, lw, len);
+    const r = 0.5 + rand() * 1.9;
+    ctx.fillStyle = `rgba(240,250,252,${(0.1 + rand() * 0.4) * Math.sin(t * Math.PI) ** 2})`;
+    for (const o of [0, w, -w]) {
+      ctx.beginPath();
+      ctx.arc(x + o, t * h, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   return c;
 }

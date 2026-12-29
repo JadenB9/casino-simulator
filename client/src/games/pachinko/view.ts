@@ -23,6 +23,7 @@ import { machineModel, sharedLit, ballGeometry, ballMaterial, boardPoint, MACHIN
 import { PachinkoSound } from './sound.ts';
 import { calm as reduceFlashing } from '../../app/comfort.ts';
 import { isTyping } from '../../ui/keyboard.ts';
+import { bottomAt } from '../../ui/area.ts';
 
 /** How often the launcher fires. */
 const FIRE_MS = 300;
@@ -259,7 +260,7 @@ export function mountPachinko(ctx: TableViewCtx): TableView {
       return;
     }
     const d = deck.getBoundingClientRect();
-    side.style.bottom = `${Math.round(innerHeight - d.top + 10)}px`;
+    side.style.bottom = `${bottomAt(d.top - 10)}px`;
     side.classList.add('open');
     paysBtn.setAttribute('aria-expanded', 'true');
     outside = (e) => {

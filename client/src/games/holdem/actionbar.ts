@@ -7,6 +7,8 @@
 
 import { el } from '../../ui/kit.ts';
 import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Card } from '../../../../shared/src/cards.ts';
+import { cardText } from '../../../../shared/src/games/holdem/eval.ts';
 import type { HoldemAction, HoldemLegalView } from '../../../../shared/src/games/holdem/protocol.ts';
 
 const PRESETS: { key: string; label: string; frac: number }[] = [
@@ -31,6 +33,8 @@ export class ActionBar {
   readonly root = el('div', 'he-bar panel');
   private readonly note = el('div', 'he-bar-note');
   private readonly clock = el('div', 'he-bar-clock money');
+  private readonly hand = el('div', 'he-held');
+  private held = '';
   private readonly fold: HTMLButtonElement;
   private readonly call: HTMLButtonElement;
   private readonly raise: HTMLButtonElement;
@@ -82,11 +86,33 @@ export class ActionBar {
     this.sizing.append(...this.presets, this.slider, amountWrap);
     this.acts.append(this.fold, this.call, this.raise, this.allin);
     const head = el('div', 'he-bar-head');
-    head.append(this.note, this.clock);
+    head.append(this.hand, this.note, this.clock);
+    this.hand.hidden = true;
     this.root.append(head, this.sizing, this.acts, this.back);
     // the table's bottom bar: the tips line and the tip panel stack over it (table/dock.ts)
     this.root.dataset.dock = 'bar';
     this.set(null, { total: 0, note: '', sittingOut: false });
+  }
+
+  /** A phone's table is a hand wide and its cards a few millimetres: yours and the board again, to read (holdem.css shows them there only). */
+  cards(hole: readonly Card[], board: readonly Card[]): void {
+    const key = `${hole.join('')}|${board.join('')}`;
+    if (key === this.held) return;
+    this.held = key;
+    this.hand.hidden = hole.length + board.length === 0;
+    const row = (cls: string, cards: readonly Card[], label: string) => {
+      const g = el('div', cls);
+      g.setAttribute('role', 'img');
+      g.setAttribute('aria-label', `${label}: ${cards.map(cardText).join(' ')}`);
+      g.append(...cards.map((c) => {
+        const t = cardText(c);
+        const m = el('span', `he-mini${/[hd]$/.test(c) ? ' red' : ''}`, t.slice(0, -1));
+        m.append(el('i', '', t.slice(-1)));
+        return m;
+      }));
+      return g;
+    };
+    this.hand.replaceChildren(...(hole.length ? [row('he-held-mine', hole, 'Your cards')] : []), ...(board.length ? [row('he-held-board', board, 'The board')] : []));
   }
 
   /** Show the choices for this turn, or a status line when it isn't the player's turn. */

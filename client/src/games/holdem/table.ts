@@ -9,6 +9,7 @@ import { Felt } from '../../table/felt.ts';
 import { CARD_W, CARD_H } from '../../table/cards.ts';
 import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
 import { FELT_COLOR, weaveFor } from './art.ts';
+import { ONCE } from '../../render/paint.ts';
 
 export const TOP_Y = 0.76;
 /** Half the length of the straight sides, and the radius of the ends (the felt's edge). */
@@ -241,7 +242,7 @@ export function floorFelt(high: boolean): THREE.MeshStandardMaterial {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   const paint = () => {
-    const g = canvas.getContext('2d')!;
+    const g = canvas.getContext('2d', ONCE)!;
     g.fillStyle = FELT_COLOR;
     g.fillRect(0, 0, canvas.width, canvas.height);
     g.save();
@@ -279,7 +280,7 @@ function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number,
 export function dealerButton(): THREE.Mesh {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', ONCE)!;
   g.fillStyle = '#f6f3ec';
   g.fillRect(0, 0, 256, 256);
   g.strokeStyle = '#1d1d20';

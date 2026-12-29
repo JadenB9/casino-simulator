@@ -82,3 +82,19 @@
 .os-seg.ca-cases { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
 .os-seg.ca-cases button { height: 52px; display: grid; align-content: center; gap: 2px; }
 .ca-case-top { font-size: 11px; font-weight: 700; color: var(--ca-r); }
+
+/* On a phone (online.css, "Flat"): the reel and what it stopped on; what the case holds is in the
+   panel. The reel keeps its own width (reel.ts), its middle under the marker, its ends cut off. */
+.os-screen.flat .ca-reel { left: 50%; top: 6px; margin-left: -451px; border-radius: 0; }
+.os-screen.flat .ca-result { top: 222px; }
+.os-screen.flat .ca-result-idle { font-size: 20px; line-height: 1.2; text-align: center; text-wrap: balance; }
+.os-screen.flat .ca-result-name { font-size: 26px; }
+.os-screen.flat .ca-result-rarity { font-size: 18px; }
+.os-screen.flat .ca-fade { display: none; }
+.os-more .ca-contents { position: static; }
+.os-more .ca-contents-about { display: none; }
+.os-more .ca-grid { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 6px; }
+.os-more .ca-item { height: 104px; }
+.os-more .ca-item .ca-icon { width: 40px; height: 40px; }
+.os-more .ca-item .ca-card-mult { font-size: 17px; }
+.os-more .ca-card-name { max-width: 100%; padding: 0 3px; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }

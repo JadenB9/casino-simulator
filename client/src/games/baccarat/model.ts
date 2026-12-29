@@ -1,20 +1,22 @@
 // The mini-baccarat table as it stands on the floor: a kidney top in burgundy felt, a padded
-// leather rail, a wood apron on two pedestals, the dealing shoe on the dealer's left, the clear
+// leather rail, a mahogany apron on two reeded drums (table/body.ts), the dealing shoe on the dealer's left, the clear
 // discard holder on the dealer's right, a chip rack and a lit limit placard. Everything is built in
 // code (nothing CC0 exists at this quality, see ASSETS.md §4.3); textures are small canvases,
 // shared by every baccarat table on the floor.
 
 import * as THREE from 'three';
-import { glass, leather as hide, wood as veneer } from '../../table/surfaces.ts';
+import { tableBody } from '../../table/body.ts';
+import { glass } from '../../table/surfaces.ts';
 import type { Quality } from '../../render/engine3d.ts';
 import { Felt } from '../../table/felt.ts';
-import { CHIP_H, CHIP_R, chipRoll } from '../../table/chips.ts';
-import { CHIPS, formatMoney } from '../../../../shared/src/money.ts';
+import { CHIP_H } from '../../table/chips.ts';
+import { dealingShoe, trayOf } from '../../table/fittings.ts';
+import { formatMoney } from '../../../../shared/src/money.ts';
 import { tableConfig } from '../../../../shared/src/table-configs.ts';
 import type { TableConfig } from '../../../../shared/src/engine.ts';
 import { repaintable } from '../../table/limit-sign.ts';
 import { feltSpec, kidneyGeometry } from './felt.ts';
-import { ARC_OVER, CZ, DISCARD, R_RAIL, RACK, RAIL_TUBE, SHOE, TOP_Y, feltOutline, polar } from './layout.ts';
+import { DISCARD, R_RAIL, RACK, RAIL_TUBE, SHOE, TOP_Y, feltOutline } from './layout.ts';
 
 const FONTS = ['600 32px Cinzel', '600 32px "Barlow Condensed"'];
 
@@ -37,7 +39,6 @@ function paintWithFonts(paint: () => void): void {
 // Shared materials and textures
 
 let feltMat: THREE.MeshStandardMaterial | null = null;
-let woodMat: THREE.MeshStandardMaterial | null = null;
 let signTex: THREE.CanvasTexture | null = null;
 
 /** The printed felt for floor tables: one texture for every baccarat table. */
@@ -57,15 +58,8 @@ function floorFelt(quality: Quality): THREE.MeshStandardMaterial {
   return feltMat;
 }
 
-function wood(): THREE.MeshStandardMaterial {
-  woodMat ??= veneer('#4a2a18');
-  return woodMat;
-}
-
-const leather = hide('#20150f');
 const blackAcrylic = new THREE.MeshStandardMaterial({ color: '#0d0c0d', roughness: 0.22, metalness: 0.1 });
 const clearAcrylic = glass();
-const brass = new THREE.MeshStandardMaterial({ color: '#b8904a', roughness: 0.35, metalness: 0.85 });
 const cardEdges = new THREE.MeshStandardMaterial({ color: '#efe9dc', roughness: 0.8 });
 const cardBack = new THREE.MeshStandardMaterial({ color: '#8e1f27', roughness: 0.6 });
 
@@ -80,80 +74,18 @@ function top(quality: Quality): THREE.Object3D {
   felt.name = 'bc-felt-static';
   g.add(felt);
 
-  // the top's body under the felt and rail: the table's outline pushed out under the rail
-  const outline = feltOutline(R_RAIL + RAIL_TUBE * 0.7, 64).map(([x, z]) => new THREE.Vector2(x, -z));
-  const apron = new THREE.Mesh(
-    new THREE.ExtrudeGeometry(new THREE.Shape(outline), { depth: 0.07, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 3, curveSegments: 8 }),
-    wood(),
-  );
-  apron.rotation.x = -Math.PI / 2;
-  apron.position.y = TOP_Y - 0.086;
-  g.add(apron);
-
-  // padded rail: a flattened partial torus around the players' side, capped at the dealer's edge
-  const arc = Math.PI + 2 * ARC_OVER;
-  const railGeo = new THREE.TorusGeometry(R_RAIL, RAIL_TUBE, 18, quality === 'high' ? 128 : 64, arc);
-  railGeo.rotateZ(-ARC_OVER);
-  const rail = new THREE.Mesh(railGeo, leather);
-  rail.rotation.x = Math.PI / 2;
-  rail.scale.z = 0.72;
-  rail.position.set(0, TOP_Y + 0.012, CZ);
-  g.add(rail);
-  for (const a of [-ARC_OVER, Math.PI + ARC_OVER]) {
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(RAIL_TUBE, 18, 12), leather);
-    const [x, z] = polar(R_RAIL, a);
-    cap.position.set(x, TOP_Y + 0.012, z);
-    cap.scale.set(1, 0.72, 1);
-    g.add(cap);
-  }
-  // a thin brass bead where the felt meets the rail
-  const beadGeo = new THREE.TorusGeometry(R_RAIL - RAIL_TUBE + 0.002, 0.0028, 6, quality === 'high' ? 128 : 64, arc);
-  beadGeo.rotateZ(-ARC_OVER);
-  const bead = new THREE.Mesh(beadGeo, brass);
-  bead.rotation.x = Math.PI / 2;
-  bead.position.set(0, TOP_Y + 0.002, CZ);
-  g.add(bead);
+  // the armrest, the top and the two drums under it
+  g.add(tableBody('table-baccarat', quality, () => ({ outline: feltOutline(R_RAIL + RAIL_TUBE * 0.7, 64), top: TOP_Y, depth: 0.09 })));
   return g;
 }
 
-function pedestals(): THREE.Object3D {
+/** The dealing shoe, its mouth facing the middle of the table. */
+function shoe(quality: Quality): THREE.Object3D {
   const g = new THREE.Group();
-  const h = TOP_Y - 0.1;
-  for (const x of [-0.5, 0.5]) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, h, 20), wood());
-    post.position.set(x, h / 2, -0.06);
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.27, 0.035, 32), blackAcrylic);
-    base.position.set(x, 0.0175, -0.06);
-    g.add(post, base);
-  }
-  return g;
-}
-
-/** A dealing shoe: a black acrylic wedge whose mouth faces the middle of the table. */
-function shoe(): THREE.Object3D {
-  const g = new THREE.Group();
-  const profile = new THREE.Shape([
-    new THREE.Vector2(0.1, 0),
-    new THREE.Vector2(0.1, 0.1),
-    new THREE.Vector2(-0.05, 0.058),
-    new THREE.Vector2(-0.1, 0.03),
-    new THREE.Vector2(-0.1, 0),
-  ]);
-  const body = new THREE.Mesh(new THREE.ExtrudeGeometry(profile, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 2 }), blackAcrylic);
-  body.position.z = -0.06;
+  const body = dealingShoe(quality, cardBack);
+  body.position.x = -0.1;
+  body.scale.setScalar(0.94);
   g.add(body);
-  // the next card, face down on the slope behind the mouth, and the brass finger plate
-  const slope = Math.atan2(0.058 - 0.03, 0.05);
-  const card = new THREE.Mesh(new THREE.PlaneGeometry(0.055, 0.089), cardBack);
-  card.rotation.set(-Math.PI / 2, 0, 0);
-  const holder = new THREE.Group();
-  holder.position.set(-0.075, 0.047, 0);
-  holder.rotation.z = slope;
-  holder.add(card);
-  card.position.y = 0.002;
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.004, 0.09), brass);
-  plate.position.set(-0.1, 0.03, 0);
-  g.add(holder, plate);
   g.position.set(SHOE.x, TOP_Y, SHOE.z);
   g.rotation.y = SHOE.yaw;
   g.name = 'bc-shoe';
@@ -172,7 +104,7 @@ function discard(): THREE.Object3D {
     wall.position.set(px, h / 2, pz);
     g.add(wall);
   }
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(w, 0.006, d), blackAcrylic);
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(w - 0.002, 0.006, d - 0.006), blackAcrylic);
   floor.position.y = 0.003;
   g.add(floor);
   const stack = new THREE.Mesh(new THREE.BoxGeometry(0.0635, 1, 0.0889), cardEdges);
@@ -187,20 +119,8 @@ function discard(): THREE.Object3D {
 
 /** Chip rolls lying in the dealer's rack, largest denominations in the middle. */
 function rack(): THREE.Object3D {
-  const g = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.BoxGeometry(RACK.w, 0.028, RACK.d), blackAcrylic);
-  base.position.y = 0.014;
-  g.add(base);
-  const order = [500, 2_500, 10_000, 50_000, 100_000, 100_000, 50_000, 10_000, 2_500, 500];
-  const len = RACK.d - 0.014;
-  const step = (RACK.w - 0.03) / order.length;
-  order.forEach((value, i) => {
-    const spec = CHIPS.find((c) => c.value === value)!;
-    const roll = chipRoll(spec, Math.round(len / CHIP_H), 24);
-    roll.rotation.x = Math.PI / 2;
-    roll.position.set(-RACK.w / 2 + 0.015 + step * (i + 0.5), 0.028 + CHIP_R * 0.55, 0);
-    g.add(roll);
-  });
+  const d = RACK.d + 0.004;
+  const g = trayOf([500, 2_500, 10_000, 50_000, 100_000, 100_000, 50_000, 10_000, 2_500, 500], { w: RACK.w, d, pitch: (RACK.w - 0.03) / 10, y: 0.0387, count: Math.floor((d - 0.012) / CHIP_H), segments: 24 });
   g.position.set(RACK.x, TOP_Y, RACK.z);
   return g;
 }
@@ -264,7 +184,7 @@ function paintSign(g: CanvasRenderingContext2D, cfg: TableConfig): void {
 export function buildTable(quality: Quality): THREE.Group {
   const g = new THREE.Group();
   g.name = 'baccarat-table';
-  g.add(top(quality), pedestals(), shoe(), discard(), rack(), limitSign());
+  g.add(top(quality), shoe(quality), discard(), rack(), limitSign());
   return g;
 }
 

@@ -17,13 +17,18 @@ import { MULTS, type Risk, type Rows } from '../../../../shared/src/games/plinko
 import type { DropEvent } from '../../../../shared/src/games/plinko/engine.ts';
 import { flashAllowed } from '../../app/comfort.ts';
 
-/** The board's design size (the page's main area). */
-const W = BOARD_PX.w;
-const H = BOARD_PX.h;
-/** Clear of the page's top row (the result and the recent results) and the ball's drop. */
-const TOP = HEAD_PX + 40;
-const BOTTOM = 30;
-const SIDE = 48;
+/** The board's design size: the page's main area, or a phone's flat board (online/screen.ts). */
+interface Size {
+  w: number;
+  h: number;
+  /** Clear of the page's top row (the result and the recent results) and the ball's drop. */
+  top: number;
+  bottom: number;
+  side: number;
+  /** A phone's board, wider than it's tall: the rows closer together than the pegs in one. */
+  flat: boolean;
+}
+const PAGE: Size = { w: BOARD_PX.w, h: BOARD_PX.h, top: HEAD_PX + 40, bottom: 30, side: 48, flat: false };
 /** Canvas pixels per design pixel: the page is often drawn larger than 1:1 on a sharp screen. */
 const DPR = 2;
 const FIRST_DROP_S = 0.3;
@@ -40,23 +45,34 @@ interface Geometry {
   s: number;
   g: number;
   cx: number;
+  /** The first row's height. */
+  top: number;
   pegR: number;
   ballR: number;
   binTop: number;
   binH: number;
 }
 
-function geometry(rows: number): Geometry {
-  const s = Math.min((W - 2 * SIDE) / (rows + 1), (H - TOP - BOTTOM) / ((rows - 1) * 0.9 + 1.3));
+function geometry(rows: number, z: Size): Geometry {
+  if (z.flat) {
+    // the bins 34 px deep at the foot, the rows over them, the pegs as far apart as the width lets them
+    const binH = 34;
+    const wide = (z.w - 2 * z.side) / (rows + 1);
+    const g = Math.min(wide * 0.9, (z.h - z.top - z.bottom - binH) / (rows - 1 + 0.58));
+    const s = Math.min(wide, g / 0.52);
+    return { rows, s, g, cx: z.w / 2, top: z.top, pegR: clamp(g * 0.13, 3, 5.5), ballR: clamp(g * 0.42, 8, 12), binTop: z.top + (rows - 1) * g + g * 0.58, binH };
+  }
+  const s = Math.min((z.w - 2 * z.side) / (rows + 1), (z.h - z.top - z.bottom) / ((rows - 1) * 0.9 + 1.3));
   const g = s * 0.9;
   return {
     rows,
     s,
     g,
-    cx: W / 2,
+    cx: z.w / 2,
+    top: z.top,
     pegR: clamp(s * 0.085, 3, 5.5),
     ballR: clamp(s * 0.19, 7, 12),
-    binTop: TOP + (rows - 1) * g + g * 0.58,
+    binTop: z.top + (rows - 1) * g + g * 0.58,
     binH: clamp(s * 0.74, 26, 40),
   };
 }
@@ -123,18 +139,16 @@ export class PlinkoBoard {
   private balls: Ball[] = [];
   private glints: Glint[] = [];
   private glintsN = 0;
-  private geo = geometry(16);
+  private size: Size = PAGE;
+  private geo = geometry(16, PAGE);
   private risk: Risk = 'medium';
   private dirty = true;
   private hovered: number | null = null;
 
   constructor(private readonly hooks: BoardHooks) {
-    this.canvas.width = W * DPR;
-    this.canvas.height = H * DPR;
     this.canvas.setAttribute('aria-hidden', 'true');
     this.g2 = this.canvas.getContext('2d')!;
-    this.pegCanvas.width = W * DPR;
-    this.pegCanvas.height = H * DPR;
+    this.fitCanvas();
     this.card.hidden = true;
     this.root.append(this.canvas, this.binRow, this.card);
     this.setBoard(16, 'medium');
@@ -155,8 +169,27 @@ export class PlinkoBoard {
     return n;
   }
 
+  private fitCanvas(): void {
+    const { w, h } = this.size;
+    for (const c of [this.canvas, this.pegCanvas]) {
+      c.width = w * DPR;
+      c.height = h * DPR;
+    }
+    this.canvas.style.width = `${w}px`;
+    this.canvas.style.height = `${h}px`;
+  }
+
+  /** The board's size changed (a phone turned, a page laid flat): balls on their way finish on the old pegs' path. */
+  resize(w: number, h: number, flat: boolean): void {
+    if (w === this.size.w && h === this.size.h && flat === this.size.flat) return;
+    this.size = flat ? { w, h, top: 34, bottom: 8, side: 8, flat } : PAGE;
+    this.fitCanvas();
+    this.geo = geometry(this.geo.rows, this.size);
+    this.setBoard(this.geo.rows as Rows, this.risk);
+  }
+
   setBoard(rows: Rows, risk: Risk): void {
-    if (rows !== this.geo.rows) this.geo = geometry(rows);
+    if (rows !== this.geo.rows) this.geo = geometry(rows, this.size);
     this.risk = risk;
     this.buildBins();
     this.paintPegs();
@@ -170,12 +203,12 @@ export class PlinkoBoard {
     const { s, g, cx, pegR, ballR, binTop, binH } = geo;
     const rest = (pegR + ballR) * 0.92;
     // dropped from just under the page's top row, a little way above the first peg
-    const pts = [{ x: cx + (Math.random() - 0.5) * 2, y: TOP - Math.min(g * 0.95, 42) }];
+    const pts = [{ x: cx + (Math.random() - 0.5) * 2, y: geo.top - Math.min(g * 0.95, 42) }];
     const pegs: number[] = [];
     let rights = 0;
     for (let r = 0; r < d.rows; r++) {
       pegs.push(rights + 1);
-      pts.push({ x: cx + (rights - r / 2) * s, y: TOP + r * g - rest });
+      pts.push({ x: cx + (rights - r / 2) * s, y: geo.top + r * g - rest });
       rights += d.path[r]!;
     }
     pts.push({ x: cx + (d.bin - d.rows / 2) * s, y: binTop + binH * 0.25 });
@@ -255,7 +288,7 @@ export class PlinkoBoard {
         const p = b.pts[b.seg]!;
         const r = b.seg - 1;
         // calm (app/comfort.ts): no glint on every peg the ball touches
-        if (flashAllowed()) this.glint(b.geo.cx + (b.pegs[r]! - (r + 2) / 2) * b.geo.s, TOP + r * b.geo.g);
+        if (flashAllowed()) this.glint(b.geo.cx + (b.pegs[r]! - (r + 2) / 2) * b.geo.s, b.geo.top + r * b.geo.g);
         b.x = p.x;
         b.y = p.y;
         this.hooks.peg(r, rows);
@@ -283,11 +316,11 @@ export class PlinkoBoard {
   /** The pegs, once per board: a soft shadow, a lit face and a highlight on each. */
   private paintPegs(): void {
     const c = this.pegCanvas.getContext('2d')!;
-    const { rows, s, g, cx, pegR } = this.geo;
+    const { rows, s, g, cx, top, pegR } = this.geo;
     c.setTransform(DPR, 0, 0, DPR, 0, 0);
-    c.clearRect(0, 0, W, H);
+    c.clearRect(0, 0, this.size.w, this.size.h);
     const each = (fn: (x: number, y: number) => void) => {
-      for (let r = 0; r < rows; r++) for (let j = 0; j < r + 3; j++) fn(cx + (j - (r + 2) / 2) * s, TOP + r * g);
+      for (let r = 0; r < rows; r++) for (let j = 0; j < r + 3; j++) fn(cx + (j - (r + 2) / 2) * s, top + r * g);
     };
     c.fillStyle = 'rgba(0, 0, 0, 0.35)';
     c.beginPath();
@@ -341,7 +374,7 @@ export class PlinkoBoard {
   private draw(): void {
     const c = this.g2;
     c.setTransform(1, 0, 0, 1, 0, 0);
-    c.clearRect(0, 0, W * DPR, H * DPR);
+    c.clearRect(0, 0, this.size.w * DPR, this.size.h * DPR);
     c.drawImage(this.pegCanvas, 0, 0);
     c.setTransform(DPR, 0, 0, DPR, 0, 0);
     const pegR = this.geo.pegR;
@@ -383,15 +416,16 @@ export class PlinkoBoard {
     this.binEls = [];
     const { rows, s, cx, binTop, binH } = this.geo;
     const mults = MULTS[rows as Rows][this.risk];
-    const w = s - 5;
+    const flat = this.size.flat;
+    const w = s - (flat ? 3 : 5);
     for (let k = 0; k <= rows; k++) {
-      const b = el('div', 'pk-bin', multText(mults[k]!));
+      const b = el('div', 'pk-bin', flat && s < 42 ? multText(mults[k]!).slice(0, -1) : multText(mults[k]!));
       const { face, lip } = binColor(k, rows);
       b.style.left = `${cx + (k - rows / 2) * s - w / 2}px`;
       b.style.top = `${binTop}px`;
       b.style.width = `${w}px`;
       b.style.height = `${binH}px`;
-      b.style.fontSize = `${clamp(s * 0.34, 12, 18)}px`;
+      b.style.fontSize = `${flat ? clamp(s * 0.5, 15, 24) : clamp(s * 0.34, 12, 18)}px`;
       b.style.background = face;
       b.style.setProperty('--pk-lip', lip);
       b.addEventListener('pointerenter', () => this.hover(k));
@@ -421,7 +455,7 @@ export class PlinkoBoard {
     this.card.replaceChildren();
     for (const [label, value] of this.hooks.describe(k)) this.card.append(el('dt', '', label), el('dd', '', value));
     const { rows, s, cx, binTop } = this.geo;
-    this.card.style.left = `${clamp(cx + (k - rows / 2) * s, 110, W - 110)}px`;
+    this.card.style.left = `${clamp(cx + (k - rows / 2) * s, 110, this.size.w - 110)}px`;
     this.card.style.top = `${binTop - 10}px`;
     this.card.hidden = false;
   }

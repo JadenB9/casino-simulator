@@ -6,6 +6,7 @@
 // inside the sides. A bubble pushed down past its anchor loses its tail (`.pinned`).
 
 import * as THREE from 'three';
+import { uiArea } from '../ui/area.ts';
 
 /** Clear of the HUD's top bar (px). */
 const TOP = 76;
@@ -29,15 +30,16 @@ export function fitOnScreen(anchor: THREE.Object3D, bubble: HTMLElement, camera:
   if (_v.z < 1) {
     const w = innerWidth;
     const h = innerHeight;
+    const a = uiArea();
     const x = ((_v.x + 1) / 2) * w;
     const y = ((1 - _v.y) / 2) * h;
     let size = sizes.get(bubble);
     if (!size || size[0] === 0) sizes.set(bubble, (size = [bubble.offsetWidth, bubble.offsetHeight]));
     const [bw, bh] = size;
-    dy = Math.max(0, Math.round(TOP - (y - lift - bh)));
+    dy = Math.max(0, Math.round(a.top + TOP - (y - lift - bh)));
     const left = x - bw / 2;
-    if (left < SIDE) dx = Math.round(SIDE - left);
-    else if (left + bw > w - SIDE) dx = Math.round(w - SIDE - (left + bw));
+    if (left < a.left + SIDE) dx = Math.round(a.left + SIDE - left);
+    else if (left + bw > a.right - SIDE) dx = Math.round(a.right - SIDE - (left + bw));
   }
   const key = `${dx},${dy}`;
   if (last.get(bubble) === key) return;
