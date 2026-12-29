@@ -101,6 +101,8 @@
   white-space: nowrap;
 }
 .bj-name.me { color: var(--accent-hi); }
+/* a phone on its side: your own spot is right over the bar, and you know whose it is */
+@media (max-height: 480px) { .bj-name.me { display: none; } }
 
 .bj-tray .btn.primary { white-space: nowrap; }
 
