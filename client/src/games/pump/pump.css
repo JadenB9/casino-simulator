@@ -1,0 +1,12 @@
+/* Pump's board: the balloon (balloon.ts draws it) over the ladder of what each pump pays. */
+
+.pm-board { position: absolute; inset: 0; }
+.pm-board.ready { cursor: pointer; }
+.pm-said {
+  position: absolute; left: 50%; bottom: 142px; translate: -50% 0; padding: 9px 18px; border-radius: 20px; pointer-events: none;
+  background: rgba(15, 30, 41, 0.88); color: var(--os-ink-2); font-size: 15px; font-weight: 600; white-space: nowrap;
+}
+.pm-said[hidden] { display: none; }
+.pm-board .os-pop { top: 42%; }
+.os-screen.flat .pm-said { bottom: 98px; font-size: 21px; }
+.os-screen.flat .pm-board .os-pop { top: 38%; }

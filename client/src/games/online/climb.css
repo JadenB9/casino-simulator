@@ -1,0 +1,28 @@
+/* What Crossing, Pump, Snakes and Rock Paper Scissors share (climb.ts): the ladder of multipliers
+   along the bottom of a board, and the panel's extra buttons. Design pixels, as the rest. */
+
+.cl-ladder { position: absolute; left: 24px; right: 24px; bottom: 24px; height: 96px; padding: 14px 17px; border-radius: 8px; background: var(--os-panel); }
+.cl-track-window { overflow: hidden; height: 74px; }
+.cl-track { display: flex; gap: 8px; transition: transform 0.35s var(--os-ease); }
+.cl-step {
+  flex: none; width: 101px; height: 68px; display: grid; align-content: center; justify-items: center; gap: 2px;
+  border-radius: 6px; background: var(--os-card); color: var(--os-ink-2); box-shadow: 0 4px 0 var(--os-bg);
+  transition: background 0.2s;
+}
+.cl-step-m { font-family: var(--os-num); font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--os-ink); }
+.cl-step-n { font-size: 12.5px; font-weight: 700; color: var(--os-ink-3); }
+.cl-step.done { background: var(--os-win); box-shadow: 0 4px 0 #11843a; }
+.cl-step.done .cl-step-m, .cl-step.done .cl-step-n { color: var(--os-go-ink); }
+.cl-step.next { background: var(--os-line); box-shadow: inset 0 0 0 2px var(--os-cash), 0 4px 0 var(--os-bg); }
+.cl-step.goal { box-shadow: inset 0 0 0 2px #7cc4ff, 0 4px 0 var(--os-bg); }
+.cl-step.goal .cl-step-n::after { content: ' · auto'; color: #7cc4ff; }
+.cl-step.done.goal .cl-step-n::after { color: var(--os-go-ink); }
+
+.os-action.cl-cash[hidden], .cl-target[hidden] { display: none; }
+.cl-target .os-num-suffix { font-size: 14px; }
+.cl-choice button { height: 44px; font-size: 15px; }
+.cl-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+.os-screen.flat .cl-ladder { left: 8px; right: 8px; bottom: 0; height: 84px; padding: 6px 10px; }
+.os-screen.flat .cl-step-m { font-size: 27px; line-height: 1; }
+.os-screen.flat .cl-step-n { font-size: 17px; font-weight: 600; white-space: nowrap; }

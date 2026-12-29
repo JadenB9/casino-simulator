@@ -1,0 +1,6 @@
+/* Snakes' board: the ring, the dice and the counter are all drawn by ring.ts. */
+
+.sn-board { position: absolute; inset: 0; }
+.sn-board.ready { cursor: pointer; }
+.sn-board .os-pop { top: 50%; }
+.os-screen.flat .sn-board .os-pop { top: 46%; }

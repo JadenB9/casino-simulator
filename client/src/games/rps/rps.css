@@ -1,0 +1,27 @@
+/* Rock Paper Scissors' board: the hands (hands.ts draws them), what the last throw came to, the
+   three hands to throw, and the ladder of what each win pays. */
+
+.rp-board { position: absolute; inset: 0; }
+.rp-names { position: absolute; left: 34px; right: 34px; top: 78px; display: flex; justify-content: space-between; font-size: 16px; font-weight: 700; color: var(--os-ink-2); pointer-events: none; }
+.rp-line { position: absolute; left: 0; right: 0; top: 75px; text-align: center; font-size: 19px; font-weight: 600; color: var(--os-ink-2); min-height: 26px; pointer-events: none; }
+.rp-line.win { color: var(--os-win); }
+.rp-line.lose { color: var(--os-lose); }
+.rp-hands { position: absolute; left: 0; right: 0; bottom: 138px; display: flex; justify-content: center; gap: 14px; }
+.rp-hand {
+  width: 176px; height: 98px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 10px 0 4px; border: 0; border-radius: 8px;
+  background: var(--os-card); color: var(--os-ink); box-shadow: 0 5px 0 #182a36; cursor: pointer; transition: background 0.12s, transform 0.1s, box-shadow 0.1s;
+}
+.rp-hand canvas { width: 82px; height: 82px; }
+.rp-hand-name { font-size: 17px; font-weight: 700; }
+.rp-hand:hover:not(:disabled) { background: #3e5b6e; }
+.rp-hand:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 #182a36; }
+.rp-hand:disabled { cursor: default; opacity: 0.62; }
+.rp-hand:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.rp-board .os-pop { top: 55%; }
+
+.os-screen.flat .rp-names { left: 14px; right: 14px; top: 4px; font-size: 20px; }
+.os-screen.flat .rp-line { top: 3px; font-size: 22px; }
+.os-screen.flat .rp-hands { bottom: 94px; gap: 10px; left: 8px; right: 8px; }
+.os-screen.flat .rp-hand { flex: 1; width: auto; height: 92px; }
+.os-screen.flat .rp-hand-name { font-size: 23px; }
+.os-screen.flat .rp-board .os-pop { top: 48%; }

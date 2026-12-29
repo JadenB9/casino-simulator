@@ -353,6 +353,32 @@ function momentsAt(
       if (pattern === 'five') moments.push('dm-five');
       break;
     }
+    case 'crossing': {
+      const e = any('over')[0];
+      if (e && e.outcome !== 'bust' && num(e.steps) >= 10) moments.push('cx-far');
+      if (e?.outcome === 'top') moments.push('cx-over');
+      break;
+    }
+    case 'pump': {
+      const e = any('over')[0];
+      if (e && e.outcome !== 'bust' && num(e.steps) >= 10) moments.push('pm-ten');
+      if (e?.outcome === 'top') moments.push('pm-full');
+      break;
+    }
+    case 'snakes': {
+      const e = any('over')[0];
+      const path = (state as { path?: number[]; opts?: { difficulty?: string } } | null)?.path ?? [];
+      const board = (e?.opts as { difficulty?: string } | undefined)?.difficulty;
+      if (e?.outcome === 'top') moments.push('sn-five');
+      if (e && e.outcome !== 'bust' && (board === 'expert' || board === 'master') && path.some((m) => m === 11 || m === 66)) moments.push('sn-ends');
+      break;
+    }
+    case 'rps': {
+      const e = any('over')[0];
+      if (e && e.outcome !== 'bust' && num(e.steps) >= 5) moments.push('rp-five');
+      if (e && e.outcome !== 'bust' && num(e.steps) >= 10) moments.push('rp-ten');
+      break;
+    }
     case 'bingo': {
       // Prizes are paid ball by ball, games before the round is; the cards in the engine's state
       // hold every pattern each paid.

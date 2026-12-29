@@ -18,6 +18,11 @@ import * as coinflip from '../src/games/coinflip/rules.ts';
 import * as wheel from '../src/games/wheel/rules.ts';
 import * as cases from '../src/games/cases/rules.ts';
 import * as diamonds from '../src/games/diamonds/rules.ts';
+import { DIFFICULTIES as LEVELS, choose } from '../src/games/climb.ts';
+import { crossing } from '../src/games/crossing/rules.ts';
+import { pump } from '../src/games/pump/rules.ts';
+import * as snakes from '../src/games/snakes/rules.ts';
+import * as rps from '../src/games/rps/rules.ts';
 import { queuedRng } from './online-rng.ts';
 
 /** ways / all × num / den is exactly 99/100 of the bet (all in cents). */
@@ -64,7 +69,7 @@ describe('the part of a cent left over is a fair bet', () => {
 describe('every online game returns exactly 99%', () => {
   it('covers every game in the lounge', () => {
     const online = Object.values(CATALOG).filter((g) => g.online).map((g) => g.id).sort();
-    expect(online).toEqual(['cases', 'coinflip', 'crash', 'diamonds', 'dice', 'hilo', 'keno', 'limbo', 'mines', 'plinko', 'tower', 'wheel']);
+    expect(online).toEqual(['cases', 'coinflip', 'crash', 'crossing', 'diamonds', 'dice', 'hilo', 'keno', 'limbo', 'mines', 'plinko', 'pump', 'rps', 'snakes', 'tower', 'wheel']);
     for (const id of online) expect(GAME_EDGE[id], id).toBe(0.01);
   });
 
@@ -191,6 +196,38 @@ describe('every online game returns exactly 99%', () => {
     for (const id of cases.CASES) {
       const { num, den } = cases.caseReturn(id);
       expect(num * 100, id).toBe(den * 99);
+    }
+  });
+
+  it.each([['Crossing', crossing], ['Pump', pump]] as const)('%s: every stop of every difficulty, at every bet', (_name, rules) => {
+    for (const d of LEVELS) for (let k = 1; k <= rules.most(d); k++) for (const bet of BETS) {
+      const w = rules.rules.worth(bet, { difficulty: d }, Array(k).fill(1));
+      const ok = is99(BigInt(choose(rules.most(d), k)), BigInt(choose(rules.total, k)), w.num, w.den, BigInt(bet));
+      expect(ok, `${d} stop ${k} at ${bet}`).toBe(true);
+    }
+  });
+
+  it('Snakes: all five boards, after one roll or two, and a fair bet from there on', () => {
+    const marks = [1, 2, 3, 4, 5, 6].flatMap((a) => [1, 2, 3, 4, 5, 6].map((b) => snakes.markOf(a, b)));
+    for (const b of snakes.BOARDS) for (const bet of BETS) {
+      const one = marks.reduce((n, m) => n + snakes.worth(bet, b, [m]).num, 0n);
+      expect(is99(1n, 36n, one, snakes.worth(bet, b, [11]).den, BigInt(bet)), `${b} at ${bet}`).toBe(true);
+      const two = marks.reduce((n, m) => n + marks.reduce((k, o) => k + snakes.worth(bet, b, [m, o]).num, 0n), 0n);
+      expect(is99(1n, 36n * 36n, two, snakes.worth(bet, b, [11, 11]).den, BigInt(bet)), `${b} twice at ${bet}`).toBe(true);
+      // whatever is riding, one more roll is worth the same on average as stopping
+      const ride = snakes.worth(bet, b, [11, 66]);
+      const next = marks.reduce((n, m) => n + snakes.worth(bet, b, [11, 66, m]).num, 0n);
+      expect(next * ride.den).toBe(36n * ride.num * snakes.worth(bet, b, [11, 66, 11]).den);
+    }
+  });
+
+  it('Rock Paper Scissors: every stop from one win to twenty, draws or not', () => {
+    // each throw: a third doubles, a third changes nothing, a third loses, so what rides is worth
+    // the same after it as before, and what rides at the start is 0.99 of the bet
+    for (let you = 0; you < 3; you++) expect([0, 1, 2].map((h) => rps.beats(you, h)).sort()).toEqual([-1, 0, 1]);
+    for (const bet of BETS) for (let w = 0; w <= rps.MAX_WINS; w++) {
+      const { num, den } = rps.worth(bet, w);
+      expect(is99(1n, 2n ** BigInt(w), num, den, BigInt(bet)), `${w} wins at ${bet}`).toBe(true);
     }
   });
 

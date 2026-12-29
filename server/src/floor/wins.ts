@@ -129,6 +129,10 @@ const SHOW_MS: Partial<Record<GameId, number>> = {
   mines: 1_000,
   hilo: 1_000,
   crash: 500,
+  crossing: 1_000,
+  pump: 1_000,
+  snakes: 1_500,
+  rps: 1_500,
   // v6 parlor6: a bingo prize lights as its ball is called; a pachinko batch big enough for the
   // feed is a chain of fevers, about ten seconds a jackpot after the balls have flown
   bingo: 2_000,
@@ -291,6 +295,23 @@ export function describeWin(game: GameId, variant: string, events: readonly Game
         const e = mine('draw')[0];
         const name = e ? PATTERN_NAMES[e.pattern as DiamondsPattern] : undefined;
         return name ? `${name}, ${mult(e!.mult)}` : times;
+      }
+      // v10: Crossing, Pump, Snakes and Rock Paper Scissors
+      case 'crossing': {
+        const e = events.find((x) => x.type === 'over');
+        return e ? `${e.steps} ${e.steps === 1 ? 'lane' : 'lanes'} across, ${mult(e.mult)}` : times;
+      }
+      case 'pump': {
+        const e = events.find((x) => x.type === 'over');
+        return e ? `${e.steps} ${e.steps === 1 ? 'pump' : 'pumps'}, ${mult(e.mult)}` : times;
+      }
+      case 'snakes': {
+        const e = events.find((x) => x.type === 'over');
+        return e ? `${e.steps} ${e.steps === 1 ? 'roll' : 'rolls'} past the snakes, ${mult(e.mult)}` : times;
+      }
+      case 'rps': {
+        const e = events.find((x) => x.type === 'over');
+        return e ? `${e.steps} ${e.steps === 1 ? 'hand' : 'hands'} won, ${mult(e.mult)}` : times;
       }
       // v6 parlor6: the biggest bingo prize the last ball paid, and a pachinko chain
       case 'bingo': {
