@@ -68,6 +68,7 @@ export function describe(l: StatementLine): { text: string; account: Account } {
         if (l.id.startsWith('grant:')) return { text: 'Opening balance', account: 'Checking' };
         if (l.id.startsWith('daily:')) return { text: 'Daily bonus', account: 'Checking' };
         if (l.id.startsWith('celeb:')) return { text: 'Tip from a celebrity', account: 'Checking' };
+        if (l.id.startsWith('egg:')) return { text: 'Somebody said hello', account: 'Checking' };
         if (l.id.startsWith('gift:')) return { text: 'Gift box', account: 'Checking' };
         if (l.id.startsWith('feat:')) return { text: 'Achievement reward', account: 'Checking' };
         return { text: 'Credit from the house', account: 'Checking' };

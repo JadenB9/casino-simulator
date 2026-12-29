@@ -18,6 +18,7 @@ import { carItem, effectItem, isFreeEmote, type FxEvent, type Statue } from '../
 import { Presence, type FloorAtt } from './presence.ts';
 import { Directory, ipKey } from './directory.ts';
 import { FloorChat } from './chat.ts';
+import { hello, isHello } from '../egg.ts';
 import { FloorDms } from './dm.ts';
 import { Wins, type BigWinReport } from './wins.ts';
 import { Effects, Statues, fxKey, type Reserve } from './fx.ts';
@@ -233,6 +234,15 @@ export class CasinoFloor extends DurableObject<Env> {
     }
   }
 
+  /** 2.0: the easter egg (egg.ts), to every tab of whoever said it. */
+  private async sayHello(ws: WebSocket): Promise<void> {
+    const att = ws.deserializeAttachment() as FloorAtt | null;
+    if (!att || !this.bucketsFor(ws).misc.take()) return;
+    const msg = await hello(this.env.DB, att.accountId, Date.now());
+    if (msg.t === 'egg') this.sendTo(att.accountId, msg);
+    else this.send(ws, msg);
+  }
+
   private async onFrame(ws: WebSocket, raw: string | ArrayBuffer): Promise<void> {
     if (typeof raw !== 'string' || raw.length > MAX_FLOOR_FRAME) {
       ws.close(1009, 'frame too large');
@@ -262,6 +272,7 @@ export class CasinoFloor extends DurableObject<Env> {
     if (say) {
       this.presence.touch(ws, Date.now());
       this.fairSaw(ws, null); // v6 bot6
+      if (isHello(say.text)) return this.sayHello(ws);
       return this.chat.say(ws, say.text);
     }
     // Private messages (dm.ts): a line keeps the chat's limits, the rest count as misc. Reading
@@ -271,6 +282,7 @@ export class CasinoFloor extends DurableObject<Env> {
       if (dm.t !== 'dm' && !b.misc.take()) return this.strike(ws, b);
       if (dm.t !== 'dm.read') this.presence.touch(ws, Date.now());
       if (dm.t === 'dm') this.fairSaw(ws, null); // v6 bot6
+      if (dm.t === 'dm' && isHello(dm.text)) return this.sayHello(ws);
       return this.dms.onMessage(ws, dm);
     }
     const msg = parseFloorMsg(data, isGameId);

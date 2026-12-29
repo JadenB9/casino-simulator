@@ -28,6 +28,7 @@
 
 import './chat.css';
 import { CHAT_MAX, cleanChat, type ChatLine, type ChatServerMsg, type DmClientMsg, type DmServerMsg, type EmoteId } from '../../../../shared/src/protocol.ts';
+import { formatMoney } from '../../../../shared/src/money.ts';
 import { isFreeEmote } from '../../../../shared/src/items.ts';
 import { FAV_DEFAULT, emoteGate, favourites, noteEmote, onFavourites } from '../social/favourites.ts';
 import { EMOTE_LABELS, emoteGlyph } from '../social/icons.ts';
@@ -420,6 +421,10 @@ export class ChatPanel {
     // Word from a table already left (its socket lingers a moment) changes nothing.
     if (id === 'table' && !this.table) return [];
     const room = this.rooms[id];
+    if (msg.t === 'egg') {
+      this.system(id, `Hello to you too! ${formatMoney(msg.amount)} is in your account.`);
+      return [];
+    }
     if (msg.t === 'chat.no') {
       if (msg.code === 'MUTED' && msg.until) this.serverMute(msg.until - msg.now);
       this.system(id, msg.msg);

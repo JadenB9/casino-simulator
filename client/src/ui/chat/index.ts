@@ -17,6 +17,7 @@ import { ChatPanel, type RoomLink } from './panel.ts';
 import { session } from '../../app/session.ts';
 import { SayBubbles } from './bubbles.ts';
 import { doNotDisturb } from '../lobby/invite-model.ts';
+import { helloMillion } from './egg.ts';
 
 export type { RoomLink } from './panel.ts';
 export type { RoomId } from './model.ts';
@@ -76,9 +77,15 @@ export function createChat(deps: ChatDeps): Chat {
     onOwned: (fn) => session.on(() => fn()),
     onMute: (muted) => muted && bubbles.clearAll(),
   });
+  /** 2.0: the easter egg paid: the money, and a million dollars' worth of fuss. */
+  const paid = (m: Extract<ChatServerMsg, { t: 'egg' }>) => {
+    session.balance(m.balance, m.inPlay, m.rev);
+    helloMillion(deps.root, m.amount, deps.sfx);
+  };
   let shown = false;
   const offs = [
     deps.floor.on('chat', (msg) => {
+      if (msg.t === 'egg') paid(msg);
       const fresh = panel.receive('floor', msg);
       // Only lines said just now: a backlog is old news, and nothing floats while chat is hidden.
       if (msg.t !== 'chat' || msg.backlog || !shown || panel.muted) return;
@@ -108,7 +115,10 @@ export function createChat(deps: ChatDeps): Chat {
       panel.setVisible(on);
     },
     setTable: (table) => panel.setTable(table),
-    tableMessage: (msg) => void panel.receive('table', msg),
+    tableMessage(msg) {
+      if (msg.t === 'egg') paid(msg);
+      panel.receive('table', msg);
+    },
     focus: () => panel.focus(),
     message: (id, name) => panel.message(id, name),
     dispose() {

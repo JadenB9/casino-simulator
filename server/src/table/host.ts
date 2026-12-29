@@ -45,6 +45,7 @@ import { FeatBook, gather, stepFacts, type StepFacts } from '../feats.ts'; // v6
 import { RunBook } from '../stats.ts'; // v6 stats6: win runs, day and week nets
 import { TableFair } from '../table-fair.ts'; // v6 bot6: fair play
 import { autoChecks } from '../fair.ts'; // v6 bot6
+import { hello, isHello } from '../egg.ts'; // 2.0: "Hello 1000000"
 import { CHECK_MSG } from '../../../shared/src/protocol.ts'; // v6 bot6
 import { runSkip, type SkipPlan } from '../../../shared/src/games/skip.ts'; // 2.0: auto-bet runs played at once
 import { canTip, tipRefusal } from '../../../shared/src/tip.ts'; // v6.1 casino61: tipping the dealer
@@ -602,6 +603,12 @@ export class CasinoTable extends DurableObject<Env> {
     const say = parseSay(data);
     if (say) {
       if (this.members.has(att.accountId)) this.markActive(att.accountId, Date.now());
+      // 2.0: the easter egg (egg.ts) stays between the table and whoever said it
+      if (isHello(say.text)) {
+        if (this.members.has(att.accountId) && b.misc.take()) this.send(ws, await hello(this.env.DB, att.accountId, Date.now()));
+        this.scheduleAlarm();
+        return;
+      }
       this.chatSay(ws, att.accountId, say.text);
       this.scheduleAlarm();
       return;

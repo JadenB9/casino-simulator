@@ -291,6 +291,7 @@ export class TableSession {
         break;
       case 'chat':
       case 'chat.no':
+      case 'egg':
         this.hooks.onChat?.(m);
         break;
       case 'feat':

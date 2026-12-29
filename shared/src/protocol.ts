@@ -811,7 +811,9 @@ export type ChatServerMsg =
   /** New lines; `backlog` marks the room's last lines, sent once right after joining it. */
   | { t: 'chat'; lines: ChatLine[]; backlog?: true }
   /** Why your last line didn't go out. A mute ends at `until` (server time). */
-  | { t: 'chat.no'; code: 'RATE_LIMITED' | 'MUTED' | 'BAD_REQUEST'; msg: string; until?: number; now: number };
+  | { t: 'chat.no'; code: 'RATE_LIMITED' | 'MUTED' | 'BAD_REQUEST'; msg: string; until?: number; now: number }
+  /** 2.0: you said the right thing (server/src/egg.ts): what it paid, and your money after it. */
+  | { t: 'egg'; amount: Cents; balance: Cents; inPlay: Cents; rev: number };
 
 export function parseSay(raw: unknown): ChatClientMsg | null {
   // Generous: an emoji is two UTF-16 units, and cleaning (not this) decides what counts.

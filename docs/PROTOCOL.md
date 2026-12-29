@@ -567,6 +567,7 @@ is its members (solo tables have none). Text only.
 | client to server | `say` | `text` |
 | server to client | `chat` | `lines: ChatLine[], backlog?: true` (`backlog`: the room's last 30 lines, once, right after joining) |
 | server to client | `chat.no` | `code: "RATE_LIMITED" \| "MUTED" \| "BAD_REQUEST", msg, until?, now` (to the sender only) |
+| server to client | `egg` | `amount, balance, inPlay, rev` (to the sender alone, once per account: the right words, `server/src/egg.ts`; the line is passed on to nobody) |
 
 ```ts
 type ChatLine = { n: number; id: number; name: string; text: string; at: number };  // n counts up per room

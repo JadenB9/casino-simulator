@@ -266,6 +266,7 @@ export class FloorLink {
         break;
       case 'chat':
       case 'chat.no':
+      case 'egg':
         this.emit('chat', m);
         break;
       case 'dms':
