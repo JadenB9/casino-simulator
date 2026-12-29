@@ -287,7 +287,6 @@ async function multiPlay(label, c, d, pick, buy, file) {
   await clickText(c.page, '.lobby-actions .btn', 'Public');
   await c.page.waitForSelector('.party-limits', { timeout: 15_000 });
   const shown = await c.page.textContent('.party-limits');
-  await clickText(c.page, '.party-row .btn', 'Sit down');
   await buyIn(c.page, buy);
   const tableId = await c.page.evaluate(() => window.casino.app.table.session.snapshot.meta.tableId);
   await walkUp(d.page);
@@ -299,7 +298,6 @@ async function multiPlay(label, c, d, pick, buy, file) {
   check(cell === shown.trim() || cell === shown.trim().replace(/,000/g, 'K'), `${label}: the second player sees the blinds before joining: "${cell}"`);
   await d.page.$eval(row, (e) => e.click());
   await d.page.waitForSelector('.party-limits', { timeout: 15_000 });
-  await clickText(d.page, '.party-row .btn', 'Sit down');
   await buyIn(d.page, buy);
   await autoplay(c.page);
   await autoplay(d.page);

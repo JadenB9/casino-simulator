@@ -157,10 +157,16 @@ async function sitAndStand(id) {
 }
 
 async function sheets() {
+  // (back on the floor the game holds the mouse to look around with: Esc lets go of it)
+  await page.evaluate(() => document.exitPointerLock());
+  await page.waitForTimeout(300);
   const labels = await page.$$eval('.hud-right .hud-btn', (bs) => bs.map((b) => b.getAttribute('aria-label') ?? b.title));
   for (const label of labels) {
     if (/^(Mute|Unmute|Menu)/.test(label)) continue;
-    await page.click(`.hud-right .hud-btn[aria-label="${label}"]`).catch(() => fail(`no button ${label}`));
+    await page.click(`.hud-right .hud-btn[aria-label="${label}"]`).catch(async (e) => {
+      await page.screenshot({ path: `${process.env.SHOTS ?? '/tmp'}/session-no-button.png` }).catch(() => {});
+      fail(`no button ${label}: ${/([^\n]*intercepts pointer events|element is not [^\n]*)/.exec(e.message)?.[1] ?? e.message.split('\n')[0]}`);
+    });
     await page.waitForTimeout(700);
     await page.keyboard.press('Escape');
     await page.waitForTimeout(400);

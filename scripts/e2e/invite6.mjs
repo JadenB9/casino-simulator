@@ -77,6 +77,11 @@ async function openLobby(p, station, kind) {
   await p.page.waitForSelector('.lobby-actions .btn', { timeout: 10_000 });
   await p.page.click(`.lobby-actions .btn:has-text("${kind}")`);
   await p.page.waitForSelector('.party-invite', { timeout: 15_000 });
+  // since 1.3 the buy-in opens by itself over the panel: close it, the invitations come first here
+  if (await p.page.waitForSelector('.modal input[type=number]', { timeout: 3000 }).catch(() => null)) {
+    await p.page.keyboard.press('Escape');
+    await p.page.waitForSelector('.modal', { state: 'detached', timeout: 5000 }).catch(() => {});
+  }
 }
 
 async function leave(p) {
