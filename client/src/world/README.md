@@ -63,6 +63,26 @@ chat line), and when that closes or loses focus the mouse is taken back if it wa
 looks around instead. The follow camera never swings back behind the walker while the mouse is
 held, and otherwise only after 3 s without mouse input.
 
+### At the wheel
+`drive/` is your car on the road. `hull.ts` moves it: a box of the model's own length and width, in
+steps of at most 18 cm, pushed out of the deepest thing first and turned along walls, with other cars
+and people as well as the zone's shapes (pure; `client/test/drive-hull.test.ts` drives it into the
+real ground floor at 144, 60 and 20 fps). `besideCar` finds a free place to get out. `look.ts` is the
+look: the walker lends the mouse and the look finger (`walker.drive(look)`), 130 degrees either side
+and 45 up or down from the seat, right round the car behind it, and back to straight ahead 2 s after
+the last look while the car moves. On a phone the stick drives and a drag looks.
+
+### Guns, falls and jumps
+`characters.ts` poses a gun first and then puts both hands on it, whichever way the body faces (across a
+skateboard, round to shoot behind): `aimLayer` says how far it's up (aiming, or a moment after a shot;
+otherwise it's carried low, across the chest at a run, slung while an emote has the hands), `gunPose` turns
+the chest and head to it, `placeGun` keeps it rigid in the right hand. `falls.ts` is a knock as key poses,
+over backwards or forwards by the way it was thrown (`gesture('knock', yaw)`), nothing through the floor
+(`Foot.free` holds toes, heels and knees above it); with a gun out you sit up or prop on your elbows with it
+and can fire until you get up. `gestures.ts` has the jump and the emotes; a `soft` one moves the knees only
+while you stand still. `law/downed.ts` keeps a guard or an inmate where they fell, then lets them catch
+their round up. A click with the right button held comes only as a `mousedown` (`chorded` in player.ts).
+
 ### While seated
 The world stops moving the player and does not touch the camera once the fly-in has landed; the
 table view owns it (roulette's wheel shot, craps' per-seat pose). Esc calls `opts.onEscape` if
@@ -121,7 +141,7 @@ laid out in `rooms.ts`, each with its own floor, walls, ceiling, light and sign 
 | Lounge | 17..31, 3..15 | 14 x 12 m | two sofa groups, armchairs, a fireplace |
 | Poker Room | 9..31, -31..-19 | 22 x 12 m | four Hold'em tables `he-1..4` with lamps hung low over each, a host stand, armchairs |
 | High Limit Salon | -9..9, -31..-19 | 18 x 12 m | `vip-bj-1`, `vip-bc-1`, `vip-rl-1` in plush chairs under chandeliers, opening at the High limit tier; tub chairs |
-| Online Lounge | -31..-9, -31..-19 | 22 x 12 m | twenty-four desks, two for each House Original (`pk-1..2`, `tw`, `mn`, `dc`, `lb`, `kn`, `hl`, `cs`, `cf`, `wh`, `ca`, `dm`), in two islands of twelve either side of the way to the parlour, gaming-cafe light, HOUSE ORIGINALS in neon on the west wall |
+| Online Lounge | -31..-9, -31..-19 | 22 x 12 m | thirty-two desks, two for each House Original (`pk-1..2`, `cg`, `cs`, `mn`, `pm`, `hl`, `tw`, `cf`, `dc`, `kn`, `lb`, `wh`, `sn`, `ca`, `rk`, `dm`), in four islands of eight round an open middle, each game's name lit over its desks, a ring of light over each island, sofas facing the video wall (`lounge.ts`: the games' own pictures drifting past) with HOUSE ORIGINALS in neon over it, a four-sided screen hung in the middle, two drinks machines by the pit's door |
 | Tin Yard | -31..-17, 3..15 | 14 x 12 m | the Yard Wheel `bw-1` in a yard of concrete, rusted sheet, steel trusses, scrap, crates, barrels and a burning drum under a string of bulbs |
 | Cashier & Bank | -17..-7, 3..15 | 10 x 12 m | the cage along the north wall with three teller windows and the vault behind them, benches |
 | Boutique | 7..17, 3..15 | 10 x 12 m | a shop front on the lobby with windows, two display cases, four mannequins wearing the shop's pieces, the counter and its lit shelves |

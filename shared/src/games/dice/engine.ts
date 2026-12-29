@@ -90,7 +90,7 @@ export const engine: GameEngine<DiceState, DiceAction, DiceView> = {
     const chance = winCount(action.target, action.over);
     const roll = drawRoll(ctx.rng);
     const win = wins(roll, action.target, action.over);
-    const payout = win ? winPayout(action.bet, chance) : 0;
+    const payout = win ? winPayout(action.bet, chance, ctx.rng) : 0;
     s.round++;
     const result: DiceRoll = { round: s.round, bet: action.bet, target: action.target, over: action.over, chance, roll, win, payout };
     s.recent = [result, ...s.recent].slice(0, RECENT);

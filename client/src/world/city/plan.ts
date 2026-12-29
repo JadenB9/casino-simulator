@@ -138,3 +138,10 @@ export const ROOF = {
   /** How far below the deck the streets are. */
   depth: 140,
 } as const;
+
+/** The plaza's palms, two in each bed either side of the walk (the driving camera keeps out of their crowns). */
+export const PLAZA_PALMS: readonly { x: number; z: number }[] = [-1, 1].flatMap((side) => {
+  const { plaza: P, walkway: W } = GROUND;
+  const z = (side < 0 ? P.z0 + W.z0 - 0.8 : P.z1 + W.z1 + 0.8) / 2 + side * 0.4;
+  return [3, 7.4].map((in_) => ({ x: P.x0 + in_, z }));
+});

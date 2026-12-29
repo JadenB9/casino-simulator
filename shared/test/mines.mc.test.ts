@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { drawField, returnAt, multiplier } from '../src/games/mines/rules.ts';
+import { drawField, multiplier, payoutFor } from '../src/games/mines/rules.ts';
 import { engine, type MinesAction, type MinesState, type MinesView } from '../src/games/mines/engine.ts';
 import { TableSim } from './helpers/table-sim.ts';
 import { Tally, mcRng, mcRounds } from './helpers/stats.ts';
@@ -8,8 +8,8 @@ declare const console: { log(...args: unknown[]): void };
 
 // One trial = one board from drawField (the engine's own), turned over in tile order 0, 1, 2...
 // Its mines come back sorted, so the gems found before the first mine are exactly field[0], and a
-// cash-out after k gems pays multiplier(m, k) (the engine's own table) when field[0] ≥ k.
-// Published: the exact return of each (mines, gems) cell (docs/rules/online-games.md §6.3).
+// cash-out after k gems pays payoutFor (the engine's own) on a $1 bet when field[0] ≥ k.
+// Published: exactly 99% at every (mines, gems) cell (docs/rules/online-games.md §6.3).
 
 const PLAN: [mines: number, gems: number[]][] = [
   [1, [5, 24]],
@@ -19,10 +19,7 @@ const PLAN: [mines: number, gems: number[]][] = [
   [24, [1]],
 ];
 
-const edge = (m: number, k: number) => {
-  const r = returnAt(m, k);
-  return 1 - r.num / r.den;
-};
+const EDGE = 0.01;
 
 describe('mines (Monte Carlo)', () => {
   it('lands within 3 SE of the exact return on every cell in the plan', () => {
@@ -32,12 +29,12 @@ describe('mines (Monte Carlo)', () => {
       const tallies = ks.map(() => new Tally());
       for (let i = 0; i < n; i++) {
         const first = drawField(rng, m)[0]!;
-        ks.forEach((k, j) => tallies[j]!.add(first >= k ? multiplier(m, k) / 100 - 1 : -1));
+        ks.forEach((k, j) => tallies[j]!.add(first >= k ? payoutFor(100, m, k, rng) / 100 - 1 : -1));
       }
       ks.forEach((k, j) => {
         const t = tallies[j]!;
-        console.log(t.summary(`mines ${m} mine${m > 1 ? 's' : ''}, cash out after ${k} gem${k > 1 ? 's' : ''} (${(multiplier(m, k) / 100).toFixed(2)}×)`, edge(m, k)));
-        expect(Math.abs(t.edge - edge(m, k))).toBeLessThanOrEqual(3 * t.se);
+        console.log(t.summary(`mines ${m} mine${m > 1 ? 's' : ''}, cash out after ${k} gem${k > 1 ? 's' : ''} (${(multiplier(m, k) / 100).toFixed(2)}×)`, EDGE));
+        expect(Math.abs(t.edge - EDGE)).toBeLessThanOrEqual(3 * t.se);
       });
     }
   });
@@ -54,7 +51,7 @@ describe('mines (Monte Carlo)', () => {
       t.add((sim.stack(0) - before) / 100);
     }
     expect(sim.rounds).toHaveLength(n);
-    console.log(t.summary('mines engine 3 mines, random tiles, cash out after 5 gems', edge(3, 5)));
-    expect(Math.abs(t.edge - edge(3, 5))).toBeLessThanOrEqual(3 * t.se);
+    console.log(t.summary('mines engine 3 mines, random tiles, cash out after 5 gems', EDGE));
+    expect(Math.abs(t.edge - EDGE)).toBeLessThanOrEqual(3 * t.se);
   });
 });

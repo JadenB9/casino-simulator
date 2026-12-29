@@ -371,6 +371,21 @@ function wear(camera: THREE.PerspectiveCamera, lens: Lens, owner: BoardFit | nul
 /** How quickly the lens follows a change (seconds to cover about two thirds of it). */
 const EASE = 0.14;
 
+/** The least the lens widens to for company's sake: past it the cards get hard to read. */
+const COMPANY_ZOOM = 0.66;
+
+/**
+ * 2.0: this lens taken in `by` times wider, with the board's middle where it was. Only where there
+ * is room for it: a wide window that isn't small, and a board that isn't already far off.
+ */
+export function widerFor(lens: Lens, by: number, board: Rect, w: number, h: number): Lens {
+  if (w < 1000 || h < 560 || w / h < 1.35) return lens;
+  const zoom = Math.min(lens.zoom, Math.max(COMPANY_ZOOM, lens.zoom * by));
+  const by0 = (board.left + board.right) / 2 - w / 2;
+  const by1 = (board.top + board.bottom) / 2 - h / 2;
+  return { zoom, dx: lens.dx + by0 * (lens.zoom - zoom), dy: lens.dy + by1 * (lens.zoom - zoom) };
+}
+
 /** Is fitting switched off (?fit=off, for comparing with the game's own framing)? */
 function fitOff(): boolean {
   try {
@@ -388,6 +403,8 @@ export class BoardFit {
   private parts: readonly BoardPart[] | null = null;
   /** How far past the game's own framing the lens may come in on the board (setBoard puts it back to 1: not at all). */
   most = 1;
+  /** 2.0: taken in this much wider than the board needs (below 1), to see who sits at its ends. Big screens only. */
+  company = 1;
   private points: THREE.Vector3[] | null = null;
   private shotPose: Pose | null = null;
   private shotParts: readonly BoardPart[] | null = null;
@@ -516,7 +533,7 @@ export class BoardFit {
       this.last = { safe, box, behind, obstacles };
       this.fitted = lens;
     }
-    return this.fitted;
+    return this.company < 1 && !this.shotPose ? widerFor(this.fitted, this.company, box, w, h) : this.fitted;
   }
 
   private fitted: Lens = NEUTRAL;

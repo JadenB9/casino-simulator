@@ -1,6 +1,7 @@
 // The county jail, across the street in its lot (shared/src/zones.ts LOTS.jail; the plan in
-// shared/src/law/rules.ts JAIL). From the street: a concrete block with slit windows, floodlights
-// and the name over the door. Inside the door the visitors' hall, its far side floor-to-ceiling
+// shared/src/law/rules.ts JAIL). From the street it is a hall of justice in stone, barred windows
+// at its foot (city/street/across.ts); here are the rooms inside, the yard's walls and the name
+// over the door. Inside the door the visitors' hall, its far side floor-to-ceiling
 // bars; past them the prison proper, where inmates are kept: booking (its counter is the bank's
 // window in here), the day room with the two tables inmates win their bail at, each run by an
 // officer, a row of five cells with bunks, and the yard under the open sky behind razor wire.
@@ -287,7 +288,6 @@ const C = {
   // (outside it stands under the street's warm lamps, so its concrete is warmed to match)
   street: '#5c5347',
   facade: '#84796a',
-  reveal: '#61584c',
   inner: '#b9b5a8',
   lower: '#6e7a73', // the painted band along the bottom of the prison's walls
   ceiling: '#c9c6bd',
@@ -302,9 +302,7 @@ const C = {
   wood: '#8a7456',
   line: '#c9a227',
   white: '#dcd9d0',
-  glass: '#1c2227',
   lamp: '#fff3d6',
-  flood: '#ffe9b8',
   wire: '#8b8f93',
   orange: '#c46a2a',
   rim: '#c24e1c',
@@ -328,7 +326,7 @@ interface SignSpec {
 }
 
 const SIGNS: SignSpec[] = [
-  { text: 'COUNTY DETENTION CENTER', sub: 'VISITORS ENTRANCE', bg: '#20242a', fg: '#e8e2cf', x: B.x0 - 0.026, y: 3.35, z: -25, w: 6.4, h: 0.95, face: '-x' },
+  { text: 'COUNTY DETENTION CENTER', sub: 'VISITORS ENTRANCE', bg: '#20242a', fg: '#e8e2cf', x: B.x0 - 0.19, y: 3.36, z: -25, w: 5.3, h: 0.79, face: '-x' },
   { text: 'NO CONTACT', sub: 'BEYOND THE BARS', bg: '#c9a227', fg: '#16181b', x: 168.9, y: 3.25, z: -20.17, w: 2.6, h: 0.7, face: '-z' },
   { text: 'BOOKING', sub: 'COMMISSARY  ·  BANK', bg: '#2a3a33', fg: '#e7e3d6', x: 175.1, y: 3.15, z: YARD_Z + 0.17, w: 3.0, h: 0.7, face: '+z' },
   { text: 'YARD', bg: '#2a3a33', fg: '#e7e3d6', x: (YARD_DOOR.x0 + YARD_DOOR.x1) / 2, y: 3.2, z: YARD_Z + 0.17, w: 1.6, h: 0.55, face: '+z' },
@@ -554,30 +552,12 @@ export function buildJail(opts: { quality: Quality; collider: Collider }): Jail 
   s.box(BARS_X + 0.15, B.x1 - T - 0.01, FLOOR, 1.2, YARD_Z + 0.15, YARD_Z + 0.16, C.lower);
   s.box(B.x1 - T - 0.01, B.x1 - T, FLOOR, 1.2, YARD_Z + 0.16, CELLS_Z, C.lower);
 
-  // --- the facade from the street
-  for (const y of [1.2, 2.4, 3.6]) s.box(B.x0 - 0.02, B.x0, y, y + 0.05, B.z0, B.z1, C.reveal);
-  for (const z of [-38, -34, -16, -12]) slitWindow(s, z);
-  // a darker foot, piers between the windows, a coping along the top with a shadow gap under it
-  for (const [z0, z1] of [[B.z0 - 0.06, DOOR.z0 - 0.5], [DOOR.z1 + 0.5, B.z1 + 0.06]] as const) s.box(B.x0 - 0.09, B.x0, 0, 0.55, z0, z1, '#5a5146');
-  for (const z of [B.z0 + 0.25, -36, -32, -29.4, -20.6, -18, -14, B.z1 - 0.25]) {
-    s.box(B.x0 - 0.14, B.x0, 0.55, TOP - 0.16, z - 0.24, z + 0.24, '#8f8474');
-    s.box(B.x0 - 0.17, B.x0, 0, 0.55, z - 0.28, z + 0.28, '#524a40');
-  }
-  s.box(B.x0 - 0.12, B.x0 + T + 0.06, TOP + 0.02, TOP + 0.16, B.z0 - 0.1, B.z1 + 0.1, '#9a8f7e');
-  // a rain pipe down one pier, cameras on brackets, an intercom by the door
-  s.box(B.x0 - 0.25, B.x0 - 0.15, 0.12, TOP - 0.3, -31.6, -31.5, C.steel);
-  for (const y of [0.9, 2.1, 3.3]) s.box(B.x0 - 0.27, B.x0 - 0.02, y, y + 0.05, -31.63, -31.47, C.steel);
+  // --- the street's side: its stone, windows and the storeys over it are the city's
+  // (city/street/across.ts); here are the cameras on their brackets and the door
   for (const z of [-29.9, -20.1]) {
     s.box(B.x0 - 0.42, B.x0 - 0.14, 3.42, 3.46, z - 0.02, z + 0.02, C.steel);
     s.box(B.x0 - 0.56, B.x0 - 0.3, 3.28, 3.42, z - 0.06, z + 0.06, '#d8d6d0');
     s.box(B.x0 - 0.575, B.x0 - 0.56, 3.31, 3.39, z - 0.035, z + 0.035, '#101214');
-  }
-  s.box(B.x0 - 0.05, B.x0, 1.2, 1.5, DOOR.z1 + 0.25, DOOR.z1 + 0.43, C.steel);
-  s.box(B.x0 - 0.055, B.x0 - 0.05, 1.36, 1.46, DOOR.z1 + 0.28, DOOR.z1 + 0.4, '#101214');
-  // floodlights over the door and at the corners
-  for (const z of [-27.2, -22.8, B.z0 + 0.6, B.z1 - 0.6]) {
-    s.box(B.x0 - 0.35, B.x0, 3.95, 4.15, z - 0.2, z + 0.2, C.steel);
-    s.box(B.x0 - 0.34, B.x0 - 0.02, 3.93, 3.95, z - 0.18, z + 0.18, C.flood, false);
   }
   // the door's steel frame, and a door standing open inward
   // (the jambs stand 2 cm proud of the wall's cut ends, never in their plane)
@@ -589,7 +569,6 @@ export function buildJail(opts: { quality: Quality; collider: Collider }): Jail 
   razorWire(s, [
     [BARS_X, TOP + 0.6, B.z0 + 0.15, B.x1 - 0.15, B.z0 + 0.15],
     [B.x1 - 0.15, TOP, B.z0 + 0.15, B.x1 - 0.15, YARD_Z],
-    [BARS_X, TOP, B.z0 + 0.15, BARS_X, YARD_Z],
   ]);
 
   // --- the visitors' hall
@@ -597,8 +576,9 @@ export function buildJail(opts: { quality: Quality; collider: Collider }): Jail 
   bars(s, col, 'z', BARS_X, -29.85, -20.15, 2.8);
   s.box(BARS_X - 0.08, BARS_X + 0.08, 2.8, CEIL, -29.85, -20.15, C.header);
   // benches along the side walls, a yellow line not to cross
-  bench(s, col, B.x0 + 0.9, -29.4, 2.4, 'x');
-  bench(s, col, B.x0 + 0.9, -20.6, 2.4, 'x');
+  // (clear of the front wall: their ends once stuck out through it onto the sidewalk)
+  bench(s, col, B.x0 + T + 1.35, -29.4, 2.4, 'x');
+  bench(s, col, B.x0 + T + 1.35, -20.6, 2.4, 'x');
   s.box(BARS_X - 0.75, BARS_X - 0.65, FLOOR, FLOOR + 0.012, -29.85, -20.15, C.line);
   ceilingLights(s, LIGHTS.slice(0, 1));
 
@@ -756,12 +736,6 @@ function ceilingLights(s: Solid, at: [number, number][]): void {
     s.box(x - 0.65, x + 0.65, CEIL - 0.06, CEIL, z - 0.18, z + 0.18, C.steel);
     s.box(x - 0.6, x + 0.6, CEIL - 0.07, CEIL - 0.06, z - 0.13, z + 0.13, C.lamp, false);
   }
-}
-
-function slitWindow(s: Solid, z: number): void {
-  s.box(B.x0 - 0.03, B.x0, 1.6, 3.1, z - 0.22, z + 0.22, C.glass, false);
-  for (const dz of [-0.11, 0, 0.11]) s.box(B.x0 - 0.06, B.x0 - 0.03, 1.6, 3.1, z + dz - 0.012, z + dz + 0.012, C.bars);
-  s.box(B.x0 - 0.1, B.x0, 1.54, 1.6, z - 0.3, z + 0.3, C.reveal);
 }
 
 function clock(s: Solid, x: number, y: number, z: number): void {

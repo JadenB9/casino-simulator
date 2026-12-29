@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ROWS, RISKS, MULTS, type Rows, type Risk, drawBits, pathOf, binOf, payoutFor, choose, binChance, boardReturn, boardRtp, bestBoard, returnRange } from '../src/games/plinko/rules.ts';
+import { ROWS, RISKS, MULTS, type Rows, type Risk, drawBits, pathOf, binOf, payoutFor, choose, binChance, boardReturn, boardRtp } from '../src/games/plinko/rules.ts';
 import { engine, RECENT, type PlinkoState, type PlinkoAction, type PlinkoView, type DropEvent } from '../src/games/plinko/engine.ts';
 import type { EngineCtx } from '../src/engine.ts';
 import { isRefusal } from '../src/engine.ts';
@@ -9,7 +9,7 @@ import { seededRng } from './helpers/seeded.ts';
 
 type Sim = TableSim<PlinkoState, PlinkoAction, PlinkoView>;
 
-/** Stake's printed tables, copied a second time from the source so a slip in rules.ts shows up here. */
+/** Stake's printed tables, which ours are shaped on: a bin may sit a hair off so the board returns 99%. */
 const STAKE: Record<Rows, Record<Risk, number[]>> = {
   8: { low: [5.6, 2.1, 1.1, 1, 0.5, 1, 1.1, 2.1, 5.6], medium: [13, 3, 1.3, 0.7, 0.4, 0.7, 1.3, 3, 13], high: [29, 4, 1.5, 0.3, 0.2, 0.3, 1.5, 4, 29] },
   9: { low: [5.6, 2, 1.6, 1, 0.7, 0.7, 1, 1.6, 2, 5.6], medium: [18, 4, 1.7, 0.9, 0.5, 0.5, 0.9, 1.7, 4, 18], high: [43, 7, 2, 0.6, 0.2, 0.2, 0.6, 2, 7, 43] },
@@ -21,28 +21,6 @@ const STAKE: Record<Rows, Record<Risk, number[]>> = {
   15: { low: [15, 8, 3, 2, 1.5, 1.1, 1, 0.7, 0.7, 1, 1.1, 1.5, 2, 3, 8, 15], medium: [88, 18, 11, 5, 3, 1.3, 0.5, 0.3, 0.3, 0.5, 1.3, 3, 5, 11, 18, 88], high: [620, 83, 27, 8, 3, 0.5, 0.2, 0.2, 0.2, 0.2, 0.5, 3, 8, 27, 83, 620] },
   16: { low: [16, 9, 2, 1.4, 1.4, 1.2, 1.1, 1, 0.5, 1, 1.1, 1.2, 1.4, 1.4, 2, 9, 16], medium: [110, 41, 10, 5, 3, 1.5, 1, 0.5, 0.3, 0.5, 1, 1.5, 3, 5, 10, 41, 110], high: [1000, 130, 26, 9, 4, 2, 0.2, 0.2, 0.2, 0.2, 0.2, 2, 4, 9, 26, 130, 1000] },
 };
-
-/**
- * The published return of every board (docs/rules/online-games.md §1.3), as exact percentages:
- * the denominator is 100 · 2^rows, so every one is a terminating decimal.
- */
-const PUBLISHED: Record<Rows, Record<Risk, string>> = {
-  8: { low: '98.984375', medium: '98.90625', high: '99.0625' },
-  9: { low: '98.984375', medium: '99.140625', high: '99.0625' },
-  10: { low: '99.00390625', medium: '98.90625', high: '99.0625' },
-  11: { low: '99.00390625', medium: '99.0234375', high: '99.16015625' },
-  12: { low: '98.9794921875', medium: '98.9892578125', high: '99.1162109375' },
-  13: { low: '98.9990234375', medium: '98.994140625', high: '99.0869140625' },
-  14: { low: '99.000244140625', medium: '98.994140625', high: '98.978271484375' },
-  15: { low: '99.0008544921875', medium: '98.9984130859375', high: '99.0264892578125' },
-  16: { low: '98.99871826171875', medium: '98.98834228515625', high: '98.9764404296875' },
-};
-
-/** A published percentage as an exact fraction of 1: '98.984375' is 98984375 / 10^8. */
-function percentFraction(s: string): [bigint, bigint] {
-  const [whole, frac = ''] = s.split('.');
-  return [BigInt(whole! + frac), 100n * 10n ** BigInt(frac.length)];
-}
 
 /** An Rng whose next draw is `x` (randInt keeps x % n when x is below its rejection limit). */
 function forced(x: number): Rng {
@@ -58,16 +36,16 @@ function ctxWith(rng: Rng, stack = 1_000_000_000): EngineCtx {
 }
 
 describe('plinko tables', () => {
-  it('has Stake\'s 27 boards: rows + 1 bins each, symmetric, in whole hundredths', () => {
+  it('has 27 boards shaped on Stake\'s: rows + 1 bins each, symmetric, in whole hundredths, within 5% (or 2 hundredths) of the print', () => {
     for (const rows of ROWS) {
       for (const risk of RISKS) {
         const m = MULTS[rows][risk];
         expect(m).toHaveLength(rows + 1);
-        expect(m).toEqual(STAKE[rows][risk].map((x) => Math.round(x * 100)));
         for (let k = 0; k <= rows; k++) {
           expect(Number.isInteger(m[k])).toBe(true);
           expect(m[k]).toBe(m[rows - k]);
-          expect(Math.abs(m[k]! / 100 - STAKE[rows][risk][k]!)).toBeLessThan(1e-9);
+          const print = STAKE[rows][risk][k]! * 100;
+          expect(Math.abs(m[k]! - print), `${rows} ${risk} bin ${k}`).toBeLessThanOrEqual(Math.max(2, print * 0.05) + 1e-9);
         }
       }
     }
@@ -119,14 +97,13 @@ describe('plinko paths', () => {
 });
 
 describe('plinko returns (exact)', () => {
-  it('every board returns Σ C(rows, k) · mult_k / 2^rows, as published', () => {
+  it('every board returns Σ C(rows, k) · mult_k / 2^rows = exactly 99%', () => {
     for (const rows of ROWS) {
       for (const risk of RISKS) {
         let num = 0n;
         for (let k = 0; k <= rows; k++) num += BigInt(choose(rows, k)) * BigInt(MULTS[rows][risk][k]!);
         const den = 100n * 2n ** BigInt(rows);
-        const [pn, pd] = percentFraction(PUBLISHED[rows][risk]);
-        expect(num * pd).toBe(pn * den);
+        expect(num * 100n).toBe(99n * den);
         const r = boardReturn(rows, risk);
         expect(BigInt(r.num) * den).toBe(num * BigInt(r.den));
       }
@@ -135,7 +112,7 @@ describe('plinko returns (exact)', () => {
 
   it('matches through the engine over every path of every board', () => {
     // Every path of every board through engine.act, with the RNG forced to that path: the sum
-    // of what came back over all 2^rows paths, per dollar, is the published return exactly.
+    // of what came back over all 2^rows paths is 99 cents on the dollar exactly.
     for (const rows of ROWS) {
       for (const risk of RISKS) {
         // act() never mutates its input, so every path can start from the same fresh table.
@@ -148,19 +125,13 @@ describe('plinko returns (exact)', () => {
           if (ev.bin !== binOf(bits) || step.chips![0]!.bet !== 100 || step.chips![0]!.payout !== ev.payout) throw new Error(`path ${bits} settled wrong`);
           paid += ev.payout;
         }
-        const [pn, pd] = percentFraction(PUBLISHED[rows][risk]);
-        // paid / (100 cents · 2^rows) = pn / pd
-        expect(BigInt(paid) * pd).toBe(pn * 100n * 2n ** BigInt(rows));
+        expect(paid).toBe(99 * 2 ** rows);
       }
     }
   });
 
-  it('ranges from 98.91% (8 or 10 rows, Medium) to 99.16% (11 rows, High)', () => {
-    const { min, max } = returnRange();
-    expect(min).toBeCloseTo(0.9890625, 15);
-    expect(max).toBeCloseTo(0.9916015625, 15);
-    expect(bestBoard()).toEqual({ rows: 11, risk: 'high', rtp: 0.9916015625 });
-    expect(boardRtp(8, 'low')).toBe(0.98984375);
+  it('says so: every board is 0.99', () => {
+    for (const rows of ROWS) for (const risk of RISKS) expect(boardRtp(rows, risk)).toBe(0.99);
   });
 
   it('pays whole cents for every whole-dollar bet in every bin', () => {

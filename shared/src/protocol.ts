@@ -16,6 +16,7 @@ import type { CarCall } from './valet.ts'; // v6 cars6
 import { isSeatId } from './seats.ts';
 import { placeOk, type HomePlace, type HomeSlot } from './estate.ts';
 import type { TableLimits } from './limits.ts';
+import type { SkipDone, SkipPlan } from './games/skip.ts';
 // v6 law6:
 import type { Detour, StaffId } from './law/patrol.ts';
 import type { JailState, LawEvent } from './law/rules.ts';
@@ -132,7 +133,9 @@ export interface LobbySummary {
   game: GameId;
   variant: string;
   leader: string;
+  /** People at it. Bots aside (`bots`): one gives up its chair to whoever comes. */
   players: number;
+  bots?: number;
   max: number;
   started: boolean;
   /** The table's minimum and maximum bet (Hold'em: its blinds), chosen when it was created. */
@@ -149,6 +152,8 @@ export interface Member {
   ready: boolean;
   status: SeatStatus;
   stack: Cents;
+  /** 2.0: one of the house's bots (its account id is below zero, its name ends in "(bot)"). */
+  bot?: true;
 }
 
 export type SeatStatus = 'watching' | 'buying_in' | 'seated' | 'cashing_out';
@@ -162,7 +167,13 @@ export interface TableMeta {
   /** Only sent to members of the table. */
   pin?: string;
   started: boolean;
+  /**
+   * The rules and limits. Its own `mode` is how the game is played: a single player's table with
+   * bots at it (`bots`) is `solo` here and `multi` there.
+   */
   config: TableConfig;
+  /** 2.0: how many bots the table keeps (shared/src/bots); absent for none. */
+  bots?: number;
 }
 
 export interface GameStats {
@@ -487,7 +498,8 @@ export type FloorServerMsg =
   | { t: 'bank.in'; id: string; from: string; amount: Cents; note: string | null; at: number }
   // (v7.4: `about: 'drive'` on a refused get-in, so the client drops only that)
   | { t: 'err'; code: ErrorCode; msg: string; about?: 'drive' }
-  | ChatServerMsg;
+  | ChatServerMsg
+  | DmServerMsg;
 
 /**
  * Floor bounds in centimetres; positions outside are clamped. The building's outer walls
@@ -654,9 +666,13 @@ export type TableClientMsg =
   /** v6.1: chips from your stack for the dealer (shared/src/tip.ts). */
   | { t: 'tip'; aid: string; amount: Cents }
   | { t: 'act'; aid: string; a: unknown }
+  /** 2.0: the rest of an auto-bet run at a House Original, played at once (games/skip.ts). */
+  | { t: 'skip'; aid: string; plan: SkipPlan }
   | { t: 'ready'; on: boolean }
   | { t: 'visibility'; visibility: 'public' | 'private' }
   | { t: 'start' }
+  /** 2.0: how many bots there should be: a party's leader, or a single player with company. */
+  | { t: 'bots'; n: number }
   | { t: 'leave' }
   | { t: 'sync' }
   /** The player is at the keyboard (see HERE_MS); keeps the seat from going idle. */
@@ -674,10 +690,12 @@ export type TableServerMsg =
       seq: number;
       now: number;
     }
-  | { t: 'members'; members: Member[]; leader: number | null; visibility: 'public' | 'private'; pin?: string; started: boolean }
+  | { t: 'members'; members: Member[]; leader: number | null; visibility: 'public' | 'private'; pin?: string; started: boolean; bots?: number }
   | { t: 'ev'; seq: number; events: unknown[]; view: unknown; now: number }
   | { t: 'seat'; status: SeatStatus; stack: Cents; escrow: Cents; seat: number | null }
   | { t: 'balance'; balance: Cents; inPlay: Cents; rev: number }
+  /** 2.0: what a skipped run came to (to the one who asked, right after the table as it now stands). */
+  | { t: 'skip'; aid: string; done: SkipDone }
   /**
    * v6: you earned an achievement or finished a challenge at this table (feats.ts). A cash
    * reward went to your balance (a 'grant' ledger row): `paid` is how much (it scales with the
@@ -735,12 +753,18 @@ export function parseTableMsg(raw: unknown): TableClientMsg | null {
     case 'act':
       if (!isAid(raw.aid) || raw.a === undefined) return null;
       return { t: 'act', aid: raw.aid, a: raw.a };
+    case 'skip': {
+      const plan = isAid(raw.aid) ? parseSkipPlan(raw.plan) : null;
+      return plan && { t: 'skip', aid: raw.aid as string, plan };
+    }
     case 'ready':
       if (typeof raw.on !== 'boolean') return null;
       return { t: 'ready', on: raw.on };
     case 'visibility':
       if (raw.visibility !== 'public' && raw.visibility !== 'private') return null;
       return { t: 'visibility', visibility: raw.visibility };
+    case 'bots':
+      return typeof raw.n === 'number' && Number.isInteger(raw.n) && raw.n >= 0 && raw.n <= 50 ? { t: 'bots', n: raw.n } : null;
     case 'start':
     case 'leave':
     case 'sync':
@@ -749,6 +773,22 @@ export function parseTableMsg(raw: unknown): TableClientMsg | null {
     default:
       return null;
   }
+}
+
+/** The most bets one skipped run plays. */
+export const SKIP_MOST = 10_000;
+/** Moves a plan may name for one round: every gem of a Mines board, every egg of the tower. */
+export const SKIP_PLAN_MOVES = 30;
+
+/** The shape of a plan from a client; the bets and moves in it are read by the game's own parseAction. */
+export function parseSkipPlan(raw: unknown): SkipPlan | null {
+  if (!isObj(raw)) return null;
+  const { bet, moves, bets, profit, loss } = raw;
+  if (!isObj(bet) || !Array.isArray(moves) || moves.length > SKIP_PLAN_MOVES) return null;
+  if (bets !== null && !(isInt(bets) && bets >= 1 && bets <= SKIP_MOST)) return null;
+  if (profit !== null && !(isAmount(profit) && profit > 0)) return null;
+  if (loss !== null && !(isAmount(loss) && loss > 0)) return null;
+  return { bet, moves, bets, profit, loss };
 }
 
 /** Inbound frame caps, checked before JSON.parse. */
@@ -785,12 +825,81 @@ export type ChatServerMsg =
   /** New lines; `backlog` marks the room's last lines, sent once right after joining it. */
   | { t: 'chat'; lines: ChatLine[]; backlog?: true }
   /** Why your last line didn't go out. A mute ends at `until` (server time). */
-  | { t: 'chat.no'; code: 'RATE_LIMITED' | 'MUTED' | 'BAD_REQUEST'; msg: string; until?: number; now: number };
+  | { t: 'chat.no'; code: 'RATE_LIMITED' | 'MUTED' | 'BAD_REQUEST'; msg: string; until?: number; now: number }
+  /** 2.0: you said the right thing (server/src/egg.ts): what it paid, and your money after it. */
+  | { t: 'egg'; amount: Cents; balance: Cents; inPlay: Cents; rev: number };
 
 export function parseSay(raw: unknown): ChatClientMsg | null {
   // Generous: an emoji is two UTF-16 units, and cleaning (not this) decides what counts.
   if (!isObj(raw) || raw.t !== 'say' || typeof raw.text !== 'string' || raw.text.length > CHAT_MAX * 4) return null;
   return { t: 'say', text: raw.text };
+}
+
+// Private messages, on the floor's socket (server/src/floor/dm.ts): one player to another, kept a
+// while so someone who is out reads them when they're back. The lines are ChatLines cleaned and
+// masked like the rooms' and signed by the server; `n` counts up per pair. Only the two of them
+// ever hear any of this.
+
+/** The last lines kept per pair, and how long a line is kept. */
+export const DM_KEEP = 50;
+export const DM_KEEP_MS = 30 * 24 * 60 * 60_000;
+/** Conversations kept per account; past that the oldest one never answered goes first. */
+export const DM_TALKS = 40;
+/** Lines to someone who hasn't written back yet, and how many such people a day. */
+export const DM_UNANSWERED = 3;
+export const DM_NEW_A_DAY = 8;
+/** People one account may block. */
+export const DM_BLOCKS = 100;
+
+/** One conversation, for the list: the other player, what's unread, and the last line (cut short). */
+export interface DmTalk {
+  id: number;
+  name: string;
+  unread: number;
+  last: { n: number; id: number; text: string; at: number };
+}
+
+export type DmClientMsg =
+  | { t: 'dm'; to: number; text: string }
+  /** Open the conversation with a player: its lines come back, and count as read. */
+  | { t: 'dm.open'; id: number }
+  /** Read up to line `n` (it came while the conversation was open). */
+  | { t: 'dm.read'; id: number; n: number }
+  | { t: 'dm.block'; id: number; on: boolean };
+
+/**
+ * Why a line didn't go out. UNDELIVERED says no more on purpose: an account that is gone and a
+ * player who has blocked you look the same. BLOCKED is your own block. WAIT: they haven't answered.
+ */
+export type DmRefusal = 'RATE_LIMITED' | 'MUTED' | 'BAD_REQUEST' | 'UNDELIVERED' | 'BLOCKED' | 'WAIT';
+
+export type DmServerMsg =
+  /** Your conversations, newest first, and who you've blocked: once after each hello. */
+  | { t: 'dms'; talks: DmTalk[]; blocked: { id: number; name: string }[] }
+  /** A new line between you and player `id`, said by either of you. */
+  | { t: 'dm'; id: number; name: string; line: ChatLine }
+  /** What dm.open asked for, oldest first; `name` is null for a player you have no lines with. */
+  | { t: 'dm.thread'; id: number; name: string | null; lines: ChatLine[] }
+  | { t: 'dm.block'; id: number; name: string; on: boolean }
+  /** That player deleted their account: the conversation is gone. */
+  | { t: 'dm.gone'; id: number }
+  | { t: 'dm.no'; to: number; code: DmRefusal; msg: string; until?: number; now: number };
+
+export function parseDm(raw: unknown): DmClientMsg | null {
+  if (!isObj(raw)) return null;
+  switch (raw.t) {
+    case 'dm':
+      if (!isInt(raw.to) || raw.to <= 0 || typeof raw.text !== 'string' || raw.text.length > CHAT_MAX * 4) return null;
+      return { t: 'dm', to: raw.to, text: raw.text };
+    case 'dm.open':
+      return isInt(raw.id) && raw.id > 0 ? { t: 'dm.open', id: raw.id } : null;
+    case 'dm.read':
+      return isInt(raw.id) && raw.id > 0 && isInt(raw.n) && raw.n > 0 ? { t: 'dm.read', id: raw.id, n: raw.n } : null;
+    case 'dm.block':
+      return isInt(raw.id) && raw.id > 0 && typeof raw.on === 'boolean' ? { t: 'dm.block', id: raw.id, on: raw.on } : null;
+    default:
+      return null;
+  }
 }
 
 /**

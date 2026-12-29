@@ -353,6 +353,9 @@ export interface FloorPlan {
   drapes: WallMount[];
   /** LED grids across ceilings (the parlour's): the room's inner rect, its ceiling, the pitch and colours. */
   ledGrids: { rect: Rect; y: number; pitch: number; colors: [string, string]; room: RoomId }[];
+  /** 2.0: the online lounge's video wall (its middle on the wall's face) and the screen hung over the room. */
+  screenWalls: { x: number; y: number; z: number; ry: number; w: number; h: number; room: RoomId }[];
+  hungScreens: { x: number; y: number; z: number; w: number; h: number; room: RoomId }[];
   /** Tiered fountains standing on the floor (the lobby's). */
   fountains: { x: number; z: number; room: RoomId }[];
   /**
@@ -703,6 +706,8 @@ export function planFloor(footprint: (game: GameId) => Footprint, slots: readonl
   const drapes: WallMount[] = [];
   const fountains: FloorPlan['fountains'] = [];
   const ledGrids: FloorPlan['ledGrids'] = [];
+  const screenWalls: FloorPlan['screenWalls'] = [];
+  const hungScreens: FloorPlan['hungScreens'] = [];
   for (const spec of ROOMS) {
     const r = room(spec.id);
     for (const fx of spec.fixtures) fixture(fx, r);
@@ -795,6 +800,12 @@ export function planFloor(footprint: (game: GameId) => Footprint, slots: readonl
         break;
       case 'ledgrid':
         ledGrids.push({ rect: r.inner, y: r.style.ceiling, pitch: fx.pitch, colors: fx.colors, room: r.id });
+        break;
+      case 'screenwall':
+        screenWalls.push({ x: r.cx + fx.x, y: fx.y, z: r.cz + fx.z, ry: fx.ry, w: fx.w, h: fx.h, room: r.id });
+        break;
+      case 'hungscreen':
+        hungScreens.push({ x: r.cx + fx.x, y: fx.y, z: r.cz + fx.z, w: fx.w, h: fx.h, room: r.id });
         break;
       case 'fountain':
         fountains.push({ x: r.cx + fx.x, z: r.cz + fx.z, room: r.id });
@@ -917,6 +928,8 @@ export function planFloor(footprint: (game: GameId) => Footprint, slots: readonl
     drapes,
     fountains,
     ledGrids,
+    screenWalls,
+    hungScreens,
     statues,
     deskIslands,
     columns,

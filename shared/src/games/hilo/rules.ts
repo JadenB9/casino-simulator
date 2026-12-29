@@ -5,12 +5,15 @@
 // "higher"; on a king it's the other way round (Stake's Hi-Lo does the same, so neither button
 // is ever a sure thing).
 //
-// A guess that wins with `count` ranks out of 13 multiplies what's riding by
-// 0.99 / (count / 13) = 12.87 / count, kept exact as 1287 / (100 × count). The product of the
-// guesses won so far is floored to the cent only when it is paid.
+// The house's 1% comes off the bet once, not off every guess: after winning guesses with counts
+// c1, c2, ... out of 13 the multiplier is 0.99 × (13 / c1) × (13 / c2) × ..., which is
+// 0.99 / P(winning them all). A cash-out is worth that to the last digit (exact.ts pays the part
+// of a cent left over as a fair draw), so any plan, one guess or twenty, returns exactly 99%.
 
 import { type Rng, randInt } from '../../rng.ts';
+import type { Cents } from '../../money.ts';
 import { type Card, newDeck, rankNumber } from '../../cards.ts';
+import { fairCents, type Worth } from '../exact.ts';
 
 export type Guess = 'hi' | 'lo';
 
@@ -51,23 +54,34 @@ export function rankOfCard(card: Card): number {
 
 /**
  * The multiplier riding after winning guesses with these counts, as an exact fraction:
- * 1287^n / (100^n × Π counts).
+ * 99 × 13^n / (100 × Π counts).
  */
 export function exact(counts: readonly number[]): { num: bigint; den: bigint } {
-  let num = 1n;
-  let den = 1n;
+  let num = 99n;
+  let den = 100n;
   for (const c of counts) {
-    num *= 1287n;
-    den *= 100n * BigInt(c);
+    num *= 13n;
+    den *= BigInt(c);
   }
   return { num, den };
 }
 
-/** What cashing out pays after these wins, in hundredths: the exact product floored to the cent. */
+/** What cashing out pays after these wins, in hundredths of the bet (0 before the first). */
 export function payMult(counts: readonly number[]): number {
   if (counts.length === 0) return 0;
   const { num, den } = exact(counts);
-  return Number((100n * num) / den);
+  return Number(100n * num) / Number(den);
+}
+
+/** What cashing out a bet after these wins is worth: bet × the multiplier. */
+export function worth(bet: Cents, counts: readonly number[]): Worth {
+  const { num, den } = exact(counts);
+  return { num: BigInt(bet) * num, den };
+}
+
+/** The same, paid in whole cents. */
+export function payoutFor(bet: Cents, counts: readonly number[], rng: Rng): Cents {
+  return counts.length === 0 ? 0 : fairCents(worth(bet, counts), rng);
 }
 
 /** Whether one more win at `count` would still be under the 1,000,000× ceiling. */
@@ -76,23 +90,7 @@ export function guessAllowed(counts: readonly number[], count: number): boolean 
   return 100n * num <= BigInt(MAX_MULT) * den;
 }
 
-/**
- * The exact return of a one-guess round (bet, guess once, cash out): floor(1287 / count) / 100
- * paid with probability count / 13, i.e. floor(1287 / count) × count / 1300.
- */
-export function singleReturn(count: number): { num: number; den: number } {
-  return { num: Math.floor(1287 / count) * count, den: 1300 };
-}
-
-/**
- * The guess the Tips line points at before the first win: the one whose one-guess round returns
- * the most (they differ only by the cent the floor takes), the likelier one on a tie.
- */
-export function bestFirstGuess(r: number): Guess {
-  const hi = winCount(r, 'hi');
-  const lo = winCount(r, 'lo');
-  const rh = singleReturn(hi).num;
-  const rl = singleReturn(lo).num;
-  if (rh !== rl) return rh > rl ? 'hi' : 'lo';
-  return hi >= lo ? 'hi' : 'lo';
+/** The guess that wins more often on a card of rank `r` (higher on a tie). */
+export function likelierGuess(r: number): Guess {
+  return winCount(r, 'hi') >= winCount(r, 'lo') ? 'hi' : 'lo';
 }

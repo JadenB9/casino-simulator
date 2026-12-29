@@ -50,7 +50,7 @@ describe('life points', () => {
 
   it('lists every online desk chair with its station', () => {
     const desks = pts.seats.filter((s) => s.station);
-    expect(desks).toHaveLength(24);
+    expect(desks).toHaveLength(32);
     for (const d of desks) {
       expect(plan.stations.find((s) => s.id === d.station)?.zone).toBe('online');
       expect(d.top).toBe(SEAT_TOPS.desk);

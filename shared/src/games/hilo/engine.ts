@@ -4,15 +4,17 @@
 // A card is always face up. Between rounds it can be skipped for free; Bet starts a round on it.
 // Each guess draws the next card from a fresh 52-card deck (with replacement) at the moment it is
 // made, so there is no next card anywhere until then: nothing to hide, nothing to leak. A right
-// guess multiplies what's riding by 12.87 / (winning ranks); a wrong one loses the bet. Skip moves
+// guess multiplies what's riding by 13 / (winning ranks) (the bet itself pays 99% of fair, once);
+// a wrong one loses the bet. Skip moves
 // to a new card without changing the multiplier. Cash out any time after the first right guess.
 
 import type { Card } from '../../cards.ts';
 import { type Cents, DOLLAR, checkBet, formatMoney } from '../../money.ts';
+import type { Rng } from '../../rng.ts';
 import type { GameEngine, Step, Refusal, TableConfig, TableMode, GameEvent } from '../../engine.ts';
 import { refuse, seatOf } from '../../engine.ts';
 import { isObj, isAmount } from '../../protocol.ts';
-import { type Guess, MAX_SKIPS, drawCard, winCount, wins, guessLabel, payMult, guessAllowed, rankOfCard } from './rules.ts';
+import { type Guess, MAX_SKIPS, drawCard, winCount, wins, guessLabel, payMult, payoutFor, guessAllowed, rankOfCard } from './rules.ts';
 
 export type HiloAction = { type: 'bet'; amount: Cents } | { type: 'guess'; dir: Guess } | { type: 'skip' } | { type: 'cashout' };
 
@@ -109,10 +111,10 @@ function option(counts: readonly number[], card: Card, g: Guess): HiloOption {
   return { label: guessLabel(r, g), count, mult: payMult([...counts, count]), allowed: guessAllowed(counts, count) };
 }
 
-function finish(s: HiloState, outcome: HiloResult['outcome'], events: GameEvent[]): Step<HiloState> {
+function finish(s: HiloState, outcome: HiloResult['outcome'], events: GameEvent[], rng: Rng): Step<HiloState> {
   const seat = s.seat!;
   const mult = outcome === 'bust' ? 0 : payMult(s.counts);
-  const payout = (s.bet / 100) * mult;
+  const payout = outcome === 'bust' ? 0 : payoutFor(s.bet, s.counts, rng);
   s.result = { outcome, guesses: s.counts.length, mult, payout };
   s.phase = 'over';
   events.push({ type: 'over', round: s.round, outcome, guesses: s.counts.length, mult, payout, bet: s.bet });
@@ -182,7 +184,7 @@ export const engine: GameEngine<HiloState, HiloAction, HiloView> = {
 
     if (action.type === 'cashout') {
       if (state.counts.length === 0) return refuse('WRONG_PHASE', 'Win a guess before cashing out.');
-      return finish(structuredClone(state), 'cashout', []);
+      return finish(structuredClone(state), 'cashout', [], ctx.rng);
     }
 
     // guess
@@ -197,7 +199,7 @@ export const engine: GameEngine<HiloState, HiloAction, HiloView> = {
     const mult = win ? payMult(s.counts) : 0;
     s.trail.push({ card: next, how: action.dir, win, mult });
     const events: GameEvent[] = [{ type: 'guess', dir: action.dir, count, card: next, win, mult }];
-    if (!win) return finish(s, 'bust', events);
+    if (!win) return finish(s, 'bust', events, ctx.rng);
     return { state: s, events };
   },
 
@@ -209,11 +211,11 @@ export const engine: GameEngine<HiloState, HiloAction, HiloView> = {
     return { state, events: [] };
   },
 
-  seatLeaving(state, seat) {
+  seatLeaving(state, seat, ctx) {
     if (state.phase !== 'playing' || state.seat !== seat) return { state, events: [] };
     const s = structuredClone(state);
     // Standing up after a right guess cashes it out; before one, the stake comes back.
-    if (s.counts.length > 0) return finish(s, 'cashout', []);
+    if (s.counts.length > 0) return finish(s, 'cashout', [], ctx.rng);
     s.phase = 'idle';
     return { state: s, events: [{ type: 'void', round: s.round, bet: s.bet }], chips: [{ seat, payout: s.bet }] };
   },

@@ -31,6 +31,7 @@ import { loadMouse, onMouseChange, setMouseSettings, type MouseSettings, type Vi
 import { EMOTE_S } from './emotes.ts';
 import { calm } from '../app/comfort.ts';
 import { ridePace } from './rides.ts';
+import { FALL_DOWN } from './falls.ts';
 import { EMOTES } from '../../../shared/src/protocol.ts';
 
 const RADIUS = 0.3;
@@ -43,7 +44,7 @@ export const paceBoost = { k: 1, /** v7.4: drunk, 0-1: the walk weaves */ stagge
 /** Nothing the walker does goes faster than this (m/s): the floor server allows 9. */
 const MAX_PACE = 8.5;
 /** v7: how long a knock keeps you down (the 'knock' gesture is on the ground about this long). */
-const KNOCK_S = 2.1;
+const KNOCK_S = 2.25;
 /** The follow camera's target over the walker's feet (m). */
 export const EYE = 1.5;
 /** Radians per pixel: dragging (a hand on the button covers less ground), and held. */
@@ -140,6 +141,8 @@ export class Player {
   camPitch = 0.26;
   camDist = 3.3;
   private enabled = true;
+  /** v7.5: in a car: what the mouse and the fingers turn instead of the walker's camera (drive()). */
+  private car: ((dx: number, dy: number) => void) | null = null;
   private vel = new THREE.Vector2();
   private keys = new Set<string>();
   private manualAt = -10;
@@ -161,6 +164,8 @@ export class Player {
   /** The eyes this frame, and the head joint's eased height over the floor (NaN: snap to it). */
   private readonly eye = new THREE.Vector3();
   private headY = Number.NaN;
+  /** v1.10: how far the eyes have gone down with a body knocked over (0-1). */
+  private lying = 0;
   /** The walker's own height last frame (the floor the head was drawn over). */
   private floorY = 0;
   /** The head bone (found again when a new outfit brings new bones), and the one shrunk now. */
@@ -196,6 +201,7 @@ export class Player {
     addEventListener('keydown', this.onEscape, true);
     addEventListener('blur', this.onBlur);
     canvas.addEventListener('pointerdown', this.onDown);
+    canvas.addEventListener('mousedown', this.onChord);
     canvas.addEventListener('pointermove', this.onMove);
     canvas.addEventListener('pointerup', this.onUp);
     canvas.addEventListener('pointercancel', this.onUp);
@@ -229,8 +235,8 @@ export class Player {
   private hear(ch: Character): void {
     const gesture = ch.gesture?.bind(ch);
     if (gesture) {
-      ch.gesture = (e) => {
-        gesture(e);
+      ch.gesture = (e, from) => {
+        gesture(e, from);
         if (showsFromFront(e)) this.showEmote();
         else if ((e as string) === 'punch') this.jab = JAB_S;
       };
@@ -316,12 +322,53 @@ export class Player {
     return this.enabled;
   }
 
+  /** v7.5: at the wheel: the walk is the car's, and looking about turns its camera. */
+  get inCar(): boolean {
+    return this.car !== null;
+  }
+
+  /**
+   * v7.5: into a car, and out of it (null; then setEnabled(true) for the walk). The walker holds
+   * still as at a table, but the mouse stays as it is on foot (held, or dragging, as Settings has
+   * it) and every look goes to `look`: radians, +dx right, +dy down.
+   */
+  drive(look: ((dx: number, dy: number) => void) | null): void {
+    this.car = null;
+    if (!look) return;
+    this.halt(false);
+    this.car = look;
+    this.capture();
+  }
+
   /**
    * Hand the controls over (a table, a menu) or back. Back on the floor the mouse is taken again
    * straight away: entering from the menu or standing up from a table.
    */
   setEnabled(on: boolean): void {
+    // (in a car a panel that opens or closes over the floor only wants the mouse, or is done with it)
+    if (this.car) {
+      if (on) this.capture();
+      else {
+        this.lent = false;
+        this.release();
+      }
+      return;
+    }
     const was = this.enabled;
+    this.halt(on);
+    if (!on) {
+      this.lent = false;
+      this.release();
+    } else if (!was) {
+      // back from a table (the fly-out ended at followPose()) or the menu: no swing
+      this.eyesK = this.mouse.view === 'first' ? 1 : 0;
+      this.headY = Number.NaN;
+      this.capture();
+    }
+  }
+
+  /** Stand still, the controls lent out or handed back. */
+  private halt(on: boolean): void {
     this.enabled = on;
     this.keys.clear();
     this.vel.set(0, 0);
@@ -329,18 +376,10 @@ export class Player {
     this.drag = null;
     this.character.setMotion(0);
     this.showing = null;
-    if (!on) {
-      this.lent = false;
-      this.release();
-      // the dressing room, the showroom and the tables show the whole character
-      this.shrinkHead(false);
-      this.shrinkGuard(false);
-    } else if (!was) {
-      // back from a table (the fly-out ended at followPose()) or the menu: no swing
-      this.eyesK = this.mouse.view === 'first' ? 1 : 0;
-      this.headY = Number.NaN;
-      this.capture();
-    }
+    if (on) return;
+    // the dressing room, the showroom and the tables show the whole character
+    this.shrinkHead(false);
+    this.shrinkGuard(false);
   }
 
   /** Where the camera would be right now, behind you or at your eyes (for flying back from a table). */
@@ -365,7 +404,7 @@ export class Player {
     // a slide that decays over about a third of a second covers `push` metres
     this.kvel.set((dx / n) * push * 3.2, (dz / n) * push * 3.2);
     this.vel.set(0, 0);
-    (this.character.gesture as ((e: string) => void) | undefined)?.('knock');
+    (this.character.gesture as ((e: string, from?: number) => void) | undefined)?.('knock', Math.atan2(dx, dz));
   }
 
   /** v7: the body faces where the camera looks (a gun drawn: you aim where you look). */
@@ -397,6 +436,9 @@ export class Player {
       this.position.z = p.z;
       this.speed = 0;
       this.character.setMotion(0);
+      // v1.10: with a gun out the one on the floor turns to what you look at once the fall is over, so
+      // you can shoot back from there
+      if (this.faceLook && this.knocked < KNOCK_S - FALL_DOWN) this.heading = turn(this.heading, this.camYaw + Math.PI, 1 - Math.exp(-dt * 7));
       this.syncCharacter();
       this.placeCamera(dt);
       return;
@@ -509,7 +551,7 @@ export class Player {
 
   /** A touch drag turning the camera, in radians: +dx turns right, +dy looks down. */
   addLook(dx: number, dy: number): void {
-    if (!this.enabled || !Number.isFinite(dx) || !Number.isFinite(dy)) return;
+    if (!(this.enabled || this.car) || !Number.isFinite(dx) || !Number.isFinite(dy)) return;
     this.look(dx, dy);
   }
 
@@ -530,6 +572,7 @@ export class Player {
     removeEventListener('keyup', this.onKey);
     removeEventListener('blur', this.onBlur);
     this.canvas.removeEventListener('pointerdown', this.onDown);
+    this.canvas.removeEventListener('mousedown', this.onChord);
     this.canvas.removeEventListener('pointermove', this.onMove);
     this.canvas.removeEventListener('pointerup', this.onUp);
     this.canvas.removeEventListener('pointercancel', this.onUp);
@@ -679,12 +722,15 @@ export class Player {
     const bone = this.headBone();
     // (a model just put on hasn't been drawn yet: its bones are all still at the floor)
     const drawn = bone ? bone.matrixWorld.elements[13]! - this.floorY : Number.NaN;
-    const y = headHeight(drawn > HEAD_MIN && drawn < HEAD_MAX ? drawn : null, this.position.y);
+    // (v1.10: knocked down, the head really is down there)
+    const low = this.knocked > 0;
+    this.lying += ((low ? 1 : 0) - this.lying) * (dt > 0 ? 1 - Math.exp(-dt * 9) : 0);
+    const y = headHeight(drawn > (low ? 0.05 : HEAD_MIN) && drawn < HEAD_MAX ? drawn : null, this.position.y);
     // eased (a walk's bob, getting onto a seat), snapped after a jump
     // (held through a punch: the neck is shrunk then, and the head bone with it)
     if (this.jab > 0 && Number.isFinite(this.headY)) {
       /* as it was */
-    } else if (!(Math.abs(y - this.headY) < 0.5) || dt <= 0) this.headY = y;
+    } else if ((!low && !(Math.abs(y - this.headY) < 0.5)) || !Number.isFinite(this.headY) || dt <= 0) this.headY = y;
     // (calm, v8: the walk's bob eased more than half away; the eyes still sit and stand)
     else this.headY += (y - this.headY) * (1 - Math.exp(-dt * (calm() ? BOB_CALM : BOB_EASE)));
     const o = eyeOffset(this.camPitch);
@@ -694,7 +740,11 @@ export class Player {
     const left = JAB_LEFT * jab;
     const s = Math.sin(this.camYaw);
     const c = Math.cos(this.camYaw);
-    this.eye.set(this.position.x - s * o.ahead - c * left, this.headY + o.up, this.position.z - c * o.ahead + s * left);
+    // (and it lies a body's length from the feet: the eyes go with it)
+    const k = bone && this.lying > 0.01 ? this.lying : 0;
+    const dx = k ? (bone!.matrixWorld.elements[12]! - this.position.x) * k : 0;
+    const dz = k ? (bone!.matrixWorld.elements[14]! - this.position.z) * k : 0;
+    this.eye.set(this.position.x + dx - s * o.ahead - c * left, this.headY + o.up, this.position.z + dz - c * o.ahead + s * left);
   }
 
   /** Which way the eyes look (unit length): straight away from where the follow camera would be. */
@@ -810,12 +860,20 @@ export class Player {
     for (const h of this.clicks) if (h.fn()) return;
   }
 
+  /**
+   * v1.10: a left click with another button already down (the right one, held to aim). The browser
+   * sends no pointerdown for a second button, only this, so aiming in and clicking did nothing.
+   */
+  private onChord = (e: MouseEvent): void => {
+    if (chorded(e) && this.enabled && (this.locked || !this.mouse.capture)) this.click();
+  };
+
   private onDown = (e: PointerEvent): void => {
     if (this.locked && this.enabled && e.button === 0) {
       this.click();
       return;
     }
-    if (!this.enabled || e.button !== 0 || this.locked) return;
+    if (!(this.enabled || this.car) || e.button !== 0 || this.locked) return;
     // with the touch controls on, the stick layer owns a finger: the canvas taking the pointer too
     // would turn the view on the same drag
     if (e.pointerType !== 'mouse' && document.documentElement.classList.contains('touch-ui')) return;
@@ -825,7 +883,7 @@ export class Player {
 
   private onMove = (e: PointerEvent): void => {
     if (this.locked) {
-      if (!this.enabled) return;
+      if (!this.enabled && !this.car) return;
       const k = LOCK_RATE * this.mouse.sensitivity;
       this.look(clampStep(e.movementX) * k, clampStep(e.movementY) * k);
       return;
@@ -855,6 +913,10 @@ export class Player {
 
   /** Turn the camera: yaw right for +dx, look down for +dy, pitch clamped to the view's range. */
   private look(dx: number, dy: number): void {
+    if (this.car) {
+      this.car(dx, dy);
+      return;
+    }
     this.camYaw -= dx;
     this.camPitch = clampPitch(this.camPitch + dy, this.mouse.view);
     this.manualAt = this.clock;
@@ -863,7 +925,7 @@ export class Player {
   }
 
   private canCapture(): boolean {
-    return this.mouse.capture && this.enabled && hasMouse() && overlayCount() === 0 && !textFocused() && this.mayCapture() && typeof this.canvas.requestPointerLock === 'function';
+    return this.mouse.capture && (this.enabled || this.car !== null) && hasMouse() && overlayCount() === 0 && !textFocused() && this.mayCapture() && typeof this.canvas.requestPointerLock === 'function';
   }
 
   /** Something needs the cursor for a while: let go, and take it back after if it was held. */
@@ -951,6 +1013,11 @@ export function eyeOffset(pitch: number): { ahead: number; up: number } {
   const c = Math.cos(a);
   const s = Math.sin(a);
   return { ahead: HEAD_AHEAD + EYES_AHEAD * c + EYES_OVER_HEAD * s, up: EYES_OVER_HEAD * c - EYES_AHEAD * s };
+}
+
+/** The left button pressed while another is already down: a browser tells of it in a mousedown alone. */
+export function chorded(e: { button: number; buttons: number }): boolean {
+  return e.button === 0 && (e.buttons & ~1) !== 0;
 }
 
 /**

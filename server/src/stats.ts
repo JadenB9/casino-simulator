@@ -27,21 +27,23 @@ export class RunBook {
    */
   apply(facts: StepFacts[], now: number): void {
     const day = vegasDay(now);
+    // each player's run is read once and written once, however many rounds came at a time (a
+    // skipped auto-bet run brings thousands)
+    const runs = new Map<number, number>();
     for (const f of facts) {
       const t = f.facts.tally;
       // A round the feats didn't count (nothing staked) counts for nothing here either.
       if (!t.rounds) continue;
       const net = (t.won ?? 0) - (t.lost ?? 0);
-      if (net !== 0) {
-        t[dayKey(day)] = (t[dayKey(day)] ?? 0) + net;
-        t[weekKey(weekOf(day))] = (t[weekKey(weekOf(day))] ?? 0) + net;
-      }
       if (net === 0) continue;
-      const was = this.sql.exec<{ run: number }>(`SELECT run FROM stat_run WHERE account_id = ?1`, f.accountId).toArray()[0]?.run ?? 0;
+      t[dayKey(day)] = (t[dayKey(day)] ?? 0) + net;
+      t[weekKey(weekOf(day))] = (t[weekKey(weekOf(day))] ?? 0) + net;
+      const was = runs.get(f.accountId) ?? this.sql.exec<{ run: number }>(`SELECT run FROM stat_run WHERE account_id = ?1`, f.accountId).toArray()[0]?.run ?? 0;
       const run = net > 0 ? was + 1 : 0;
-      this.sql.exec(`INSERT OR REPLACE INTO stat_run (account_id, run) VALUES (?1, ?2)`, f.accountId, run);
+      runs.set(f.accountId, run);
       if (run > 0) t.streak = Math.max(t.streak ?? 0, run);
     }
+    for (const [accountId, run] of runs) this.sql.exec(`INSERT OR REPLACE INTO stat_run (account_id, run) VALUES (?1, ?2)`, accountId, run);
   }
 }
 

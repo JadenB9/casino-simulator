@@ -9,25 +9,19 @@ import type { GameClientModule, TableView } from '../contract.ts';
 import type { GameEvent } from '../../../../shared/src/engine.ts';
 import { rankNumber, type Card } from '../../../../shared/src/cards.ts';
 import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
-import { winCount, singleReturn, bestFirstGuess, type Guess } from '../../../../shared/src/games/hilo/rules.ts';
+import { likelierGuess, type Guess } from '../../../../shared/src/games/hilo/rules.ts';
 import type { HiloView, HiloStep, HiloOption } from '../../../../shared/src/games/hilo/engine.ts';
 import { wait } from '../../table/tween.ts';
 import { el } from '../../ui/kit.ts';
 import { calm } from '../../app/comfort.ts';
 import { attractTexture, pcModel, pcPose, PC_FOOTPRINT, PC_SEAT } from '../online/pc.ts';
-import { actionButton, InfoList, OutcomePop, CardTrail, keycap, siteTone, shortTone, drawSiteBar, drawAttractPanel, multText, pctText, type TrailEntry } from '../online/screen.ts';
+import { actionButton, InfoList, OutcomePop, CardTrail, keycap, siteTone, shortTone, drawSiteBar, drawAttractPanel, multText, payOf, pctText, EXACT_RETURN, type TrailEntry } from '../online/screen.ts';
 import { OnlineSite } from '../online/site.ts';
 
 /** The chair's trim on the floor: Hi-Lo's violet. */
 const ACCENT = '#8b5cff';
 const RANK_NAMES = ['', 'ace', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'jack', 'queen', 'king'];
 const cardUrl = (c: string) => `${import.meta.env.BASE_URL}assets/cards/${c}.svg`;
-
-/** One guess and a cash-out: floor(1287 / count) × count / 1300, best of the two guesses. */
-const bestReturn = (r: number) => singleReturn(winCount(r, bestFirstGuess(r))).num / 1300;
-/** Ranks where one guess returns exactly 99% (the cent floor takes nothing): A, 3, 5, 9, J, K. */
-const EXACT_RANKS = Array.from({ length: 13 }, (_, i) => i + 1).filter((r) => singleReturn(winCount(r, bestFirstGuess(r))).num === 1287);
-const EXACT_WORDS = 'an ace, 3, 5, 9, jack or king';
 
 const arrow = (dir: Guess): SVGSVGElement => {
   const NS = 'http://www.w3.org/2000/svg';
@@ -268,7 +262,7 @@ export const hilo: GameClientModule = {
     /** A guess button: what it wins on, its chance, and what a win multiplies the round by. */
     const showOption = (b: GuessButton, o: HiloOption, on: boolean) => {
       b.label.textContent = o.label;
-      b.odds.textContent = `${pctText(o.count / 13)} · ×${(Math.floor(1287 / o.count) / 100).toFixed(2)}`;
+      b.odds.textContent = `${pctText(o.count / 13)} · ×${(o.mult / (view && view.mult > 0 && playing() ? view.mult : 100)).toFixed(2)}`;
       b.root.disabled = !on || !o.allowed;
       b.root.classList.toggle('capped', !o.allowed);
     };
@@ -284,14 +278,14 @@ export const hilo: GameClientModule = {
       const stake = on && v ? v.bet : bet?.value ?? 0;
       const free = !busy && !animating;
       if (on && v) {
-        const cash = (v.bet / 100) * v.mult;
+        const cash = payOf(v.bet, v.mult);
         site.paintMain(v.mult > 0 ? `Cash out ${formatMoney(cash)}` : 'Cash out', 'cash', !free || v.mult === 0);
       } else site.paintMain('Bet', 'go', !free || !bet || bet.value > stack);
       if (v) {
         showOption(hiBtn, v.hi, on && free);
         showOption(loBtn, v.lo, on && free);
         // what winning each guess would put the round at, and what the round stands at now
-        const pay = (m: number) => (stake / 100) * m;
+        const pay = (m: number) => payOf(stake, m);
         profitHi.label.textContent = `Profit on ${v.hi.label.toLowerCase()} (${multText(v.hi.mult)})`;
         profitHi.value.textContent = formatMoney(pay(v.hi.mult) - stake, { sign: true });
         profitLo.label.textContent = `Profit on ${v.lo.label.toLowerCase()} (${multText(v.lo.mult)})`;
@@ -310,14 +304,13 @@ export const hilo: GameClientModule = {
       skip.disabled = !free || (on && (v?.skipsLeft ?? 0) === 0);
       const lim = site.limits;
       const limText = lim ? ` · Bet ${formatMoney(lim.min)} to ${formatMoney(lim.max)}` : '';
-      screen.setNote(`Each guess pays 12.87 ÷ the winning ranks: 99% of what rides, before the cent${limText} · Space bets and cashes out · ↑ ↓ guess · S skips`);
+      screen.setNote(`${EXACT_RETURN}, one guess or twenty: each multiplies by 13 ÷ the winning ranks${limText} · Space bets and cashes out · ↑ ↓ guess · S skips`);
       tipFor();
     };
 
-    // Tips. Every guess keeps 1% of what rides, so after a right guess the most you can keep is
-    // by cashing out. Before one, the floor to the cent decides: one guess returns exactly 99% on
-    // an ace, 3, 5, 9, jack or king (the guess ringed), and a little less on the others, where a
-    // free skip is worth more.
+    // Tips. The house's 1% comes off the bet once, so either guess on any card returns the same
+    // 99% and each one after the first is a fair bet. The likelier side is ringed: it wins more
+    // often and pays less, and is worth no more.
     const ringable = () => [site.main, skip, hiBtn.root, loBtn.root];
     const clearTip = () => {
       site.tip(null);
@@ -327,19 +320,16 @@ export const hilo: GameClientModule = {
       if (!ctx.tips.on || busy || animating || !view) return clearTip();
       for (const b of ringable()) b.classList.remove('tip-pick');
       const r = rankNumber(view.card);
-      const best = bestFirstGuess(r);
+      const best = likelierGuess(r);
       const bestOpt = best === 'hi' ? view.hi : view.lo;
       let text: string;
       let ring: HTMLElement | null = null;
       if (playing() && view.mult > 0) {
-        text = `Cash out: every further guess keeps another 1% of the ${formatMoney((view.bet / 100) * view.mult)} riding.`;
+        text = `The next guess is a fair bet: it adds risk, not value. ${bestOpt.label} on a${r === 1 || r === 8 ? 'n' : ''} ${RANK_NAMES[r]} wins ${bestOpt.count} in 13.`;
         ring = site.main;
-      } else if (EXACT_RANKS.includes(r)) {
-        text = `${bestOpt.label} on a${r === 1 || r === 8 ? 'n' : ''} ${RANK_NAMES[r]} returns exactly 99.00% (${bestOpt.count} in 13 to win).`;
-        ring = playing() ? (best === 'hi' ? hiBtn.root : loBtn.root) : site.main;
       } else {
-        text = `Skip: one guess on ${EXACT_WORDS} returns 99.00%; the best guess on this ${RANK_NAMES[r]} returns ${pctText(bestReturn(r))}.`;
-        ring = skip;
+        text = `Both guesses return exactly 99%. ${bestOpt.label} on a${r === 1 || r === 8 ? 'n' : ''} ${RANK_NAMES[r]} wins ${bestOpt.count} in 13, the likelier side.`;
+        ring = playing() ? (best === 'hi' ? hiBtn.root : loBtn.root) : site.main;
       }
       site.tip(text);
       ring?.classList.add('tip-pick');

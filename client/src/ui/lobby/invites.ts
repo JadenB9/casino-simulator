@@ -453,7 +453,7 @@ export class InviteHub {
     c.setAttribute('aria-label', inviteSentence(inv));
     const top = el('div', 'inv-card-top');
     const tag = el('span', 'inv-card-tag');
-    tag.append(inviteIcon(), el('span', '', inv.all ? 'Open invite' : 'Invite'));
+    tag.append(inviteIcon(), el('span', '', inv.from.id < 0 ? 'From a bot' : inv.all ? 'Open invite' : 'Invite'));
     const dismiss = el('button', 'inv-close');
     dismiss.type = 'button';
     dismiss.setAttribute('aria-label', 'Dismiss');

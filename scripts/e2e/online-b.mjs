@@ -8,6 +8,7 @@
 // Usage: node scripts/e2e/online-b.mjs [port] [outDir] [games...]   (PORT_BASE=<port> npm run dev first)
 
 import { chromium } from 'playwright';
+import './alone.mjs';
 import { mkdirSync } from 'node:fs';
 
 const [port = '6010', outDir = '/tmp/online-b', ...only] = process.argv.slice(2);

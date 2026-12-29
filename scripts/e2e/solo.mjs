@@ -3,6 +3,7 @@
 // against bots, the machines), then broke: lose a small bankroll at roulette, take the bank's
 // loan at the cashier, reload, and check the loan and balance survived.
 // Usage: node scripts/e2e/solo.mjs [port] [outDir] [games...]   (PORT_BASE=<port> npm run dev first)
+// Bots sit down at the tables too, as they do for a player (2.0); BOTS=0 plays them alone.
 // BROKE_SQL=1 lets it lower the local account's balance first (local dev database only), so the
 // bust takes a few spins instead of a thousand.
 
@@ -27,7 +28,7 @@ const log = (s) => console.log(new Date().toISOString().slice(11, 19), s);
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-await ctx.addInitScript(([q, api]) => { localStorage.setItem('casino.quality', q); if (api) window.__api = api; }, [process.env.QUALITY ?? 'low', process.env.API ?? '']);
+await ctx.addInitScript(([q, api, bots]) => { localStorage.setItem('casino.quality', q); if (api) window.__api = api; if (bots === '0') localStorage.setItem('casino.company', '0'); }, [process.env.QUALITY ?? 'low', process.env.API ?? '', process.env.BOTS ?? '']);
 const page = await ctx.newPage();
 page.on('console', (m) => m.type() === 'error' && !/404|Failed to load resource/.test(m.text()) && errors.push(m.text()));
 page.on('pageerror', (e) => errors.push(String(e)));
@@ -117,7 +118,10 @@ async function playRound(game) {
       bigsix: [{ type: 'bet', bets: [{ spot: 'one', amount: 500 }, { spot: 'star', amount: 100 }] }, { type: 'spin' }],
       sicbo: [{ type: 'bet', bets: [{ spot: 'small', amount: 500 }, { spot: 'total:10', amount: 100 }] }, { type: 'roll' }],
     }[game] ?? [{ type: 'spin', coins: 1, denom }];
-    first.forEach((a, i) => setTimeout(() => act(a), 300 + i * 600));
+    // 2.0: with bots at the table the round starts when you say you're ready, as in a lobby
+    const bots = s.snapshot?.meta?.config?.mode === 'multi';
+    const OWN_READY = ['roulette', 'bigsix', 'sicbo'];
+    first.forEach((a, i) => setTimeout(() => (!bots || game === 'craps' || !['deal', 'spin', 'roll'].includes(a.type) ? act(a) : OWN_READY.includes(game) ? act({ type: 'ready', on: true }) : s.link.ready(true)), 300 + i * 600));
   }, [game, DENOM[game]]);
   const t0 = Date.now();
   while (Date.now() - t0 < 90_000 && !(await page.evaluate(() => window.casino.app.table?.session.__done))) await page.waitForTimeout(1000);

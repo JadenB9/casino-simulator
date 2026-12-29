@@ -8,12 +8,12 @@
 import './dice.css';
 import type { GameClientModule, TableView } from '../contract.ts';
 import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
-import { GRID, MIN_CHANCE, MAX_CHANCE, RETURN_ROLLS, winCount, targetFor, winPayout, rtpOf, nearestExactChance } from '../../../../shared/src/games/dice/rules.ts';
+import { GRID, MIN_CHANCE, MAX_CHANCE, RETURN_ROLLS, winCount, targetFor } from '../../../../shared/src/games/dice/rules.ts';
 import type { DiceView, RollEvent } from '../../../../shared/src/games/dice/engine.ts';
 import { tween, ease } from '../../table/tween.ts';
 import { el } from '../../ui/kit.ts';
 import { attractTexture, pcModel, pcPose, PC_FOOTPRINT, PC_SEAT } from '../online/pc.ts';
-import { NumberField, InfoList, BetLog, siteTone, shortTone, drawSiteBar, drawAttractPanel } from '../online/screen.ts';
+import { NumberField, InfoList, BetLog, siteTone, shortTone, drawSiteBar, drawAttractPanel, EXACT_RETURN } from '../online/screen.ts';
 import { OnlineSite } from '../online/site.ts';
 
 /** The chair's trim on the floor: Dice's blue. */
@@ -23,7 +23,6 @@ const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x
 /** Hundredths as the page prints them: 49.50. */
 const hund = (n: number) => (n / 100).toFixed(2);
 const multOf = (chance: number) => RETURN_ROLLS / chance;
-const pct = (x: number) => `${(x * 100).toFixed(2)}%`;
 /** Money to the cent, always with the cents: $1.41. */
 const cents = (c: Cents) => `${c < 0 ? '−' : ''}$${(Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 /** What a roll paid as a multiplier of its bet, hundredths (2.00× on a 49.50% win). */
@@ -128,6 +127,7 @@ export const dice: GameClientModule = {
           send(bet.value);
           return true;
         },
+        round: () => ({ bet: wager(site.bet!.value), moves: [] }),
       },
     });
     const screen = site.screen;
@@ -228,33 +228,23 @@ export const dice: GameClientModule = {
       targetField.setLabel(over ? 'Roll Over' : 'Roll Under');
       chanceField.set(c);
       const b = site.bet?.value ?? site.limits?.min ?? 100;
-      const pays = winPayout(b, c);
-      const rtp = rtpOf(b, c);
-      site.profit('Profit on win', pays - b, `${(pays / b).toFixed(4)}× · ${hund(c)}%`);
+      const pays = Math.floor((b * RETURN_ROLLS) / c + 1e-6);
+      site.profit('Profit on win', pays - b, `${multOf(c).toFixed(4)}× · ${hund(c)}%`);
       info.set('pays', 'A win pays', cents(pays));
-      info.set('rtp', 'Return at this bet', pct(rtp));
+      info.set('rtp', 'Return', '99.00% at any chance');
       const lim = site.limits;
       const range = lim ? ` · Bet ${formatMoney(lim.min)} to ${formatMoney(lim.max)}` : '';
-      screen.setNote(`Return ${pct(rtp)}${rtp < 0.99 ? ' (99% before cents are rounded down)' : ''}${range} · Space rolls · X swaps over and under`);
+      screen.setNote(`${EXACT_RETURN} at any chance${range} · Space rolls · X swaps over and under`);
       sync();
       tipFor();
     };
 
-    // Tips: every chance returns 99% before the payout is floored to the cent. When the floor
-    // costs something at this bet, say what, and name the nearest chance that pays exactly 99%.
+    // Tips: every chance returns exactly 99% at every bet, so there is no better place for the
+    // slider, and saying so is the advice.
     const tipFor = () => {
-      chanceField.root.classList.remove('tip-pick');
-      const bet = site.bet;
-      if (!ctx.tips.on || !bet) return site.tip(null);
-      const b = bet.value;
+      if (!ctx.tips.on || !site.bet) return site.tip(null);
       const c = chance();
-      if ((b * RETURN_ROLLS) % c === 0) {
-        site.tip(`${hund(c)}% returns exactly 99% at ${formatMoney(b)}: a win pays ${cents(winPayout(b, c))}, no cents lost.`);
-        return;
-      }
-      const best = nearestExactChance(b, c);
-      site.tip(`${formatMoney(b)} at ${hund(c)}% pays ${cents(winPayout(b, c))} (${pct(rtpOf(b, c))}, cents rounded down). ${hund(best)}% pays exactly 99%.`);
-      chanceField.root.classList.add('tip-pick');
+      site.tip(`Every chance returns exactly 99%. ${hund(c)}% wins ${c >= 5_000 ? 'more often than not' : `about 1 roll in ${Math.round(GRID / c).toLocaleString('en-US')}`} and pays ${multOf(c).toFixed(2)}×: the slider only sets the swings.`);
     };
     const offTips = ctx.tips.subscribe(tipFor);
 
@@ -304,10 +294,12 @@ export const dice: GameClientModule = {
       site.paintMain('Roll', 'go', !bet || bet.value > stack);
     };
 
+    /** The bet as the table takes it, with the choices made. */
+    const wager = (amount: Cents) => ({ type: 'roll', bet: amount, target, over });
     const send = (amount: Cents) => {
       busy = true;
       sentAt = performance.now();
-      ctx.link.act({ type: 'roll', bet: amount, target, over });
+      ctx.link.act(wager(amount));
     };
 
     const roll = () => {

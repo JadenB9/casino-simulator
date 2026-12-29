@@ -27,7 +27,7 @@ const TILES = {
   holdem: { at: 'he-1', pos: [-0.75, 1.5, 0.75], to: [0.1, 0.82, -0.62], fov: 46 },
   slots: { at: 'slots-neon-1', pos: [-0.62, 1.5, 1.75], to: [0.02, 1.2, 0], fov: 46 },
   videopoker: { at: 'vp-1', pos: [0.55, 1.6, 1.1], to: [0, 1.12, 0], fov: 44 },
-  bigsix: { at: 'b6-1', pos: [0.95, 1.55, 3.0], to: [0, 1.6, 0], fov: 46 },
+  crash: { at: 'cs-2', pos: [0.4, 1.47, 1.12], to: [0.0, 1.23, 0], fov: 46 },
 };
 
 const browser = await chromium.launch({ channel: process.env.CHANNEL ?? 'msedge', headless: true, args: [`--use-angle=${process.env.ANGLE ?? 'd3d11'}`, '--enable-gpu', '--ignore-gpu-blocklist'] });

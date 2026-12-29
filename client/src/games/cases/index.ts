@@ -153,6 +153,7 @@ export const cases: GameClientModule = {
           send(bet.value);
           return true;
         },
+        round: () => ({ bet: wager(site.bet!.value), moves: [] }),
       },
     });
     const screen = site.screen;
@@ -250,10 +251,12 @@ export const cases: GameClientModule = {
       if (sound) siteTone(ctx.sfx, 880, 30, { type: 'triangle', gain: 0.03 });
     };
 
+    /** The bet as the table takes it, with the choices made. */
+    const wager = (amount: Cents) => ({ type: 'open', bet: amount, case: chosen, quick });
     const send = (amount: Cents) => {
       busy = true;
       sentAt = performance.now();
-      ctx.link.act({ type: 'open', bet: amount, case: chosen, quick });
+      ctx.link.act(wager(amount));
       sync();
     };
 

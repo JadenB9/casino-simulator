@@ -147,6 +147,10 @@ export const LIMITS: Partial<Record<GameId, LimitSpec>> = {
   wheel: ONLINE(),
   cases: ONLINE(),
   diamonds: ONLINE(),
+  crossing: ONLINE(),
+  pump: ONLINE(),
+  snakes: ONLINE(),
+  rps: ONLINE(),
   // the test fixture, so the host's limits can be tested on the simplest engine
   highcard: ONLINE(),
 };

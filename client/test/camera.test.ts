@@ -2,7 +2,7 @@
 // where the eyes are over the head bone as the look nods, and the choice kept for next time.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { HEAD_Y, clampPitch, eyeOffset, headHeight, jabPull, showsFromFront, spring, stepToward } from '../src/world/player.ts';
+import { HEAD_Y, chorded, clampPitch, eyeOffset, headHeight, jabPull, showsFromFront, spring, stepToward } from '../src/world/player.ts';
 import { Collider } from '../src/world/collision.ts';
 import { EMOTES } from '../../shared/src/protocol.ts';
 
@@ -32,6 +32,18 @@ describe('pitch', () => {
       expect(Number.isFinite(clampPitch(Number.NaN, view))).toBe(true);
       expect(Number.isFinite(clampPitch(Number.POSITIVE_INFINITY, view))).toBe(true);
     }
+  });
+});
+
+describe('a click while you aim', () => {
+  it('counts the left button with the right one held, and nothing a pointerdown already told of', () => {
+    // (buttons: 1 left, 2 right, 4 middle)
+    expect(chorded({ button: 0, buttons: 3 })).toBe(true);
+    expect(chorded({ button: 0, buttons: 5 })).toBe(true);
+    // the left alone comes as a pointerdown too: counted here as well, it would fire twice
+    expect(chorded({ button: 0, buttons: 1 })).toBe(false);
+    expect(chorded({ button: 2, buttons: 3 })).toBe(false);
+    expect(chorded({ button: 2, buttons: 2 })).toBe(false);
   });
 });
 

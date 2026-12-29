@@ -1,4 +1,4 @@
-// The website on the computer's monitor: every online game draws inside this frame, so the twelve
+// The website on the computer's monitor: every online game draws inside this frame, so the sixteen
 // of them read as one site. It's built at a fixed 1280 x 800 and mapped onto the four projected
 // corners of the 3D monitor every frame (the same projective mapping as the video poker glass),
 // so it stays glued to the desk while the camera flies in and is a plain scaled rectangle, with
@@ -808,16 +808,29 @@ export class SessionTally {
   }
 
   add(wagered: Cents, returned: Cents): void {
-    this.bets++;
+    this.count(1, wagered, returned);
+    this.path.push(this.net);
+    if (this.path.length > CHART_POINTS + 1) this.path.shift();
+    this.draw();
+  }
+
+  /** A run played at once: all its bets, and its own line on the end of the chart. */
+  run(d: { bets: number; wagered: Cents; returned: Cents; path: readonly Cents[] }): void {
+    const from = this.net;
+    this.count(d.bets, d.wagered, d.returned);
+    for (const v of d.path.slice(1)) this.path.push(from + v);
+    this.path.splice(0, Math.max(0, this.path.length - CHART_POINTS - 1));
+    this.draw();
+  }
+
+  private count(bets: number, wagered: Cents, returned: Cents): void {
+    this.bets += bets;
     this.wagered += wagered;
     this.net += returned - wagered;
     this.betsEl.textContent = this.bets.toLocaleString('en-US');
     this.wageredEl.textContent = formatMoney(this.wagered);
     this.netEl.textContent = formatMoney(this.net, { sign: true });
     this.netEl.className = `os-stat-value${this.net > 0 ? ' win' : this.net < 0 ? ' lose' : ''}`;
-    this.path.push(this.net);
-    if (this.path.length > CHART_POINTS + 1) this.path.shift();
-    this.draw();
   }
 
   private draw(): void {
@@ -1018,10 +1031,21 @@ export function drawAttractPanel(g: CanvasRenderingContext2D, top: number, h: nu
 
 const multFormat = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** "2.34×", "1,013.76×" from hundredths. */
+const multFine = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+
+/** "2.34×", "1,013.76×" from hundredths; a multiplier between two hundredths shows it: "1.0313×". */
 export function multText(hundredths: number): string {
-  return `${multFormat.format(hundredths / 100)}×`;
+  const whole = Math.abs(hundredths - Math.round(hundredths)) < 1e-6;
+  return `${(whole || hundredths >= 10_000 ? multFormat : multFine).format(hundredths / 100)}×`;
 }
+
+/** What a multiplier pays on a bet, for a button or a line: whole cents, never more than is due. */
+export function payOf(bet: Cents, hundredths: number): Cents {
+  return Math.floor((bet / 100) * hundredths + 1e-6);
+}
+
+/** What the notes say of every game here (shared/src/games/exact.ts). */
+export const EXACT_RETURN = 'Return exactly 99.00%';
 
 /** "75.00%" from a probability. */
 export function pctText(p: number, digits = 2): string {

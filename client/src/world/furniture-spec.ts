@@ -140,7 +140,7 @@ export const SEATING: Partial<Record<GameId, { kind: ChairKind; top: number; hig
 export const BUILT_IN: Partial<Record<GameId, { kind: 'gaming-chair' | 'stool'; top: number; z: number; turn: number; trim?: string }>> = {
   videopoker: { kind: 'stool', top: 0.7, z: 0.47, turn: Math.PI },
   ...Object.fromEntries(
-    Object.entries({ cases: '#ff5a36', coinflip: '#f5b93b', crash: '#39a0ff', diamonds: '#2fd8f0', dice: '#2f9bff', hilo: '#8b5cff', keno: '#9b5cff', limbo: '#ffb020', mines: '#2ee6a6', plinko: '#ff3d7f', tower: '#ff8a1f', wheel: '#fde047' }).map(([game, trim]) => [
+    Object.entries({ cases: '#ff5a36', coinflip: '#f5b93b', crash: '#39a0ff', diamonds: '#2fd8f0', dice: '#2f9bff', hilo: '#8b5cff', keno: '#9b5cff', limbo: '#ffb020', mines: '#2ee6a6', plinko: '#ff3d7f', crossing: '#7bd84a', pump: '#ff5470', rps: '#5fd0ff', snakes: '#35c46a', tower: '#ff8a1f', wheel: '#fde047' }).map(([game, trim]) => [
       game,
       { kind: 'gaming-chair', top: 0.515, z: 0.46, turn: Math.PI, trim },
     ]),

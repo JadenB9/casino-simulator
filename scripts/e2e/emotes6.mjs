@@ -377,8 +377,8 @@ if (checks.includes('wheel')) {
       };
     });
     console.log(`wheel ${label}: ${JSON.stringify(info)}`);
-    if (info.n !== 16) fail(`wheel ${label}: ${info.n} buttons`);
-    if (info.locked.join() !== 'griddy,floss,robot,backflip,moneyfan,bow,trophy') fail(`wheel ${label}: locked ${info.locked}`);
+    if (info.n !== 17) fail(`wheel ${label}: ${info.n} buttons`);
+    if (info.locked.join() !== 'griddy,floss,robot,backflip,moneyfan,bow,trophy,twerk') fail(`wheel ${label}: locked ${info.locked}`);
     if (info.box[0] < 0 || info.box[1] < 0 || info.box[2] > vw || info.box[3] > vh) fail(`wheel ${label}: off the screen ${info.box}`);
     if (label === 'laptop') {
       // hovering a locked one says what it costs

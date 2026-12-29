@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Exact figures for Tower, Mines, Hi-Lo and Crash (docs/rules/online-games.md §5 to §8), worked out
-// here from the rules alone in integer and BigInt arithmetic, without importing any game code.
+// here from the rules alone in integer and BigInt arithmetic, without importing any game code. A win
+// at Tower, Mines and Hi-Lo is worth its exact multiplier: the part of a cent left over is paid as a
+// fair draw, and that draw is part of every return below.
 // The unit tests check the same numbers a second time through the engines themselves.
 //
 //   node docs/math/tower-mines-hilo-crash.mjs
@@ -14,17 +16,33 @@ const pct = (num, den, digits = 4) => {
   return `${s.slice(0, -digits)}.${s.slice(-digits)}%`;
 };
 const mult = (h) => `${(Number(h) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}×`;
+/** An exact multiplier, num/den hundredths, as the pages show it: two decimals, or up to four when
+ *  it is under 100× and falls between two hundredths. */
+const show = (num, den) => {
+  const [n, d] = [BigInt(num), BigInt(den)];
+  const digits = n % d === 0n || n >= 10_000n * d ? 2 : 4;
+  const scale = 10n ** BigInt(digits);
+  const q = (2n * n * scale + 100n * d) / (200n * d);
+  return `${(Number(q) / Number(scale)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: digits })}×`;
+};
 const gcd = (a, b) => {
   while (b) [a, b] = [b, a % b];
   return a;
 };
-const frac = (num, den) => {
-  const g = gcd(BigInt(num), BigInt(den));
-  return `${BigInt(num) / g}/${BigInt(den) / g}`;
+/** A win worth num/den cents pays the whole cents, and one more with a chance of exactly the part
+ *  left over: what it pays on average, over den, from the two payouts and their chances. */
+const paid = (num, den) => {
+  const whole = num / den;
+  const rest = num % den;
+  return whole * (den - rest) + (whole + 1n) * rest;
 };
+/** True when a win that comes up `ways` times in `all`, at mn/md hundredths, returns exactly 99% of
+ *  the bet at every one of these bets, cent draw included. */
+const BETS = [100n, 700n, 2_500n, 100_000n, 10_000_000n];
+const is99 = (ways, all, mn, md) => BETS.every((bet) => ways * paid(bet * mn, 100n * md) * 100n === all * 99n * bet * 100n * md);
 
 // ---------------------------------------------------------------------------------------------
-console.log('§5 TOWER: 9 rows; multiplier after k eggs = floor(99 × tiles^k / eggs^k) hundredths');
+console.log('§5 TOWER: 9 rows; multiplier after k eggs = 99 × tiles^k / eggs^k hundredths, unrounded');
 const TOWER = [
   ['Easy', 4, 1],
   ['Medium', 3, 1],
@@ -32,66 +50,69 @@ const TOWER = [
   ['Expert', 3, 2],
   ['Master', 4, 3],
 ];
-for (const [name, tiles, bad] of TOWER) {
-  const eggs = tiles - bad;
-  const cells = [];
-  let lo = null;
-  let hi = null;
-  for (let k = 1; k <= 9; k++) {
-    const T = BigInt(tiles) ** BigInt(k);
-    const E = BigInt(eggs) ** BigInt(k);
-    const m = (99n * T) / E;
-    // return = m × E / (100 T)
-    const num = m * E;
-    const den = 100n * T;
-    cells.push(`${mult(m)} ${pct(num, den)}`);
-    const v = Number(num) / Number(den);
-    if (lo === null || v < lo[0]) lo = [v, k, num, den];
-    if (hi === null || v > hi[0]) hi = [v, k, num, den];
+{
+  const ladders = [];
+  let cells = 0;
+  for (const [name, tiles, bad] of TOWER) {
+    const eggs = tiles - bad;
+    // every way to lay the dragons on one row, as bits: each tile is an egg in eggs/tiles of them
+    const sets = Array.from({ length: 2 ** tiles }, (_, b) => b).filter((b) => [...b.toString(2)].filter((x) => x === '1').length === bad);
+    for (let t = 0; t < tiles; t++) if (sets.filter((b) => !(b & (1 << t))).length * tiles !== sets.length * eggs) throw new Error(`${name}: tile ${t}`);
+    const rows = [];
+    for (let k = 1; k <= 9; k++) {
+      const T = BigInt(tiles) ** BigInt(k);
+      const E = BigInt(eggs) ** BigInt(k);
+      if (!is99(E, T, 99n * T, E)) throw new Error(`${name} row ${k}`);
+      // one more row is a fair bet: eggs/tiles × m(k+1) = m(k)
+      if (BigInt(eggs) * (T * BigInt(tiles)) * E !== BigInt(tiles) * T * (E * BigInt(eggs))) throw new Error('fair');
+      cells++;
+      rows.push(show(99n * T, E));
+    }
+    ladders.push(rows);
   }
-  console.log(`  ${name} (${tiles} tiles, ${bad} dragon${bad > 1 ? 's' : ''}): ${cells.join(' | ')}`);
-  console.log(`    lowest ${pct(lo[2], lo[3])} at row ${lo[1]} (${frac(lo[2], lo[3])}), highest ${pct(hi[2], hi[3])} at row ${hi[1]}`);
+  console.log('| Row | Easy | Medium | Hard | Expert | Master |');
+  console.log('|---:|---:|---:|---:|---:|---:|');
+  for (let k = 0; k < 9; k++) console.log(`| ${k + 1} | ${ladders.map((l) => l[k]).join(' | ')} |`);
+  console.log(`all ${cells} rows return exactly 99% at ${BETS.length} bets from $1 to $100,000, and each further row is a fair bet`);
 }
 
 // ---------------------------------------------------------------------------------------------
-console.log('\n§6 MINES: 25 tiles; multiplier after k gems with m mines = floor(99 × C(25,k) / C(25−m,k)) hundredths');
+console.log('\n§6 MINES: 25 tiles; multiplier after k gems with m mines = 99 × C(25,k) / C(25−m,k) hundredths, unrounded');
 const C = (n, k) => {
   if (k < 0 || k > n) return 0n;
   let c = 1n;
   for (let i = 0n; i < BigInt(k); i++) c = (c * (BigInt(n) - i)) / (i + 1n);
   return c;
 };
-let worst = null;
-let exact99 = 0;
-let cellsAll = 0;
-const perMines = [];
-for (let m = 1; m <= 24; m++) {
-  let lo = null;
-  let hi = null;
-  const row = [];
-  for (let k = 1; k <= 25 - m; k++) {
-    const mm = (99n * C(25, k)) / C(25 - m, k);
-    const num = mm * C(25 - m, k);
-    const den = 100n * C(25, k);
-    if (num * 100n > den * 99n) throw new Error(`mines ${m}/${k} returns more than 99%`);
-    if (num * 100n === den * 99n) exact99++;
-    cellsAll++;
-    const v = Number(num) / Number(den);
-    row.push(mm);
-    if (lo === null || v < lo[0]) lo = [v, k, num, den];
-    if (hi === null || v > hi[0]) hi = [v, k, num, den];
-    if (worst === null || v < worst[0]) worst = [v, m, k, num, den];
+{
+  let cells = 0;
+  let whole = 0;
+  let top = [0n, 1n, []];
+  const line = (m) => {
+    const all = Array.from({ length: 25 - m }, (_, i) => show(99n * C(25, i + 1), C(25 - m, i + 1)).slice(0, -1));
+    return `| ${m} | ${Array.from({ length: 10 }, (_, i) => all[i] ?? '').join(' | ')} | ${all.at(-1)} (${all.length}) |`;
+  };
+  for (let m = 1; m <= 24; m++) {
+    for (let k = 1; k <= 25 - m; k++) {
+      const [num, den] = [99n * C(25, k), C(25 - m, k)];
+      // the share of mine sets that miss k given tiles is the same ratio
+      if (C(25 - k, m) * C(25, k) !== C(25 - m, k) * C(25, m)) throw new Error('sets');
+      if (!is99(C(25 - m, k), C(25, k), num, den)) throw new Error(`${m} mines, ${k} gems`);
+      cells++;
+      if (num % den === 0n) whole++;
+      if (num * top[1] > top[0] * den) top = [num, den, [`${m} mines, ${k} gems`]];
+      else if (num * top[1] === top[0] * den) top[2].push(`${m} mines, ${k} gems`);
+    }
   }
-  perMines.push([m, lo, hi, row]);
+  console.log('| Mines | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | Every gem |');
+  console.log('|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|');
+  for (let m = 1; m <= 24; m++) console.log(line(m));
+  console.log(`all ${cells} cells return exactly 99% at ${BETS.length} bets from $1 to $100,000; ${whole} of the multipliers are whole hundredths`);
+  console.log(`the largest is ${show(top[0], top[1])}: ${top[2].join(' and ')}`);
 }
-for (const [m, lo, hi, row] of perMines) {
-  const show = row.length <= 8 ? row.map(mult).join(' ') : `${row.slice(0, 5).map(mult).join(' ')} … ${mult(row[row.length - 1])}`;
-  console.log(`  ${String(m).padStart(2)} mines: ${show}; return ${pct(lo[2], lo[3])} (${lo[1]} gems) to ${pct(hi[2], hi[3])} (${hi[1]} gems)`);
-}
-console.log(`  ${cellsAll} cells, all at most 99%; ${exact99} exactly 99%; lowest ${pct(worst[3], worst[4])} (${worst[1]} mines, ${worst[2]} gems)`);
 
 // ---------------------------------------------------------------------------------------------
-console.log('\n§7 HI-LO: ranks A=1..K=13, each 1/13; a win at `count` ranks multiplies by 1287/(100 × count)');
+console.log('\n§7 HI-LO: ranks A=1..K=13, each 1/13; after wins at c1, c2, ... ranks of 13 the multiplier is 0.99 × Π 13/c');
 const winCount = (r, g) => (g === 'hi' ? (r === 1 ? 12 : r === 13 ? 1 : 14 - r) : r === 1 ? 1 : r === 13 ? 12 : r);
 const wins = (r, g, n) => (g === 'hi' ? (r === 1 ? n > 1 : r === 13 ? n === 13 : n >= r) : r === 1 ? n === 1 : r === 13 ? n < 13 : n <= r);
 const RANKS = Array.from({ length: 13 }, (_, i) => i + 1);
@@ -99,57 +120,69 @@ const NAMES = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 
 for (const r of RANKS) {
   for (const g of ['hi', 'lo']) if (RANKS.filter((n) => wins(r, g, n)).length !== winCount(r, g)) throw new Error('counts');
 }
-console.log('  card | higher (count, ×, one-guess return) | lower (count, ×, one-guess return)');
+console.log('| Card | Higher (or same) | Lower (or same) |');
+console.log('|---|---|---|');
 for (const r of RANKS) {
-  const cell = (g) => {
-    const c = winCount(r, g);
-    const f = Math.floor(1287 / c);
-    return `${c}/13 ${mult(f)} ${pct(f * c, 1300, 4)}`;
-  };
-  console.log(`  ${NAMES[r].padStart(4)} | ${cell('hi')} | ${cell('lo')}`);
+  const word = (g) => (r === 1 ? (g === 'hi' ? ' (Higher)' : ' (Same)') : r === 13 ? (g === 'hi' ? ' (Same)' : ' (Lower)') : '');
+  const cell = (g) => `${winCount(r, g)}/13, ${show(1287, winCount(r, g))}${word(g)}`;
+  console.log(`| ${NAMES[r]} | ${cell('hi')} | ${cell('lo')} |`);
 }
-const payMult = (counts) => {
-  let num = 1n;
+console.log('\n| Winning ranks c | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |');
+console.log('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|');
+const upTo12 = Array.from({ length: 12 }, (_, i) => i + 1);
+console.log(`| First guess, 12.87/c | ${upTo12.map((c) => show(1287, c)).join(' | ')} |`);
+console.log(`| Each guess after it, 13/c | ${upTo12.map((c) => show(1300, c)).join(' | ')} |`);
+for (const c of upTo12) if (!is99(BigInt(c), 13n, 1287n, BigInt(c))) throw new Error('first guess');
+
+/** Exactly what a plan returns over every path of ranks: `play(card, counts, skips)` says hi, lo,
+ *  skip or cash. Every card drawn is one of 13 ranks; the round pays the mean of its cent draw. */
+const plan = (play) => {
+  let num = 0n;
   let den = 1n;
-  for (const c of counts) {
-    num *= 1287n;
-    den *= 100n * BigInt(c);
-  }
-  return (100n * num) / den;
+  let paths = 0;
+  const add = (n, d) => {
+    num = num * d + n * den;
+    den *= d;
+    const g = gcd(num, den);
+    num /= g;
+    den /= g;
+  };
+  const walk = (r, counts, skips, drawn) => {
+    const say = play(r, counts, skips);
+    if (say === 'cash') {
+      paths++;
+      const n = 99n * 13n ** BigInt(counts.length);
+      const d = counts.reduce((a, c) => a * BigInt(c), 1n);
+      // on a $7 bet: cents back, over cents bet, over the 13^drawn paths as likely as this one
+      add(paid(7n * n, d), d * 700n * 13n ** BigInt(drawn));
+      return;
+    }
+    for (const next of RANKS) {
+      if (say === 'skip') walk(next, counts, skips + 1, drawn + 1);
+      else if (wins(r, say, next)) walk(next, [...counts, winCount(r, say)], skips, drawn + 1);
+      else paths++;
+    }
+  };
+  for (const r of RANKS) walk(r, [], 0, 1);
+  return [num, den, paths];
 };
 const likelier = (r) => (winCount(r, 'hi') >= winCount(r, 'lo') ? 'hi' : 'lo');
-const best1 = (r) => {
-  const h = Math.floor(1287 / winCount(r, 'hi')) * winCount(r, 'hi');
-  const l = Math.floor(1287 / winCount(r, 'lo')) * winCount(r, 'lo');
-  return h !== l ? (h > l ? 'hi' : 'lo') : likelier(r);
-};
-for (const [label, choose] of [
-  ['likelier side', likelier],
-  ['best first guess, then the likelier side', null],
+const other = (r) => (likelier(r) === 'hi' ? 'lo' : 'hi');
+const worth = (counts) => counts.reduce((m, c) => (m * 13) / c, 0.99);
+console.log('\n| Plan (exact, over every path of ranks) | Paths | Return |');
+console.log('|---|---:|---:|');
+for (const [label, play] of [
+  ['The likelier side once, cash out', (r, c) => (c.length === 1 ? 'cash' : likelier(r))],
+  ['The likelier side twice, cash out', (r, c) => (c.length === 2 ? 'cash' : likelier(r))],
+  ['The likelier side three times, cash out', (r, c) => (c.length === 3 ? 'cash' : likelier(r))],
+  ['The long shot twice, cash out', (r, c) => (c.length === 2 ? 'cash' : other(r))],
+  ['Higher three times whatever shows, cash out', (r, c) => (c.length === 3 ? 'cash' : 'hi')],
+  ['Skip a 6, 7 or 8 (twice at most), then the likelier side twice', (r, c, s) => (c.length === 2 ? 'cash' : c.length === 0 && s < 2 && r >= 6 && r <= 8 ? 'skip' : likelier(r))],
+  ['The likelier side until it pays 2× or three are right, cash out', (r, c) => (c.length === 3 || (c.length && worth(c) >= 2) ? 'cash' : likelier(r))],
 ]) {
-  for (let n = 1; n <= 3; n++) {
-    let total = 0n;
-    const walk = (r, depth, counts) => {
-      if (depth === n) return void (total += payMult(counts));
-      const g = choose ? choose(r) : depth === 0 ? best1(r) : likelier(r);
-      for (const next of RANKS) if (wins(r, g, next)) walk(next, depth + 1, [...counts, winCount(r, g)]);
-    };
-    for (const r of RANKS) walk(r, 0, []);
-    const den = 100n * 13n ** BigInt(n + 1);
-    console.log(`  ${label}, cash out after ${n}: ${pct(total, den, 6)} = ${frac(total, den)} (0.99^${n} = ${(100 * 0.99 ** n).toFixed(4)}%)`);
-  }
-}
-{
-  let v = 0n;
-  const exact = [];
-  for (const r of RANKS) {
-    const g = best1(r);
-    const c = winCount(r, g);
-    const back = BigInt(Math.floor(1287 / c) * c);
-    if (back === 1287n) exact.push(NAMES[r]);
-  }
-  console.log(`  one guess returns exactly 99% on: ${exact.join(', ')} (skip to one of them first: 99.0000%)`);
-  void v;
+  const [num, den, paths] = plan(play);
+  if (num * 100n !== den * 99n) throw new Error(`${label}: ${pct(num, den, 8)}`);
+  console.log(`| ${label} | ${paths.toLocaleString('en-US')} | ${pct(num, den)} |`);
 }
 
 // ---------------------------------------------------------------------------------------------

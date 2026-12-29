@@ -10,6 +10,7 @@ import { pathLength, type NavGrid, type Pt } from '../life/nav.ts';
 import { DEFAULT_LOOK, type Look } from '../../../../shared/src/look.ts';
 import { uniformOutfit, type Characters, type LawGesture, type Person } from '../characters.ts';
 import { motionOf } from '../contract.ts';
+import { Downed } from './downed.ts';
 import { earpiece, guardCap, hangOn, radio, tablet, wearCap, type Hang } from './gear.ts';
 
 const LOOKS: Record<'boss' | 'guard' | 'officer', Look> = {
@@ -34,6 +35,8 @@ export interface StaffMember {
   yaw: number;
   /** A fixed post (the jail's officers); patrol staff have none. */
   post: { x: number; z: number; yaw: number } | null;
+  /** v1.10: once they've been knocked down (made then). */
+  downed?: Downed;
 }
 
 /** A detour's walks as drawn: around the tables and through the doors rather than straight. */
@@ -122,6 +125,14 @@ export class LawStaff {
     this.get(id)?.person.gesture(g);
   }
 
+  /** v1.10: knocked off their feet, thrown the way `from` (rotation.y): they lie where they fell, then get back to their round. */
+  knock(id: string, from?: number): void {
+    const m = this.get(id);
+    if (!m) return;
+    m.person.gesture('knock', from);
+    (m.downed ??= new Downed()).knock(m.person.root.position.x, m.person.root.position.z, m.yaw);
+  }
+
   /** `watch`: somewhere near the camera worth a glance (the local player's head), or null. */
   update(dt: number, now: number, watch: THREE.Vector3 | null): void {
     for (const m of this.members) {
@@ -139,6 +150,12 @@ export class LawStaff {
         z = p.z;
         yaw = p.yaw;
         if (p.moving) speed = p.busy ? 1.9 : spec.speed;
+      }
+      const off = m.downed?.place(dt, x, z, yaw);
+      if (off?.off) {
+        const was = m.person.root.position;
+        speed = dt > 0 ? Math.min(3, Math.hypot(off.x - was.x, off.z - was.z) / dt) : 0;
+        ({ x, z, yaw } = off);
       }
       const shown = this.canSee(x, z);
       m.person.root.visible = shown;

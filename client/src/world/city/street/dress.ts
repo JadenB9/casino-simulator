@@ -10,6 +10,7 @@ import type { Kit } from '../kit.ts';
 import { LOOP } from '../loop.ts';
 import { GROUND } from '../plan.ts';
 import { rng } from '../sky.ts';
+import { dressAcross, type Across } from './across.ts';
 import { cityFar, row, type Row } from './blocks.ts';
 import type { Block } from './facade.ts';
 import { dressFront, dressRoof, Front } from './front.ts';
@@ -28,6 +29,8 @@ const Z1 = LOOP.z1 + FRONT;
 export interface Dressed {
   blocks: Block[];
   shops: ShopsOut;
+  /** The signs on the block across the street (across.ts). */
+  signs: Across['signs'];
   /** Tops for the aircraft lights. */
   tops: THREE.Vector3[];
 }
@@ -143,10 +146,14 @@ export function dressStreet(kit: Kit, high: boolean): Dressed {
     keep: (x, z, w, d) => x + w / 2 > near.x0 && x - w / 2 < near.x1 && z + d / 2 > near.z0 && z - d / 2 < near.z1,
   });
   blocks.push(...far);
+  // --- the block across the street: what stands over the jail, the garage and the stores
+  const across = dressAcross(kit, high, out);
+  blocks.push(...across.blocks);
   furnish(kit);
   return {
     blocks,
     shops: out,
+    signs: across.signs,
     tops: far.filter((b) => b.y1 > 120 && !b.open && b.w > 4).map((b) => new THREE.Vector3(b.x, b.y1 + 1.5, b.z)),
   };
 }

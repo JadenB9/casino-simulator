@@ -8,6 +8,9 @@
 // labels straight after the scene), hides a label once when it drops out rather than every frame,
 // and touches an element's style only when what it shows changes. Labels look and stack exactly as
 // CSS2DRenderer places them (the same transform, `center`, `rotation2D` and z-order).
+//
+// A label with `userData.keepIn` (a table's own, table/stage.ts) that would run off the side of the
+// screen is moved in until all of it shows: a name at the end seat isn't cut in half.
 
 import * as THREE from 'three';
 import type { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
@@ -17,6 +20,28 @@ interface Drawn {
   z: number;
   /** Squared distance to the camera this frame, for the stacking order. */
   d: number;
+}
+
+/** A kept label stays this far from the screen's sides (px). */
+const KEEP_PX = 6;
+/** Its point may be this far off the side and still be kept; past that it isn't in the picture. */
+const KEEP_REACH = 40;
+
+/** How wide each kept label is, told by the browser rather than measured (that would force a layout). */
+const widths = new WeakMap<Element, number>();
+const watcher =
+  typeof ResizeObserver === 'undefined'
+    ? null
+    : new ResizeObserver((list) => {
+        for (const e of list) widths.set(e.target, e.borderBoxSize?.[0]?.inlineSize ?? e.contentRect.width);
+      });
+
+/** Where across itself a label of this width is pinned (0 to 1, `center.x`) so that it stays on the screen. */
+export function keptCenter(center: number, x: number, width: number, screen: number): number {
+  if (!(width > 0) || width + KEEP_PX * 2 > screen || x < -KEEP_REACH || x > screen + KEEP_REACH) return center;
+  const most = (x - KEEP_PX) / width;
+  const least = 1 - (screen - KEEP_PX - x) / width;
+  return Math.max(least, Math.min(most, center));
 }
 
 const _v = new THREE.Vector3();
@@ -71,9 +96,18 @@ export class Labels {
       if (_v.z < -1 || _v.z > 1 || !label.layers.test(camera.layers)) continue;
       label.onBeforeRender(this, scene as THREE.Scene, camera);
       const el = label.element;
-      const cx = 100 * label.center.x;
+      const px = _v.x * hw + hw;
+      let center = label.center.x;
+      if (label.userData.keepIn && watcher) {
+        const w = widths.get(el);
+        if (w === undefined) {
+          widths.set(el, 0);
+          watcher.observe(el);
+        } else center = keptCenter(center, px, w, this.width);
+      }
+      const cx = 100 * center;
       const cy = 100 * label.center.y;
-      const transform = `translate(${-cx}%, ${-cy}%) translate(${_v.x * hw + hw}px, ${-_v.y * hh + hh}px) rotate(${-label.rotation2D}rad)`;
+      const transform = `translate(${-cx}%, ${-cy}%) translate(${px}px, ${-_v.y * hh + hh}px) rotate(${-label.rotation2D}rad)`;
       const was = this.drawn.get(label);
       if (!was) el.style.display = '';
       if (was?.transform !== transform) {

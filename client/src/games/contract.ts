@@ -7,6 +7,7 @@
 // games/index.ts turns either kind into a GameClientModule, so everything that mounts a view
 // sees only that.
 
+import type { SkipDone, SkipPlan } from '../../../shared/src/games/skip.ts';
 import type * as THREE from 'three';
 import type { GameId } from '../../../shared/src/engine.ts';
 import type { GameEvent } from '../../../shared/src/engine.ts';
@@ -24,6 +25,12 @@ export type MembersMsg = Extract<TableServerMsg, { t: 'members' }>;
 /** Sends to this table. Actions get a fresh aid automatically. */
 export interface TableLink {
   act(action: unknown): void;
+  /**
+   * 2.0: play the rest of an auto-bet run at once (shared/src/games/skip.ts). The table as it then
+   * stands arrives first (onTable), then what the run came to; null if it wasn't played (the
+   * reason has been shown, and told to onError).
+   */
+  skip(plan: SkipPlan): Promise<SkipDone | null>;
   buyIn(amount: number): void;
   topUp(amount: number): void;
   cashOut(): void;
@@ -59,6 +66,12 @@ export interface TableView {
   onError?(code: string, msg: string): void;
   /** The table's socket dropped (false) or is open again (true); a reconnect's onTable follows. */
   onConnection?(open: boolean): void;
+  /**
+   * 2.0: who sits on which of the module's `seats()` as this view shows the table, for a view that
+   * turns it round so your own seat is always the near one (Hold'em). Without it the table's
+   * members sit where their seat numbers say.
+   */
+  company?(): { seat: number; name: string; bot: boolean; chair: number }[];
   /** Keyboard shortcuts at the table; return true when handled. */
   keydown?(e: KeyboardEvent): boolean;
   /**

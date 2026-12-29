@@ -38,6 +38,7 @@ export function inviteDetail(inv: Pick<Invite, 'game' | 'lobby' | 'private'>): s
   const parts = [word && range && word !== range ? `${word} ${range}` : word, seatsLeft(inv.lobby)];
   if (inv.private) parts.push('Private');
   if (inv.lobby.started) parts.push('In play');
+  if (inv.lobby.bots) parts.push(inv.lobby.bots === 1 ? '1 bot playing' : `${inv.lobby.bots} bots playing`);
   return parts.filter(Boolean).join(' · ');
 }
 

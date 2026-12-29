@@ -1,5 +1,7 @@
 // Plinko as data: boards of 8 to 16 rows of pegs, three risk levels, and the multiplier printed on
-// each bin (docs/rules/online-games.md §1). The tables are Stake's, bin for bin.
+// each bin (docs/rules/online-games.md §1). The shapes are Stake's boards; a bin or two on each is
+// a hair off Stake's print (5.62× for 5.6×) so that every one of the 27 returns exactly 99%:
+// Σ C(rows, k) · mult_k is 0.99 · 2^rows to the last digit.
 //
 // A drop is `rows` bounces, each left or right with probability 1/2, and the bin is the number of
 // rights. The server draws the whole path as one integer below 2^rows (bit i is row i's bounce),
@@ -17,52 +19,52 @@ export type Risk = (typeof RISKS)[number];
 
 export const RISK_NAMES: Record<Risk, string> = { low: 'Low', medium: 'Medium', high: 'High' };
 
-/** Multipliers, left bin to right, as Stake prints them. Every table is symmetric. */
+/** Multipliers, left bin to right. Every table is symmetric and returns exactly 99%. */
 const PRINTED: Record<Rows, Record<Risk, readonly number[]>> = {
   8: {
-    low: [5.6, 2.1, 1.1, 1, 0.5, 1, 1.1, 2.1, 5.6],
-    medium: [13, 3, 1.3, 0.7, 0.4, 0.7, 1.3, 3, 13],
-    high: [29, 4, 1.5, 0.3, 0.2, 0.3, 1.5, 4, 29],
+    low: [5.62, 2.1, 1.1, 1, 0.5, 1, 1.1, 2.1, 5.62],
+    medium: [13, 2.98, 1.31, 0.7, 0.4, 0.7, 1.31, 2.98, 13],
+    high: [29, 3.99, 1.5, 0.3, 0.2, 0.3, 1.5, 3.99, 29],
   },
   9: {
-    low: [5.6, 2, 1.6, 1, 0.7, 0.7, 1, 1.6, 2, 5.6],
-    medium: [18, 4, 1.7, 0.9, 0.5, 0.5, 0.9, 1.7, 4, 18],
-    high: [43, 7, 2, 0.6, 0.2, 0.2, 0.6, 2, 7, 43],
+    low: [5.64, 2, 1.6, 1, 0.7, 0.7, 1, 1.6, 2, 5.64],
+    medium: [18, 4, 1.69, 0.9, 0.5, 0.5, 0.9, 1.69, 4, 18],
+    high: [42, 7, 2, 0.61, 0.2, 0.2, 0.61, 2, 7, 42],
   },
   10: {
-    low: [8.9, 3, 1.4, 1.1, 1, 0.5, 1, 1.1, 1.4, 3, 8.9],
-    medium: [22, 5, 2, 1.4, 0.6, 0.4, 0.6, 1.4, 2, 5, 22],
-    high: [76, 10, 3, 0.9, 0.3, 0.2, 0.3, 0.9, 3, 10, 76],
+    low: [8.88, 3, 1.4, 1.1, 1, 0.5, 1, 1.1, 1.4, 3, 8.88],
+    medium: [22.03, 5, 2.01, 1.4, 0.6, 0.4, 0.6, 1.4, 2.01, 5, 22.03],
+    high: [75.98, 9.97, 3, 0.9, 0.3, 0.2, 0.3, 0.9, 3, 9.97, 75.98],
   },
   11: {
-    low: [8.4, 3, 1.9, 1.3, 1, 0.7, 0.7, 1, 1.3, 1.9, 3, 8.4],
-    medium: [24, 6, 3, 1.8, 0.7, 0.5, 0.5, 0.7, 1.8, 3, 6, 24],
-    high: [120, 14, 5.2, 1.4, 0.4, 0.2, 0.2, 0.4, 1.4, 5.2, 14, 120],
+    low: [8.36, 3, 1.9, 1.3, 1, 0.7, 0.7, 1, 1.3, 1.9, 3, 8.36],
+    medium: [24.2, 5.96, 3, 1.8, 0.7, 0.5, 0.5, 0.7, 1.8, 3, 5.96, 24.2],
+    high: [121, 14, 5.32, 1.4, 0.4, 0.18, 0.18, 0.4, 1.4, 5.32, 14, 121],
   },
   12: {
-    low: [10, 3, 1.6, 1.4, 1.1, 1, 0.5, 1, 1.1, 1.4, 1.6, 3, 10],
-    medium: [33, 11, 4, 2, 1.1, 0.6, 0.3, 0.6, 1.1, 2, 4, 11, 33],
-    high: [170, 24, 8.1, 2, 0.7, 0.2, 0.2, 0.2, 0.7, 2, 8.1, 24, 170],
+    low: [10, 2.98, 1.61, 1.4, 1.1, 1, 0.5, 1, 1.1, 1.4, 1.61, 2.98, 10],
+    medium: [33, 11, 3.97, 2.01, 1.1, 0.6, 0.3, 0.6, 1.1, 2.01, 3.97, 11, 33],
+    high: [163, 24, 8.17, 2, 0.7, 0.2, 0.2, 0.2, 0.7, 2, 8.17, 24, 163],
   },
   13: {
-    low: [8.1, 4, 3, 1.9, 1.2, 0.9, 0.7, 0.7, 0.9, 1.2, 1.9, 3, 4, 8.1],
-    medium: [43, 13, 6, 3, 1.3, 0.7, 0.4, 0.4, 0.7, 1.3, 3, 6, 13, 43],
-    high: [260, 37, 11, 4, 1, 0.2, 0.2, 0.2, 0.2, 1, 4, 11, 37, 260],
+    low: [8.14, 4, 3, 1.9, 1.2, 0.9, 0.7, 0.7, 0.9, 1.2, 1.9, 3, 4, 8.14],
+    medium: [43.5, 13.1, 5.98, 3, 1.3, 0.7, 0.4, 0.4, 0.7, 1.3, 3, 5.98, 13.1, 43.5],
+    high: [258, 37.1, 11, 3.99, 1, 0.2, 0.2, 0.2, 0.2, 1, 3.99, 11, 37.1, 258],
   },
   14: {
-    low: [7.1, 4, 1.9, 1.4, 1.3, 1.1, 1, 0.5, 1, 1.1, 1.3, 1.4, 1.9, 4, 7.1],
-    medium: [58, 15, 7, 4, 1.9, 1, 0.5, 0.2, 0.5, 1, 1.9, 4, 7, 15, 58],
-    high: [420, 56, 18, 5, 1.9, 0.3, 0.2, 0.2, 0.2, 0.3, 1.9, 5, 18, 56, 420],
+    low: [7.08, 4, 1.9, 1.4, 1.3, 1.1, 1, 0.5, 1, 1.1, 1.3, 1.4, 1.9, 4, 7.08],
+    medium: [57.5, 15.2, 6.98, 4, 1.9, 1, 0.5, 0.2, 0.5, 1, 1.9, 4, 6.98, 15.2, 57.5],
+    high: [425, 57.2, 18, 5, 1.88, 0.3, 0.2, 0.2, 0.2, 0.3, 1.88, 5, 18, 57.2, 425],
   },
   15: {
-    low: [15, 8, 3, 2, 1.5, 1.1, 1, 0.7, 0.7, 1, 1.1, 1.5, 2, 3, 8, 15],
-    medium: [88, 18, 11, 5, 3, 1.3, 0.5, 0.3, 0.3, 0.5, 1.3, 3, 5, 11, 18, 88],
-    high: [620, 83, 27, 8, 3, 0.5, 0.2, 0.2, 0.2, 0.2, 0.5, 3, 8, 27, 83, 620],
+    low: [15.01, 7.99, 3, 2, 1.5, 1.1, 1, 0.7, 0.7, 1, 1.1, 1.5, 2, 3, 7.99, 15.01],
+    medium: [88, 18, 11, 5.01, 3, 1.32, 0.5, 0.29, 0.29, 0.5, 1.32, 3, 5.01, 11, 18, 88],
+    high: [620, 83, 26.3, 8.02, 3, 0.52, 0.2, 0.2, 0.2, 0.2, 0.52, 3, 8.02, 26.3, 83, 620],
   },
   16: {
-    low: [16, 9, 2, 1.4, 1.4, 1.2, 1.1, 1, 0.5, 1, 1.1, 1.2, 1.4, 1.4, 2, 9, 16],
-    medium: [110, 41, 10, 5, 3, 1.5, 1, 0.5, 0.3, 0.5, 1, 1.5, 3, 5, 10, 41, 110],
-    high: [1000, 130, 26, 9, 4, 2, 0.2, 0.2, 0.2, 0.2, 0.2, 2, 4, 9, 26, 130, 1000],
+    low: [16.1, 9.02, 2, 1.4, 1.4, 1.2, 1.1, 1, 0.5, 1, 1.1, 1.2, 1.4, 1.4, 2, 9.02, 16.1],
+    medium: [109.9, 41.02, 10.03, 5, 3, 1.5, 1, 0.5, 0.3, 0.5, 1, 1.5, 3, 5, 10.03, 41.02, 109.9],
+    high: [1000, 129.8, 26, 9, 4.03, 1.99, 0.2, 0.2, 0.2, 0.2, 0.2, 1.99, 4.03, 9, 26, 129.8, 1000],
   },
 };
 
@@ -129,30 +131,9 @@ export function boardReturn(rows: Rows, risk: Risk): { num: number; den: number 
   return { num, den: 2 ** rows * 100 };
 }
 
-/** The board's return as a number (0.98984375 for 8 rows, Low). */
+/** The board's return as a number: 0.99 for every one. */
 export function boardRtp(rows: Rows, risk: Risk): number {
   const { num, den } = boardReturn(rows, risk);
   return num / den;
 }
 
-/** The board with the highest return, for the tips: 11 rows, High (99.16%). */
-export function bestBoard(): { rows: Rows; risk: Risk; rtp: number } {
-  let best = { rows: ROWS[0] as Rows, risk: RISKS[0] as Risk, rtp: 0 };
-  for (const rows of ROWS) for (const risk of RISKS) {
-    const rtp = boardRtp(rows, risk);
-    if (rtp > best.rtp) best = { rows, risk, rtp };
-  }
-  return best;
-}
-
-/** Lowest and highest return over all 27 boards. */
-export function returnRange(): { min: number; max: number } {
-  let min = Infinity;
-  let max = 0;
-  for (const rows of ROWS) for (const risk of RISKS) {
-    const rtp = boardRtp(rows, risk);
-    min = Math.min(min, rtp);
-    max = Math.max(max, rtp);
-  }
-  return { min, max };
-}

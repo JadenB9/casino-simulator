@@ -1,6 +1,10 @@
 // Signs: neon script, lit box signs and overhead wayfinding. Every face is drawn once into one
 // canvas atlas (Tilt Neon, Limelight and Cinzel from the site's fonts) and all faces share one
-// additive material pushed past 1.0, so the whole floor's signage is one draw call that blooms.
+// additive material, so the whole floor's signage is one draw call.
+//
+// 2.0: a sign on a wall is a dark panel cut to its words, in a thin metal frame, and its letters
+// keep their colour: before, they were lit straight onto the wallpaper, three times as bright, and
+// read as a white smear with the pattern showing through.
 
 import { blurred } from '../render/blur.ts';
 import * as THREE from 'three';
@@ -23,6 +27,10 @@ export interface SignSpec {
   ry: number;
   w: number;
   h: number;
+  /** A panel cut to its words (panelFor): the letters are drawn at their own size, in a frame. */
+  panel?: true;
+  /** How far its light falls on the wall round it, metres (neon panels). */
+  halo?: number;
 }
 
 const FONTS = ['Tilt Neon', 'Limelight', 'Cinzel'];
@@ -36,22 +44,43 @@ export async function loadSignFonts(): Promise<void> {
   }
 }
 
+/**
+ * How wide the sign fonts' letters are, hundredths of their size (measured from the fonts: a panel
+ * is cut before any canvas exists, and the plan's tests run without one).
+ */
+const LETTERS: Record<SignSpec['font'], Record<string, number>> = {
+  'Tilt Neon': { A: 65, B: 54, C: 60, D: 66, E: 52, F: 50, G: 65, H: 69, I: 27, J: 45, K: 59, L: 50, M: 81, N: 69, O: 73, P: 56, Q: 73, R: 60, S: 52, T: 50, U: 67, V: 62, W: 89, X: 62, Y: 58, Z: 60, ' ': 22, '&': 63, '·': 26 },
+  Limelight: { A: 66, B: 73, C: 70, D: 77, E: 58, F: 57, G: 79, H: 71, I: 40, J: 56, K: 71, L: 54, M: 94, N: 75, O: 82, P: 74, Q: 80, R: 73, S: 58, T: 60, U: 77, V: 62, W: 96, X: 64, Y: 64, Z: 58, ' ': 22, '&': 69, '·': 33 },
+  Cinzel: { A: 72, B: 65, C: 77, D: 82, E: 61, F: 58, G: 82, H: 85, I: 37, J: 36, K: 72, L: 60, M: 95, N: 86, O: 87, P: 63, Q: 87, R: 72, S: 54, T: 65, U: 81, V: 73, W: 98, X: 71, Y: 69, Z: 66, ' ': 25, '&': 75, '·': 20 },
+};
+/** A panel's letters against its height, the space let in between them, and the margin at each end. */
+const PANEL = { neon: { size: 0.72, spacing: 0.02, margin: 0.42 }, lit: { size: 0.62, spacing: 0.08, margin: 0.46 } } as const;
+
+/** A panel of height `h` for some words: as wide as they are, and lower if that's wider than `max`. */
+export function panelFor(kind: 'neon' | 'lit', text: string, font: SignSpec['font'], h: number, max = Infinity): { w: number; h: number } {
+  const p = PANEL[kind];
+  const em = [...text].reduce((n, c) => n + (LETTERS[font][c] ?? 65) / 100, 0) + (text.length - 1) * p.spacing;
+  const wide = em * p.size + p.margin * 2;
+  const high = Math.min(h, max / wide);
+  return { w: wide * high, h: high };
+}
+
 /** How each room's name reads over its doors: a lit box in gold, or a neon of its own. */
 const DOOR_SIGNS: Record<string, { kind: 'lit' | 'neon'; color: string; font: SignSpec['font'] }> = {
   lobby: { kind: 'lit', color: '#ffe0a0', font: 'Cinzel' },
   pit: { kind: 'lit', color: '#ffe0a0', font: 'Cinzel' },
-  slots: { kind: 'neon', color: '#ff3fa4', font: 'Tilt Neon' },
-  bar: { kind: 'neon', color: '#3fe0d0', font: 'Limelight' },
+  slots: { kind: 'neon', color: '#ff2f9a', font: 'Tilt Neon' },
+  bar: { kind: 'neon', color: '#2fdccb', font: 'Tilt Neon' },
   lounge: { kind: 'lit', color: '#ffd09a', font: 'Cinzel' },
-  poker: { kind: 'neon', color: '#ff5a4a', font: 'Tilt Neon' },
+  poker: { kind: 'neon', color: '#ff4636', font: 'Tilt Neon' },
   salon: { kind: 'lit', color: '#f2cf7c', font: 'Cinzel' },
   online: { kind: 'neon', color: '#1fe07e', font: 'Tilt Neon' },
   yard: { kind: 'neon', color: '#ff8a2a', font: 'Tilt Neon' },
   bank: { kind: 'lit', color: '#ffe2a8', font: 'Cinzel' },
-  boutique: { kind: 'lit', color: '#f6dca0', font: 'Limelight' },
-  parlour: { kind: 'neon', color: '#ff4fa8', font: 'Tilt Neon' },
+  boutique: { kind: 'lit', color: '#f6dca0', font: 'Cinzel' },
+  parlour: { kind: 'neon', color: '#ff3f9f', font: 'Tilt Neon' },
   cardroom: { kind: 'lit', color: '#f2cf7c', font: 'Cinzel' },
-  bingo: { kind: 'neon', color: '#ffcf3a', font: 'Limelight' },
+  bingo: { kind: 'neon', color: '#ffc61a', font: 'Tilt Neon' },
 };
 
 /**
@@ -88,6 +117,29 @@ export function floorSigns(plan: FloorPlan, b: Batch, m: Mats): SignSpec[] {
       out.push({ ...face, ...(k === 1 ? back : {}), at, ry, w: hs.w - dw, h: hs.h - dh });
     }
   };
+  /** A sign on a wall: a dark box standing off it in a thin frame, its letters on the front. */
+  const panel = (face: Pick<SignSpec, 'kind' | 'text' | 'color' | 'font' | 'w' | 'h'>, [x, y, z]: [number, number, number], ry: number, room: string, low = false) => {
+    b.room = room;
+    const [nx, nz] = [Math.sin(ry), Math.cos(ry)];
+    const at = (out: number, along = 0): [number, number] => [x + nx * out + nz * along, z + nz * out - nx * along];
+    const { w, h } = face;
+    // in front of everything on the wall there (the crown at 0.1, the rail at 0.12, a keystone or
+    // an entablature's band at 0.13): in any of their planes it would flicker against them
+    const [bx, bz] = at(OFF / 2);
+    b.box(lacquer, bx, y, bz, w, h, OFF, undefined, ry);
+    const metal = face.kind === 'neon' ? chrome : brass;
+    // (a sign across a doorway's head shows its back to the next room: that has its frame too)
+    for (const out of low ? [OFF - 0.012, 0.012] : [OFF - 0.012]) {
+      const [fx, fz] = at(out);
+      for (const e of [-1, 1]) {
+        b.box(metal, fx, y + e * (h / 2 + 0.008), fz, w + 0.032, 0.016, 0.034, undefined, ry);
+        const [sx, sz] = at(out, e * (w / 2 + 0.008));
+        b.box(metal, sx, y, sz, 0.016, h, 0.034, undefined, ry);
+      }
+    }
+    const [px, pz] = at(OFF + 0.003);
+    out.push({ ...face, at: [px, y, pz], ry, panel: true, ...(face.kind === 'neon' ? { halo: 0.42 } : {}) });
+  };
   for (const hs of plan.hanging) {
     if (hs.kind === 'way') faces(hs, 0.1, 0.06, { kind: 'way', text: '', color: '#f4e6c8', font: 'Cinzel', segments: hs.front ?? [] }, { segments: hs.back ?? hs.front ?? [] });
     else if (hs.kind === 'neon') faces(hs, 0.1, 0.04, { kind: 'neon', text: hs.text ?? '', color: hs.color ?? '#ff3fa4', font: 'Tilt Neon' });
@@ -108,37 +160,20 @@ export function floorSigns(plan: FloorPlan, b: Batch, m: Mats): SignSpec[] {
       const text = there === 'lobby' && r.id === 'pit' ? 'LOBBY · EXIT' : beyond.sign;
       // which way is into this room from the wall
       const n = d.axis === 'x' ? (r.bounds.z1 === d.c ? -1 : 1) : r.bounds.x1 === d.c ? -1 : 1;
-      // 1.3: under whatever hangs lowest along this wall (a tray's band and its lip, a truss's
-      // lights), not the room's full height: the BINGO over the bingo hall's door sat up behind the
-      // band's lip; a doorway with little wall over it gets a slimmer sign rather than a hidden one
-      const top = wallTop(r.style) - 0.08;
-      const want = style.kind === 'neon' ? 0.5 : 0.42;
-      const roomy = top - (d.height + 0.08) >= 0.28;
-      // (squeezed: a slim sign in what wall there is, when the fascia can't take it either)
-      const squeeze = wallTop(r.style) - 0.02 - (d.height + 0.04);
-      // (no wall to speak of over a tall doorway: a plate hung in the top of the opening instead)
-      const plate = !roomy && squeeze < 0.24;
-      const h = roomy ? Math.min(want, top - (d.height + 0.08)) : plate ? 0.32 : Math.min(want, squeeze);
-      const span = d.a1 - d.a0;
-      // as wide as its words want, a little over the doorway at least, never wider than the wall allows
-      const w = Math.min(Math.max(text.length * (style.kind === 'neon' ? 0.3 : 0.26) + 0.7, Math.min(span + 0.6, 2.4)), d.kind === 'shopfront' ? 5.2 : span + 2.6, 6.2);
-      const y = roomy ? Math.min(d.height + 0.36 + h / 2, top - h / 2) : plate ? d.height - h / 2 - 0.02 : d.height + 0.04 + h / 2;
-      // in front of everything on the wall there (the crown at 0.1, the rail at 0.12, a keystone or
-      // an entablature's band at 0.13): in any of their planes it would flicker against them
-      const off = WALL / 2 + 0.14;
+      // under whatever hangs lowest along this wall (a tray's band and its lip, a truss's lights),
+      // over the doorway where there's wall for it and across the doorway's head where there isn't
+      const top = wallTop(r.style) - 0.05;
+      const want = Math.min(style.kind === 'neon' ? 0.56 : 0.52, top - (d.height - HEAD));
       const mid = (d.a0 + d.a1) / 2;
-      const at: [number, number, number] = d.axis === 'x' ? [mid, y, d.c + n * off] : [d.c + n * off, y, mid];
+      // (a doorway near a corner: no wider than the wall it has on that side)
+      const [lo, hi] = d.axis === 'x' ? [r.inner.x0, r.inner.x1] : [r.inner.z0, r.inner.z1];
+      const corner = 2 * (Math.min(mid - lo, hi - mid) - 0.16);
+      const { w, h } = panelFor(style.kind, text, style.font, want, Math.min(d.kind === 'shopfront' ? 5.2 : d.a1 - d.a0 + 1.7, 6.2, corner));
+      const y = Math.min(d.height + 0.3 + h / 2, top - h / 2);
       // facing into the room: +z is ry 0, -z is PI, +x is PI/2, -x is -PI/2
       const ry = d.axis === 'x' ? (n > 0 ? 0 : Math.PI) : n > 0 ? Math.PI / 2 : -Math.PI / 2;
-      // 1.3: too little wall over the doorway under a tray's band (the poker room's door to the
-      // bingo hall): the sign goes on the band's fascia instead, straight out from the door
-      const fascia = roomy ? null : onFascia(r, d.axis, mid, w);
-      if (fascia) {
-        const [fx, fy, fz] = [d.axis === 'x' ? mid : d.c + n * (WALL / 2 + fascia.band + 0.03), fascia.y, d.axis === 'x' ? d.c + n * (WALL / 2 + fascia.band + 0.03) : mid];
-        out.push({ kind: style.kind, text, color: style.color, font: style.font, at: [fx, fy, fz], ry, w: fascia.w, h: fascia.h });
-        continue;
-      }
-      out.push({ kind: style.kind, text, color: style.color, font: style.font, at, ry, w, h });
+      const face = d.c + n * WALL / 2;
+      panel({ kind: style.kind, text, color: style.color, font: style.font, w, h }, d.axis === 'x' ? [mid, y, face] : [face, y, mid], ry, here, y - h / 2 < d.height);
     }
   }
 
@@ -146,14 +181,17 @@ export function floorSigns(plan: FloorPlan, b: Batch, m: Mats): SignSpec[] {
   for (const n of plan.neons) {
     // (1.3: kept under a tray's band, like the doors' signs)
     const r = byId.get(n.room);
-    const y = r ? Math.min(n.y, wallTop(r.style) - 0.08 - n.h / 2) : n.y;
-    out.push({ kind: 'neon', text: n.text, color: n.color, font: n.font, at: [n.x, y, n.z], ry: n.ry, w: n.w, h: n.h });
+    const { w, h } = panelFor('neon', n.text, n.font, n.h, n.w);
+    const y = r ? Math.min(n.y, wallTop(r.style) - 0.05 - h / 2) : n.y;
+    // (the plan puts them a hand off the wall)
+    panel({ kind: 'neon', text: n.text, color: n.color, font: n.font, w, h }, [n.x - Math.sin(n.ry) * 0.05, y, n.z - Math.cos(n.ry) * 0.05], n.ry, n.room);
   }
 
   // the casino's name over the doors, seen on the way out
   const lobby = byId.get('lobby');
-  const top = lobby ? lobby.style.ceiling : 3.4;
-  out.push({ kind: 'neon', text: 'Casino Simulator', color: '#ffc861', font: 'Limelight', at: [(plan.door.x0 + plan.door.x1) / 2, Math.min(plan.door.height + 0.7, top - 0.5), plan.door.z - WALL / 2 - 0.04], ry: Math.PI, w: 4.6, h: 0.56 });
+  const top = lobby ? wallTop(lobby.style) - 0.05 : 3.4;
+  const name = panelFor('neon', 'CASINO SIMULATOR', 'Tilt Neon', 0.62);
+  panel({ kind: 'neon', text: 'CASINO SIMULATOR', color: '#ffb52e', font: 'Tilt Neon', ...name }, [(plan.door.x0 + plan.door.x1) / 2, Math.min(plan.door.height + 0.3 + name.h / 2, top - name.h / 2), plan.door.z - WALL / 2], Math.PI, 'lobby');
   return out;
 }
 
@@ -170,23 +208,12 @@ export function wallTop(style: { ceiling: number; kind: string; cove?: string | 
   return style.ceiling;
 }
 
+/** How far down over a doorway's head a sign may come where the wall above it is low. */
+const HEAD = 0.3;
+/** How far a wall sign's face stands off the wall. */
+const OFF = 0.15;
 /** A tray's band: its depth down from the ceiling (room.ts ceiling()). */
 const TRAY_DROP = 0.42;
-
-/**
- * 1.3: where a sign over a doorway at `mid` along a tray room's wall fits on the band's fascia
- * (its width in from the wall, room.ts), clear of the corners: its height, width and centre height;
- * null if the fascia there is too short for it.
- */
-function onFascia(r: FloorPlan['rooms'][number], axis: 'x' | 'z', mid: number, w: number): { band: number; y: number; w: number; h: number } | null {
-  if (r.style.kind !== 'tray') return null;
-  const I = r.inner;
-  const band = Math.min(1.3, (I.x1 - I.x0) / 5, (I.z1 - I.z0) / 5);
-  const [lo, hi] = axis === 'x' ? [I.x0 + band, I.x1 - band] : [I.z0 + band, I.z1 - band];
-  const room = 2 * Math.min(mid - lo, hi - mid) - 0.1;
-  if (room < 1.2) return null;
-  return { band, y: r.style.ceiling - TRAY_DROP / 2, w: Math.min(w, room), h: TRAY_DROP - 0.08 };
-}
 
 /**
  * 1.3, for the look script (e2e/signs-look.mjs): each sign with what's wrong with it, if anything:
@@ -229,11 +256,18 @@ interface Placed {
 
 /** Clear pixels between faces in the atlas (1.3: 2 let the smaller mips bleed a neighbour's letters in). */
 const GUTTER = 16;
+/** The soft spot's side in the atlas. */
+const SPOT = 64;
 
-/** How bright the sign faces are: on High neon's core sits well past the floor's bloom threshold. */
+/**
+ * How bright the sign faces are. Bright enough to be the first thing seen in a dim room, not so
+ * bright that the camera burns their colour out to white.
+ */
 export function signGain(quality: 'high' | 'low'): number {
-  return quality === 'high' ? 3.0 : 1.6;
+  return quality === 'high' ? 2.1 : 1.35;
 }
+/** Against that: neon, a lit box's letters, a printed panel, and a neon's light on the wall behind it. */
+const SHARE = { neon: 1, lit: 0.85, way: 0.72, halo: 0.16 } as const;
 
 /** Draw every sign into one atlas and add their faces to the scene as one mesh. */
 export function buildSigns(specs: SignSpec[], parent: THREE.Object3D, quality: 'high' | 'low', anisotropy: number): { mesh: THREE.Mesh; texture: THREE.Texture } | null {
@@ -246,7 +280,7 @@ export function buildSigns(specs: SignSpec[], parent: THREE.Object3D, quality: '
   let y = 0;
   let shelf = 0;
   for (const spec of specs) {
-    const glow = spec.kind === 'neon' ? 0.35 : 0.12;
+    const glow = spec.panel ? 0 : spec.kind === 'neon' ? 0.35 : 0.12;
     const padY = Math.round(spec.h * ppm * glow);
     const padX = padY;
     const pw = Math.min(W, Math.round(spec.w * ppm) + padX * 2);
@@ -260,6 +294,14 @@ export function buildSigns(specs: SignSpec[], parent: THREE.Object3D, quality: '
     x += pw + GUTTER;
     shelf = Math.max(shelf, ph);
   }
+  // and one soft spot of light, for what the neons throw on their walls
+  if (x + SPOT > W) {
+    x = 0;
+    y += shelf + GUTTER;
+    shelf = 0;
+  }
+  const spot = { x, y };
+  shelf = Math.max(shelf, SPOT);
   const H = THREE.MathUtils.ceilPowerOfTwo(y + shelf);
   const canvas = document.createElement('canvas');
   canvas.width = W;
@@ -267,27 +309,29 @@ export function buildSigns(specs: SignSpec[], parent: THREE.Object3D, quality: '
   // (1.3: drawn on the CPU: a GPU canvas this tall drew each lit box's words a second time above it)
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   for (const p of placed) drawFace(ctx, p);
+  const fade = ctx.createRadialGradient(spot.x + SPOT / 2, spot.y + SPOT / 2, 0, spot.x + SPOT / 2, spot.y + SPOT / 2, SPOT / 2);
+  for (let i = 0; i <= 8; i++) fade.addColorStop(i / 8, `rgba(255, 255, 255, ${(1 - i / 8) ** 2})`);
+  ctx.fillStyle = fade;
+  ctx.fillRect(spot.x, spot.y, SPOT, SPOT);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = anisotropy;
   const geos: THREE.BufferGeometry[] = [];
+  /** A piece of the atlas on a wall, `back` metres behind the sign's face, coloured. */
+  const quad = (s: SignSpec, w: number, h: number, back: number, px: { x: number; y: number; w: number; h: number }, color: THREE.Color) => {
+    const g = new THREE.PlaneGeometry(w, h);
+    const uv = g.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (px.x + uv.getX(i) * px.w) / W, 1 - (px.y + (1 - uv.getY(i)) * px.h) / H);
+    const at = new THREE.Vector3(s.at[0] - Math.sin(s.ry) * back, s.at[1], s.at[2] - Math.cos(s.ry) * back);
+    g.applyMatrix4(new THREE.Matrix4().compose(at, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.ry), new THREE.Vector3(1, 1, 1)));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: uv.count }, () => color.toArray()).flat(), 3));
+    geos.push(g);
+  };
   for (const p of placed) {
     const s = p.spec;
-    const wm = p.pw / ppm;
-    const hm = p.ph / ppm;
-    const g = new THREE.PlaneGeometry(wm, hm);
-    const uv = g.getAttribute('uv');
-    for (let i = 0; i < uv.count; i++) {
-      const u = (p.x + uv.getX(i) * p.pw) / W;
-      const v = 1 - (p.y + (1 - uv.getY(i)) * p.ph) / H;
-      uv.setXY(i, u, v);
-    }
-    g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...s.at), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.ry), new THREE.Vector3(1, 1, 1)));
-    // neon blooms hard; printed and lit-box faces only just glow
-    const k = s.kind === 'neon' ? 1 : s.kind === 'lit' ? 0.62 : 0.5;
-    g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(uv.count * 3).fill(k), 3));
-    geos.push(g);
+    if (s.halo) quad(s, s.w + s.halo * 2.4, s.h + s.halo * 2.4, OFF - 0.02, { ...spot, w: SPOT, h: SPOT }, new THREE.Color(s.color).multiplyScalar(SHARE.halo));
+    quad(s, p.pw / ppm, p.ph / ppm, 0, { x: p.x, y: p.y, w: p.pw, h: p.ph }, new THREE.Color().setScalar(SHARE[s.kind]));
   }
   const merged = mergeAll(geos);
   const mat = new THREE.MeshBasicMaterial({ map: texture, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: new THREE.Color(1, 1, 1).multiplyScalar(signGain(quality)) });
@@ -341,23 +385,38 @@ function drawFace(ctx: CanvasRenderingContext2D, p: Placed): void {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   if (s.kind === 'neon') {
-    const size = fit(ctx, s.text, s.font, w * 0.94, h * (s.sub ? 0.66 : 0.86));
+    const size = s.panel ? h * PANEL.neon.size : fit(ctx, s.text, s.font, w * 0.94, h * (s.sub ? 0.66 : 0.86));
     const cy = s.sub ? h * 0.38 : h / 2;
-    ctx.font = `${size}px "${s.font}"`;
-    // halo, then the lit tube, then its hot core
     ctx.shadowColor = s.color;
+    ctx.lineJoin = 'round';
+    if (s.panel) {
+      // a tube round the edge
+      const e = h * 0.11;
+      const tube = (width: number, color: string, blur: number) => {
+        ctx.shadowBlur = blur;
+        ctx.lineWidth = width;
+        ctx.strokeStyle = color;
+        ctx.beginPath();
+        ctx.roundRect(e, e, w - e * 2, h - e * 2, h * 0.14);
+        ctx.stroke();
+      };
+      tube(h * 0.032, mix(s.color, '#000000', 0.25), h * 0.1);
+      tube(h * 0.012, mix(s.color, '#ffffff', 0.3), 0);
+      ctx.letterSpacing = `${size * PANEL.neon.spacing}px`;
+    }
+    ctx.font = `${size}px "${s.font}"`;
+    // a close halo, the tube's edge in its own colour, then the brighter gas inside it: the colour
+    // is what's kept, so the letters stay letters from across the room
     ctx.fillStyle = s.color;
-    ctx.globalAlpha = 0.55;
-    ctx.shadowBlur = size * 0.55;
+    ctx.globalAlpha = 0.5;
+    ctx.shadowBlur = size * 0.24;
     ctx.fillText(s.text, w / 2, cy);
     ctx.globalAlpha = 1;
-    ctx.shadowBlur = size * 0.18;
-    ctx.fillText(s.text, w / 2, cy);
     ctx.shadowBlur = 0;
-    ctx.fillStyle = mix(s.color, '#ffffff', 0.62);
-    ctx.lineWidth = Math.max(1, size * 0.035);
-    ctx.strokeStyle = mix(s.color, '#ffffff', 0.35);
+    ctx.lineWidth = size * 0.055;
+    ctx.strokeStyle = s.color;
     ctx.strokeText(s.text, w / 2, cy);
+    ctx.fillStyle = mix(s.color, '#ffffff', 0.34);
     ctx.fillText(s.text, w / 2, cy);
     if (s.sub) {
       const sub = fit(ctx, s.sub, 'Cinzel', w * 0.8, h * 0.2);
@@ -368,18 +427,20 @@ function drawFace(ctx: CanvasRenderingContext2D, p: Placed): void {
       ctx.fillText(s.sub, w / 2, h * 0.86);
     }
   } else if (s.kind === 'lit') {
-    ctx.fillStyle = '#120c09';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#6a4a22';
-    ctx.lineWidth = Math.max(2, h * 0.03);
-    ctx.strokeRect(h * 0.06, h * 0.06, w - h * 0.12, h - h * 0.12);
-    const size = fit(ctx, s.text, s.font, w * 0.86, h * 0.62, '600');
-    ctx.font = `600 ${size}px "${s.font}"`;
-    ctx.letterSpacing = `${Math.round(size * 0.12)}px`;
+    // (the box behind is black already; a line of gold round it)
+    ctx.strokeStyle = '#8a6230';
+    ctx.lineWidth = Math.max(2, h * 0.025);
+    ctx.strokeRect(h * 0.1, h * 0.1, w - h * 0.2, h - h * 0.2);
+    const size = s.panel ? h * PANEL.lit.size : fit(ctx, s.text, s.font, w * 0.86, h * 0.62, '700');
+    ctx.font = `700 ${size}px "${s.font}"`;
+    ctx.letterSpacing = `${Math.round(size * (s.panel ? PANEL.lit.spacing : 0.12))}px`;
     ctx.fillStyle = s.color;
     // the glow as a blurred copy under the letters (1.3: a canvas shadow with letter spacing drew
-    // a ghost of the words above the box, showing over the doors as a row of dashes)
-    blurred(ctx, Math.max(1, Math.round(size * 1.4) / 10), s.color, () => ctx.fillText(s.text, w / 2, h / 2 + size * 0.04));
+    // a ghost of the words above the box, showing over the doors as a row of dashes), close and
+    // faint enough that the thin strokes of the letters stay sharp
+    ctx.globalAlpha = 0.45;
+    blurred(ctx, Math.max(1, Math.round(size) / 12), s.color, () => ctx.fillText(s.text, w / 2, h / 2 + size * 0.04));
+    ctx.globalAlpha = 1;
     ctx.fillText(s.text, w / 2, h / 2 + size * 0.04);
   } else {
     // wayfinding: navy panel, cream letters, brass arrows

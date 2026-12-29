@@ -7,6 +7,7 @@ import { socketUrl } from '../net/api.ts';
 import { observeServerTime } from '../net/clock.ts';
 import { finishAll } from '../table/tween.ts';
 import { showLimits } from '../table/limit-sign.ts';
+import type { SkipDone } from '../../../shared/src/games/skip.ts';
 import type { GameClientModule, SeatMsg, TableLink, TableView, TableSnapshot } from '../games/contract.ts';
 import type { TableStage } from '../table/stage.ts';
 import { UiKit, toast } from '../ui/kit.ts';
@@ -14,7 +15,7 @@ import type { Sfx } from '../audio/sfx.ts';
 import { session } from './session.ts';
 import { tips } from './tips.ts';
 import type { GameEvent } from '../../../shared/src/engine.ts';
-import type { ChatServerMsg, TableServerMsg } from '../../../shared/src/protocol.ts';
+import type { ChatServerMsg, Member, TableServerMsg } from '../../../shared/src/protocol.ts';
 import { CHECK_MSG } from '../../../shared/src/protocol.ts'; // v6 bot6
 import { limitsLabel, limitsOf, limitsParam, sameLimits, type TableLimits } from '../../../shared/src/limits.ts';
 import { canTip, tipAmounts } from '../../../shared/src/tip.ts'; // v6.1 casino61
@@ -30,12 +31,16 @@ export interface TableTarget {
   station?: string;
   /** A solo table's limits for this sitting (a lobby's were set when it was made). */
   limits?: TableLimits;
+  /** 2.0: a solo table with bots at it (server/src/table/bots.ts). */
+  bots?: boolean;
 }
 
 /** What the app around the table wants to hear besides the view (the HUD, the camera). */
 export interface TableHooks {
   onTable?(snap: TableSnapshot): void;
   onSeat?(msg: SeatMsg): void;
+  /** 2.0: who is at the table, whenever that changes. */
+  onMembers?(members: readonly Member[]): void;
   /** A view asked to stand up; the app leaves the table the way Esc does. */
   onLeave?(): void;
   /** The lobby's chat room: new lines, the backlog after each snapshot, refusals (ui/chat). */
@@ -71,6 +76,7 @@ export class TableSession {
     const params: Record<string, string> = {};
     if (target.kind === 'solo' && target.variant) params.variant = target.variant;
     if (target.kind === 'solo' && target.limits) params.limits = limitsParam(target.limits);
+    if (target.kind === 'solo' && target.bots) params.bots = '1';
     if (target.station) params.station = target.station;
     this.pin = target.pin ?? null;
     this.socket = new Socket({
@@ -81,6 +87,7 @@ export class TableSession {
       onState: (s, code) => {
         // the view hears the link go and come back (an online game's auto-bet stops at once)
         this.view?.onConnection?.(s === 'open');
+        if (s !== 'open') for (const aid of [...this.skips.keys()]) this.skipped(aid, null);
         if (s === 'reconnecting') {
           this.kit.say('Reconnecting…', 4000);
           this.lost = true;
@@ -111,12 +118,27 @@ export class TableSession {
 
   readonly link: TableLink = {
     act: (a) => this.send({ t: 'act', aid: this.nextAid(), a }),
+    skip: (plan) =>
+      new Promise((done) => {
+        const aid = this.nextAid();
+        this.skips.set(aid, done);
+        // (the table answers in well under a second; one that doesn't isn't waited for forever)
+        setTimeout(() => this.skipped(aid, null), 15_000);
+        this.send({ t: 'skip', aid, plan });
+      }),
     buyIn: (amount) => this.send({ t: 'buyin', aid: this.nextAid(), amount }),
     topUp: (amount) => this.send({ t: 'topup', aid: this.nextAid(), amount }),
     cashOut: () => this.send({ t: 'cashout', aid: this.nextAid() }),
     ready: (on) => this.send({ t: 'ready', on }),
     leave: () => (this.hooks.onLeave ? this.hooks.onLeave() : this.leave()),
   };
+
+  /** Runs being played at once, waiting for what they came to, by their action id. */
+  private readonly skips = new Map<string, (d: SkipDone | null) => void>();
+  private skipped(aid: string, d: SkipDone | null): void {
+    this.skips.get(aid)?.(d);
+    this.skips.delete(aid);
+  }
 
   /**
    * Run `fn` once the events received so far have been shown, the view's own animations
@@ -209,6 +231,9 @@ export class TableSession {
         this.gen++;
         if (m.meta.pin) this.pin = m.meta.pin;
         const first = !this.snapshot;
+        // a table of your own with bots at it plays as a shared one, and the view shows it as one
+        this.solo = m.meta.mode === 'solo';
+        m.meta.mode = m.meta.config.mode;
         if (first) this.checkLimits(m);
         this.snapshot = m;
         // the table's sign shows this table's limits while you are at it
@@ -217,9 +242,10 @@ export class TableSession {
         view.onTable(m);
         this.paintTip();
         this.hooks.onTable?.(m);
+        this.hooks.onMembers?.(m.members);
         // 1.3: a lobby you've just come into (an invite, a PIN, the list) asks for the buy-in at
         // once as well, before it starts: sitting down is one step, not a button to find
-        if (m.you.status === 'watching' && (m.meta.mode === 'solo' || m.meta.started || (first && m.meta.mode === 'multi'))) void this.promptBuyIn();
+        if (m.you.status === 'watching' && (this.solo || m.meta.started || first)) void this.promptBuyIn();
         break;
       }
       case 'ev': {
@@ -247,16 +273,20 @@ export class TableSession {
           this.seatNext = null;
           this.view?.onSeat(m);
           this.paintTip();
-          if (m.status === 'watching' && this.snapshot?.meta.mode === 'solo' && m.stack === 0) void this.promptBuyIn();
+          if (m.status === 'watching' && this.solo && m.stack === 0) void this.promptBuyIn();
         });
         break;
       }
       case 'balance':
         session.balance(m.balance, m.inPlay, m.rev);
         break;
+      case 'skip':
+        this.skipped(m.aid, m.done);
+        break;
       case 'members':
         if (m.pin) this.pin = m.pin;
         this.view?.onMembers?.(m);
+        this.hooks.onMembers?.(m.members);
         break;
       case 'check': // v6 bot6: the Quick check is waiting (ui/check)
         dispatchEvent(new Event('casino:check'));
@@ -264,12 +294,14 @@ export class TableSession {
       case 'err':
         if (m.msg !== CHECK_MSG) this.kit.toast(m.msg, 'err'); // v6 bot6: the check's own panel says it
         this.view?.onError?.(m.code, m.msg);
+        if (m.ref) this.skipped(m.ref, null);
         break;
       case 'closed':
         if (!this.ended) this.onClosed();
         break;
       case 'chat':
       case 'chat.no':
+      case 'egg':
         this.hooks.onChat?.(m);
         break;
       case 'feat':
@@ -297,6 +329,8 @@ export class TableSession {
   }
 
   private prompting = false;
+  /** A table of your own (with or without bots). */
+  private solo = false;
   /** The lobby's PIN as last heard (members are told it), for reconnecting. */
   private pin: string | null = null;
   private leavePending = false;

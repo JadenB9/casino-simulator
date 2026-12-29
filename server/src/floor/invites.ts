@@ -12,6 +12,9 @@
 import { INVITE_MAX_TO, INVITE_MS, type ErrorCode, type FloorServerMsg, type Invite, type InviteClientMsg, type InviteSkip, type LobbySummary } from '../../../shared/src/protocol.ts';
 import { CATALOG, TABLE_ID_RE } from '../../../shared/src/games/catalog.ts';
 import type { GameId } from '../../../shared/src/engine.ts';
+import { standardLimits } from '../../../shared/src/limits.ts';
+import { botName, isBot, regularOf } from '../../../shared/src/bots/who.ts';
+import { tableBots } from './regulars.ts';
 import { ZONES, clampTo, inRect } from '../../../shared/src/zones.ts';
 import { LIFTS } from '../../../shared/src/lifts.ts';
 import type { FloorAtt, Presence } from './presence.ts';
@@ -44,6 +47,8 @@ export interface InviteDeps {
   socketsOf(accountId: number): WebSocket[];
   /** Every open floor socket. */
   sockets(): WebSocket[];
+  /** 2.0: open the table a bot asked someone over to (it is made when they say yes). */
+  openBots(p: { tableId: string; game: GameId; variant: string; hosts: number[] }): Promise<void>;
 }
 
 export class Invites {
@@ -144,6 +149,35 @@ export class Invites {
     send(ws, { t: 'invite.sent', table: msg.table, all, sent, skipped, ...(again ? { again } : {}) });
   }
 
+  /** 2.0: one of the bots asks a player over (regulars.ts). The table waits to be made until they come. */
+  fromBot(to: number, from: number, game: GameId, now: number): boolean {
+    const who = regularOf(from);
+    if (!who || this.skipReason(from, to, now, false)) return false;
+    this.purge(now);
+    this.count([{ key: `to:${to}`, n: TARGET_PER_MIN, ms: MINUTE }], now);
+    const variant = CATALOG[game].variants[0]?.id ?? '';
+    const limits = standardLimits(game);
+    const tableId = `${CATALOG[game].prefix}-${randomId(10)}`;
+    const invite: Invite = {
+      id: randomId(12),
+      from: { id: from, name: botName(who) },
+      tableId,
+      game,
+      variant,
+      private: false,
+      all: false,
+      lobby: { tableId, game, variant, leader: botName(who), players: 0, bots: tableBots(from, game).length, max: CATALOG[game].seats.max, started: true, ...(limits ? { limits } : {}) },
+      station: null,
+      at: now,
+      until: now + INVITE_MS,
+    };
+    this.sql.exec(`INSERT INTO invites (id, from_id, table_id, game, station, until) VALUES (?1, ?2, ?3, ?4, NULL, ?5)`, invite.id, from, tableId, game, invite.until);
+    this.sql.exec(`INSERT OR IGNORE INTO invite_to (invite_id, account_id) VALUES (?1, ?2)`, invite.id, to);
+    const data = JSON.stringify({ t: 'invited', invite } satisfies FloorServerMsg);
+    for (const s of this.deps.socketsOf(to)) trySend(s, data);
+    return true;
+  }
+
   /** Why an invite wouldn't reach this player now, or null if it will. */
   private skipReason(from: number, to: number, now: number, all: boolean): InviteSkip | null {
     const open = this.deps.socketsOf(to).filter((s) => s.readyState === WebSocket.OPEN);
@@ -194,6 +228,11 @@ export class Invites {
     if (!row) return no('NOT_FOUND', 'That invite has run out.');
     // Held somewhere (the jail): the invite can't take you out of it.
     if (att.confine) return no('NOT_ELIGIBLE', "You can't leave here just now.");
+    const bot = isBot(row.from_id);
+    if (bot) {
+      const game = row.game as GameId;
+      await this.deps.openBots({ tableId: row.table_id, game, variant: CATALOG[game].variants[0]?.id ?? '', hosts: tableBots(row.from_id, game) });
+    }
     const lobby = await this.deps.summary(row.table_id).catch(() => null);
     if (!lobby) return no('NOT_FOUND', 'That table has closed.');
     if (lobby.players >= lobby.max) return no('TABLE_FULL', 'That table is full now.');
@@ -207,7 +246,9 @@ export class Invites {
     const host = this.deps.presence.positionOf(row.from_id);
     if (host && inRect(ZONES.casino, host.x, host.z)) {
       if (Math.hypot(to.x - host.x, to.z - host.z) > NEAR_CM) to = { x: host.x, z: host.z };
-    } else {
+    } else if (!bot || !this.deps.presence.positionOf(me)) {
+      // (a bot's table is wherever the nearest one like it stands: you're put beside that. Bots ask
+      // when they please, a few times an hour, so there's no jumping about to be had from it)
       const here = this.deps.presence.positionOf(me);
       to = here && inRect(ZONES.casino, here.x, here.z) ? { x: here.x, z: here.z } : { x: LIFTS.casino.arrive.x, z: LIFTS.casino.arrive.z };
     }

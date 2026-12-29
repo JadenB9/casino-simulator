@@ -40,6 +40,16 @@
 .lobby-choice-aside.live { color: var(--win); }
 .lobby-choice-aside.lobby-choice-limits { font-size: 15px; color: var(--accent-hi); }
 .lobby-choice:disabled { cursor: default; opacity: 0.45; }
+/* 2.0: bots at your table, on or off */
+.lobby-company { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 4px 0 12px; }
+.lobby-company-title { display: block; font-size: 15px; font-weight: 600; }
+.lobby-company-note { display: block; margin-top: 1px; font-size: 13px; color: var(--ink-2); }
+.lobby-seg { display: flex; flex: none; border: 1px solid var(--line-strong); border-radius: 6px; overflow: hidden; }
+.lobby-seg button { min-width: 52px; border: 0; background: none; min-height: 36px; padding: 0 12px; font-size: 14px; font-weight: 600; color: var(--ink-2); cursor: pointer; }
+.lobby-seg button + button { border-left: 1px solid var(--line); }
+.lobby-seg button[aria-pressed='true'] { background: rgba(var(--accent-rgb), 0.22); color: var(--ink); }
+.lobby-seg button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.lb-pip.bot { background: rgba(var(--lift-rgb), 0.3); }
 
 .lobby-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 9px 16px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-3); }
 .lobby-foot-key { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
@@ -155,6 +165,15 @@
 .party-seg button[aria-pressed='true'] { background: rgba(var(--accent-rgb), 0.16); color: var(--accent-hi); }
 .party-seg button:disabled { cursor: default; opacity: 0.6; }
 .party-seg button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+/* 2.0: the party's bots, a few more or fewer */
+.party-bots { display: grid; grid-template-columns: minmax(0, 1fr) 30px 24px 30px; align-items: center; gap: 4px; }
+.party-bots-text { font-size: 14px; font-weight: 600; }
+.party-bots-note { display: block; font-size: 12px; font-weight: 400; color: var(--ink-2); }
+.party-bots button { height: 30px; border: 1px solid var(--line-strong); border-radius: 4px; font-size: 17px; line-height: 1; color: var(--ink); cursor: pointer; }
+.party-bots button:hover:not(:disabled) { border-color: var(--accent-hi); }
+.party-bots button:disabled { cursor: default; opacity: 0.4; }
+.party-bots button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.party-bots-n { text-align: center; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .party-row { display: flex; gap: 8px; }
 .party-sit .btn { flex: 1; }
 .party-row .btn { flex: 1; }
@@ -174,7 +193,8 @@
   .lobby-back { height: 44px; }
   .lobby-row { height: 48px; }
   .party-head { height: 44px; }
-  .party-seg button { height: 44px; }
+  .party-seg button, .party-bots button { height: 44px; }
+  .party-bots { grid-template-columns: minmax(0, 1fr) 44px 28px 44px; }
   .lobby-pin-input { height: 44px; }
 }
 /* A phone upright: the party panel under the HUD's two rows (the game's right-hand panels below

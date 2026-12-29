@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { DIFFICULTIES, SPECS, LEVELS, eggs, multiplier, ladder, returnAt, drawTower, bestStop, type Difficulty } from '../src/games/tower/rules.ts';
+import { DIFFICULTIES, SPECS, LEVELS, eggs, multiplier, ladder, surviveChance, worth, drawTower, type Difficulty } from '../src/games/tower/rules.ts';
 import { engine, type TowerAction, type TowerState, type TowerView } from '../src/games/tower/engine.ts';
 import { TableSim } from './helpers/table-sim.ts';
 import { seededRng } from './helpers/seeded.ts';
@@ -23,7 +23,8 @@ function tilesOf(sim: Sim): { safe: number; bad: number } {
   return { safe, bad: row[0]! };
 }
 
-// The published ladders (docs/rules/online-games.md §5.2): floor(99 × tiles^k / eggs^k) / 100.
+// The published ladders (docs/rules/online-games.md §5.2): 0.99 × (tiles / eggs)^k, cut to the cent
+// here (the game pays all of it).
 const PUBLISHED: Record<Difficulty, number[]> = {
   easy: [1.32, 1.76, 2.34, 3.12, 4.17, 5.56, 7.41, 9.88, 13.18],
   medium: [1.48, 2.22, 3.34, 5.01, 7.51, 11.27, 16.91, 25.37, 38.05],
@@ -45,39 +46,24 @@ describe('tower rules', () => {
   });
 
   it('pays the published ladder on every row of every difficulty', () => {
-    for (const d of DIFFICULTIES) expect(ladder(d).map((m) => m / 100)).toEqual(PUBLISHED[d]);
+    for (const d of DIFFICULTIES) expect(ladder(d).map((m) => Math.floor(m + 1e-6) / 100)).toEqual(PUBLISHED[d]);
     expect(multiplier('easy', 0)).toBe(0);
+    // Medium's first row is 0.99 × 3/2 = 1.485×, the half cent and all
+    expect(multiplier('medium', 1)).toBe(148.5);
   });
 
-  it('each multiplier is 0.99 / P(survive k) floored to the cent, checked in exact integers', () => {
+  it('each multiplier is 0.99 / P(survive k), and what it pays is that exactly', () => {
     for (const d of DIFFICULTIES) {
       const { tiles } = SPECS[d];
-      const g = eggs(d);
       for (let k = 1; k <= LEVELS; k++) {
-        const m = BigInt(multiplier(d, k));
-        // m ≤ 99 × tiles^k / g^k < m + 1
-        const top = 99n * BigInt(tiles) ** BigInt(k);
-        const bottom = BigInt(g) ** BigInt(k);
-        expect(m * bottom <= top).toBe(true);
-        expect((m + 1n) * bottom > top).toBe(true);
+        expect(surviveChance(d, k)).toBeCloseTo((eggs(d) / tiles) ** k, 12);
+        expect((multiplier(d, k) / 99) * surviveChance(d, k)).toBeCloseTo(1, 12);
+        // the exact worth of a cash-out, in whole numbers: bet × 99 × tiles^k / (100 × eggs^k)
+        const w = worth(700, d, k);
+        expect(w.num * 100n * BigInt(eggs(d)) ** BigInt(k)).toBe(w.den * 700n * 99n * BigInt(tiles) ** BigInt(k));
+        expect(Number(w.num) / Number(w.den) / 7).toBeCloseTo(multiplier(d, k), 5);
       }
     }
-  });
-
-  it('cashing out on any row returns at most 99% (exactly), and exactly 99% where the floor takes nothing', () => {
-    for (const d of DIFFICULTIES) {
-      for (let k = 1; k <= LEVELS; k++) {
-        const r = returnAt(d, k);
-        expect(r.num * 100).toBeLessThanOrEqual(r.den * 99);
-        // within a cent of the multiplier: the floor takes less than 0.01 × P(survive)
-        expect(r.den * 99 - r.num * 100).toBeLessThan(eggs(d) ** k * 100);
-      }
-    }
-    for (const d of ['hard', 'expert', 'master'] as const) {
-      for (let k = 1; k <= LEVELS; k++) expect(returnAt(d, k).num * 100).toBe(returnAt(d, k).den * 99);
-    }
-    // the lowest return on the board: Medium rows 1 and 2, 1.48 × 2/3 and 2.22 × 4/9
-    expect(returnAt('medium', 1)).toEqual({ num: 148 * 2, den: 300 });
   });
 
   it('builds rows with exactly the right number of distinct dragons, uniformly placed', () => {
@@ -101,18 +87,6 @@ describe('tower rules', () => {
       expect(chiSquareUniform(counts[d])).toBeLessThan(16.27);
     }
   });
-
-  it('points Tips at the row with the best exact return', () => {
-    // Hard, Expert and Master return exactly 99% everywhere: the first row is as good as any.
-    expect(bestStop('hard', 0)).toBe(1);
-    expect(bestStop('master', 5)).toBe(5);
-    // Easy rows 1 and 2 are 99% exactly; from row 2 on, row 2 is the best.
-    expect(bestStop('easy', 0)).toBe(1);
-    expect(bestStop('easy', 2)).toBe(2);
-    // Medium: rows 1-2 give 98.67%, row 8 gives 98.99%, the best of the ladder.
-    expect(bestStop('medium', 0)).toBe(8);
-    expect(bestStop('medium', 9)).toBe(9);
-  });
 });
 
 describe('tower engine', () => {
@@ -128,7 +102,7 @@ describe('tower engine', () => {
     expect(JSON.stringify(sim.lastEvents)).not.toMatch(/tower|bad/);
     // a safe pick shows only that it was safe
     sim.act(0, { type: 'pick', tile: tilesOf(sim).safe });
-    expect(sim.lastEvents).toEqual([{ type: 'pick', row: 0, tile: sim.state.picks[0], safe: true, mult: 148 }]);
+    expect(sim.lastEvents).toEqual([{ type: 'pick', row: 0, tile: sim.state.picks[0], safe: true, mult: 148.5 }]);
     expect(sim.view(null).tower).toBeNull();
     expect(sim.engine.liveBets(sim.state, 0)).toBe(1_000);
   });
@@ -138,14 +112,18 @@ describe('tower engine', () => {
     sim.act(0, { type: 'bet', amount: 1_000, difficulty: 'easy' });
     expect(sim.act(0, { type: 'cashout' }, { allowRefusal: true }).refused).toBe('WRONG_PHASE');
     for (let k = 0; k < 3; k++) sim.act(0, { type: 'pick', tile: tilesOf(sim).safe });
-    expect(sim.view(0)).toMatchObject({ level: 3, mult: 234 });
+    // 0.99 × (4/3)^3 = 2.34666...×: $10 is worth $23.4666..., so $23.46 or $23.47
+    expect(sim.view(0).level).toBe(3);
+    expect(sim.view(0).mult).toBeCloseTo(234.6667, 3);
     const tower = sim.state.bad;
     sim.act(0, { type: 'cashout' });
-    expect(sim.stack(0)).toBe(99_000 + 2_340);
     const v = sim.view(0);
-    expect(v.result).toEqual({ outcome: 'cashout', level: 3, mult: 234, payout: 2_340 });
+    const paid = v.result!.payout;
+    expect([2_346, 2_347]).toContain(paid);
+    expect(sim.stack(0)).toBe(99_000 + paid);
+    expect(v.result).toEqual({ outcome: 'cashout', level: 3, mult: v.mult, payout: paid });
     expect(v.tower).toEqual(tower);
-    expect(sim.rounds).toEqual([{ seat: 0, wagered: 1_000, returned: 2_340 }]);
+    expect(sim.rounds).toEqual([{ seat: 0, wagered: 1_000, returned: paid }]);
     expect(sim.engine.liveBets(sim.state, 0)).toBe(0);
   });
 
@@ -254,7 +232,7 @@ describe('tower exact return', () => {
     }
   });
 
-  it('the engine pays exactly multiplier × P(survive) on every row it can reach, over every tower (enumerated)', () => {
+  it('the engine pays exactly 99% over every tower, on every row it can reach (enumerated)', () => {
     // As many rows as can be enumerated whole: 16,384 Easy towers, 19,683 Medium, 512 Hard,
     // 7,776 Expert and 13,824 Master (each draw sequence equally likely).
     const depth: Record<Difficulty, number> = { easy: 7, medium: 9, hard: 9, expert: 5, master: 3 };
@@ -265,6 +243,9 @@ describe('tower exact return', () => {
       // survived[k]: towers on which the plan (pick tile row % tiles) finds k eggs or more
       const survived = new Array<number>(K + 1).fill(0);
       let paidAtTop = 0;
+      const w = worth(100, d, K);
+      const whole = Number(w.num / w.den);
+      const cents = new Set(w.num % w.den === 0n ? [0, whole] : [0, whole, whole + 1]);
       for (let n = 0; n < total; n++) {
         const draws: number[] = [];
         for (let r = 0, x = n; r < K; r++, x = Math.floor(x / row.length)) draws.push(...row[x % row.length]!);
@@ -274,7 +255,9 @@ describe('tower exact return', () => {
         const v = sim.view(0);
         for (let k = 0; k <= v.level; k++) survived[k]!++;
         if (sim.state.phase === 'climbing') sim.act(0, { type: 'cashout' });
-        paidAtTop += sim.view(0).result!.payout;
+        const got = sim.view(0).result!.payout;
+        if (!cents.has(got)) throw new Error(`${d}: paid ${got}, due ${whole} and a part`);
+        if (got > 0) paidAtTop++;
       }
       const g = eggs(d);
       const { tiles } = SPECS[d];
@@ -282,8 +265,9 @@ describe('tower exact return', () => {
         // P(k safe rows) = (eggs / tiles)^k exactly
         expect(survived[k]! * tiles ** k).toBe(total * g ** k);
       }
-      // cash out at row K: sum of payouts (cents on $1) = total × m × P(K) exactly
-      expect(paidAtTop * tiles ** K).toBe(total * multiplier(d, K) * g ** K);
+      // every tower that survives to row K pays its worth (the whole cents, and the part left over
+      // as a fair draw): towers paid × worth over all of them is 99 cents on the dollar, exactly
+      expect(BigInt(paidAtTop) * w.num).toBe(99n * BigInt(total) * w.den);
     }
   });
 });

@@ -4,12 +4,13 @@
 // equal to the target loses either way.
 //
 // The multiplier is 99% of fair: with c winning rolls out of 10,000 it is 9,900 / c (2.0000x at
-// 4,950). A win pays the bet times that, floored to the cent, so the return is exactly
-// c · floor(bet · 9900 / c) / (10,000 · bet): 99% whenever c divides bet · 9900 (in cents), and
-// never more than one cent per win below it. Chances run from 0.01% (9,900x) to 98% (1.0102x).
+// 4,950), and a win is worth the bet times that to the last digit (exact.ts pays the part of a cent
+// left over as a fair draw). So every chance returns exactly 99% at every bet. Chances run from
+// 0.01% (9,900x) to 98% (1.0102x).
 
 import { randInt, type Rng } from '../../rng.ts';
 import type { Cents } from '../../money.ts';
+import { fairCents, type Worth } from '../exact.ts';
 
 /** Rolls 0.00 to 99.99, as hundredths. */
 export const GRID = 10_000;
@@ -43,46 +44,17 @@ export function wins(roll: number, target: number, over: boolean): boolean {
   return over ? roll > target : roll < target;
 }
 
-/** floor(a / b) for non-negative integers, exact even where a / b rounds up to a whole number. */
-export function floorDiv(a: number, b: number): number {
-  let q = Math.floor(a / b);
-  if (q * b > a) q--;
-  else if ((q + 1) * b <= a) q++;
-  return q;
+/** What a winning bet is worth (stake included): bet · 9900 / chance. */
+export function worth(bet: Cents, chance: number): Worth {
+  return { num: BigInt(bet) * BigInt(RETURN_ROLLS), den: BigInt(chance) };
 }
 
-/** What a winning bet pays back (stake included): bet · 9900 / chance, floored to the cent. */
-export function winPayout(bet: Cents, chance: number): Cents {
-  return floorDiv(bet * RETURN_ROLLS, chance);
+/** The same, paid in whole cents. */
+export function winPayout(bet: Cents, chance: number, rng: Rng): Cents {
+  return fairCents(worth(bet, chance), rng);
 }
 
-/** The multiplier the page shows: 9900 / chance, before any cent is floored away. */
+/** The multiplier: 9900 / chance. */
 export function multiplierOf(chance: number): number {
   return RETURN_ROLLS / chance;
-}
-
-/**
- * The exact return of a bet as a fraction: the winning rolls times the floored payout, over
- * 10,000 rolls times the bet. It is 99/100 exactly when chance divides bet · 9900.
- */
-export function exactReturn(bet: Cents, chance: number): { num: number; den: number } {
-  return { num: chance * winPayout(bet, chance), den: GRID * bet };
-}
-
-export function rtpOf(bet: Cents, chance: number): number {
-  const { num, den } = exactReturn(bet, chance);
-  return num / den;
-}
-
-/**
- * The nearest chance to `chance` whose win pays exactly 99% at this bet (no cent floored away),
- * for the tips; ties go to the higher chance.
- */
-export function nearestExactChance(bet: Cents, chance: number): number {
-  for (let d = 0; d < MAX_CHANCE; d++) {
-    for (const c of [chance + d, chance - d]) {
-      if (c >= MIN_CHANCE && c <= MAX_CHANCE && (bet * RETURN_ROLLS) % c === 0) return c;
-    }
-  }
-  return chance;
 }

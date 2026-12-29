@@ -25,6 +25,10 @@ import { engine as coinflip } from './coinflip/engine.ts';
 import { engine as wheel } from './wheel/engine.ts';
 import { engine as cases } from './cases/engine.ts';
 import { engine as diamonds } from './diamonds/engine.ts';
+import { engine as crossing } from './crossing/engine.ts';
+import { engine as pump } from './pump/engine.ts';
+import { engine as snakes } from './snakes/engine.ts';
+import { engine as rps } from './rps/engine.ts';
 import { engine as letitride } from './letitride/engine.ts';
 import { engine as paigow } from './paigow/engine.ts';
 import { engine as bingo } from './bingo/engine.ts';
@@ -60,6 +64,10 @@ export const ENGINES: Record<GameId, AnyEngine> = {
   wheel,
   cases,
   diamonds,
+  crossing,
+  pump,
+  snakes,
+  rps,
   letitride,
   paigow,
   bingo,

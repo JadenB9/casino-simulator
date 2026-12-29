@@ -77,6 +77,10 @@ export const CATALOG: Record<GameId, GameInfo> = {
   wheel: { id: 'wheel', name: 'Wheel', prefix: 'wh', seats: { min: 1, max: 1 }, multiplayer: false, variants: [], online: true },
   cases: { id: 'cases', name: 'Cases', prefix: 'ca', seats: { min: 1, max: 1 }, multiplayer: false, variants: [], online: true },
   diamonds: { id: 'diamonds', name: 'Diamonds', prefix: 'dm', seats: { min: 1, max: 1 }, multiplayer: false, variants: [], online: true },
+  crossing: { id: 'crossing', name: 'Crossing', prefix: 'cx', seats: { min: 1, max: 1 }, multiplayer: false, variants: [], online: true },
+  pump: { id: 'pump', name: 'Pump', prefix: 'pm', seats: { min: 1, max: 1 }, multiplayer: false, variants: [], online: true },
+  snakes: { id: 'snakes', name: 'Snakes', prefix: 'sn', seats: { min: 1, max: 1 }, multiplayer: false, variants: [], online: true },
+  rps: { id: 'rps', name: 'Rock Paper Scissors', prefix: 'rp', seats: { min: 1, max: 1 }, multiplayer: false, variants: [], online: true },
   letitride: { id: 'letitride', name: 'Let It Ride', prefix: 'lr', seats: { min: 1, max: 7 }, multiplayer: true, variants: [] },
   paigow: { id: 'paigow', name: 'Pai Gow Poker', prefix: 'pg', seats: { min: 1, max: 6 }, multiplayer: true, variants: [] },
   bingo: { id: 'bingo', name: 'Bingo', prefix: 'bg', seats: { min: 1, max: 40 }, multiplayer: true, variants: [], autoStart: true },
@@ -100,7 +104,7 @@ export function variantOf(id: GameId, asked: unknown): string {
 }
 
 /** Lobby tables: game prefix + 10 base-36 characters (about 52 bits), so they can't be guessed. */
-export const TABLE_ID_RE = /^(bj|rl|cr|bc|sl|vp|tc|he|hc|wr|b6|sb|pk|tw|mn|dc|lb|kn|hl|cs|bw|cf|wh|ca|dm|lr|pg|bg|pa)-[a-z0-9]{10}$/;
+export const TABLE_ID_RE = /^(bj|rl|cr|bc|sl|vp|tc|he|hc|wr|b6|sb|pk|tw|mn|dc|lb|kn|hl|cs|bw|cf|wh|ca|dm|lr|pg|bg|pa|cx|pm|sn|rp)-[a-z0-9]{10}$/;
 
 /** Solo sessions are named by the server from the player's token, never by the client. */
 export function soloTableName(game: GameId, variant: string, accountId: number): string {

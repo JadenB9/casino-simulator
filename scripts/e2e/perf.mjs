@@ -20,6 +20,7 @@
 // Bots log in as perfbot00.. with the dev password.
 
 import { chromium } from 'playwright';
+import './alone.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { startBots } from './perf-bots.mjs';
 

@@ -8,11 +8,11 @@
 // tower is shown.
 
 import { type Cents, DOLLAR, checkBet, formatMoney } from '../../money.ts';
-import { randInt } from '../../rng.ts';
+import { randInt, type Rng } from '../../rng.ts';
 import type { GameEngine, Step, Refusal, TableConfig, TableMode, GameEvent } from '../../engine.ts';
 import { refuse, seatOf } from '../../engine.ts';
 import { isObj, isInt, isAmount } from '../../protocol.ts';
-import { type Difficulty, LEVELS, SPECS, isDifficulty, multiplier, drawTower } from './rules.ts';
+import { type Difficulty, LEVELS, SPECS, isDifficulty, multiplier, payoutFor, drawTower } from './rules.ts';
 
 export type TowerAction =
   | { type: 'bet'; amount: Cents; difficulty: Difficulty }
@@ -95,12 +95,11 @@ function level(s: TowerState): number {
 }
 
 /** End the round: pay `mult` (0 on a bust), show the tower. */
-function finish(s: TowerState, outcome: TowerResult['outcome'], events: GameEvent[]): Step<TowerState> {
+function finish(s: TowerState, outcome: TowerResult['outcome'], events: GameEvent[], rng: Rng): Step<TowerState> {
   const seat = s.seat!;
   const climbed = outcome === 'bust' ? s.picks.length - 1 : s.picks.length;
   const mult = outcome === 'bust' ? 0 : multiplier(s.difficulty, climbed);
-  // Whole-dollar bets times a multiplier in hundredths: always a whole number of cents.
-  const payout = (s.bet / 100) * mult;
+  const payout = outcome === 'bust' ? 0 : payoutFor(s.bet, s.difficulty, climbed, rng);
   s.result = { outcome, level: climbed, mult, payout };
   s.phase = 'over';
   events.push({ type: 'over', round: s.round, outcome, level: climbed, mult, payout, bet: s.bet, tower: s.bad });
@@ -113,18 +112,18 @@ function finish(s: TowerState, outcome: TowerResult['outcome'], events: GameEven
 }
 
 /** Pick `tile` on the next row. */
-function pick(s: TowerState, tile: number): Step<TowerState> {
+function pick(s: TowerState, tile: number, rng: Rng): Step<TowerState> {
   const row = s.picks.length;
   const safe = !s.bad[row]!.includes(tile);
   s.picks.push(tile);
   const events: GameEvent[] = [];
   if (!safe) {
     events.push({ type: 'pick', row, tile, safe: false, mult: 0 });
-    return finish(s, 'bust', events);
+    return finish(s, 'bust', events, rng);
   }
   const climbed = row + 1;
   events.push({ type: 'pick', row, tile, safe: true, mult: multiplier(s.difficulty, climbed) });
-  if (climbed === LEVELS) return finish(s, 'top', events);
+  if (climbed === LEVELS) return finish(s, 'top', events, rng);
   return { state: s, events };
 }
 
@@ -172,13 +171,13 @@ export const engine: GameEngine<TowerState, TowerAction, TowerView> = {
 
     if (action.type === 'cashout') {
       if (state.picks.length === 0) return refuse('WRONG_PHASE', 'Find the first egg before cashing out.');
-      return finish(structuredClone(state), 'cashout', []);
+      return finish(structuredClone(state), 'cashout', [], ctx.rng);
     }
 
     const tiles = SPECS[state.difficulty].tiles;
     const tile = action.type === 'random' ? randInt(ctx.rng, tiles) : action.tile;
     if (!Number.isInteger(tile) || tile < 0 || tile >= tiles) return refuse('BAD_REQUEST', `Pick one of the ${tiles} tiles.`);
-    return pick(structuredClone(state), tile);
+    return pick(structuredClone(state), tile, ctx.rng);
   },
 
   // Nothing here runs on a clock: the tower waits for the player.
@@ -190,12 +189,12 @@ export const engine: GameEngine<TowerState, TowerAction, TowerView> = {
     return { state, events: [] };
   },
 
-  seatLeaving(state, seat) {
+  seatLeaving(state, seat, ctx) {
     if (state.phase !== 'climbing' || state.seat !== seat) return { state, events: [] };
     const s = structuredClone(state);
     // Standing up with eggs found cashes them out; before the first pick nothing has been risked
     // yet, so the stake simply comes back (no round is counted).
-    if (s.picks.length > 0) return finish(s, 'cashout', []);
+    if (s.picks.length > 0) return finish(s, 'cashout', [], ctx.rng);
     s.phase = 'idle';
     s.bad = [];
     return { state: s, events: [{ type: 'void', round: s.round, bet: s.bet }], chips: [{ seat, payout: s.bet }] };

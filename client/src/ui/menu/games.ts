@@ -25,7 +25,7 @@ export const GAME_TILES: readonly GameTile[] = [
   { id: 'baccarat', spot: 'Baccarat', name: 'Baccarat', rtp: 98.94 },
   { id: 'craps', spot: 'Craps', name: 'Craps', rtp: 98.64 },
   { id: 'videopoker', spot: 'Video Poker', name: 'Video Poker', rtp: 99.54 },
-  { id: 'bigsix', spot: 'Big Six Wheel', name: 'Big Six', rtp: 88.89 },
+  { id: 'crash', spot: 'Crash', name: 'Crash', rtp: 99 },
 ];
 
 /** Room for the wall beside the card. */

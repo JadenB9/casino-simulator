@@ -1,6 +1,6 @@
 // Where everything of the cars' goes on the ground floor, in metres (zones.ts has the lots in
-// centimetres): the valet lot's stalls and which of them have a car in, the drive a called car
-// takes to the curb and away, and the garage across the street with its bays. Pure data and
+// centimetres): the valet lot's stalls and which of them have a car in, the drive's lanes, and the
+// garage across the street with its bays (the way a called car takes is drives.ts). Pure data and
 // functions, so the layout can be checked without drawing it.
 
 import { CARS } from '../../../../shared/src/items.ts';
@@ -28,11 +28,6 @@ export const GARAGE_LOT = metres(LOTS.garage);
 /** The drive's near lane (called cars stop here, at the curb) and its far lane (the way past). */
 export const CURB_LANE = CURB[0]!.x;
 export const THROUGH_LANE = 135.8;
-/** The far end of the drive, where a car turns off for the street, and the street's lane. */
-export const EXIT_Z = -44;
-export const STREET_X = 156;
-/** The aisle between the valet's two stacked rows (a called car comes out of it). */
-const STACK_AISLE = 143.8;
 const STACK_START = 11.4;
 export const STALL_W = 2.7;
 export const STALL_D = 5.2;
@@ -69,68 +64,6 @@ export function parked(list: readonly Stall[] = stalls(), seed = 20260925, fill 
     out.push({ stall, id, paint: LOT_PAINTS[Math.floor(rnd() * LOT_PAINTS.length)]! });
   }
   return out;
-}
-
-/** A point on the way (metres). */
-export interface Waypoint {
-  x: number;
-  z: number;
-}
-
-/**
- * A called car's way to the curb: out of the stacks' aisle north of the plaza, across to the
- * drive's far lane, down it, and over into its space at the curb, nose south.
- */
-export function arrivalPath(slot: number): Waypoint[] {
-  const c = CURB[slot] ?? CURB[0]!;
-  return [
-    { x: STACK_AISLE, z: 26 },
-    { x: STACK_AISLE, z: 13 },
-    { x: STACK_AISLE - 2.4, z: 10.6 },
-    { x: THROUGH_LANE + 1.4, z: 10.6 },
-    { x: THROUGH_LANE, z: 9.2 },
-    { x: THROUGH_LANE, z: Math.min(8.4, c.z + 7) },
-    { x: CURB_LANE + 0.6, z: c.z + 2.6 },
-    { x: CURB_LANE, z: c.z },
-  ];
-}
-
-/** And away: out of the space, down the far lane to the end of the drive, and off along the street. */
-export function departurePath(slot: number): Waypoint[] {
-  const c = CURB[slot] ?? CURB[0]!;
-  return [
-    { x: CURB_LANE, z: c.z },
-    { x: CURB_LANE + 0.5, z: c.z - 2.5 },
-    { x: THROUGH_LANE, z: c.z - 6 },
-    { x: THROUGH_LANE, z: EXIT_Z + 2.5 },
-    { x: THROUGH_LANE + 2.5, z: EXIT_Z },
-    { x: STREET_X - 2.5, z: EXIT_Z },
-    { x: STREET_X, z: EXIT_Z - 2.5 },
-    { x: STREET_X, z: -60 },
-  ];
-}
-
-/** A path's length and a point `d` metres along it, with the heading (yaw) there. */
-export function along(path: readonly Waypoint[], d: number): { x: number; z: number; yaw: number; done: boolean } {
-  let left = Math.max(0, d);
-  for (let i = 0; i < path.length - 1; i++) {
-    const a = path[i]!;
-    const b = path[i + 1]!;
-    const len = Math.hypot(b.x - a.x, b.z - a.z);
-    if (left <= len || i === path.length - 2) {
-      const k = len > 0 ? Math.min(1, left / len) : 1;
-      return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, yaw: Math.atan2(b.x - a.x, b.z - a.z), done: left >= len - 1e-6 && i === path.length - 2 };
-    }
-    left -= len;
-  }
-  const last = path.at(-1)!;
-  return { x: last.x, z: last.z, yaw: 0, done: true };
-}
-
-export function pathLength(path: readonly Waypoint[]): number {
-  let n = 0;
-  for (let i = 0; i < path.length - 1; i++) n += Math.hypot(path[i + 1]!.x - path[i]!.x, path[i + 1]!.z - path[i]!.z);
-  return n;
 }
 
 // --- the garage ----------------------------------------------------------------------------

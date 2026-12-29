@@ -3,13 +3,14 @@
 //   presence.ts   who is here, where they are, who is sitting where, the online count
 //   directory.ts  the lobby list and private-lobby PINs
 //   chat.ts       the floor's chat room
+//   dm.ts         private messages between two players
 //   fx.ts         effects bought in the shop, and the lobby's statues
 //   invites.ts    invites to a lobby table (v6 invite6)
 // Each keeps anything that must survive hibernation in this object's SQLite storage or in the
 // sockets' attachments; memory is only a cache. The object's one alarm closes idle sockets.
 
 import { DurableObject } from 'cloudflare:workers';
-import { CLOSE, EMOTES, IDLE_MS, MAX_FLOOR_FRAME, PROTOCOL_VERSION, parseFloorMsg, parseSay, type EmoteId, type FloorServerMsg, type LobbySummary } from '../../../shared/src/protocol.ts';
+import { CLOSE, EMOTES, IDLE_MS, MAX_FLOOR_FRAME, PROTOCOL_VERSION, parseDm, parseFloorMsg, parseSay, type EmoteId, type FloorServerMsg, type LobbySummary } from '../../../shared/src/protocol.ts';
 import { isGameId } from '../../../shared/src/games/catalog.ts';
 import type { GameId } from '../../../shared/src/engine.ts';
 import { lookFromJson, type Look } from '../../../shared/src/look.ts';
@@ -17,6 +18,8 @@ import { carItem, effectItem, isFreeEmote, type FxEvent, type Statue } from '../
 import { Presence, type FloorAtt } from './presence.ts';
 import { Directory, ipKey } from './directory.ts';
 import { FloorChat } from './chat.ts';
+import { hello, isHello } from '../egg.ts';
+import { FloorDms } from './dm.ts';
 import { Wins, type BigWinReport } from './wins.ts';
 import { Effects, Statues, fxKey, type Reserve } from './fx.ts';
 import { Valet, type CallResult } from './valet.ts'; // v6 cars6
@@ -29,7 +32,11 @@ import { MAX_RATE, gunItem } from '../../../shared/src/arms.ts'; // v7
 import { ride } from './lift.ts'; // v6 city6
 import { Bucket, KeyedBuckets } from '../ratelimit.ts';
 import { spendTicket } from '../tickets.ts';
+import { getAccount } from '../db.ts';
 import { Invites } from './invites.ts'; // v6 invite6
+import { FloorRegulars } from './regulars.ts'; // 2.0
+import { cryptoRng } from '../../../shared/src/rng.ts';
+import { ZONES, inRect } from '../../../shared/src/zones.ts';
 import type { CasinoTable } from '../table/host.ts'; // v6 invite6
 import { Law, type HotReport, type StrikeResult } from '../law.ts'; // v6 law6
 // v6 celebs6: celebrities and the gift box
@@ -77,6 +84,7 @@ export class CasinoFloor extends DurableObject<Env> {
   readonly presence: Presence;
   readonly directory: Directory;
   readonly chat: FloorChat;
+  readonly dms: FloorDms;
   /** features: big-win announcements (wins.ts) */
   readonly wins: Wins;
   /** v6: effects bought in the shop, and the lobby's statues (fx.ts) */
@@ -84,6 +92,8 @@ export class CasinoFloor extends DurableObject<Env> {
   readonly statues: Statues;
   /** v6 invite6: invites to a lobby table (invites.ts) */
   readonly invites: Invites;
+  /** 2.0: the bots who ask you over to their tables (regulars.ts) */
+  readonly regulars: FloorRegulars;
   /** v6 law6: punches, the staff's catches, jail (server/src/law.ts) */
   readonly law: Law;
   /** v6 cars6: the valet's curb (valet.ts) */
@@ -104,6 +114,11 @@ export class CasinoFloor extends DurableObject<Env> {
     this.presence = new Presence(ctx, (msg, except) => this.broadcast(msg, except));
     this.directory = new Directory(ctx, (msg, game) => this.toWatchers(msg, game));
     this.chat = new FloorChat(ctx, (msg) => this.broadcast(msg));
+    this.dms = new FloorDms(ctx.storage.sql, {
+      room: this.chat.room,
+      sendTo: (id, msg) => this.sendTo(id, msg),
+      nameOf: async (id) => this.presence.whereIs(id)?.name ?? (await getAccount(this.env.DB, id))?.name ?? null,
+    });
     this.wins = new Wins(ctx, (msg) => this.broadcast(msg));
     this.fx = new Effects(ctx, (msg) => this.broadcast(msg));
     this.statues = new Statues(ctx, (msg) => this.broadcast(msg));
@@ -117,6 +132,18 @@ export class CasinoFloor extends DurableObject<Env> {
       },
       socketsOf: (accountId) => this.ctx.getWebSockets(`a:${accountId}`),
       sockets: () => this.ctx.getWebSockets(),
+      openBots: async ({ tableId, game, variant, hosts }) => {
+        const ns = env.TABLE as unknown as DurableObjectNamespace<CasinoTable>;
+        await ns.get(ns.idFromName(tableId)).init({ name: tableId, game, variant, mode: 'multi', visibility: 'public', pin: null, hosts });
+      },
+    });
+    this.regulars = new FloorRegulars({
+      rng: cryptoRng(),
+      free: (id) => {
+        const at = this.presence.standing().find((s) => s.accountId === id);
+        return !!at && !at.at && !at.seat && !at.car && at.apt === null && inRect(ZONES.casino, at.x, at.z) && !this.law.isConfined(id);
+      },
+      ask: (id, from, game, now) => this.invites.fromBot(id, from, game, now),
     });
     this.law = new Law(ctx, env, this.presence, (msg) => this.broadcast(msg), (id, msg) => this.sendTo(id, msg));
     this.valet = new Valet((msg) => this.broadcast(msg)); // v6 cars6
@@ -195,6 +222,7 @@ export class CasinoFloor extends DurableObject<Env> {
     // v7.1: an owner's floor in the tower, up to date
     if (kit.home > 0) this.tower.upsert({ id: accountId, name, tier: kit.home, items: [...kit.homes, ...kit.guns] });
     this.chat.join(server);
+    this.dms.greet(server, accountId, Date.now()); // private messages waiting, and who is blocked
     this.wins.greet(server); // features: the recent big wins, after hello
     this.fx.greet(server, Date.now()); // v6: effects playing or queued
     this.law.greet(accountId, Date.now()); // v6 law6: the detours under way; an inmate back inside
@@ -221,6 +249,15 @@ export class CasinoFloor extends DurableObject<Env> {
       console.error('floor message failed', err);
       this.send(ws, { t: 'err', code: 'INTERNAL', msg: 'Something went wrong on the floor.' });
     }
+  }
+
+  /** 2.0: the easter egg (egg.ts), to every tab of whoever said it. */
+  private async sayHello(ws: WebSocket): Promise<void> {
+    const att = ws.deserializeAttachment() as FloorAtt | null;
+    if (!att || !this.bucketsFor(ws).misc.take()) return;
+    const msg = await hello(this.env.DB, att.accountId, Date.now());
+    if (msg.t === 'egg') this.sendTo(att.accountId, msg);
+    else this.send(ws, msg);
   }
 
   private async onFrame(ws: WebSocket, raw: string | ArrayBuffer): Promise<void> {
@@ -252,7 +289,18 @@ export class CasinoFloor extends DurableObject<Env> {
     if (say) {
       this.presence.touch(ws, Date.now());
       this.fairSaw(ws, null); // v6 bot6
+      if (isHello(say.text)) return this.sayHello(ws);
       return this.chat.say(ws, say.text);
+    }
+    // Private messages (dm.ts): a line keeps the chat's limits, the rest count as misc. Reading
+    // one doesn't count as being here: an open conversation says so by itself.
+    const dm = parseDm(data);
+    if (dm) {
+      if (dm.t !== 'dm' && !b.misc.take()) return this.strike(ws, b);
+      if (dm.t !== 'dm.read') this.presence.touch(ws, Date.now());
+      if (dm.t === 'dm') this.fairSaw(ws, null); // v6 bot6
+      if (dm.t === 'dm' && isHello(dm.text)) return this.sayHello(ws);
+      return this.dms.onMessage(ws, dm);
     }
     const msg = parseFloorMsg(data, isGameId);
     if (!msg) {
@@ -273,6 +321,10 @@ export class CasinoFloor extends DurableObject<Env> {
       this.strike(ws, b);
       return;
     }
+    if (msg.t === 'mv' || msg.t === 'here') {
+      const id = this.presence.accountOf(ws);
+      if (id !== null) this.regulars.saw(id, Date.now());
+    }
     if (msg.t === 'watch') {
       this.directory.watch(ws, msg.game);
       this.presence.touch(ws, Date.now());
@@ -290,6 +342,8 @@ export class CasinoFloor extends DurableObject<Env> {
     } else if (msg.t === 'invite' || msg.t === 'invite.take' || msg.t === 'invite.dnd') {
       // v6 invite6: sending, joining with and turning off invites (invites.ts)
       if (msg.t !== 'invite.dnd') this.presence.touch(ws, Date.now());
+      const id = this.presence.accountOf(ws);
+      if (msg.t === 'invite.take' && id !== null) this.regulars.joined(id);
       await this.invites.onMessage(ws, msg);
     } else if (msg.t === 'lift') {
       // v6 city6: the elevator (lift.ts): from beside its doors, not at a table, not while held
@@ -452,6 +506,7 @@ export class CasinoFloor extends DurableObject<Env> {
       this.presence.onClose(ws);
     }
     this.chat.room.forget(accountId);
+    this.dms.forget(accountId);
     this.wins.forget(accountId);
     this.fx.forget(accountId);
     this.tower.forget(accountId);

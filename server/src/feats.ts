@@ -353,6 +353,32 @@ function momentsAt(
       if (pattern === 'five') moments.push('dm-five');
       break;
     }
+    case 'crossing': {
+      const e = any('over')[0];
+      if (e && e.outcome !== 'bust' && num(e.steps) >= 10) moments.push('cx-far');
+      if (e?.outcome === 'top') moments.push('cx-over');
+      break;
+    }
+    case 'pump': {
+      const e = any('over')[0];
+      if (e && e.outcome !== 'bust' && num(e.steps) >= 10) moments.push('pm-ten');
+      if (e?.outcome === 'top') moments.push('pm-full');
+      break;
+    }
+    case 'snakes': {
+      const e = any('over')[0];
+      const path = (state as { path?: number[]; opts?: { difficulty?: string } } | null)?.path ?? [];
+      const board = (e?.opts as { difficulty?: string } | undefined)?.difficulty;
+      if (e?.outcome === 'top') moments.push('sn-five');
+      if (e && e.outcome !== 'bust' && (board === 'expert' || board === 'master') && path.some((m) => m === 11 || m === 66)) moments.push('sn-ends');
+      break;
+    }
+    case 'rps': {
+      const e = any('over')[0];
+      if (e && e.outcome !== 'bust' && num(e.steps) >= 5) moments.push('rp-five');
+      if (e && e.outcome !== 'bust' && num(e.steps) >= 10) moments.push('rp-ten');
+      break;
+    }
     case 'bingo': {
       // Prizes are paid ball by ball, games before the round is; the cards in the engine's state
       // hold every pattern each paid.
@@ -811,4 +837,23 @@ export function stepFacts(
     if (Object.keys(facts.tally).length || facts.moments.length) out.push({ ...w, facts, showAt });
   }
   return out;
+}
+
+/**
+ * 2.0: many rounds of one player as one (a skipped auto-bet run): counts added up, records kept,
+ * each achievement once, at the round's stake (a run bets the same amount throughout). Call after
+ * RunBook.apply, which reads the rounds one by one.
+ */
+export function gather(facts: StepFacts[]): StepFacts[] {
+  const first = facts[0];
+  if (!first) return [];
+  const tally: Record<string, number> = {};
+  const moments = new Set<string>();
+  let stake = 0;
+  for (const { facts: f } of facts) {
+    addTally(tally, f.tally);
+    for (const m of f.moments) moments.add(m);
+    stake = Math.max(stake, f.stake);
+  }
+  return [{ ...first, facts: { tally, moments: [...moments], stake } }];
 }

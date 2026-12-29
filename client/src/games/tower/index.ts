@@ -11,11 +11,11 @@ import './tower.css';
 import type { GameClientModule, TableView } from '../contract.ts';
 import type { GameEvent } from '../../../../shared/src/engine.ts';
 import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
-import { DIFFICULTIES, SPECS, LEVELS, eggs, multiplier, returnAt, bestStop, type Difficulty } from '../../../../shared/src/games/tower/rules.ts';
+import { DIFFICULTIES, SPECS, LEVELS, eggs, multiplier, surviveChance, type Difficulty } from '../../../../shared/src/games/tower/rules.ts';
 import type { TowerView } from '../../../../shared/src/games/tower/engine.ts';
 import { el } from '../../ui/kit.ts';
 import { attractTexture, pcModel, pcPose, PC_FOOTPRINT, PC_SEAT } from '../online/pc.ts';
-import { actionButton, SegChoice, InfoList, OutcomePop, labelled, siteTone, shortTone, drawSiteBar, drawAttractPanel, multText, pctText } from '../online/screen.ts';
+import { actionButton, SegChoice, InfoList, OutcomePop, labelled, siteTone, shortTone, drawSiteBar, drawAttractPanel, multText, payOf, pctText, EXACT_RETURN } from '../online/screen.ts';
 import { OnlineSite } from '../online/site.ts';
 import { TowerBoard } from './board.ts';
 
@@ -23,16 +23,6 @@ import { TowerBoard } from './board.ts';
 const ACCENT = '#ff8a1f';
 const NAMES: Record<Difficulty, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert', master: 'Master' };
 
-const ret = (d: Difficulty, k: number) => {
-  const r = returnAt(d, k);
-  return r.num / r.den;
-};
-/** Lowest and highest return of any row of a difficulty. */
-function range(d: Difficulty): { lo: number; hi: number } {
-  const all = Array.from({ length: LEVELS }, (_, i) => ret(d, i + 1));
-  return { lo: Math.min(...all), hi: Math.max(...all) };
-}
-const EXACT = DIFFICULTIES.filter((d) => range(d).lo === 0.99);
 
 /** The monitor on the floor: the site's bar, a bet panel, and a tower half climbed. */
 function drawAttract(g: CanvasRenderingContext2D, w: number, h: number): void {
@@ -120,6 +110,11 @@ export const tower: GameClientModule = {
           act({ type: 'bet', amount: bet.value, difficulty });
           return true;
         },
+        round: () =>
+          path.length === 0
+            ? 'set a path on the tower first'
+            : { bet: { type: 'bet', amount: site.bet!.value, difficulty }, moves: path.map((tile) => ({ type: 'pick', tile })) },
+        pills: true,
       },
     });
     const screen = site.screen;
@@ -228,7 +223,7 @@ export const tower: GameClientModule = {
       bet?.setEnabled(!up && !busy && !locked);
       diffSeg.setEnabled(!up && !busy && !locked);
       if (up) {
-        const cash = level > 0 && view ? (view.bet / 100) * view.mult : 0;
+        const cash = level > 0 && view ? payOf(view.bet, view.mult) : 0;
         site.paintMain(level > 0 ? `Cash out ${formatMoney(cash)}` : 'Cash out', 'cash', busy || animating || level === 0 || (locked && autoRound));
       } else site.paintMain('Bet', 'go', busy || animating || !bet || bet.value > stack, !!bet && bet.value <= stack && path.length > 0);
       random.hidden = !up || locked;
@@ -245,23 +240,21 @@ export const tower: GameClientModule = {
       const { tiles } = SPECS[d];
       const stake = up && view ? view.bet : (bet?.value ?? site.limits?.min ?? 100);
       if (up && level === LEVELS) site.profit('Top reached', null);
-      else site.profit(`Profit on row ${next}`, (stake / 100) * multiplier(d, next) - stake, `${multText(multiplier(d, next))} · ${pctText(eggs(d) / tiles)}`);
-      if (up && level > 0 && view) info.set('now', 'Cash out now', `${multText(view.mult)} · ${formatMoney((view.bet / 100) * view.mult)}`, 'win');
+      else site.profit(`Profit on row ${next}`, payOf(stake, multiplier(d, next)) - stake, `${multText(multiplier(d, next))} · ${pctText(eggs(d) / tiles)}`);
+      if (up && level > 0 && view) info.set('now', 'Cash out now', `${multText(view.mult)} · ${formatMoney(payOf(view.bet, view.mult))}`, 'win');
       else info.set('now', 'Cash out now', '—');
       info.set('next', up && level === LEVELS ? 'Top reached' : `Row ${next} pays`, multText(multiplier(d, next)));
       info.set('odds', 'Chance of an egg', `${eggs(d)} in ${tiles} · ${pctText(eggs(d) / tiles)}`);
-      info.set('ret', `Return at row ${next}`, pctText(ret(d, next), 2));
-      const rr = range(d);
-      const span = rr.lo === rr.hi ? `${pctText(rr.hi)} on every row` : `${pctText(rr.lo)} to ${pctText(rr.hi)} by row`;
+      info.set('reach', `Reaching row ${next} from the ground`, pctText(surviveChance(d, next)));
+      info.set('ret', 'Return', '99.00% on every row');
       const lim = site.limits;
       const limText = lim ? ` · Bet ${formatMoney(lim.min)} to ${formatMoney(lim.max)}` : '';
-      screen.setNote(`${NAMES[d]}: ${tiles} tiles a row, ${SPECS[d].bad} dragon${SPECS[d].bad > 1 ? 's' : ''} · Return ${span}${limText} · Space bets and cashes out · 1-${tiles} pick · R picks at random`);
+      screen.setNote(`${NAMES[d]}: ${tiles} tiles a row, ${SPECS[d].bad} dragon${SPECS[d].bad > 1 ? 's' : ''} · ${EXACT_RETURN} on every row${limText} · Space bets and cashes out · 1-${tiles} pick · R picks at random`);
       tipFor();
     };
 
-    // Tips: Hard, Expert and Master return exactly 99% on every row, Easy and Medium a little
-    // less on some. Mid-climb, the row with the best return from here (the floor to the cent is
-    // all that separates them), which is often simply cashing out now.
+    // Tips: every row of every difficulty returns exactly 99%, so there is nothing to find: a higher
+    // row only trades how often you win for how much.
     const clearTip = () => {
       site.tip(null);
       diffSeg.tip(null);
@@ -277,26 +270,11 @@ export const tower: GameClientModule = {
         const level = view.level;
         if (level === 0) text = 'Every tile is as likely as the next to hide the dragon: there is no pattern to find.';
         else {
-          const best = bestStop(d, level);
-          const now = ret(d, level);
-          const above = Array.from({ length: LEVELS - level }, (_, i) => ret(d, level + 1 + i));
-          // Given the eggs found, both are this row's chance of getting here away from their
-          // plans' returns, so the ratio of the returns is the gain from here.
-          if (best > level) text = `From here, stopping at row ${best} is worth ${pctText(ret(d, best) / now - 1)} more on average than cashing out now: the floor to the cent takes less there.`;
-          else if (above.every((x) => x === now)) {
-            text = `Every row above returns the same ${pctText(now)}: climbing adds risk, not value.`;
-            ringMain = true;
-          } else {
-            text = `Cash out: no row above returns more than stopping here (${pctText(now)}).`;
-            ringMain = true;
-          }
+          text = `The next row is a fair bet: ${eggs(d)} in ${SPECS[d].tiles} to multiply by ${(SPECS[d].tiles / eggs(d)).toFixed(2)}. Climbing adds risk, not value.`;
+          ringMain = true;
         }
       } else {
-        const d = difficulty;
-        const rr = range(d);
-        if (EXACT.includes(d)) text = `${NAMES[d]} returns exactly 99% on every row. Easy and Medium lose a little more to the cent, down to ${pctText(range('medium').lo)}.`;
-        else text = `${NAMES[d]} returns ${pctText(rr.lo)} to ${pctText(rr.hi)} by row; Hard, Expert and Master return exactly 99% on every row.`;
-        diffSeg.tip(EXACT.includes(d) ? d : 'hard');
+        text = 'Every row of every difficulty returns exactly 99%. A harder tower wins less often and pays more: only the swings change.';
       }
       site.tip(text);
       site.main.classList.toggle('tip-pick', ringMain);

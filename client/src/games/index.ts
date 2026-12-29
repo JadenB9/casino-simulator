@@ -48,6 +48,10 @@ import { coinflip } from './coinflip/index.ts';
 import { wheel } from './wheel/index.ts';
 import { cases } from './cases/index.ts';
 import { diamonds } from './diamonds/index.ts';
+import { crossing } from './crossing/index.ts';
+import { pump } from './pump/index.ts';
+import { snakes } from './snakes/index.ts';
+import { rps } from './rps/index.ts';
 import { letitride } from './letitride/index.ts';
 import './letitride/letitride.css';
 import { paigow } from './paigow/index.ts';
@@ -58,7 +62,7 @@ import { pachinko } from './pachinko/index.ts';
 const DEFS: Record<GameId, GameClientDef> = {
   blackjack, roulette, craps, baccarat, slots, videopoker, threecard, holdem, war, bigsix, sicbo,
   plinko, tower, mines, dice, limbo, keno, hilo, crash, banditwheel,
-  coinflip, wheel, cases, diamonds, letitride, paigow, bingo, pachinko, highcard,
+  coinflip, wheel, cases, diamonds, crossing, pump, snakes, rps, letitride, paigow, bingo, pachinko, highcard,
 };
 
 const views = new GameViews(DEFS, { failed: () => toast('This table could not load. Reload the page to play here.', 'err', 8000) });

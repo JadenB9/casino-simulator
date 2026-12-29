@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { TILES, MIN_MINES, MAX_MINES, choose, gemsOf, multiplier, returnAt, drawField, bestStop } from '../src/games/mines/rules.ts';
+import { TILES, MIN_MINES, MAX_MINES, choose, gemsOf, multiplier, gemsChance, worth, drawField } from '../src/games/mines/rules.ts';
 import { engine, type MinesAction, type MinesState, type MinesView } from '../src/games/mines/engine.ts';
 import { TableSim } from './helpers/table-sim.ts';
 import { seededRng } from './helpers/seeded.ts';
@@ -25,48 +25,30 @@ describe('mines rules', () => {
     for (let n = 1; n <= 25; n++) for (let k = 1; k <= n; k++) expect(choose(n, k)).toBe(choose(n - 1, k - 1) + choose(n - 1, k));
   });
 
-  it("matches Stake's first and last cells: 1 mine pays 1.03× for a gem, 24 mines pay 24.75×", () => {
-    expect(multiplier(1, 1)).toBe(103);
-    expect(multiplier(1, 24)).toBe(2_475);
-    expect(multiplier(24, 1)).toBe(2_475);
-    expect(multiplier(3, 1)).toBe(112);
-    expect(multiplier(3, 5)).toBe(199);
-    expect(multiplier(12, 13)).toBe(514_829_700);
+  it("matches Stake's cells to the cent: 1 mine pays 1.03× for a gem, 24 mines pay 24.75×", () => {
+    const cut = (m: number, k: number) => Math.floor(multiplier(m, k) + 1e-6);
+    expect(cut(1, 1)).toBe(103);
+    expect(cut(1, 24)).toBe(2_475);
+    expect(cut(24, 1)).toBe(2_475);
+    expect(cut(3, 1)).toBe(112);
+    expect(cut(3, 5)).toBe(199);
+    expect(cut(12, 13)).toBe(514_829_700);
     expect(multiplier(5, 0)).toBe(0);
+    // and keeps what is past the cent: 0.99 × 25/22 = 1.125×
+    expect(multiplier(3, 1)).toBe(112.5);
   });
 
-  it('every multiplier is 0.99 × C(25,k) / C(25−m,k) floored to the cent (all 300 cells, exact integers)', () => {
+  it('every multiplier is 0.99 × C(25,k) / C(25−m,k), and what it pays is that exactly (all 300 cells)', () => {
     let cells = 0;
     for (let m = MIN_MINES; m <= MAX_MINES; m++) {
       for (let k = 1; k <= gemsOf(m); k++) {
-        const mult = BigInt(multiplier(m, k));
-        const top = 99n * BigInt(choose(TILES, k));
-        const bottom = BigInt(choose(TILES - m, k));
-        expect(mult * bottom <= top && (mult + 1n) * bottom > top).toBe(true);
+        expect((multiplier(m, k) / 99) * gemsChance(m, k)).toBeCloseTo(1, 12);
+        const w = worth(300, m, k);
+        expect(w.num * 100n * BigInt(choose(TILES - m, k))).toBe(w.den * 300n * 99n * BigInt(choose(TILES, k)));
         cells++;
       }
     }
     expect(cells).toBe(300);
-  });
-
-  it('cashing out after any number of gems with any number of mines returns at most 99%, exactly', () => {
-    let worst = 1;
-    let best = 0;
-    for (let m = MIN_MINES; m <= MAX_MINES; m++) {
-      for (let k = 1; k <= gemsOf(m); k++) {
-        const r = returnAt(m, k);
-        // exact: num / den ≤ 99 / 100
-        expect(BigInt(r.num) * 100n <= BigInt(r.den) * 99n).toBe(true);
-        // and the floor takes less than one cent of the multiplier: return > 0.99 − 0.01 × P(k gems)
-        expect(BigInt(r.den) * 99n - BigInt(r.num) * 100n < BigInt(choose(TILES - m, k)) * 100n).toBe(true);
-        worst = Math.min(worst, r.num / r.den);
-        best = Math.max(best, r.num / r.den);
-      }
-    }
-    expect(best).toBe(0.99);
-    // the lowest cells on the board: 1 mine, 4 gems pays 1.17× with probability 21/25 (98.28%)
-    expect(worst).toBeCloseTo(0.9828, 4);
-    expect(returnAt(1, 4)).toEqual({ num: 117 * choose(24, 4), den: 100 * choose(25, 4) });
   });
 
   it('places exactly m distinct mines, every tile equally likely', () => {
@@ -81,15 +63,6 @@ describe('mines rules', () => {
     for (let n = 0; n < 20_000; n++) for (const t of drawField(rng, 5)) counts[t]!++;
     // chi-square at p = 0.001 for 24 df
     expect(chiSquareUniform(counts)).toBeLessThan(51.18);
-  });
-
-  it('points Tips at the gem count with the best exact return', () => {
-    // 3 mines: 1 gem gives 1.12 × 22/25 = 98.56%; the best return on the ladder is 99.0% at 13 gems
-    expect(bestStop(3, 0)).toBe(13);
-    // 24 mines: there is only one gem to find
-    expect(bestStop(24, 0)).toBe(1);
-    expect(bestStop(24, 1)).toBe(1);
-    expect(bestStop(1, 24)).toBe(24);
   });
 });
 
@@ -113,13 +86,16 @@ describe('mines engine', () => {
     sim.act(0, { type: 'bet', amount: 1_000, mines: 3 });
     expect(sim.act(0, { type: 'cashout' }, { allowRefusal: true }).refused).toBe('WRONG_PHASE');
     for (let k = 0; k < 5; k++) sim.act(0, { type: 'reveal', tile: safeTile(sim) });
-    expect(sim.view(0).mult).toBe(199);
+    // 0.99 × C(25,5) / C(22,5) = 1.99734...×: $10 is worth $19.97 and a part of a cent
+    expect(sim.view(0).mult).toBeCloseTo(199.7368, 3);
     const field = sim.state.field;
     sim.act(0, { type: 'cashout' });
-    expect(sim.stack(0)).toBe(99_000 + 1_990);
-    expect(sim.view(0).result).toEqual({ outcome: 'cashout', gems: 5, mult: 199, payout: 1_990 });
+    const paid = sim.view(0).result!.payout;
+    expect([1_997, 1_998]).toContain(paid);
+    expect(sim.stack(0)).toBe(99_000 + paid);
+    expect(sim.view(0).result).toEqual({ outcome: 'cashout', gems: 5, mult: sim.view(0).mult, payout: paid });
     expect(sim.view(0).field).toEqual(field);
-    expect(sim.rounds).toEqual([{ seat: 0, wagered: 1_000, returned: 1_990 }]);
+    expect(sim.rounds).toEqual([{ seat: 0, wagered: 1_000, returned: paid }]);
   });
 
   it('a mine ends the round, loses the bet and shows where they all were', () => {
@@ -178,7 +154,7 @@ describe('mines engine', () => {
     sim.act(0, { type: 'bet', amount: 1_000, mines: 3 });
     sim.act(0, { type: 'reveal', tile: safeTile(sim) });
     sim.apply(engine.seatLeaving(sim.state, 0, sim.ctx()));
-    expect(sim.stack(0)).toBe(99_000 + 1_120);
+    expect(sim.stack(0)).toBe(99_000 + 1_125);
     expect(engine.liveBets(sim.state, 0)).toBe(0);
   });
 });
@@ -217,7 +193,7 @@ describe('mines exact return', () => {
     }
   });
 
-  it('the engine pays exactly multiplier × P(k gems) for every k, over every board (1 and 2 mines, enumerated)', () => {
+  it('the engine finds k gems exactly as often as it should, and clearing the board returns exactly 99% (1 and 2 mines, enumerated)', () => {
     for (const m of [1, 2]) {
       const seqs = fieldDraws(m);
       const top = gemsOf(m);
@@ -230,11 +206,17 @@ describe('mines exact return', () => {
         for (let i = 0; sim.state.phase === 'playing'; i++) sim.act(0, { type: 'reveal', tile: (i * 7) % TILES });
         const gems = sim.view(0).result!.gems;
         for (let k = 0; k <= gems; k++) found[k]!++;
-        paid += sim.view(0).result!.payout;
+        const got = sim.view(0).result!.payout;
+        if (got > 0) {
+          expect(got).toBeGreaterThanOrEqual(Math.floor(multiplier(m, top) + 1e-6));
+          expect(got).toBeLessThanOrEqual(Math.ceil(multiplier(m, top) - 1e-6));
+          paid++;
+        }
       }
       for (let k = 1; k <= top; k++) expect(found[k]! * choose(TILES, k)).toBe(seqs.length * choose(TILES - m, k));
-      // only clearing the board pays under this plan: the whole board's multiplier × P(clear)
-      expect(paid * choose(TILES, top)).toBe(seqs.length * multiplier(m, top) * choose(TILES - m, top));
+      // only clearing the board pays under this plan: boards cleared × its worth, over every board
+      const w = worth(100, m, top);
+      expect(BigInt(paid) * w.num).toBe(99n * BigInt(seqs.length) * w.den);
     }
   });
 });

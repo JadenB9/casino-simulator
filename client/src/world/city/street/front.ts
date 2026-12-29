@@ -75,9 +75,11 @@ const IRON: Look = { of: 'plain', tint: '#17191c', rough: 0.55, metal: 0.4 };
 
 /**
  * Dress a building's street wall: `high` with a sill and a lintel to every window for `floors`
- * storeys up, less on Low.
+ * storeys up, less on Low. `plain`: nobody lives there, so no balconies, fire escapes or air
+ * conditioners. `foot`: how low its band, its pipe and its drop ladder may come (a house that stands
+ * on another's roof must not reach down into the rooms below).
  */
-export function dressFront(f: Front, b: Block, high: boolean, floors: number): void {
+export function dressFront(f: Front, b: Block, high: boolean, floors: number, { plain = false, foot = 0.2, pipe = true }: { plain?: boolean; foot?: number; pipe?: boolean } = {}): void {
   const rnd = rng(Math.floor(b.seed * 1e6) ^ 0x3a7);
   const g: Grid = gridOf(b.style, f.wide, b.y1 - b.y0);
   const trim: Look = b.style === 'stucco' ? { of: 'plaster', tint: b.tint.clone().multiplyScalar(0.95).lerp(new THREE.Color('#d8d0c0'), 0.5) } : b.style === 'stone' ? { of: 'plaster', tint: '#a89c88' } : STONE;
@@ -90,8 +92,8 @@ export function dressFront(f: Front, b: Block, high: boolean, floors: number): v
   // the band between the shops and the storeys over them
   // (a few millimetres higher along x than along z: two rows meet in a corner)
   const up = f.t[0] ? 0.008 : 0;
-  f.box(trim, 0.012, f.wide - 0.012, b.y0 - 0.42 + up, b.y0 - 0.1 + up, 0, 0.26);
-  f.box(trim, 0.012, f.wide - 0.012, b.y0 - 0.1 + up, b.y0 + 0.04 + up, 0, 0.42);
+  if (foot < b.y0 - 0.42) f.box(trim, 0.012, f.wide - 0.012, b.y0 - 0.42 + up, b.y0 - 0.1 + up, 0, 0.26);
+  f.box(trim, 0.012, f.wide - 0.012, Math.max(foot, b.y0 - 0.1) + up, b.y0 + 0.04 + up, 0, 0.42);
   // the cornice: a frieze, brackets and the shelf over them
   const top = b.y1;
   if (b.style !== 'glass') {
@@ -114,8 +116,8 @@ export function dressFront(f: Front, b: Block, high: boolean, floors: number): v
   }
 
   // which bays carry a fire escape, and which a stack of balconies
-  const escape = (b.style === 'brick' || b.style === 'pale' || b.style === 'loft') && g.bays >= 4 && rnd() < (high ? 0.72 : 0.4) ? 1 + Math.floor(rnd() * (g.bays - 3)) : -1;
-  const balconies = escape < 0 && rnd() < 0.75 ? (b.style === 'stucco' ? 2 : 3) : 0;
+  const escape = !plain && (b.style === 'brick' || b.style === 'pale' || b.style === 'loft') && g.bays >= 4 && rnd() < (high ? 0.72 : 0.4) ? 1 + Math.floor(rnd() * (g.bays - 3)) : -1;
+  const balconies = !plain && escape < 0 && rnd() < 0.75 ? (b.style === 'stucco' ? 2 : 3) : 0;
   const juliet = rnd() < 0.4;
   for (let k = 0; k < g.floors; k++) {
     const y = winY(k);
@@ -128,7 +130,7 @@ export function dressFront(f: Front, b: Block, high: boolean, floors: number): v
       } else if (punched && k < n && k < 2) f.box(trim, u - g.w / 2 - 0.1, u + g.w / 2 + 0.1, y - g.h / 2 - 0.13, y - g.h / 2, 0, 0.12);
       const onEscape = escape >= 0 && (i === escape || i === escape + 1);
       if (balconies && k < 7 && (i % balconies === 1 || (juliet && k === 1))) balcony(f, u, y - g.h / 2 - 0.02, g.w + 0.7, juliet ? 0.35 : 1.0, high, trim);
-      else if (!onEscape && k < 6 && rnd() < (b.style === 'stucco' ? 0.16 : 0.1)) {
+      else if (!plain && !onEscape && k < 6 && rnd() < (b.style === 'stucco' ? 0.16 : 0.1)) {
         // an air conditioner on its bracket under the sill
         f.put('aircon', u + (rnd() - 0.5) * 0.3, y - g.h / 2 - 0.86, 0.3);
         if (high) for (const s of [-0.28, 0.28]) f.box(IRON, u + s - 0.02, u + s + 0.02, y - g.h / 2 - 0.9, y - g.h / 2 - 0.86, 0, 0.48);
@@ -140,14 +142,15 @@ export function dressFront(f: Front, b: Block, high: boolean, floors: number): v
     const last = Math.min(g.floors, 7);
     for (let k = 0; k < last; k++) f.put(k === last - 1 ? 'escape-b' : 'escape-a', u, winY(k) - g.h / 2 - 0.1, 0.02, { s: [1, k === last - 1 ? 1 : g.floor / 3.9, 1] });
     // the drop ladder, hung up
-    f.box(IRON, u + 1.5, u + 1.54, b.y0 - 1.6, winY(0) - g.h / 2, 1.2, 1.24, true);
-    f.box(IRON, u + 1.92, u + 1.96, b.y0 - 1.6, winY(0) - g.h / 2, 1.2, 1.24, true);
-    if (high) for (let y = b.y0 - 1.5; y < winY(0) - g.h / 2; y += 0.32) f.box(IRON, u + 1.5, u + 1.96, y, y + 0.03, 1.205, 1.235, true);
+    const hung = Math.max(foot + 0.25, b.y0 - 1.6);
+    f.box(IRON, u + 1.5, u + 1.54, hung, winY(0) - g.h / 2, 1.2, 1.24, true);
+    f.box(IRON, u + 1.92, u + 1.96, hung, winY(0) - g.h / 2, 1.2, 1.24, true);
+    if (high) for (let y = hung + 0.1; y < winY(0) - g.h / 2; y += 0.32) f.box(IRON, u + 1.5, u + 1.96, y, y + 0.03, 1.205, 1.235, true);
   }
   // a downpipe at one side, a hopper at its head
-  if (b.y1 < 60) {
+  if (pipe && b.y1 < 60) {
     const u = rnd() < 0.5 ? 0.2 : f.wide - 0.3;
-    f.box(dark, u, u + 0.1, 0.2, top - 1.2, 0, 0.12);
+    f.box(dark, u, u + 0.1, foot, top - 1.2, 0, 0.12);
     f.box(dark, u - 0.06, u + 0.16, top - 1.2, top - 0.85, 0, 0.2);
   }
 }

@@ -1,5 +1,6 @@
 // Dev page for the chat, served by Vite in development only:
-//   /casino/src/ui/chat/dev.html?state=<open|quiet|unread|table|typing|muted|hidden>
+//   /casino/src/ui/chat/dev.html?state=<open|quiet|unread|table|typing|muted|hidden|dms|dm|dmpeek>
+//   (dms: the list of private conversations; dm: one of them open; dmpeek: one coming in)
 //   &bar=1: a table's bottom row as the games mount it (the kit's chip tray, the tip panel on its
 //   end, baccarat's meters in the corner), for the chat to keep clear of; window.dev.overlaps()
 //   says what the chat covers, the HUD included.
@@ -18,7 +19,7 @@ import { session } from '../../app/session.ts';
 import { el } from '../kit.ts';
 import { regular } from '../menu/fixtures.ts';
 import { mountHud } from '../menu/index.ts';
-import { cleanChat, type ChatLine, type ChatServerMsg, type PlayerInfo } from '../../../../shared/src/protocol.ts';
+import { cleanChat, type ChatLine, type ChatServerMsg, type DmClientMsg, type DmServerMsg, type PlayerInfo } from '../../../../shared/src/protocol.ts';
 import type { Look } from '../../../../shared/src/look.ts';
 import { createChat } from './index.ts';
 import { ChipTray } from '../kit.ts';
@@ -69,17 +70,55 @@ const backlog: ChatLine[] = [
   line(22, 'nice hand earlier Lou', 90_000),
 ];
 let feed: (m: unknown) => void = () => {};
+
+// Private messages, kept here as the floor keeps them.
+const HOUR = 3_600_000;
+const dmLine = (n: number, id: number, text: string, ago: number): ChatLine => ({ n, id, name: cast.find((p) => p.id === id)?.name ?? 'Night_Owl', text, at: Date.now() - ago });
+const dms = new Map<number, { name: string; unread: number; lines: ChatLine[] }>([
+  [21, { name: 'Lucky_Lou', unread: 2, lines: [dmLine(1, 21, 'good run at the craps table last night', 26 * HOUR), dmLine(2, profile.id, 'thanks! I should have left an hour earlier', 26 * HOUR - 60_000), dmLine(3, 21, 'are you on later?', 9 * 60_000), dmLine(4, 21, 'I am opening a private blackjack table around nine, the PIN is on its way', 8 * 60_000)] }],
+  [22, { name: 'Rosa_M', unread: 0, lines: [dmLine(1, 22, 'which table is the single zero one?', 3 * HOUR), dmLine(2, profile.id, 'the one by the Big Six', 3 * HOUR - 40_000)] }],
+  [40, { name: 'Night_Owl', unread: 0, lines: [dmLine(1, 40, 'see you Friday', 6 * 24 * HOUR)] }],
+]);
+const blocked = new Map<number, string>([[41, 'loud_larry']]);
+function dmAnswer(m: DmClientMsg): void {
+  const tell = (out: DmServerMsg) => setTimeout(() => feed(out), 80);
+  if (m.t === 'dm.open') {
+    const t = dms.get(m.id);
+    tell({ t: 'dm.thread', id: m.id, name: t?.name ?? null, lines: t?.lines ?? [] });
+  } else if (m.t === 'dm.block') {
+    const name = dms.get(m.id)?.name ?? blocked.get(m.id) ?? cast.find((p) => p.id === m.id)?.name ?? '';
+    if (m.on) blocked.set(m.id, name);
+    else blocked.delete(m.id);
+    tell({ t: 'dm.block', id: m.id, name, on: m.on });
+  } else if (m.t === 'dm') {
+    const t = dms.get(m.to) ?? { name: cast.find((p) => p.id === m.to)?.name ?? '', unread: 0, lines: [] };
+    dms.set(m.to, t);
+    const l = dmLine((t.lines.at(-1)?.n ?? 0) + 1, profile.id, cleanChat(m.text) ?? '', 0);
+    t.lines.push(l);
+    tell({ t: 'dm', id: m.to, name: t.name, line: l });
+  }
+}
+const whisper = (id: number, text: string) => {
+  const t = dms.get(id)!;
+  const l = dmLine(t.lines.at(-1)!.n + 1, id, text, 0);
+  t.lines.push(l);
+  feed({ t: 'dm', id, name: t.name, line: l } satisfies DmServerMsg);
+};
 const link = new FloorLink({
   open: (onMessage, onState) => {
     feed = onMessage;
     queueMicrotask(() => {
       onState('open');
-      feed({ t: 'hello', v: 1, you, players: [], online: 3, now: Date.now() });
+      const here = state === 'quiet' ? [] : cast.slice(1).map((p): PlayerInfo => ({ ...you, id: p.id, name: p.name, look: p.look }));
+      feed({ t: 'hello', v: 1, you, players: here, online: 3, now: Date.now() });
       if (state !== 'quiet') feed({ t: 'chat', lines: backlog, backlog: true } satisfies ChatServerMsg);
+      const talks = state === 'quiet' ? [] : [...dms].map(([id, t]) => ({ id, name: t.name, unread: t.unread, last: t.lines.at(-1)! }));
+      feed({ t: 'dms', talks, blocked: state === 'quiet' ? [] : [...blocked].map(([id, name]) => ({ id, name })) } satisfies DmServerMsg);
     });
     return {
       send: (m) => {
         const msg = m as { t?: string; text?: string };
+        if (msg.t?.startsWith('dm')) dmAnswer(m as DmClientMsg);
         const text = msg.t === 'say' ? cleanChat(msg.text ?? '') : null;
         if (text) setTimeout(() => feed({ t: 'chat', lines: [line(profile.id, text)] } satisfies ChatServerMsg), 80);
         return true;
@@ -140,6 +179,17 @@ async function start(): Promise<void> {
       open();
       feed({ t: 'chat.no', code: 'MUTED', msg: 'Muted for a minute: too many lines too fast.', until: Date.now() + 52_000, now: Date.now() } satisfies ChatServerMsg);
       break;
+    case 'dms':
+      open();
+      document.getElementById('chat-tab-dm')!.click();
+      break;
+    case 'dm':
+      chat.message(21, 'Lucky_Lou');
+      break;
+    case 'dmpeek':
+      say(22, 'who has seats at craps?');
+      whisper(21, 'table is open, come over');
+      break;
     case 'hidden':
       open();
       chat.panel.setMuted(true);
@@ -170,7 +220,7 @@ async function start(): Promise<void> {
     }
     return hits;
   };
-  (window as unknown as { dev: unknown }).dev = { engine, chat, say, feed: (m: unknown) => feed(m), overlaps, place: () => tip?.place() };
+  (window as unknown as { dev: unknown }).dev = { engine, chat, say, whisper, feed: (m: unknown) => feed(m), overlaps, place: () => tip?.place() };
 }
 
 start().catch((err) => {

@@ -9,10 +9,10 @@
 import './plinko.css';
 import type { GameClientModule, TableView } from '../contract.ts';
 import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
-import { ROWS, RISKS, RISK_NAMES, MULTS, binChance, boardRtp, bestBoard, returnRange, type Risk, type Rows } from '../../../../shared/src/games/plinko/rules.ts';
+import { ROWS, RISKS, RISK_NAMES, MULTS, binChance, type Risk, type Rows } from '../../../../shared/src/games/plinko/rules.ts';
 import type { DropEvent, PlinkoView } from '../../../../shared/src/games/plinko/engine.ts';
 import { attractTexture, pcModel, pcPose, PC_FOOTPRINT, PC_SEAT } from '../online/pc.ts';
-import { SegChoice, InfoList, labelled, siteTone, shortTone, drawSiteBar, drawAttractPanel } from '../online/screen.ts';
+import { SegChoice, InfoList, labelled, siteTone, shortTone, drawSiteBar, drawAttractPanel, EXACT_RETURN } from '../online/screen.ts';
 import { OnlineSite } from '../online/site.ts';
 import { PlinkoBoard, binColor, multText } from './board.ts';
 
@@ -106,6 +106,7 @@ export const plinko: GameClientModule = {
           send(bet.value);
           return true;
         },
+        round: () => ({ bet: wager(site.bet!.value), moves: [] }),
       },
     });
     const screen = site.screen;
@@ -160,7 +161,6 @@ export const plinko: GameClientModule = {
     };
 
     const describeBoard = () => {
-      const rtp = boardRtp(rows, risk);
       const mults = MULTS[rows][risk];
       // The chance of each multiplier (bins that print the same one count together).
       const byMult = new Map<number, number>();
@@ -175,31 +175,16 @@ export const plinko: GameClientModule = {
       site.profit('Top pay', (b / 100) * mults[0]! - b, `${multText(mults[0]!)} · ${oneIn(2 / 2 ** rows)}`);
       info.set('likely', 'Most likely', `${multText(likely[0])} · ${pct(likely[1])}`);
       info.set('back', 'Pays the bet or more', pct(back));
-      info.set('rtp', 'Return', pct(rtp));
+      info.set('rtp', 'Return', '99.00% on every board');
       const lim = site.limits;
       const range = lim ? ` · Bet ${formatMoney(lim.min)} to ${formatMoney(lim.max)}` : '';
-      screen.setNote(`Return ${pct(rtp)} · ${rows} rows, ${RISK_NAMES[risk]}${range} · Space drops a ball`);
+      screen.setNote(`${EXACT_RETURN} · ${rows} rows, ${RISK_NAMES[risk]}${range} · Space drops a ball`);
     };
 
-    // Tips: the board's return against the best one. Every board pays about the same; the tip
-    // says so, and rings 11 rows, High, which returns the most.
-    const range = returnRange();
-    const best = bestBoard();
+    // Tips: all 27 boards return exactly 99%, so the choice is only how wild a ride.
     const tipFor = () => {
-      if (!ctx.tips.on) {
-        site.tip(null);
-        riskSeg.tip(null);
-        rowsSeg.tip(null);
-        return;
-      }
-      const here = boardRtp(rows, risk);
-      site.tip(
-        rows === best.rows && risk === best.risk
-          ? `${best.rows} rows, ${RISK_NAMES[best.risk]} returns ${pct(best.rtp)}: the most of any board.`
-          : `This board returns ${pct(here)}. Every board is ${pct(range.min)} to ${pct(range.max)}; ${best.rows} rows, ${RISK_NAMES[best.risk]} returns the most.`,
-      );
-      riskSeg.tip(best.risk);
-      rowsSeg.tip(best.rows);
+      const ride = { low: 'Low keeps most drops near the bet.', medium: 'Medium loses more often for bigger edges.', high: 'High loses most drops and pays the edges the most.' }[risk];
+      site.tip(ctx.tips.on ? `Every board returns exactly 99%. ${ride}` : null);
     };
     const offTips = ctx.tips.subscribe(tipFor);
 
@@ -210,10 +195,12 @@ export const plinko: GameClientModule = {
       siteTone(ctx.sfx, 880, 30, { type: 'triangle', gain: 0.03 });
     };
 
+    /** The bet as the table takes it, with the choices made. */
+    const wager = (amount: Cents) => ({ type: 'drop', bet: amount, rows, risk });
     const send = (amount: Cents) => {
       sentAt = performance.now();
       waiting++;
-      ctx.link.act({ type: 'drop', bet: amount, rows, risk });
+      ctx.link.act(wager(amount));
       siteTone(ctx.sfx, 560, 45, { type: 'triangle', gain: 0.04, to: 820 });
       sync();
     };
@@ -237,7 +224,10 @@ export const plinko: GameClientModule = {
       if (board.inFlight === 0) for (const r of calm.splice(0)) r();
     };
 
+    /** Balls on their way down. */
+    const air: DropEvent[] = [];
     const landed = (d: DropEvent) => {
+      air.splice(air.indexOf(d), 1);
       falling = Math.max(0, falling - d.payout);
       queueMicrotask(calmed);
       site.settle({
@@ -261,6 +251,8 @@ export const plinko: GameClientModule = {
         stack = snap.you.stack;
         waiting = 0;
         falling = 0;
+        // balls still in the air were bets all the same: they count, unseen
+        for (const d of air.splice(0)) site.tally.add(d.bet, d.payout);
         board.clear();
         calmed();
         site.table(snap);
@@ -297,6 +289,7 @@ export const plinko: GameClientModule = {
             describeBoard();
           }
           board.drop(d);
+          air.push(d);
           // settled on the server: a run's next ball can go once its beat has passed
           site.auto?.driver.answered();
           site.auto?.driver.settled(d.bet, d.payout);

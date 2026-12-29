@@ -31,6 +31,9 @@
 
 .chat-ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 
+/* (three dots need more ink than a line does) */
+.chat-ico.dots { stroke-width: 2.8; }
+
 .chat-badge {
   display: inline-block;
   min-width: 19px;
@@ -129,11 +132,12 @@
 .chat-head { display: flex; align-items: center; gap: 2px; height: 42px; padding: 0 6px 0 6px; border-bottom: 1px solid var(--line); }
 .chat-tabs { display: flex; flex: 1; gap: 2px; min-width: 0; }
 .chat-tab {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 7px;
   height: 30px;
-  padding: 0 11px;
+  padding: 0 8px;
   border: 0;
   border-radius: 4px;
   background: none;
@@ -143,6 +147,12 @@
   transition: color 0.15s, background 0.15s;
 }
 .chat-tab:hover { color: var(--ink); }
+/* The count rides on the tab's corner, so three tabs keep their places as counts come and go; red
+   for a line that is for you, quiet for the rest. */
+.chat-tab .chat-badge { position: absolute; top: -3px; right: -3px; min-width: 16px; height: 16px; margin: 0; padding: 0 4px; background: var(--btn-flat-hi); box-shadow: 0 0 0 1px var(--line-strong); color: var(--ink); font-size: 11px; line-height: 16px; }
+.chat-tab .chat-badge.at, .chat-tab#chat-tab-dm .chat-badge { background: var(--lose); box-shadow: none; color: #fff; }
+.chat-tab .chat-badge.at::before { content: none; }
+.chat-tab .chat-ico { display: none; }
 .chat-tab[aria-selected='true'] { color: var(--accent-hi); background: rgba(var(--accent-rgb), 0.1); }
 .chat-tab:focus-visible, .chat-icon:focus-visible, .chat-send:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
@@ -224,6 +234,77 @@ button.chat-name:hover { text-decoration: underline; text-underline-offset: 3px;
 .chat-jump:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @keyframes chat-jump-in { from { opacity: 0; translate: -50% 6px; } }
 
+/* ---------------------------------------------------------------- private messages (dms.ts) */
+
+.dm-head { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 6px 0 4px; border-bottom: 1px solid var(--line); }
+.dm-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: rgba(var(--lift-rgb), 0.18); }
+.dm-dot.on { background: var(--win); }
+.dm-who { min-width: 0; font-size: 15px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dm-state { flex: 1; min-width: 0; font-size: 13px; color: var(--ink-3); white-space: nowrap; }
+.dm-head .chat-icon { flex: none; }
+
+.dm-list { display: grid; align-content: start; }
+.dm-list:focus { outline: none; }
+.dm-none { margin: 2px 0 0; font-size: 14px; line-height: 1.4; }
+.dm-row {
+  display: grid;
+  grid-template-columns: 7px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1px 9px;
+  margin: 0 -12px;
+  padding: 7px 12px;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: 14px/1.35 var(--ui);
+  text-align: left;
+  cursor: pointer;
+}
+.dm-row + .dm-row { border-top: 1px solid var(--line); }
+.dm-row:hover { background: rgba(var(--lift-rgb), 0.05); }
+.dm-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.dm-when { font-size: 12.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.dm-last { grid-column: 2; min-width: 0; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dm-row .chat-badge { justify-self: end; min-width: 18px; height: 18px; line-height: 18px; }
+.dm-row.unread .dm-last { color: var(--ink); }
+.dm-blocked-title { margin: 12px 0 2px; }
+.dm-blocked { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 34px; }
+.dm-blocked .dm-who { font-weight: 500; color: var(--ink-2); }
+.dm-unblock { height: 28px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--btn); color: var(--ink); font: 600 13px var(--ui); cursor: pointer; }
+.dm-unblock:hover { border-color: var(--accent-hi); }
+.dm-unblock:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* theirs on the left, yours on the right in blue; a pause has its time over what comes after it */
+.dm-thread { gap: 6px; }
+.dm-line { justify-self: start; max-width: 84%; margin: 0; padding: 5px 10px 6px; border-radius: 10px 10px 10px 3px; background: rgba(var(--lift-rgb), 0.08); color: var(--ink); font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+.dm-line.mine { justify-self: end; border-radius: 10px 10px 3px 10px; background: rgba(var(--accent-rgb), 0.26); }
+.dm-line.cont { margin-top: -3px; }
+.dm-line.new { animation: chat-line-in 0.22s var(--ease); }
+.dm-from { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.dm-time { justify-self: center; margin: 4px 0 0; font-size: 12.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+/* The peek of one opens it. */
+#ui .chat .chat-peek.dm { pointer-events: auto; cursor: pointer; border-color: rgba(var(--accent-hi-rgb), 0.5); }
+#ui .chat .chat-peek.dm:hover { border-color: var(--accent-hi); }
+
+/* The menu by a name (menu.ts), in the chat and in the list of who's online. */
+.chat-menu {
+  position: fixed;
+  z-index: 5;
+  display: grid;
+  min-width: 172px;
+  max-width: 260px;
+  padding: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: rgb(var(--sheet-rgb));
+  box-shadow: var(--shadow-2);
+  pointer-events: auto;
+}
+.chat-menu-item { display: flex; align-items: center; min-height: 34px; padding: 0 11px; border: 0; border-radius: 4px; background: none; color: var(--ink); font: 500 14px var(--ui); text-align: left; text-decoration: none; cursor: pointer; }
+.chat-menu-item:hover { background: rgba(var(--lift-rgb), 0.07); }
+.chat-menu-item:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
 .chat-line-in { display: flex; align-items: center; gap: 6px; padding: 8px; border-top: 1px solid var(--line); }
 .chat-input {
   flex: 1;
@@ -277,7 +358,9 @@ button.chat-name:hover { text-decoration: underline; text-underline-offset: 3px;
   animation: none;
 }
 .chat.idle .chat-box::before { opacity: 0.35; }
-.chat.idle .chat-head, .chat.idle .chat-line-in { pointer-events: auto; }
+.chat.idle .chat-head, .chat.idle .chat-line-in, .chat.idle .dm-head, .chat.idle .dm-list { pointer-events: auto; }
+/* a name still opens its menu, with a mouse */
+html:not(.touch-ui) .chat.idle button.chat-name { pointer-events: auto; }
 .chat.idle .chat-head { border-bottom-color: rgba(var(--accent-hi-rgb), 0.08); }
 .chat.idle .chat-line-in { border-top-color: rgba(var(--accent-hi-rgb), 0.08); opacity: 0.75; }
 .chat.idle .chat-log { scrollbar-width: none; }
@@ -298,7 +381,7 @@ html.touch-ui .chat.idle .chat-box {
   width: min(300px, calc(var(--screen-w) - 290px));
   background: rgba(var(--glass-rgb), 0.42);
 }
-html.touch-ui .chat.idle .chat-head, html.touch-ui .chat.idle .chat-line-in, html.touch-ui .chat.idle .chat-box::before, html.touch-ui .chat.idle .chat-note { display: none; }
+html.touch-ui .chat.idle .chat-head, html.touch-ui .chat.idle .dm-head, html.touch-ui .chat.idle .dm-time, html.touch-ui .chat.idle .chat-line-in, html.touch-ui .chat.idle .chat-box::before, html.touch-ui .chat.idle .chat-note { display: none; }
 html.touch-ui .chat.idle .chat-log {
   height: auto;
   max-height: 106px;
@@ -308,7 +391,7 @@ html.touch-ui .chat.idle .chat-log {
   mask-image: linear-gradient(transparent, #000 22px);
 }
 html.touch-ui .chat.idle .chat-line { font-size: 15px; }
-html.touch-ui .chat.idle:not(:has(.chat-list:not([hidden]) .chat-line)) .chat-box { visibility: hidden; }
+html.touch-ui .chat.idle:not(:has(.chat-list:not([hidden]) :is(.chat-line, .dm-line))) .chat-box { visibility: hidden; }
 
 /* A short screen (a phone on its side): no quick emotes row, so the box fits between a table's
    bar and the HUD (the wheel and the HUD's button are there). */
@@ -383,7 +466,7 @@ html.touch-ui .chat.idle:not(:has(.chat-list:not([hidden]) .chat-line)) .chat-bo
 /* Reduce flashing & motion (app/comfort.ts): bubbles and lines fade, nothing pops or slides */
 body.calm .say-bubble { animation: say-fade 0.28s both; }
 body.calm .say-bubble.leaving { animation: say-fade-out 0.4s forwards; }
-body.calm .chat-line, body.calm .chat-jump, body.calm .chat-peek, body.calm .chat-box { animation: none; }
+body.calm .chat-line, body.calm .dm-line, body.calm .chat-jump, body.calm .chat-peek, body.calm .chat-box { animation: none; }
 @keyframes say-fade { from { opacity: 0; } }
 @keyframes say-fade-out { to { opacity: 0; } }
 
@@ -402,6 +485,16 @@ body.calm .chat-line, body.calm .chat-jump, body.calm .chat-peek, body.calm .cha
   .chat-report { height: 44px; }
   .chat-input { height: 44px; }
   .chat-send { width: 44px; height: 44px; }
+  .chat-tab .chat-badge { top: 2px; }
+  .dm-head { height: 46px; }
+  .dm-row { min-height: 54px; }
+  .dm-blocked { min-height: 48px; }
+  .dm-unblock { height: 44px; padding: 0 14px; }
+  .chat-menu-item { min-height: 44px; padding: 0 14px; font-size: 16px; }
+  /* three tabs and 44 px buttons in one row: the messages' tab is its icon while Table is up */
+  .chat-tab:not([hidden])#chat-tab-table + #chat-tab-dm { width: 44px; padding: 0; justify-content: center; }
+  .chat-tab:not([hidden])#chat-tab-table + #chat-tab-dm .chat-ico { display: block; }
+  .chat-tab:not([hidden])#chat-tab-table + #chat-tab-dm .chat-tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 /* A phone upright: 44 px tall, the height of the strip it stands in. */
@@ -431,8 +524,15 @@ body.calm .chat-line, body.calm .chat-jump, body.calm .chat-peek, body.calm .cha
   --chat-hue5: #1f7a78;
 }
 
-/* Two tabs, an unread count, Report and three buttons in a 360 px phone's width. */
+/* Three tabs, Report and three buttons in a phone's width; on the narrowest, Report is in a name's
+   menu only. */
 @media (max-width: 420px) {
-  .chat-tab { gap: 4px; padding: 0 7px; }
-  .chat-report { padding: 0 4px; }
+  .chat-tab { padding: 0 6px; }
+  .chat-report { padding: 0 3px; }
 }
+@media (max-width: 370px) {
+  .chat-report { display: none; }
+}
+
+/* "Hello 1000000" (egg.ts): bills over everything but the words, and never in the way of a click */
+.egg-rain { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: calc(var(--z-banner) - 1); }

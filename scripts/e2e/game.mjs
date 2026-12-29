@@ -3,6 +3,7 @@
 // buy in, stand up, the cashier. Usage: node scripts/e2e/game.mjs [port] [outdir]
 
 import { chromium } from 'playwright';
+import './alone.mjs';
 import { mkdirSync } from 'node:fs';
 
 const [port = '5173', out = '/tmp/casino-game'] = process.argv.slice(2);

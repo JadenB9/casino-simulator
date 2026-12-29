@@ -25,7 +25,7 @@ export interface Character {
   update(dt: number): void;
   dispose(): void;
   /** Act out an emote for a moment (a wave, a hop), if the character can. */
-  gesture?(e: EmoteId): void;
+  gesture?(e: EmoteId, from?: number): void;
   /**
    * Sit on a seat this high above the feet (metres), or stand again with null, if the character
    * can; `ease` (v8) sits down or gets up over a moment instead of at once (walked up to a seat).

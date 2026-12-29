@@ -10,6 +10,7 @@
 // win a minute per player, so a second run within a minute waits for the next one.
 
 import { chromium } from 'playwright';
+import './alone.mjs';
 import { mkdirSync } from 'node:fs';
 
 const [port = '5980', out = '/tmp/bigwin'] = process.argv.slice(2);

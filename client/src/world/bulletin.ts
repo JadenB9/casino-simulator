@@ -25,6 +25,13 @@ interface News {
 /** Newest first. */
 export const NEWS: readonly News[] = [
   {
+    title: 'Company at your table',
+    where: 'Casino 2.0',
+    short: 'Bots at your table, private messages, four new online games, all at 99%',
+    long: () =>
+      `Play a table by yourself and a few bots sit down with you: marked "(bot)", playing with house chips, waiting until you're ready, and left out with one switch on the table's panel. Now and then one asks you over to its own table. Pick a name in the chat (${keyLabel('chat')}) or in the list of who's online to write to someone privately. The online lounge is rebuilt round four new games, Crossing, Pump, Snakes and Rock Paper Scissors; all sixteen return exactly 99%, and Skip to end plays the rest of an Auto run at once. The signs are easier to read, and the rooms a little darker.`,
+  },
+  {
     title: 'A new look',
     where: 'Casino 1.9',
     short: 'Every table, machine and chair made again; sharper, and at home on a phone',

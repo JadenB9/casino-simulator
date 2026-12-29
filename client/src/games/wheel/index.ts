@@ -92,6 +92,7 @@ export const wheel: GameClientModule = {
           send(bet.value);
           return true;
         },
+        round: () => ({ bet: wager(site.bet!.value), moves: [] }),
       },
     });
     const screen = site.screen;
@@ -197,10 +198,12 @@ export const wheel: GameClientModule = {
       siteTone(ctx.sfx, 880, 30, { type: 'triangle', gain: 0.03 });
     };
 
+    /** The bet as the table takes it, with the choices made. */
+    const wager = (amount: Cents) => ({ type: 'spin', bet: amount, risk, segments: segs });
     const send = (amount: Cents) => {
       busy = true;
       sentAt = performance.now();
-      ctx.link.act({ type: 'spin', bet: amount, risk, segments: segs });
+      ctx.link.act(wager(amount));
       sync();
     };
 

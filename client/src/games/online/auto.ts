@@ -11,6 +11,7 @@
 // render loop (update), so a page in the background never sends anything.
 
 import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { SkipPlan } from '../../../../shared/src/games/skip.ts';
 
 /** What auto stops on besides the chips running short (always). Nulls are off. */
 export interface AutoStops {
@@ -81,6 +82,11 @@ export class AutoBet {
 
   get running(): boolean {
     return this.run !== null;
+  }
+
+  /** A bet of the run is out and hasn't played out on the page. */
+  get busy(): boolean {
+    return this.out > 0;
   }
 
   /** Bets still to go in this run, the one out included (null: no count). */
@@ -180,4 +186,17 @@ export class AutoBet {
 /** The count on the button while a run goes: bets still to finish, or played so far. */
 export function autoCount(run: AutoRun): string {
   return run.stops.bets === null ? `${run.settled} played` : `${Math.max(0, run.stops.bets - run.settled)} left`;
+}
+
+/** A round of a run, as the server plays it when the run is skipped (shared/src/games/skip.ts). */
+export type SkipRound = Pick<SkipPlan, 'bet' | 'moves'>;
+
+/** What is left of a run (or all of one that hasn't started): its bets, and the stops from here. */
+export function restOf(stops: AutoStops, run: AutoRun | null): AutoStops {
+  if (!run) return stops;
+  return {
+    bets: stops.bets === null ? null : Math.max(1, stops.bets - run.settled),
+    profit: stops.profit === null ? null : Math.max(1, stops.profit - run.net),
+    loss: stops.loss === null ? null : Math.max(1, stops.loss + run.net),
+  };
 }

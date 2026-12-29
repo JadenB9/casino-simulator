@@ -5,6 +5,7 @@
 // Usage: node scripts/e2e/reconnect.mjs [port]   (PORT_BASE=<port> npm run dev first)
 
 import { chromium } from 'playwright';
+import './alone.mjs';
 
 const [port = '5173'] = process.argv.slice(2);
 const errors = [];

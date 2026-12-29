@@ -12,6 +12,7 @@ import { formatMoney } from '../../../../shared/src/money.ts';
 import { hasLimitChoice, limitsLabel, limitsOf } from '../../../../shared/src/limits.ts';
 import type { GameClientModule, MembersMsg, TableSnapshot, TableView } from '../../games/contract.ts';
 import { el, toast } from '../kit.ts';
+import { botsPlay } from '../../../../shared/src/bots/play.ts';
 import { agoText } from './invite-model.ts';
 import { chevron, copy, crown, invite, lock, tick, unlock } from './icons.ts';
 import type { InviteTable } from './invite-picker.ts';
@@ -61,6 +62,8 @@ interface Party {
   maxSeats: number;
   /** "$25–$5,000": what the table was opened at. */
   limits: string;
+  /** 2.0: how many bots the leader asked for. */
+  bots: number;
 }
 
 export class PartyPanel {
@@ -101,6 +104,7 @@ export class PartyPanel {
       started: m.started,
       maxSeats: m.config.maxSeats,
       limits: hasLimitChoice(m.game) ? limitsLabel(m.game, limitsOf(m.config)) : '',
+      bots: m.bots ?? 0,
     });
   }
 
@@ -115,6 +119,7 @@ export class PartyPanel {
       started: msg.started,
       maxSeats: this.party?.maxSeats ?? CATALOG[this.opts.game].seats.max,
       limits: this.party?.limits ?? '',
+      bots: msg.bots ?? 0,
     });
   }
 
@@ -150,7 +155,7 @@ export class PartyPanel {
     if (next.started && !this.party?.started) this.setCollapsed(true, false);
     this.party = next;
     // the people you play with come first in the invite list next time
-    this.opts.invites?.noteMet(next.members.map((m) => ({ id: m.accountId, name: m.name })));
+    this.opts.invites?.noteMet(people(next).map((m) => ({ id: m.accountId, name: m.name })));
     if (next.tableId) this.opts.invites?.tableChanged(this.inviteTable(next));
     this.root.hidden = false;
     this.settle();
@@ -224,20 +229,22 @@ export class PartyPanel {
         seg.append(b);
       }
       controls.append(seg);
+      if (botsPlay(this.opts.game)) controls.append(this.botsRow(p));
     }
 
     // v6 invite6: invite players on the floor (a private table's invite carries the way in)
     const invites = this.opts.invites;
     if (invites && p.tableId) {
-      const full = p.members.length >= p.maxSeats;
-      if (p.members.length === 1 && !p.started) controls.append(el('p', 'party-alone', p.pin ? 'Nobody else here yet. Invite players, or share the PIN.' : 'Nobody else here yet. Invite players to join you.'));
+      // (a bot gives up its chair to anyone who comes)
+      const full = people(p).length >= p.maxSeats;
+      if (people(p).length === 1 && !p.started) controls.append(el('p', 'party-alone', p.pin ? 'Nobody else here yet. Invite players, or share the PIN.' : 'Nobody else here yet. Invite players to join you.'));
       const inv = el('button', 'btn party-invite');
       inv.type = 'button';
       inv.append(invite(), el('span', '', full ? 'Table full' : 'Invite players'));
       inv.disabled = full;
       inv.addEventListener('click', () => invites.openPicker(this.inviteTable(p)));
       controls.append(inv);
-      const recent = !full && !p.started && invites.recentOnFloor && invites.inviteOne ? invites.recentOnFloor(p.members.map((m) => m.accountId)) : [];
+      const recent = !full && !p.started && invites.recentOnFloor && invites.inviteOne ? invites.recentOnFloor(people(p).map((m) => m.accountId)) : [];
       if (recent.length > 0) controls.append(this.recentRow(recent, p));
     }
 
@@ -273,6 +280,26 @@ export class PartyPanel {
     this.body.replaceChildren(...parts);
   }
 
+  /** 2.0: how many bots keep the table going, a seat or two always left for people. */
+  private botsRow(p: Party): HTMLElement {
+    const most = Math.max(1, p.maxSeats - (p.maxSeats >= 6 ? 2 : 1) - people(p).length);
+    const row = el('div', 'party-bots');
+    const words = el('span', 'party-bots-text');
+    words.append(el('span', '', 'Bots'), el('span', 'party-bots-note', p.bots ? 'They leave when a seat is needed' : 'Fill the empty seats'));
+    const step = (label: string, sign: string, n: number, off: boolean) => {
+      const b = el('button', '', sign);
+      b.type = 'button';
+      b.setAttribute('aria-label', label);
+      b.disabled = this.pending || off;
+      b.addEventListener('click', () => this.ask({ t: 'bots', n }));
+      return b;
+    };
+    const count = el('span', 'party-bots-n', String(p.bots));
+    count.setAttribute('aria-live', 'polite');
+    row.append(words, step('One bot fewer', '−', Math.min(p.bots, most) - 1, p.bots === 0), count, step('One bot more', '+', p.bots + 1, p.bots >= most));
+    return row;
+  }
+
   /** Played with you lately and on the floor now: a chip each, one click to invite them. */
   private recentRow(recent: { id: number; name: string; at: number }[], p: Party): HTMLElement {
     const row = el('div', 'party-recent');
@@ -305,8 +332,8 @@ export class PartyPanel {
       ...(p.pin ? { pin: p.pin } : {}),
       game: this.opts.game,
       variant: p.variant,
-      members: p.members.map((m) => m.accountId),
-      seatsLeft: Math.max(0, p.maxSeats - p.members.length),
+      members: people(p).map((m) => m.accountId),
+      seatsLeft: Math.max(0, p.maxSeats - people(p).length),
     };
   }
 
@@ -328,6 +355,11 @@ export class PartyPanel {
     li.append(mark, name, ready, el('span', `party-status ${st.cls}`, st.text));
     return li;
   }
+}
+
+/** Everyone here but the bots. */
+function people(p: Party): Member[] {
+  return p.members.filter((m) => !m.bot);
 }
 
 function statusOf(m: Member): { text: string; cls: string } {
@@ -384,6 +416,7 @@ export function withParty(module: GameClientModule, party: PartyPanel): GameClie
         view.onError?.(code, msg);
       };
       if (view.keydown) wrapped.keydown = (e) => view.keydown!(e);
+      if (view.company) wrapped.company = () => view.company!();
       if (view.settled) wrapped.settled = () => view.settled!();
       // a view's hooks for the headless checks (the Yard Wheel's state) reach through the party too
       if ('debug' in view) (wrapped as TableView & { debug?: unknown }).debug = (view as TableView & { debug?: unknown }).debug;

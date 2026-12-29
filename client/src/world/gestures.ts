@@ -8,6 +8,7 @@
 // emote gets an upper-body version: nothing below the waist moves on a chair.
 
 import type { EmoteId, FREE_EMOTES } from '../../../shared/src/protocol.ts';
+import { FALL_S, fallPose, slumpPose } from './falls.ts';
 
 type FreeEmote = (typeof FREE_EMOTES)[number];
 
@@ -43,6 +44,8 @@ export type Vec = [number, number, number];
  */
 export interface Hand {
   at?: Vec;
+  /** v1.10: or the wrist to this very point of the character's frame, metres (a hand on the floor). */
+  place?: Vec;
   /** Metres further out than `at` (-x for the right hand): a hand's own thickness, which doesn't grow with the arm. */
   out?: number;
   knee?: Vec;
@@ -79,6 +82,8 @@ export interface Foot {
   heel?: number;
   /** Which way the knee bends out toward (default ahead). */
   knee?: Vec;
+  /** v1.10: how much `at` is the ankle's own place (1), not that of a foot standing on its ball (a knee or a shin on the floor). */
+  free?: number;
 }
 
 export type PropId = 'bills' | 'trophy';
@@ -88,6 +93,8 @@ export type Pose = Partial<Record<BoneKey, Turn>> & {
   handL?: Hand | HandMix;
   /** The hips (and the legs hung from them) moved, metres. Seated poses leave it out. */
   pelvis?: Vec;
+  /** v1.10: or the middle of the hips at this very point (metres, y over the floor): falling, lying, kneeling. */
+  bodyAt?: Vec;
   footR?: Foot;
   footL?: Foot;
   /** The whole body: up (a hop), back and forth (a glide), and turned about its middle (a backflip, a spin). */
@@ -97,11 +104,32 @@ export type Pose = Partial<Record<BoneKey, Turn>> & {
   flip?: number;
   /** Radians about the vertical. */
   spin?: number;
+  /** v1.10: how much of the legs and hips is the pose's (default all): a running jump gives them back to the run. */
+  legs?: number;
+  /** v1.10: with a gun out, how much each hand is on it, how far it's up on the aim and how far the body turns with it (default all, on foot). */
+  gun?: { right: number; left: number; up: number; twist: number };
 };
+
+/** v1.10: how a gesture goes this time: where from, how fast, what's in the hand. */
+export interface How {
+  /** A knock: the way the body is thrown, radians from the way it faces (+ to its left; pi is over backwards). */
+  way: number;
+  /** Which side leads. */
+  side: 1 | -1;
+  /** The pace it's done at, 0 standing to 1 at a run. */
+  run: number;
+  /** A gun in hand: 1 for one hand, 2 for two. */
+  armed: 0 | 1 | 2;
+}
+const PLAIN: How = { way: Math.PI, side: 1, run: 0, armed: 0 };
 
 export interface Gesture {
   dur: number;
-  pose: (t: number, seated: boolean) => Pose;
+  pose: (t: number, seated: boolean, how?: How) => Pose;
+  /** v1.10: seconds to ease into it from whatever the body was doing, and out of it again. */
+  ease?: readonly [number, number];
+  /** v1.10: the hips and feet only join in while standing still: a walk goes on under it (an emote of the arms). */
+  soft?: boolean;
   /** The dance's beat, seconds (its music keeps it: audio/beat.ts). */
   beat?: number;
   /** Something held while it plays (world/emote-props.ts). */
@@ -149,62 +177,144 @@ const stance = (x = 0.1, z = 0.05, toe = 0.14): Foot => ({ at: [-x, 0, z], toe }
 
 // --- the free six --------------------------------------------------------------------------------
 
+// v1.10: none of them holds a pose dead still: the weight goes onto one leg, the shoulders and the head
+// go with the arms, a hand lags behind its wrist. The hips' share is `soft`: only while standing.
+
+/** Swings of a hop off both feet, from `t0` for `dur` seconds, 0 to 1 to 0. */
+const leapt = (t: number, t0: number, dur: number) => {
+  const u = (t - t0) / dur;
+  return u > 0 && u < 1 ? 4 * u * (1 - u) : 0;
+};
+
 const FREE: Record<FreeEmote, Gesture> = {
-  // the right hand up by the head, palm out, the forearm rocking side to side from the elbow
+  // the right hand up by the head, palm out, the forearm swinging from the elbow and the hand
+  // trailing it, wide at first and then smaller
   wave: {
     dur: 2.4,
-    pose: (t) => ({
-      handR: { upper: [-1, -0.3, 0.15], fore: [-0.45 * Math.sin(t * 11), 1, 0.15], palm: [0, 0, 1] },
-      head: [0, 0, 0.08],
-    }),
+    ease: [0.32, 0.42],
+    soft: true,
+    pose: (t, seated) => {
+      const w = Math.sin(t * 10.2 - 0.9);
+      const late = Math.sin(t * 10.2 - 1.9);
+      const big = 1 - 0.4 * ramp(t, 1.1, 2.1);
+      const pose: Pose = {
+        shoulderR: [0, 0, -0.14],
+        handR: { upper: [-0.85, -0.3 + 0.05 * w * big, 0.42], fore: [-0.18 - 0.42 * w * big, 1, 0.24], palm: [-0.12 * late * big, 0.05, 1], fingers: [-0.16 - 0.4 * late * big, 1, 0.06], fist: 0.1 },
+        torso: [0, -0.05, 0.045 + 0.014 * w * big],
+        chest: [-0.02, 0.05, 0.02],
+        neck: [0, 0.04, -0.03],
+        head: [0.02, 0.05, -0.07 - 0.02 * late],
+      };
+      return seated ? pose : { ...pose, pelvis: [0.034, -0.008, 0], body: [0, 0, -0.03] };
+    },
   },
-  // both fists thrown up in a V and shaken, with a couple of hops
+  // two hops off bent knees with both fists thrown up, then the fists pumped one after the other
   cheer: {
     dur: 1.7,
+    ease: [0.16, 0.36],
+    soft: true,
     pose: (t, seated) => {
-      const hand: Hand = { upper: [-0.5, 1, 0.12], fore: [-0.38 + 0.14 * Math.sin(t * 16), 1, 0.15], palm: [0.25, 0, 1], fist: 1 };
-      return { handR: hand, handL: hand, hop: !seated && t < 0.9 ? 0.15 * Math.abs(Math.sin((Math.PI * t) / 0.45)) : 0 };
+      const up = leapt(t, 0.14, 0.36) + leapt(t, 0.62, 0.34);
+      const dip = beat(t, 0, 0.17) + beat(t, 0.46, 0.66) + 0.8 * beat(t, 0.93, 1.16);
+      const pump = Math.sin((t - 0.95) * 15) * ramp(t, 0.9, 1.05);
+      const fist = (p: number): Hand => ({ upper: [-0.55 - 0.12 * dip, 0.62 + 0.38 * up + 0.22 * p, 0.3], fore: [-0.12 + 0.12 * dip, 1, 0.1 + 0.24 * dip], palm: [0.4, 0, 1], fist: 1 });
+      const pose: Pose = {
+        handR: fist(pump),
+        handL: fist(-pump),
+        shoulderR: [0, 0, -0.16 - 0.06 * pump],
+        shoulderL: mirror([0, 0, -0.16 + 0.06 * pump]),
+        torso: [0.1 * dip - 0.07 * up, 0.05 * pump, 0.05 * pump],
+        chest: [-0.09 - 0.05 * up, 0.05 * pump, 0],
+        head: [-0.13 + 0.08 * dip, 0, -0.05 * pump],
+      };
+      return seated ? pose : { ...pose, pelvis: [0.014 * pump, -0.085 * dip - 0.01, -0.02 * dip], body: [0.08 * dip, 0, 0], hop: 0.17 * up };
     },
   },
   // palm to palm in front of the chest, elbows out, three claps a second: the hands snap shut
-  // and ease apart
+  // and ease apart, one held a little higher than the other, the shoulders going with them
   clap: {
     dur: CLAP_S,
-    pose: (t) => {
+    ease: [0.24, 0.36],
+    soft: true,
+    pose: (t, seated) => {
       const open = Math.abs(Math.sin(Math.PI * CLAP_RATE * t)) ** 0.75;
-      const hand: Hand = { at: [-0.25 * open, -0.42, 0.62], out: PALM, elbow: [-1, -0.3, -0.15], palm: [1, 0, 0], fingers: [-0.1 * open, 0.6, 1] };
-      return { handR: hand, handL: hand, head: [0.04, 0, 0] };
+      const hand = (high: number): Hand => ({ at: [-0.25 * open, -0.42, 0.62], out: PALM, elbow: [-1, -0.3, -0.15], palm: [1, 0, 0], fingers: [-0.1 * open, 0.6 + high, 1] });
+      const slow = Math.sin(t * Math.PI * 1.5);
+      const pose: Pose = {
+        handR: hand(0.22),
+        handL: hand(-0.18),
+        torso: [0.03, 0.05 * slow, 0.02 * slow],
+        chest: [0.05 - 0.05 * open, 0, 0],
+        shoulderR: [0, 0, -0.05 * open],
+        shoulderL: mirror([0, 0, -0.05 * open]),
+        head: [0.05 - 0.05 * open, -0.03 * slow, 0.04 * slow],
+      };
+      return seated ? pose : { ...pose, pelvis: [0.018 * slow, -0.012 * (1 - open), 0] };
     },
   },
-  // a fist held out in front of the chest, thumb up, pushed forward once, and a nod
+  // a fist brought up and pushed out in front of the chest, thumb up, shaken once more, with a nod each time
   thumbs: {
     dur: 1.9,
-    pose: (t) => {
-      const push = beat(t, 0.1, 0.55);
-      return {
-        handR: { upper: [-0.22, -0.8, 0.5 + 0.2 * push], fore: [0.1, 0.3, 1], palm: [1, 0, 0], fingers: [0, 0, 1], fist: 1, thumb: true },
-        head: [0.07 + 0.05 * push, 0, 0],
+    ease: [0.26, 0.4],
+    soft: true,
+    pose: (t, seated) => {
+      const push = beat(t, 0.12, 0.6) + 0.55 * beat(t, 0.72, 1.12);
+      const out = ramp(t, 0, 0.35);
+      const pose: Pose = {
+        handR: { upper: [-0.34, -0.8 + 0.16 * push, 0.2 + 0.42 * out + 0.2 * push], fore: [0.12 - 0.08 * push, 0.42 - 0.14 * push, 1], palm: [1, 0, 0.1], fingers: [0.05, 0, 1], fist: 1, thumb: true },
+        shoulderR: [0, 0.08 * push, -0.05],
+        torso: [0.03 + 0.04 * push, 0.1 * out, 0],
+        chest: [0.02 * push, 0.04, 0],
+        neck: [0.02, -0.06 * out, 0],
+        head: [0.05 + 0.1 * push, -0.05, 0.06],
       };
+      return seated ? pose : { ...pose, pelvis: [0.026 * out, -0.008, 0.012 * push], body: [0, 0, -0.022 * out] };
     },
   },
-  // shoulders up, elbows in at the sides, forearms out with the palms up, head to one side
+  // shoulders up, elbows in at the sides, forearms out with the palms up, the head going to one side
+  // and then the other, and it all drops again
   shrug: {
     dur: 1.7,
-    pose: () => {
-      const shoulder: Turn = [0, 0, -0.24];
-      const hand: Hand = { upper: [-0.14, -1, -0.04], fore: [-0.8, 0.12, 0.6], palm: [0, 1, 0], fingers: [-0.8, 0, 0.6] };
-      return { shoulderR: shoulder, shoulderL: mirror(shoulder), handR: hand, handL: hand, head: [0, 0, 0.2] };
+    ease: [0.2, 0.45],
+    soft: true,
+    pose: (t, seated) => {
+      const up = ramp(t, 0.02, 0.3) * (1 - 0.35 * ramp(t, 0.55, 0.8) + 0.3 * beat(t, 0.75, 1.15));
+      const side = 1 - 1.7 * ramp(t, 0.6, 0.95);
+      const shoulder: Turn = [0, 0, -0.3 * up];
+      const hand = (m: number): Hand => ({ upper: [-0.2 - 0.05 * up, -1, 0.06], fore: [-0.72, 0.02 + 0.2 * up + 0.07 * m * side, 0.74], palm: [-0.12, 1, 0.12], fingers: [-0.75, 0.05, 0.7], fist: 0.14 });
+      const pose: Pose = {
+        shoulderR: shoulder,
+        shoulderL: mirror(shoulder),
+        handR: hand(1),
+        handL: hand(-1),
+        torso: [0.05 * up, 0, 0.035 * side],
+        chest: [0.05 * up, 0, 0],
+        neck: [-0.05 * up, 0, 0.06 * side],
+        head: [0.04, 0.05 * side, 0.15 * side],
+      };
+      return seated ? pose : { ...pose, pelvis: [-0.022 * side, -0.014 * up, 0] };
     },
   },
-  // "six, seven": both hands out in front, palms up, weighed one against the other while the
-  // head bobs to it
+  // "six, seven": both hands out in front, palms up, weighed one against the other, the shoulders,
+  // the hips and the head going with them
   sixseven: {
     dur: 2.1,
+    ease: [0.24, 0.36],
+    soft: true,
     pose: (t, seated) => {
       const w = Math.sin(t * Math.PI * 2 * 1.6);
       const lift = seated ? 0.3 : 0.08;
-      const hand = (up: number): Hand => ({ upper: [-0.1, -1, seated ? 0.45 : 0.28], fore: [-0.07, lift + 0.42 * up, 1], palm: [0, 1, 0], fingers: [-0.1, 0, 1] });
-      return { handR: hand(w), handL: hand(-w), head: [0.03 + 0.06 * Math.abs(w), 0, 0.06 * w] };
+      const hand = (up: number): Hand => ({ upper: [-0.14, -1, (seated ? 0.45 : 0.28) + 0.1 * up], fore: [-0.12, lift + 0.42 * up, 1], palm: [0, 1, -0.1 * up], fingers: [-0.12, 0.12 * up, 1], fist: 0.12 });
+      const pose: Pose = {
+        handR: hand(w),
+        handL: hand(-w),
+        shoulderR: [0, 0, -0.08 * w],
+        shoulderL: mirror([0, 0, 0.08 * w]),
+        torso: [0.04, 0.05 * w, 0.07 * w],
+        chest: [0.02, 0.03 * w, 0.03 * w],
+        head: [0.03 + 0.06 * Math.abs(w), 0, -0.05 * w],
+      };
+      return seated ? pose : { ...pose, pelvis: [0.034 * w, -0.012 - 0.02 * Math.abs(w), 0], body: [0, 0, -0.045 * w] };
     },
   },
 };
@@ -300,6 +410,8 @@ const SHOP: Record<Exclude<EmoteId, FreeEmote>, Gesture> = {
         pelvis: [0, (-0.3 + 0.025 * shake) * w, (-0.14 + 0.02 * shake) * w],
         body: [0.82 * w, 0, 0],
         hips: [(0.26 + 0.2 * shake) * w, 0, 0.05 * shake * w],
+        // (what the hips tip, the waist gives back: the back and the head stay where they are)
+        torso: [-0.2 * shake * w, 0, -0.05 * shake * w],
         chest: [0.08 * w, 0, 0],
         neck: [-0.55 * w, -0.3 * w, 0],
         head: [-0.5 * w, -0.5 * w, 0],
@@ -333,7 +445,9 @@ const SHOP: Record<Exclude<EmoteId, FreeEmote>, Gesture> = {
       };
       if (seated) return pose;
       const kick = (on: boolean): Foot => (on ? { at: [-0.11, 0.01 * tap, 0.02 + 0.36 * tap], heel: -0.75 * tap, toe: 0.1 } : stance(0.11, -0.02));
-      return { ...pose, pelvis: [(right ? 0.03 : -0.03) * tap, -0.08 + 0.04 * tap, -0.04 * tap], hips: [0.16 - 0.06 * tap, 0, 0], footR: kick(right), footL: kick(!right) };
+      // (back over the standing leg as the heel goes out, the shoulders rolling against the hips)
+      const lean = (right ? 1 : -1) * tap;
+      return { ...pose, pelvis: [0.045 * lean, -0.075 + 0.045 * tap, -0.05 * tap], body: [0.05 - 0.1 * tap, -0.1 * lean, -0.04 * lean], hips: [0.16 - 0.06 * tap, 0, 0], torso: [0, 0.12 * lean, 0.05 * lean], footR: kick(right), footL: kick(!right) };
     },
   },
   // Straight arms swung past the hips from side to side, the one crossing the body in front and
@@ -350,16 +464,25 @@ const SHOP: Record<Exclude<EmoteId, FreeEmote>, Gesture> = {
         const l: Hand = { upper: [0.05, -1, 0.35], fore: [-0.7 * s, 0.1, 1], palm: [0, 0, 1], fist: 0.4 };
         return { handR: r, handL: l, torso: [0.05, 0.12 * s, 0], head: [0, 0, 0.1 * s] };
       }
-      const r: Vec = [0.85 * s, -1, 0.5 * s];
-      const l: Vec = [-0.85 * s, -1, -0.5 * s];
+      // each hand swings on its own path round the front of the hips: across them to the far side,
+      // out past them to its own (a little behind), never through them
+      const path = (s: number): Hand => {
+        const over = Math.max(0, s);
+        const out = Math.max(0, -s);
+        return { at: [-0.3 + 0.62 * over - 0.42 * out, -0.96 + 0.05 * over + 0.13 * out, 0.36 + 0.04 * over - 0.62 * out], elbow: [-0.6, 0, -1], palm: [0.9, 0, -0.3 * s], fingers: [0.2 * s, -1, 0.2], fist: 0.5 };
+      };
+      const pass = 1 - Math.abs(s);
       return {
-        handR: { upper: r, fore: r, palm: [1, 0, 0] },
-        handL: { upper: l, fore: l, palm: [1, 0, 0] },
-        pelvis: [-0.09 * s, -0.05, 0],
+        handR: path(s),
+        handL: path(-s),
+        pelvis: [-0.11 * s, -0.045 - 0.035 * pass, 0],
+        body: [0.04, 0, 0.05 * s],
         hips: [0, 0.14 * s, -0.12 * s],
-        head: [0, -0.1 * s, 0.08 * s],
-        footR: STANCE,
-        footL: STANCE,
+        torso: [0.03, -0.1 * s, -0.02 * s],
+        chest: [0, 0.08 * s, 0],
+        head: [0.02, -0.1 * s, 0.08 * s],
+        footR: stance(0.13, 0.04, 0.2),
+        footL: stance(0.13, 0.04, 0.2),
       };
     },
   },
@@ -367,17 +490,24 @@ const SHOP: Record<Exclude<EmoteId, FreeEmote>, Gesture> = {
   // up the same way, held.
   dab: {
     dur: 1.8,
+    ease: [0.1, 0.38],
+    soft: true,
     pose: (t, seated) => {
-      const hit = beat(t, 0.25, 0.45);
+      // the arms drawn down the other way first, then snapped up past it and settled
+      const wind = beat(t, 0, 0.26);
+      const hit = ramp(t, 0.16, 0.3);
+      const ring = Math.exp(-Math.max(0, t - 0.3) * 6) * Math.sin(Math.max(0, t - 0.3) * 20) * 0.09 + 0.012 * Math.sin(t * 5);
+      const low: Hand = { upper: [0.1, -1, 0.35], fore: [0.5, -0.4, 0.8], palm: [0.3, -1, 0], fist: 0.4 };
       const pose: Pose = {
-        handR: { upper: [-1, 0.72, 0.12], fore: [-1, 0.76, 0.12], palm: [0, -0.3, 1] },
-        handL: { upper: [0.78, 0.42, 0.58], fore: [0.6, 0.62, -0.1], palm: [0, -1, 0], fist: 0.5 },
-        torso: [0.12, -0.2, 0.06],
-        neck: [0.2, -0.2, 0],
-        head: [0.42 + 0.05 * hit, -0.5, 0.1],
+        handR: blend(low, { upper: [-1, 0.72 + ring, 0.12], fore: [-1, 0.76 + ring * 2, 0.12], palm: [0, -0.3, 1] }, hit),
+        handL: blend({ ...low, upper: [-0.3, -1, 0.2] }, { upper: [0.78, 0.42 + ring, 0.58], fore: [0.6, 0.62, -0.1], palm: [0, -1, 0], fist: 0.5 }, hit),
+        torso: [0.12 * hit + 0.1 * wind, -0.22 * hit + 0.12 * wind, 0.07 * hit + ring * 0.4],
+        chest: [0.05 * hit, -0.06 * hit, 0.04 * hit],
+        neck: [0.2 * hit, -0.2 * hit, 0],
+        head: [(0.42 + ring) * hit, -0.5 * hit, 0.1 * hit],
       };
       if (seated) return pose;
-      return { ...pose, pelvis: [0.03, -0.05 - 0.02 * hit, 0], footR: stance(0.14, 0.06, 0.25), footL: stance(0.14, 0.06, 0.25) };
+      return { ...pose, pelvis: [0.045 * hit - 0.03 * wind, -0.075 * hit - 0.06 * wind - 0.2 * ring, 0], body: [0, 0, -0.05 * hit] };
     },
   },
   robot: {
@@ -406,6 +536,7 @@ const SHOP: Record<Exclude<EmoteId, FreeEmote>, Gesture> = {
   // backwards about the middle, and landed with the knees taking it.
   backflip: {
     dur: 2.1,
+    ease: [0.12, 0.35],
     pose: (t, seated) => {
       if (seated) {
         // leaning back with the arms thrown up and over, a flip mimed from the chair
@@ -446,23 +577,32 @@ const SHOP: Record<Exclude<EmoteId, FreeEmote>, Gesture> = {
   moneyfan: {
     dur: 3.4,
     prop: 'bills',
-    pose: (t) => {
+    ease: [0.28, 0.4],
+    soft: true,
+    pose: (t, seated) => {
       const fan = Math.sin(t * Math.PI * 2 * 2.4);
       const cool = ramp(t, 0.95, 1.25);
       const show: Hand = { at: [-0.22, -0.28, 0.85], elbow: [-0.6, -1, 0], palm: [0, 0.15, 1], fingers: [-0.1, 1, 0.1] };
       const face: Hand = { at: [-0.3, 0.22, 0.46], elbow: [-0.7, -1, 0], palm: [0.75, 0, -0.65], fingers: [0.4 * fan, 1, 0.1] };
-      return {
+      // (the weight from one hip to the other, and a slow look over the fan)
+      const sway = Math.sin(t * Math.PI * 1.15);
+      const pose: Pose = {
         handR: blend(show, face, cool),
         handL: { at: [-0.44, -0.92, -0.02], elbow: [-1, 0, -0.5], palm: [1, 0, 0], fingers: [0, -1, 0.3], fist: 0.85 },
-        head: [-0.14 * cool, 0.18 * cool, -0.06 * cool],
-        chest: [-0.05 * cool, 0, 0],
+        shoulderR: [0, 0, -0.05 - 0.03 * fan * cool],
+        torso: [-0.02, 0.06 * sway, 0.05 * sway],
+        chest: [-0.05 * cool, 0.04 * sway, 0.02 * sway],
+        neck: [0, 0, -0.03 * sway],
+        head: [-0.14 * cool + 0.03 * sway, 0.18 * cool - 0.12 * sway * cool, -0.06 * cool - 0.04 * sway],
       };
+      return seated ? pose : { ...pose, pelvis: [0.035 * sway, -0.014, 0], body: [0, 0, -0.05 * sway] };
     },
   },
   // One hand to the heart, the other swept out, and a deep bow from the hips with the right foot
   // drawn back.
   bow: {
     dur: 2.6,
+    ease: [0.3, 0.4],
     pose: (t, seated) => {
       const b = ramp(t, 0.25, 0.8) * (1 - ramp(t, 1.65, 2.25));
       const pose: Pose = {
@@ -485,17 +625,24 @@ const SHOP: Record<Exclude<EmoteId, FreeEmote>, Gesture> = {
   trophy: {
     dur: 3.4,
     prop: 'trophy',
+    ease: [0.24, 0.4],
+    soft: true,
     pose: (t, seated) => {
-      const lift = ramp(t, 0.1, 0.6);
+      const lift = ramp(t, 0.16, 0.66);
       const pump = beat(t, 1.0, 1.35) + beat(t, 1.6, 1.95) + beat(t, 2.2, 2.55);
-      const chest: Hand = { at: [-0.34, -0.42, 0.62], elbow: [-1, -0.8, 0], palm: [1, 0, 0.1], fingers: [0, 1, 0.3] };
-      const over: Hand = { at: [-0.34, 0.86 + 0.14 * pump, 0.14], elbow: [-1, 0, 0], palm: [1, 0, 0], fingers: [0, 1, 0] };
-      return {
+      const dip = 0.8 * beat(t, 0.05, 0.4) + beat(t, 0.86, 1.08) + beat(t, 1.42, 1.66) + beat(t, 2.02, 2.26) + 0.6 * beat(t, 2.55, 2.85);
+      // shown to one side of the room and then the other
+      const show = Math.sin((t - 0.7) * 1.9) * ramp(t, 0.7, 1.1) * (1 - ramp(t, 2.8, 3.2));
+      const chest: Hand = { at: [-0.29, -0.46, 0.62], elbow: [-1, -0.8, 0], palm: [1, 0, 0.1], fingers: [0, 1, 0.3], fist: 0.55 };
+      const over: Hand = { frame: 'chest', at: [-0.29, 0.92 + 0.05 * pump - 0.05 * dip, 0.2], elbow: [-1, 0, 0.2], palm: [1, 0, 0], fingers: [0, 1, 0], fist: 0.55 };
+      const pose: Pose = {
         ...both(blend(chest, over, lift)),
-        torso: [-0.08 * lift, 0, 0],
-        head: [-0.3 * lift, 0, 0],
-        hop: seated ? 0 : 0.05 * pump,
+        torso: [-0.05 * lift + 0.06 * dip, 0.14 * show, 0],
+        chest: [-0.07 * lift, 0.12 * show, 0],
+        head: [-0.32 * lift, 0.06 * show, 0],
       };
+      if (seated) return pose;
+      return { ...pose, hop: 0.07 * pump, pelvis: [0.02 * show, -0.07 * dip, -0.015 * dip], body: [0.05 * dip, 0, 0] };
     },
   },
   // Back across the floor with the feet sliding under, one flat and sliding back while the other
@@ -592,6 +739,68 @@ const STAFF_GESTURES: Record<StaffGesture, { dur: number; pose: (t: number) => P
   },
 };
 
+// The jump's moments (seconds): down in the knees, off the floor, back on it. The time in the air and
+// the height go together, as anything thrown up falls.
+const JUMP_DIP = 0.13;
+const JUMP_OFF = 0.2;
+export const JUMP_LAND = 0.8;
+const JUMP_HIGH = 0.5;
+
+function jumpPose(t: number, deck: boolean, how: How): Pose {
+  const u = (t - JUMP_OFF) / (JUMP_LAND - JUMP_OFF);
+  const air = u > 0 && u < 1 ? 4 * u * (1 - u) : 0;
+  const run = Math.min(1, how.run);
+  // down, then a stretch as it leaves; the knees up; the legs out for the floor; down as it lands
+  const dip = ramp(t, 0, JUMP_DIP) * (1 - ramp(t, JUMP_DIP, JUMP_OFF)) * (1 - 0.75 * run);
+  const push = ramp(t, JUMP_DIP, JUMP_OFF) * (1 - ramp(u, 0, 0.3));
+  const tuck = ramp(u, 0.08, 0.45) * (1 - ramp(u, 0.52, 0.96));
+  const reach = ramp(u, 0.6, 0.95) * (1 - ramp(t, JUMP_LAND, JUMP_LAND + 0.08));
+  const land = ramp(t, JUMP_LAND - 0.02, JUMP_LAND + 0.1) * (1 - ramp(t, JUMP_LAND + 0.12, JUMP_LAND + 0.38)) * (1 - 0.8 * run);
+  const s = how.side;
+  // v7.4: the arms swing no higher than the chest (the owner found a hand over the head odd):
+  // drawn back with the dip, forward and out with the spring, down and out to steady the landing
+  const back = Math.max(dip, 0.35 * land);
+  const arm = (m: number): Hand => ({
+    upper: [-0.22 - 0.3 * tuck - 0.22 * land, -1, 0.05 - 0.75 * back + 0.5 * push + 0.42 * tuck + 0.3 * land + run * m * 0.35 * Math.max(push, tuck)],
+    fore: [-0.12 - 0.15 * tuck, -0.62 + 0.42 * Math.max(push, tuck) + 0.2 * land, 0.35 + 0.35 * push + 0.4 * tuck + 0.3 * land - 0.3 * dip],
+    palm: [0.8, -0.35 * tuck, 0.15],
+    fist: 0.32,
+  });
+  const pose: Pose = {
+    hop: JUMP_HIGH * air,
+    // (never quite 0: a jump while walking plays through rather than fading)
+    flip: 1e-5,
+    pelvis: [0, -0.17 * dip - 0.19 * land, -0.07 * dip - 0.06 * land],
+    body: [0.3 * dip + 0.26 * land + 0.1 * tuck - 0.05 * push + 0.06 * run * air, 0, 0],
+    torso: [0.08 * dip + 0.12 * tuck + 0.12 * land, 0, 0],
+    chest: [0.06 * tuck + 0.04 * land, 0, 0],
+    // (the eyes stay on where it's going as the body folds)
+    neck: [-0.12 * dip - 0.12 * land - 0.05 * tuck, 0, 0],
+    head: [-0.2 * dip - 0.2 * land - 0.1 * tuck, 0, 0],
+    handR: arm(-s),
+    handL: arm(s),
+  };
+  if (deck) return pose;
+  const both = (z: number, up: number, heel: number, x = 0.11): Foot => ({ at: [-x, up, z], toe: 0.14, heel, knee: [-0.08, 0, 1] });
+  const stand = (lead: boolean): Foot => {
+    const more = lead ? 1 : 0.72;
+    return both(0.05 + 0.02 * tuck * more + 0.07 * reach * more, 0.2 * tuck * more + 0.03 * reach, 0.62 * push + 0.6 * tuck - 0.22 * reach, 0.11 + 0.02 * land);
+  };
+  // (leaping: the leading knee up in front and its foot out for the floor, the other trailing)
+  const leap = (lead: boolean): Foot =>
+    lead ? both(0.12 + 0.2 * Math.max(push, tuck) + 0.24 * reach, 0.08 * push + 0.34 * tuck, 0.25 * push - 0.15 * reach, 0.09) : both(-0.1 - 0.4 * Math.max(push, tuck, reach), 0.05 * push + 0.26 * Math.max(tuck, 0.7 * reach), 0.75 * Math.max(push, tuck, reach), 0.09);
+  const mixed = (lead: boolean): Foot => {
+    const a = stand(lead);
+    const b = leap(lead);
+    return { at: mixV(a.at, b.at, run), toe: 0.14, heel: mix(a.heel!, b.heel!, run), knee: a.knee! };
+  };
+  pose.footR = mixed(s > 0);
+  pose.footL = mixed(s < 0);
+  // running, the legs are the jump's only from the push until the feet are down again
+  pose.legs = mix(1, ramp(t, 0.05, JUMP_OFF) * (1 - ramp(t, JUMP_LAND - 0.05, JUMP_LAND + 0.1)), run);
+  return pose;
+}
+
 // v6 law6: a punch thrown, a punch taken, and a guard brushing one off (world/law/).
 // v7: knocked off your feet (a car, a shot) and back up again.
 export type LawGesture = 'punch' | 'hit' | 'brush' | 'knock' | 'jump';
@@ -616,66 +825,46 @@ const LAW_GESTURES: Record<LawGesture, Gesture> = {
   // steadies
   hit: {
     dur: 1.0,
-    pose: (t) => {
+    ease: [0.05, 0.4],
+    soft: true,
+    pose: (t, seated) => {
       const snap = t < 0.08 ? t / 0.08 : Math.max(0, 1 - (t - 0.08) / 0.7);
       const sway = Math.sin(t * 9) * Math.max(0, 1 - t / 0.9) * 0.12;
-      const hand: Hand = { upper: [-0.5, -0.6, 0.3], fore: [-0.2, 0.7, 0.5], palm: [0.3, 0, 1], fist: 0.4 };
+      const up = snap * 0.9 + 0.1;
+      const hand = (m: number): Hand => ({ upper: [-0.3 - 0.25 * up, -1 + 0.5 * up, 0.1 + 0.25 * up + 0.1 * m], fore: [-0.15, -0.3 + 1.0 * up, 0.55], palm: [0.4, -0.1, 0.9], fist: 0.35 });
       return {
+        // (rocked back over the heels, the knees giving, and forward again)
+        pelvis: seated ? undefined : [0.02 * snap, -0.045 * snap, -0.1 * snap],
+        body: seated ? undefined : [-0.07 * snap, 0.08 * snap, 0],
         hips: [-0.1 * snap, sway, 0],
         torso: [-0.24 * snap, 0.15 * snap, 0.1 * snap],
         neck: [-0.2 * snap, 0.2 * snap, 0],
         head: [-0.42 * snap, 0.38 * snap, 0.12 * snap],
-        handR: hand,
-        handL: hand,
+        handR: hand(1),
+        handL: hand(-1),
       };
     },
   },
-  // v7: knocked flat: over backwards onto the ground, arms thrown out, a moment lying there, then
-  // up onto the feet again. (The whole body goes over about its middle and drops, so it lies on its
-  // back with the feet toward where it was hit from.)
+  // v7: knocked off your feet and up again. v1.10: falls.ts has the falls: down through the knees the
+  // way you were thrown, flat, up by the hands and knees (or propped up with the gun that's out).
   knock: {
-    dur: 2.6,
-    pose: (t) => {
-      const fall = ramp(t, 0, 0.34);
-      const rise = ramp(t, 1.55, 2.4);
-      const down = fall * (1 - rise);
-      const flail = Math.sin(t * 13) * Math.max(0, 1 - t / 0.7) * 0.35;
-      const arm: Hand = { upper: [-0.85, -0.25 + flail, 0.25 - 0.6 * rise], fore: [-0.5, 0.35, 0.4], palm: [0, -1, 0.2], fist: 0.2 };
-      return {
-        // (never quite 0, so a walker still sliding from the knock doesn't cut it short)
-        flip: -1.46 * down - 0.001,
-        hop: -0.8 * down,
-        torso: [-0.08 * down + 0.25 * rise * (1 - rise) * 4 * 0.2, 0, 0],
-        neck: [0.25 * down, 0, 0],
-        head: [0.3 * down, 0.2 * flail, 0],
-        handR: arm,
-        handL: arm,
-        pelvis: [0, -0.05 * rise * (1 - rise) * 4, 0],
-      };
-    },
+    dur: FALL_S,
+    ease: [0.07, 0.3],
+    pose: (t, seated, how = PLAIN) => (seated ? slumpPose(t, how) : fallPose(t, how)),
   },
-  // v7.1: a jump: crouch, up off both feet with the knees tucked and the arms swung up, and land
+  // v7.1: a jump. v1.10: down into the knees with the arms drawn back, off the balls of the feet,
+  // the knees drawn up at the top, the legs reaching for the floor, and the knees and hips taking the
+  // landing. On the run it's a leap: a knee driven up in front, the other leg trailing, and straight
+  // back into the run.
   jump: {
-    dur: 0.78,
-    pose: (t) => {
-      const air = t < 0.12 ? 0 : t > 0.66 ? 0 : Math.sin((Math.PI * (t - 0.12)) / 0.54);
-      const crouch = Math.max(0, 1 - Math.abs(t - 0.08) / 0.08) + Math.max(0, 1 - Math.abs(t - 0.7) / 0.08);
-      // v7.4: the arms swing forward to about the waist with the spring and hang back on landing,
-      // never up past the chest (the owner found a hand over the head odd)
-      const arm: Hand = { upper: [-0.15, -1, 0.1 + 0.55 * air - 0.35 * crouch], fore: [-0.05, -0.6 + 0.5 * air, 0.6], palm: [0, 0, 1], fist: 0.3 };
-      return {
-        hop: 0.62 * air - 0.08 * crouch,
-        // (never quite 0: a jump while walking plays through rather than fading)
-        flip: 0.04 * air + 0.0001,
-        pelvis: [0, -0.1 * crouch, 0],
-        handR: arm,
-        handL: arm,
-      };
-    },
+    dur: JUMP_LAND + 0.4,
+    ease: [0.07, 0.25],
+    pose: (t, seated, how = PLAIN) => jumpPose(t, seated, how),
   },
   // a look down at the shoulder that was hit and a brush of it with the other hand: nothing
   brush: {
     dur: 1.3,
+    ease: [0.25, 0.35],
     pose: (t) => {
       const b = Math.sin(t * 18) * 0.06 * beat(t, 0.25, 1.1);
       return {
@@ -706,6 +895,7 @@ export function dances(e: EmoteId | StaffGesture | LawGesture): boolean {
   let v = dancing.get(e);
   if (v !== undefined) return v;
   const g = gestureOf(e);
+  if (g?.soft) return false;
   const lo: number[] = [];
   const hi: number[] = [];
   v = false;
@@ -725,5 +915,5 @@ export function dances(e: EmoteId | StaffGesture | LawGesture): boolean {
 
 /** Whether a pose moves anything below the waist (a walk stops it). */
 export function movesLegs(p: Pose): boolean {
-  return !!(p.pelvis || p.footR || p.footL || p.body || p.flip || p.glide);
+  return !!(p.pelvis || p.bodyAt || p.footR || p.footL || p.body || p.flip || p.glide);
 }

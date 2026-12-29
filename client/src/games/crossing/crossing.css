@@ -1,0 +1,13 @@
+/* Crossing's board: the whole of it is the road (road.ts draws it), with a line of words along the
+   bottom after a cash-out. */
+
+.cx-board { position: absolute; inset: 0; }
+.cx-board.ready { cursor: pointer; }
+.cx-said {
+  position: absolute; left: 50%; bottom: 26px; translate: -50% 0; padding: 9px 18px; border-radius: 20px; pointer-events: none;
+  background: rgba(15, 30, 41, 0.88); color: var(--os-ink-2); font-size: 15px; font-weight: 600; white-space: nowrap;
+}
+.cx-said[hidden] { display: none; }
+.cx-board .os-pop { top: 24%; }
+.os-screen.flat .cx-said { bottom: 14px; font-size: 21px; }
+.os-screen.flat .cx-board .os-pop { top: 27%; }

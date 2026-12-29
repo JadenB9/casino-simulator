@@ -23,7 +23,7 @@ import { serverNow } from '../../net/clock.ts';
 import { session } from '../../app/session.ts';
 import { ActionBar } from './actionbar.ts';
 import { advise, bannerOf, distOf, estimateEquity, onBoard, positionOf } from './advice.ts';
-import { holdemFelt, dealerButton, slotPoint, slotEdge, slotYaw, boardPoint, oval, BOARD_SCALE, DEALER_POINT, TOP_Y } from './table.ts';
+import { holdemFelt, dealerButton, slotPoint, slotChair, slotEdge, slotYaw, boardPoint, oval, BOARD_SCALE, DEALER_POINT, TOP_Y } from './table.ts';
 import { around } from '../../table/fit.ts';
 import { uiArea } from '../../ui/area.ts';
 import { hideNearChairs } from './model.ts';
@@ -1069,6 +1069,7 @@ export function mountHoldem(ctx: TableViewCtx): TableView {
       if (status === 'seated') wasSeated = true;
       if (before !== status) drawSeatPanel();
     },
+    company: () => (latest?.seats ?? []).flatMap((sv, seat) => (sv && seat !== mySeat ? [{ seat, name: sv.name, bot: sv.bot, chair: slotChair(slot(seat), n) }] : [])),
     onError() {
       // A refused move: show the choices again from the newest view.
       if (latest) drawBar(latest);

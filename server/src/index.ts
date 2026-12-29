@@ -421,6 +421,8 @@ async function handleSocket(request: Request, env: Env, url: URL, route: string,
     const asked = parseLimitsParam(url.searchParams.get('limits'));
     const limits = jail ? jailLimits(game, jail.bail) : asked ? clampLimits(game, asked, await inSalon(env, game, ticket.a)) : null;
     if (limits) headers.set('x-casino-limits', limitsParam(limits));
+    // 2.0: bots at the table (nobody keeps you company in a cell)
+    if (!jail && url.searchParams.get('bots') === '1') headers.set('x-casino-bots', '1');
     return tableStub(env, name).fetch(forward(request, headers));
   }
   return closeWith(CLOSE.NOT_FOUND, 'no such place');

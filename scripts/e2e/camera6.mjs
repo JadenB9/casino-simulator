@@ -24,6 +24,7 @@
 //   GPU=1 draws on the machine's GPU. Fixed names (camera6_e2e_*) with the dev password.
 
 import { chromium, devices } from 'playwright';
+import './alone.mjs';
 import { mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 

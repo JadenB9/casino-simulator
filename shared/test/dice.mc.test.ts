@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { GRID, drawRoll, wins, winCount, winPayout, rtpOf } from '../src/games/dice/rules.ts';
+import { GRID, drawRoll, wins, winCount, winPayout } from '../src/games/dice/rules.ts';
 import { engine, type DiceState, type DiceAction, type DiceView, type RollEvent } from '../src/games/dice/engine.ts';
 import { TableSim } from './helpers/table-sim.ts';
 import { Tally, mcRng, mcRounds, chiSquareUniform } from './helpers/stats.ts';
@@ -8,10 +8,11 @@ import { Tally, mcRng, mcRounds, chiSquareUniform } from './helpers/stats.ts';
 declare const console: { log(...args: unknown[]): void };
 
 // Ten million rolls with the engine's drawRoll, each settled against a spread of bets with the
-// engine's own wins/winPayout: the even-money bet both ways, chances whose cent rounding costs
-// the most at $1 (70% and 97.09%), the 0.01% long shot (9,900x) and bigger bets where the
-// rounding nearly vanishes. Every one must land within 3 SE of its exact published return
-// (docs/rules/online-games.md §2.4), cent rounding included. The 10,000 faces get a chi-square.
+// engine's own wins/winPayout: the even-money bet both ways, chances whose win is worth a part of
+// a cent at $1 (70% and 97.09%), the 0.01% long shot (9,900x) and bigger bets. Every one must land
+// within 3 SE of 99% (docs/rules/online-games.md §2.4). The 10,000 faces get a chi-square.
+
+const EDGE = 0.01;
 
 const CASES: { name: string; target: number; over: boolean; bet: number }[] = [
   { name: 'under 49.50, $1', target: 4950, over: false, bet: 100 },
@@ -28,25 +29,24 @@ const CASES: { name: string; target: number; over: boolean; bet: number }[] = [
 const CHI_CRIT = 9999 + 3.09 * Math.sqrt(2 * 9999);
 
 describe('dice (Monte Carlo)', () => {
-  it('lands within 3 SE of the exact return, cent rounding included', () => {
+  it('lands within 3 SE of 99% on every chance and bet', () => {
     const n = mcRounds(10_000_000);
     const rng = mcRng(20260925);
     const tallies = CASES.map(() => new Tally());
-    const wins_ = CASES.map((c) => winPayout(c.bet, winCount(c.target, c.over)) / c.bet - 1);
+    const chances = CASES.map((c) => winCount(c.target, c.over));
     const faces = new Array<number>(GRID).fill(0);
     for (let i = 0; i < n; i++) {
       const roll = drawRoll(rng);
       faces[roll]!++;
       for (let k = 0; k < CASES.length; k++) {
         const c = CASES[k]!;
-        tallies[k]!.add(wins(roll, c.target, c.over) ? wins_[k]! : -1);
+        tallies[k]!.add(wins(roll, c.target, c.over) ? winPayout(c.bet, chances[k]!, rng) / c.bet - 1 : -1);
       }
     }
     CASES.forEach((c, k) => {
       const t = tallies[k]!;
-      const published = 1 - rtpOf(c.bet, winCount(c.target, c.over));
-      console.log(t.summary(`dice ${c.name}`, published));
-      expect(Math.abs(t.edge - published)).toBeLessThanOrEqual(3 * t.se);
+      console.log(t.summary(`dice ${c.name}`, EDGE));
+      expect(Math.abs(t.edge - EDGE)).toBeLessThanOrEqual(3 * t.se);
     });
     const chi = chiSquareUniform(faces);
     console.log(`dice faces: chi-square ${chi.toFixed(1)} over 9999 df (critical ${CHI_CRIT.toFixed(1)} at p = 0.001)`);
@@ -62,12 +62,11 @@ describe('dice (Monte Carlo)', () => {
       const before = sim.stack(0);
       sim.act(0, { type: 'roll', bet: 100, target: 7000, over: false });
       const ev = sim.lastEvents[0] as RollEvent;
-      if (sim.stack(0) - before !== ev.payout - 100 || ev.payout !== (ev.win ? 141 : 0)) wrong++;
+      if (sim.stack(0) - before !== ev.payout - 100 || (ev.win ? ev.payout !== 141 && ev.payout !== 142 : ev.payout !== 0)) wrong++;
       t.add(ev.payout / 100 - 1);
     }
     expect(wrong).toBe(0);
-    const published = 1 - rtpOf(100, 7000);
-    console.log(t.summary('dice engine under 70.00, $1', published));
-    expect(Math.abs(t.edge - published)).toBeLessThanOrEqual(3 * t.se);
+    console.log(t.summary('dice engine under 70.00, $1', EDGE));
+    expect(Math.abs(t.edge - EDGE)).toBeLessThanOrEqual(3 * t.se);
   });
 });

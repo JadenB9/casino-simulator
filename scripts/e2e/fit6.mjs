@@ -34,7 +34,7 @@ const STATIONS = {
   'vip-blackjack': 'vip-bj-1', 'vip-baccarat': 'vip-bc-1', 'vip-roulette': 'vip-rl-1',
 };
 const STUBS = ['bingo', 'pachinko'];
-const HARNESS = (process.env.HARNESS ?? 'coinflip,wheel,cases,diamonds,letitride,paigow').split(',').filter(Boolean);
+const HARNESS = (process.env.HARNESS ?? 'coinflip,wheel,cases,diamonds,crossing,pump,snakes,rps,letitride,paigow').split(',').filter(Boolean);
 const VIEWPORTS = (process.env.VIEWPORTS ?? '1920x1080,1440x900,1366x768,1280x720,1280x600,1024x640,2560x1080,900x1000')
   .split(',')
   .map((s) => s.split('x').map(Number));

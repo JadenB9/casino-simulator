@@ -5,6 +5,7 @@
 // Usage: node scripts/e2e/blackjack.mjs [port] [outDir]
 
 import { chromium } from 'playwright';
+import './alone.mjs';
 import { mkdirSync } from 'node:fs';
 
 const [port = '5173', outDir = '/tmp/blackjack-e2e'] = process.argv.slice(2);

@@ -22,7 +22,7 @@ import { holdemBuyIn, holdemStep } from '../../limits.ts';
 import { type Rng, shuffle, randInt, randUnit } from '../../rng.ts';
 import * as R from './rules.ts';
 import { evaluate, handName, bestFive, intCard, cardText } from './eval.ts';
-import { decide, drawBot, botStackBBs, PERSONAS, type BotSituation } from './bots.ts';
+import { decide, drawBot, botStackBBs, thinkTime, PERSONAS, type BotSituation } from './bots.ts';
 import { observe, type Act, type Reads } from './reads.ts';
 import { situationOf } from './situation.ts';
 import type {
@@ -578,7 +578,8 @@ function winUncontested(s: HoldemState, ctx: EngineCtx, out: Out): void {
  * people only are rake-free.
  */
 function raked(s: HoldemState): boolean {
-  return !!s.hand?.players.some((p) => s.seats[p.seat]?.bot);
+  // (2.0: a bot sitting at a table of people is a member with a number below zero, bots/who.ts)
+  return !!s.hand?.players.some((p) => s.seats[p.seat]?.bot || (s.seats[p.seat]?.accountId ?? 0) < 0);
 }
 
 function takeRake(s: HoldemState, out: Out): Cents {
@@ -677,6 +678,21 @@ export function botSituation(s: HoldemState, seat: number): BotSituation {
   const names: Record<number, string> = {};
   for (const st of Object.values(s.seats)) names[st.seat] = st.name;
   return situationOf(s.hand!, seat, { acts: s.acts ?? [], pre: s.pre, streetRaises: s.streetRaises, prevAggressor: s.prevAggressor }, s.reads ?? {}, names, stepOf(s.cfg));
+}
+
+/**
+ * 2.0: what a regular sitting at a table of people does when the action is on it, and how long it
+ * takes over it: the same mind as this engine's own bots, sent as an action like anyone's.
+ */
+export function regularMove(s: HoldemState, seat: number, personaId: string, rng: EngineCtx['rng']): { action: HoldemAction; think: number } | null {
+  if (!s.hand || s.phase !== 'playing' || s.hand.toAct !== seat) return null;
+  const persona = PERSONAS[personaId] ?? PERSONAS.reg!;
+  const sit = botSituation(s, seat);
+  const d = decide(sit, persona, rng, { skill: persona.skill, tilt: 0 });
+  const think = thinkTime(sit, persona, rng);
+  if (d.kind === 'bet') return { action: { type: 'bet', amount: d.to! }, think };
+  if (d.kind === 'raise') return { action: { type: 'raise', to: d.to! }, think };
+  return { action: { type: d.kind }, think };
 }
 
 /** Counts bot decisions the rules refused (the tests require zero). */

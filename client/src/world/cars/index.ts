@@ -21,6 +21,7 @@ import { streetEnv } from './env.ts';
 import { lotCars, type Lot } from './lot.ts';
 import { GARAGE, stalls } from './layout.ts';
 import { Valet } from './valet.ts';
+import type { RoadCar } from '../city/parking.ts';
 import { Garage } from './garage.ts';
 import { Showcase } from './showcase.ts';
 import { CURB } from '../../../../shared/src/valet.ts';
@@ -38,8 +39,8 @@ export interface CarsDeps {
     spots(fn: SpotProvider): () => void;
     /** Hold the walker still (a camera show), and give it back. */
     player: { position: THREE.Vector3; setEnabled(on: boolean): void };
-    /** The city, for the garage's ceiling (the follow camera stays under it). */
-    city?: { addCeiling(fn: (x: number, z: number) => number | null): () => void };
+    /** The city, for the garage's ceiling (the follow camera stays under it), and told where the valet's cars drive. */
+    city?: { addCeiling(fn: (x: number, z: number) => number | null): () => void; valetCars?: readonly RoadCar[] };
   };
   /** Server time (ms): calls play out on the floor's clock. */
   now(): number;
@@ -54,6 +55,9 @@ export interface CarsDeps {
   /** Stand-ins for what the city draws (the podium, a car park in the stacks): the dev page, before the city is in. */
   standIns?: boolean;
 }
+
+/** Where a called car comes out from behind the building, onto the drive (x, m). */
+const ROUND_CORNER_X = 129;
 
 export class Cars {
   readonly group = new THREE.Group();
@@ -127,6 +131,8 @@ export class Cars {
       this.group.visible = on;
     }
     this.valet.update(dt, on);
+    // (the walker steps out of their way, and a driven car can't go through them)
+    if (this.deps.world.city) this.deps.world.city.valetCars = on ? this.valet.cars() : [];
     if (on) this.garage.update(dt);
     if (on) this.shows();
     this.show.update(dt);
@@ -137,20 +143,22 @@ export class Cars {
     const p = this.deps.world.player.position;
     if (this.show.playing) return;
     const a = this.valet.arriving();
-    if (a && a.key !== this.shownCall && Math.hypot(p.x - CURB[a.call.slot]!.x, p.z - CURB[a.call.slot]!.z) < 16) {
+    // (once it sets off: called right behind another, it waits its turn first)
+    if (a && a.key !== this.shownCall && a.off && Math.hypot(p.x - CURB[a.call.slot]!.x, p.z - CURB[a.call.slot]!.z) < 16) {
       // from the sidewalk up the curb from its space: the car coming down the drive and pulling in
       const c = CURB[a.call.slot]!;
       const from = new THREE.Vector3(c.x - 3.4, 2.4, c.z + 9.5);
       const look = new THREE.Vector3();
-      const at = a.at;
+      // (until it's round the building's corner, the camera waits for it where it will come out)
+      const seen = () => new THREE.Vector3(Math.max(a.at.x, ROUND_CORNER_X), 0.7, a.at.z);
       const started = this.show.play({
         from: () => from,
-        at: () => look.lerp(new THREE.Vector3(at.x, 0.7, at.z), 0.12),
+        at: () => look.lerp(seen(), 0.12),
         secs: 16,
         done: () => this.valet.arriving()?.handed === true && this.handedFor++ > 70,
       });
       if (started) {
-        look.set(at.x, 0.7, at.z);
+        look.copy(seen());
         this.handedFor = 0;
         this.shownCall = a.key;
       }

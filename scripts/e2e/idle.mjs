@@ -13,6 +13,7 @@
 
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
+import './alone.mjs';
 import { Meter, Server } from '../load/net.mjs';
 
 const [port = '5173', out = ''] = process.argv.slice(2);

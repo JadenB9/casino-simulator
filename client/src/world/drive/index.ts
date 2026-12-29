@@ -2,11 +2,13 @@
 // in your hand), your car where you last parked it, or any car in your garage ("Take it out": it
 // comes out onto the street by the garage door): E gets in. W and S drive and brake (and reverse),
 // A and D steer, Space is the handbrake, H the horn, C looks from the driver's seat, E gets out and
-// leaves it parked there, for everyone to see.
+// the valet takes it back. The mouse (or a finger) looks around, in the seat and round the car
+// behind it, without steering (look.ts).
 //
-// Your car is a Rig (cars/valet.ts) driven by physics.ts, pushed out of everything solid (the
-// world's collider, the doorways, the traffic, people), with a crash when it hits something hard: a
-// thump, a jolt of the camera, the speed gone. While you drive, the walker's position is the car's,
+// Your car is a Rig (cars/valet.ts) driven by physics.ts as the box it is, stopped by and sliding
+// along everything solid (hull.ts: the world's collider, the doorways, the traffic, the valet's
+// cars, people), with a crash when it hits something hard: a thump, a jolt of the camera, the speed
+// gone. While you drive, the walker's position is the car's,
 // so presence carries it to everyone (a driver may go faster: server/src/floor/presence.ts), and
 // everyone draws your car there (anyone's car they're driving, and every car left parked).
 
@@ -30,9 +32,13 @@ import { CAR_SPECS, CUSHION, driverSeen, seated } from '../cars/specs.ts';
 import { GARAGE, collection } from '../cars/layout.ts';
 import { Rig } from '../cars/valet.ts';
 import type { CarMaterials } from '../cars/materials.ts';
-import { boxesTouch, type RoadCar } from '../city/parking.ts';
+import type { RoadCar } from '../city/parking.ts';
+import { PLAZA_PALMS } from '../city/plan.ts';
 import { STORES } from '../../../../shared/src/stores.ts';
-import { handlingOf, mph, stepCar, type CarState, type Handling } from './physics.ts';
+import type { Box, Post } from '../collision.ts';
+import { besideCar, driveCar, standsIn, type Hull } from './hull.ts';
+import { CAM_LOW, LookAround, chaseOrbit, roomBefore, underRoof } from './look.ts';
+import { handlingOf, mph, type CarState, type Handling } from './physics.ts';
 import { StreetSounds } from './sound.ts';
 import './drive.css';
 
@@ -65,6 +71,12 @@ const CONFIRM_MS = 6000;
 const DRIVE_KEYS: readonly KeyAction[] = ['forward', 'back', 'left', 'right', 'jump'];
 /** A crash this hard (m/s into something) makes a sound and shakes the camera. */
 const CRASH_V = 3;
+/** Slower than this (m/s), the chase camera comes in front of a column or a palm between it and the car. */
+const ROUND_V = 4;
+/** From the seat, straight ahead is this far down (radians). */
+const SEAT_DOWN = 0.035;
+/** The chase camera's feelers for walls: this far round either side of the line to it, and how much more room each gives. */
+const FEELERS: readonly (readonly [angle: number, ease: number])[] = [[0, 1], [0.1, 1.2], [-0.1, 1.2], [0.2, 1.7], [-0.2, 1.7], [0.3, 2.6], [-0.3, 2.6]];
 
 interface Mine {
   car: string;
@@ -73,6 +85,9 @@ interface Mine {
   h: Handling;
   hl: number;
   hw: number;
+  height: number;
+  /** What it stood in when you got in (the valet's own box round it at the curb): driven out of, not thrown out of. */
+  skip: Set<Box | Post>;
   /** Sent the floor our getting in, when (performance ms); confirmed once it says so. */
   sentAt: number;
   /** Asked the floor a second time (no word after a while). */
@@ -90,6 +105,8 @@ interface Drawn {
   x: number;
   z: number;
   yaw: number;
+  /** How fast it's going (m/s, reversing negative), as far as it can be seen. */
+  v: number;
 }
 
 /** What the driving needs of another player's character: to seat it in their car. */
@@ -115,7 +132,9 @@ export class Driving {
   private readonly offs: (() => void)[] = [];
   private shake = 0;
   private view: 'chase' | 'seat' = 'chase';
-  private readonly cam = { pos: new THREE.Vector3(), look: new THREE.Vector3(), set: false };
+  private readonly look = new LookAround();
+  /** The chase camera, eased: the car's heading as it follows it, how far back, how far it may go; `set` once placed. */
+  private readonly cam = { yaw: 0, back: 0, far: 0, round: 0, set: false };
   private lastCrash = 0;
   private hornAt = 0;
   /** Your car just parked is kept drawn until then (performance ms), while the floor confirms it. */
@@ -129,7 +148,7 @@ export class Driving {
     this.sounds = new StreetSounds(d.sfx);
     this.hud.hidden = true;
     const name = el('div', 'drive-name');
-    const keysHint = el('div', 'drive-keys', 'W S drive · A D steer · Space handbrake · H horn · C view · E get out');
+    const keysHint = el('div', 'drive-keys', 'W S drive · A D steer · Mouse look around · Space handbrake · H horn · C view · E get out');
     // v7.1: a touch screen has no E: its own button out of the car
     const out = el('button', 'btn drive-out', 'Get out');
     out.type = 'button';
@@ -137,10 +156,16 @@ export class Driving {
       if (this.mine && Math.abs(this.mine.s.v) > 3) toast('Slow down to get out.');
       else this.getOut();
     });
-    this.hud.append(this.speedEl, name, keysHint, out);
+    // (nor a C: the other view)
+    const view = el('button', 'btn drive-out', 'View');
+    view.type = 'button';
+    view.addEventListener('click', () => this.otherView());
+    const buttons = el('div', 'drive-buttons');
+    buttons.append(view, out);
+    this.hud.append(this.speedEl, name, keysHint, buttons);
     d.ui.append(this.hud);
     // the doorways a car can't go through (a walker can)
-    const doorway = (x: number, z0: number, z1: number) => this.doors.box(x, (z0 + z1) / 2, 0.8, z1 - z0 + 0.6, 0, 3);
+    const doorway = (x: number, z0: number, z1: number) => this.doors.box(x, (z0 + z1) / 2, 0.24, z1 - z0 + 0.6, 0, 3);
     doorway(127.7, -2.4, 2.4);
     for (const s of Object.values(STORES)) doorway(s.room.x0, s.door.z0, s.door.z1);
     doorway(167, -26.2, -23.8);
@@ -225,13 +250,17 @@ export class Driving {
     const rig = new Rig(car, this.d.mats);
     this.group.add(rig.root);
     const wheelbase = kit.wheels[0]!.z - kit.wheels[2]!.z;
+    // your parked one is the car now
+    this.unpark(link.you.id);
+    const size = { hl: kit.length / 2, hw: kit.width / 2 };
     this.mine = {
       car,
       rig,
       s: { x, z, yaw, v: 0, steer: 0 },
       h: handlingOf(car, { wheelbase, height: kit.height }),
-      hl: kit.length / 2,
-      hw: kit.width / 2,
+      ...size,
+      height: kit.height,
+      skip: standsIn({ x, z, yaw, ...size }, [this.d.world.collider, this.doors], kit.height),
       sentAt: performance.now(),
       asked: false,
       confirmed: false,
@@ -239,11 +268,9 @@ export class Driving {
       eye: new THREE.Vector3(spec.seat[0], ...spec.eye),
       shown: driverSeen(spec),
     };
-    // your parked one is the car now
-    const me = link.you.id;
-    this.unpark(me);
     const w = this.d.world;
-    w.walker.setEnabled(false);
+    this.look.reset();
+    w.walker.drive((dx, dy) => this.look.add(dx, dy, this.view));
     w.player.character.sit?.(CUSHION);
     link.send({ t: 'drive', car });
     this.cam.set = false;
@@ -266,13 +293,18 @@ export class Driving {
     if (!m) return;
     this.mine = null;
     const w = this.d.world;
-    const left = { x: Math.cos(m.s.yaw), z: -Math.sin(m.s.yaw) };
-    const at = { x: m.s.x + left.x * (m.hw + 0.55), z: m.s.z + left.z * (m.hw + 0.55) };
-    w.collider.resolve(at, 0.3);
+    // by the driver's door if there's room there, or wherever there is beside the car
+    let at = besideCar(this.hull(m), [w.collider], this.traffic());
+    if (!at) {
+      at = { x: m.s.x + Math.cos(m.s.yaw) * (m.hw + 0.55), z: m.s.z - Math.sin(m.s.yaw) * (m.hw + 0.55) };
+      w.collider.resolve(at, 0.3);
+    }
     w.player.character.sit?.(null);
     w.player.character.root.visible = true;
     w.walker.speed = 0;
-    w.walker.spawn(at.x, at.z, m.s.yaw + Math.PI / 2);
+    w.walker.drive(null);
+    // (facing away from the car, whichever side of it that is)
+    w.walker.spawn(at.x, at.z, Math.atan2(at.x - m.s.x, at.z - m.s.z));
     w.walker.setEnabled(true);
     this.d.world.city.roadCars = [];
     this.sounds.engineAt(null);
@@ -324,11 +356,16 @@ export class Driving {
     const handbrake = held(k, 'jump');
     const was = m.s.v;
     const before = { x: m.s.x, z: m.s.z };
-    stepCar(m.s, { throttle: overlayCount() > 0 ? 0 : throttle, steer, handbrake }, m.h, Math.min(dt, 0.05));
-    this.collide(m, dt);
+    const people = [...this.walkersNear(m.s.x, m.s.z)].map(([, p]) => p);
+    const input = { throttle: overlayCount() > 0 ? 0 : throttle, steer, handbrake };
+    const around = { cols: [w.collider, this.doors], cars: this.traffic(), people, skip: m.skip };
+    // (a frame that took too long is driven as a tenth of a second: slower, not further)
+    const bump = driveCar(m.s, input, m.h, m, around, Math.min(dt, 0.1));
+    if (bump && bump.speed > CRASH_V) this.crash(bump.speed);
     if (handbrake && Math.abs(m.s.v) > 8 && Math.abs(m.s.steer) > 0.1 && Math.random() < dt * 3) this.sounds.screech(0, 0.4);
     if (was > 12 && m.s.v < 2 && throttle < 0) this.sounds.screech(0, 0.5);
-    m.rig.roll(Math.hypot(m.s.x - before.x, m.s.z - before.z) * Math.sign(m.s.v || 1), m.s.steer);
+    // (the wheels turn by the way it went along its own length: sliding along a wall doesn't roll them)
+    m.rig.roll((m.s.x - before.x) * Math.sin(m.s.yaw) + (m.s.z - before.z) * Math.cos(m.s.yaw), m.s.steer);
     this.place();
     // the engine: its note with the speed, louder under throttle
     this.sounds.engineAt(Math.min(1, Math.abs(m.s.v) / m.h.top), Math.max(0, throttle));
@@ -356,114 +393,46 @@ export class Driving {
     ch.setMotion(0);
   }
 
-  /** Pushed out of whatever the car ran into; a crash if it hit hard. */
-  private collide(m: Mine, dt: number): void {
-    const s = m.s;
-    const fx = Math.sin(s.yaw);
-    const fz = Math.cos(s.yaw);
-    const r = m.hw * 0.92;
-    const reach = Math.max(0, m.hl - r);
-    let pushX = 0;
-    let pushZ = 0;
-    const cols = [this.d.world.collider, this.doors];
-    for (const off of [reach, 0, -reach]) {
-      for (const col of cols) {
-        const p = { x: s.x + fx * off + pushX, z: s.z + fz * off + pushZ };
-        const x0 = p.x;
-        const z0 = p.z;
-        col.resolve(p, r);
-        pushX += p.x - x0;
-        pushZ += p.z - z0;
-      }
-    }
-    // other people on the road: the car stops short of them
-    for (const [, o] of this.walkersNear(s.x, s.z)) {
-      const dx = s.x - o.x;
-      const dz = s.z - o.z;
-      const d = Math.hypot(dx, dz);
-      const min = m.hw + 0.35;
-      if (d < min && d > 1e-3) {
-        pushX += (dx / d) * (min - d);
-        pushZ += (dz / d) * (min - d);
-      }
-    }
-    // the traffic, and cars others are driving
-    const me = this.roadCar(m);
-    const traffic = this.d.world.city.traffic()?.cars() ?? [];
-    for (const o of [...traffic, ...[...this.others.values()].map((d) => this.drawnCar(d))]) {
-      if (Math.hypot(o.x - s.x, o.z - s.z) > m.hl + o.hl + 1 || !boxesTouch(me, o)) continue;
-      const dx = s.x - o.x;
-      const dz = s.z - o.z;
-      const d = Math.hypot(dx, dz) || 1;
-      pushX += (dx / d) * 0.35;
-      pushZ += (dz / d) * 0.35;
-      const rel = Math.abs(s.v - o.v * Math.cos(o.yaw - s.yaw));
-      this.crash(Math.max(rel, Math.abs(s.v)), (s.x + o.x) / 2, (s.z + o.z) / 2);
-      s.v *= -0.2;
-    }
-    const push = Math.hypot(pushX, pushZ);
-    if (push < 1e-4) return;
-    s.x += pushX;
-    s.z += pushZ;
-    // how fast it was going into what it hit
-    const nx = pushX / push;
-    const nz = pushZ / push;
-    const into = -(fx * nx + fz * nz) * s.v;
-    if (into > 0.5) {
-      if (into > CRASH_V) this.crash(into, s.x - nx * m.hw, s.z - nz * m.hw);
-      // head on it stops (a small bounce back), a glancing blow scrubs speed and slides along
-      const head = Math.abs(fx * nx + fz * nz);
-      s.v = head > 0.7 ? -s.v * 0.18 : s.v * (1 - head * 0.8);
-    }
-    void dt;
+  /** The other cars it can run into: the traffic, the ones others drive, the valet's on their way. */
+  private traffic(): RoadCar[] {
+    const city = this.d.world.city;
+    return [...(city.traffic()?.cars() ?? []), ...city.valetCars, ...[...this.others.values()].map((o) => this.drawnCar(o))];
   }
 
-  private crash(speed: number, x: number, z: number): void {
+  private hull(m: Mine): Hull {
+    return { x: m.s.x, z: m.s.z, yaw: m.s.yaw, hl: m.hl, hw: m.hw };
+  }
+
+  private crash(speed: number): void {
     const now = performance.now();
     if (now - this.lastCrash < 350) return;
     this.lastCrash = now;
     const hard = Math.min(1, speed / 20);
     this.sounds.crash(hard);
     if (!calm()) this.shake = 0.25 + hard * 0.35;
-    void x;
-    void z;
   }
 
-  /** The chase camera (or the driver's eyes), eased; shaken by a crash. */
+  /** C: from behind the car or from the driver's seat, looking ahead. */
+  private otherView(): void {
+    if (!this.mine) return;
+    this.view = this.view === 'chase' ? 'seat' : 'chase';
+    this.look.reset();
+    this.cam.set = false;
+  }
+
+  /** The chase camera, or the driver's eyes, turned by the look; shaken by a crash. */
   private camera(dt: number): void {
     const m = this.mine!;
     const cam = this.d.engine.camera;
-    const fx = Math.sin(m.s.yaw);
-    const fz = Math.cos(m.s.yaw);
-    const back = 6.2 + Math.min(3, Math.abs(m.s.v) * 0.08) + m.hl * 0.4;
-    const up = 2.1 + (m.shown && m.rig.root ? 0.3 : 0);
-    let pos: THREE.Vector3;
-    let look: THREE.Vector3;
+    this.look.update(dt, m.s.v, calm());
     if (this.view === 'seat') {
-      pos = this._v.copy(m.eye).applyMatrix4(m.rig.root.matrixWorld);
-      look = this._w.set(m.s.x + fx * 20, pos.y - 0.7, m.s.z + fz * 20);
-      cam.position.copy(pos);
-      cam.lookAt(look);
-    } else {
-      pos = this._v.set(m.s.x - fx * back * Math.sign(m.s.v >= -0.5 ? 1 : 1), up, m.s.z - fz * back);
-      look = this._w.set(m.s.x + fx * 3, 1.1, m.s.z + fz * 3);
-      // keep the camera out of walls: back off along its ray, as the walker's camera does
-      const origin = { x: m.s.x, y: 1.4, z: m.s.z };
-      const dir = { x: pos.x - m.s.x, y: pos.y - 1.4, z: pos.z - m.s.z };
-      const len = Math.hypot(dir.x, dir.y, dir.z);
-      const hit = this.d.world.collider.raycast(origin, { x: dir.x / len, y: dir.y / len, z: dir.z / len }, len + 0.3) - 0.3;
-      if (hit < len) pos.set(origin.x + (dir.x / len) * Math.max(1.2, hit), origin.y + (dir.y / len) * Math.max(1.2, hit), origin.z + (dir.z / len) * Math.max(1.2, hit));
-      if (!this.cam.set) {
-        this.cam.pos.copy(pos);
-        this.cam.look.copy(look);
-        this.cam.set = true;
-      }
-      const k = 1 - Math.exp(-dt * 6);
-      this.cam.pos.lerp(pos, k);
-      this.cam.look.lerp(look, 1 - Math.exp(-dt * 10));
-      cam.position.copy(this.cam.pos);
-      cam.lookAt(this.cam.look);
-    }
+      cam.position.copy(this._v.copy(m.eye).applyMatrix4(m.rig.root.matrixWorld));
+      // (straight ahead is a little down, over the bonnet)
+      const yaw = m.s.yaw + this.look.yaw;
+      const pitch = SEAT_DOWN + this.look.pitch;
+      const c = Math.cos(pitch);
+      cam.lookAt(this._w.set(Math.sin(yaw) * c, -Math.sin(pitch), Math.cos(yaw) * c).add(cam.position));
+    } else this.chase(dt, m, cam);
     if (this.shake > 0) {
       this.shake = Math.max(0, this.shake - dt);
       const a = this.shake * 0.25;
@@ -472,13 +441,64 @@ export class Driving {
     }
   }
 
+  /**
+   * Behind the car, swinging round after it as it turns, further back the faster it goes. It keeps
+   * out of walls: along a wall it closes in as the wall comes near the line to it (the rays either
+   * side feel it coming), and it backs off again slowly, so nothing makes it jump.
+   */
+  private chase(dt: number, m: Mine, cam: THREE.PerspectiveCamera): void {
+    const c = this.cam;
+    const back = 6.2 + Math.min(6, Math.abs(m.s.v) * 0.2) + m.hl * 0.4;
+    if (!c.set) {
+      c.yaw = m.s.yaw;
+      c.back = back;
+    }
+    c.yaw += Math.atan2(Math.sin(m.s.yaw - c.yaw), Math.cos(m.s.yaw - c.yaw)) * (1 - Math.exp(-dt * 6));
+    c.back += (back - c.back) * (1 - Math.exp(-dt * 3));
+    const pivot = Math.max(1.4, m.height * 0.75);
+    const from = { x: m.s.x, y: pivot, z: m.s.z };
+    const city = this.d.world.city;
+    const high = chaseOrbit(c.yaw, this.look, c.back, pivot + (m.shown ? 1 : 0.7), pivot);
+    // (under the canopy, a roof)
+    const over = (x: number, z: number) => Math.min(city.ceilingAt(x, z) ?? Infinity, city.ceilingAt(from.x, from.z) ?? Infinity) - 0.2;
+    const o = underRoof(from, high, over(from.x + high.dir.x * high.far, from.z + high.dir.z * high.far));
+    const col = this.d.world.collider;
+    let room = o.far;
+    for (const [side, ease] of FEELERS) {
+      const cs = Math.cos(side);
+      const sn = Math.sin(side);
+      const dir = { x: o.dir.x * cs + o.dir.z * sn, y: o.dir.y, z: o.dir.z * cs - o.dir.x * sn };
+      room = Math.min(room, (col.raycast(from, dir, o.far * ease + 0.3, 'boxes') - 0.3) * ease);
+    }
+    room = Math.max(1.2, room);
+    // columns and palms, eased in as well as out, and only at a crawl: driving on, one is past
+    // before it's in the way, and isn't worth a jolt
+    // (and never so close that it's inside the car itself)
+    const side = o.yaw - m.s.yaw;
+    const body = Math.min(m.hl / Math.max(1e-3, Math.abs(Math.cos(side))), m.hw / Math.max(1e-3, Math.abs(Math.sin(side)))) + 0.6;
+    const round = Math.abs(m.s.v) < ROUND_V ? Math.max(body, roomBefore(from, o.dir, o.far, col.posts, PLAZA_PALMS)) : o.far;
+    if (!c.set) {
+      c.far = room;
+      c.round = round;
+    }
+    c.set = true;
+    c.far = room < c.far ? room : c.far + (room - c.far) * (1 - Math.exp(-dt * 3));
+    c.round += (round - c.round) * (1 - Math.exp(-dt * (round < c.round ? 10 : 3)));
+    const far = Math.min(c.far, c.round);
+    const pos = cam.position.set(from.x + o.dir.x * far, from.y + o.dir.y * far, from.z + o.dir.z * far);
+    pos.y = Math.max(CAM_LOW, Math.min(pos.y, over(pos.x, pos.z)));
+    // past the car, a little ahead of it the way you look
+    const reach = Math.hypot(pos.x - from.x, pos.z - from.z) + 3;
+    cam.lookAt(this._w.set(from.x + Math.sin(o.yaw) * 3, pivot - 0.3 + Math.tan(o.tilt) * reach, from.z + Math.cos(o.yaw) * 3));
+  }
+
   private roadCar(m: Mine): RoadCar {
     return { x: m.s.x, z: m.s.z, yaw: m.s.yaw, v: m.s.v, hl: m.hl, hw: m.hw };
   }
 
   private drawnCar(d: Drawn): RoadCar {
     const kit = carKit(d.car);
-    return { x: d.x, z: d.z, yaw: d.yaw, v: 0, hl: kit.length / 2, hw: kit.width / 2 };
+    return { x: d.x, z: d.z, yaw: d.yaw, v: d.v, hl: kit.length / 2, hw: kit.width / 2 };
   }
 
   /** Other people standing near (x, z) on the ground floor (not driving). */
@@ -527,7 +547,7 @@ export class Driving {
         d?.rig.dispose();
         const rig = new Rig(p.info.car, this.d.mats);
         this.group.add(rig.root);
-        d = { car: p.info.car, rig, x: pose.x / 100, z: pose.z / 100, yaw: byteToYaw(pose.r) };
+        d = { car: p.info.car, rig, x: pose.x / 100, z: pose.z / 100, yaw: byteToYaw(pose.r), v: 0 };
         this.others.set(id, d);
       }
       const x = pose.x / 100;
@@ -537,7 +557,9 @@ export class Driving {
       const yaw = byteToYaw(pose.r);
       const dy = Math.atan2(Math.sin(yaw - d.yaw), Math.cos(yaw - d.yaw));
       d.yaw += dy * Math.min(1, dt * 10);
-      d.rig.roll(step < 5 ? step : 0, Math.max(-0.5, Math.min(0.5, dy * 2)));
+      const along = step < 5 ? (x - d.x) * Math.sin(yaw) + (z - d.z) * Math.cos(yaw) : 0;
+      d.rig.roll(along, Math.max(-0.5, Math.min(0.5, dy * 2)));
+      if (dt > 0) d.v += (along / dt - d.v) * Math.min(1, dt * 8);
       d.x = x;
       d.z = z;
       d.rig.root.position.set(x, 0, z);
@@ -583,7 +605,7 @@ export class Driving {
     r.root.rotation.y = yaw;
     const kit = carKit(car);
     const solid = this.d.world.collider.box(x, z, kit.width, kit.length, yaw, 1.3);
-    this.parked.set(id, { car, rig: r, x, z, yaw, solid });
+    this.parked.set(id, { car, rig: r, x, z, yaw, v: 0, solid });
   }
 
   private unpark(id: number): void {
@@ -629,8 +651,7 @@ export class Driving {
         this.sounds.horn(0, 0.5);
       }
     } else if (isKey(e, 'carView')) {
-      this.view = this.view === 'chase' ? 'seat' : 'chase';
-      this.cam.set = false;
+      this.otherView();
     }
   };
 
@@ -640,7 +661,7 @@ export class Driving {
 
   /** The traffic hit your car (or you hit it): the sound and the jolt. */
   hitByTraffic(speed: number): void {
-    if (this.mine) this.crash(speed, this.mine.s.x, this.mine.s.z);
+    if (this.mine) this.crash(speed);
   }
 
   /** A car horn out on the street (the traffic's), `at` metres. */

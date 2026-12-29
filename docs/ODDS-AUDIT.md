@@ -10,6 +10,13 @@ Two questions, asked of every game and every way money moves:
 Checked on main 6a6e7df plus this branch (v6/audit6). poker6's stakes and bots work was still
 in progress; its money paths are covered only where they already exist on main.
 
+**Added 2026-12-29 (version 2.0).** Plinko, Dice, Keno, Tower, Mines and Hi-Lo now return exactly
+99.00% at every setting, every stop and every bet, and four games are new: Crossing, Pump, Snakes and
+Rock Paper Scissors, at the same 99.00%. Their rows below carry the new figures, with the ones this
+audit first found kept beside them (§1.4). In §2 the rows on cent rounding, leaving mid-round, peeking
+and bots say what 2.0 changed, and Skip to end has a row of its own. The rest of the audit stands as it
+was written.
+
 ## 1. Odds
 
 `npm run test:mc` on this branch: **37 files, 85 tests, all pass**. Every Monte Carlo lands
@@ -46,18 +53,22 @@ Stake's published tables for the online originals.
 | Slots F Gold Rush | | 92.994% | same | slots-goldrush.test (32^5 windows + free games) | slots-goldrush.mc | Realistic |
 | Slots G Straw, Sticks & Bricks | | 94.685% | same | slots-pigs.test (30^5 windows + the Blowdown recursion, walked exhaustively on small grids) | slots-pigs.mc | Realistic |
 | Texas Hold'em | multiplayer, no rake | no house edge | real rooms rake 5-10% of each pot, capped | holdem.mc (every seat breaks even; 133,784,560 hands; uniform deals) | holdem.mc | Player to player, so no rake is fine (a friends' game). **Against the bots: a rake (1.2, poker6)** |
-| Plinko | 27 boards | 98.906% to 99.160% | Stake 98.9-99.2% | plinko.test "every board returns ..., as published" | plinko.mc | Realistic |
-| Dice | multiplier 99/chance, floored to the cent | 99.0% (98.03% at worst; 97.06% chance at $1) | Stake 99% | dice.test (every roll of every target at $1) | dice.mc | Realistic; the cent floor only bites at $1 bets |
+| Plinko | 27 boards | 99.0% (98.906% to 99.160% before 2.0) | Stake 98.9-99.2% | online-odds.test (every bin of every board, in whole numbers) | plinko.mc | Realistic. **Repriced in 2.0 (1.4)** |
+| Dice | any chance, any bet | 99.0% (98.03% at worst before 2.0, 97.06% chance at $1) | Stake 99% | online-odds.test (all 9,800 chances at five bets) | dice.mc | Realistic. **The cent floor is gone (1.4)** |
 | Limbo | every target | 99.0% | Stake 99% | limbo.test (switch points exact) | limbo.mc | Realistic |
-| Keno | 40 tables | 98.654% to 99.069% | Stake 98.6-99.1% (real-casino live keno is 70-75%) | keno.test (hypergeometric sums) | keno.mc | Realistic for an online game |
-| Tower | every row and difficulty | 98.667% to 99.0% | Stake 99% | tower.test (exact integers) | tower.mc | Realistic |
-| Mines | every (mines, gems) cell | 98.28% to 99.0% | Stake 99% | mines.test (all 300 cells) | mines.mc | Realistic |
-| Hi-Lo | one guess / each further guess | 98.728% / 99% of what rides | Stake 99% | hilo.test (every path, enumerated) | hilo.mc | Realistic |
+| Keno | 40 tables | 99.0% (98.654% to 99.069% before 2.0) | Stake 98.6-99.1% (real-casino live keno is 70-75%) | online-odds.test (every way ten of forty can fall) | keno.mc | Realistic for an online game. **Repriced in 2.0 (1.4)** |
+| Tower | every row and difficulty | 99.0% (98.667% at worst before 2.0) | Stake 99% | online-odds.test and tower.test (exact integers) | tower.mc | Realistic. **The cent floor is gone (1.4)** |
+| Mines | every (mines, gems) cell | 99.0% (98.28% at worst before 2.0) | Stake 99% | online-odds.test and mines.test (all 300 cells) | mines.mc | Realistic. **The cent floor is gone (1.4)** |
+| Hi-Lo | any guesses, any stop | 99.0% (98.728% on one guess and 99% again on each further one before 2.0) | Stake 99% | online-odds.test and hilo.test (enumerated) | hilo.mc | Realistic. **The 1% now comes off once (1.4)** |
 | Crash | any cash-out | 99.0% | Stake/Bustabit 99% | crash.test (sampler exact in integers) | crash.mc (incl. random clicks through the engine) | Realistic |
 | Coinflip | any stop, any plan | 99.0% | 98-99% | coinflip.test (closed form; every 8-flip path) | coinflip.mc | Realistic |
 | Wheel | 15 wheels | 99.0% | Stake 99% | wheel.test (all 450 segments) | wheel.mc | Realistic |
 | Cases | 4 cases | 99.0% | 95-99% (case sites often lower) | cases.test (weights sum and return exact) | cases.mc | Realistic |
 | Diamonds | every hand | 99.0% | Stake 98% (50× five of a kind; here 66.99× makes it 99%) | diamonds.test (all 16,807 hands) | diamonds.mc | Realistic |
+| Crossing (2.0) | every lane, 4 difficulties | 99.0% | online originals 99% | online-odds.test (all 61 stops at five bets) | climb.mc | Realistic |
+| Pump (2.0) | every pump, 4 difficulties | 99.0% | online originals 99% | online-odds.test (all 81 stops at five bets) | climb.mc | Realistic |
+| Snakes (2.0) | 5 boards, one to five rolls | 99.0% | online originals 99% | online-odds.test (every fall of the dice) | climb.mc | Realistic |
+| Rock Paper Scissors (2.0) | every stop, any hand | 99.0% | online originals 99% | online-odds.test (all 9 pairs of hands, every stop) | climb.mc | Realistic |
 | Bingo | every card | 96.710234% | halls 70-85%, video bingo 85-95% | bingo.test "returns 96.710234%" (inclusion-exclusion, exact) | bingo.mc | Generous next to a hall, fine next to a machine; kept |
 | Pachinko | every batch | 96.69189453125% | parlours about 85-90%, pachislot to 97% | pachinko.test (every draw walked) | pachinko.mc | Generous but inside the real range; kept |
 | High Card | test fixture | no edge | n/a | highcard.test | highcard.mc | Dev stack only (fixed here, see 2) |
@@ -113,6 +124,30 @@ blackjack at about 0.7% of the amount won: roughly $70 for won-10k ($1,000), $70
 a small one-time sign-on bonus per account, accepted by the orchestrator. Their cheap route
 through Hold'em is closed (see 2).
 
+### 1.4 The online games all return 99% now (2026-12-29, version 2.0)
+
+This audit found the online originals close to 99% but not equal: Plinko from 98.906% to 99.160% and
+Keno from 98.654% to 99.069% (the published tables round their pays), and Dice, Tower and Mines a
+little under 99% wherever a multiplier was floored to the cent. Hi-Lo took its 1% again on every
+further guess. All of them were realistic, but the best setting was worth looking for, and small bets
+returned less than big ones. Now every setting, stop and bet returns exactly 99.00%:
+
+- **Plinko and Keno** were repriced. 55 of the 183 pays printed for Plinko's 27 boards moved, by 10% at
+  the most (0.2× to 0.18× on 11 rows High), and 104 of the 172 pays above zero in Keno's 40 tables, by
+  4% at the most (0.25× to 0.24× on Classic, 5 picks, 1 hit). Every table adds up to 99% in whole
+  numbers.
+- **Dice, Tower and Mines** pay the part of a cent the floor used to keep as a fair bet of its own
+  (`shared/src/games/exact.ts`), so a win is worth its exact multiplier at $1 as at $100,000.
+- **Hi-Lo** does the same, and its first guess pays 12.87/c while each one after it pays 13/c, so the
+  1% comes off once.
+- **Crossing, Pump, Snakes and Rock Paper Scissors** are new and were built to the same rule.
+
+`online-odds.test` proves all sixteen in one place, in whole numbers. The scripts in docs/math work the
+same figures out without the game code. The Monte Carlo files for Plinko, Dice, Keno, Tower, Mines,
+Hi-Lo and the four new games (climb.mc) were run again on 2026-12-29: 7 files, 27 tests, all pass, and
+every bet landed within 3 standard errors of 99% (docs/rules/online-games.md has each z). `GAME_EDGE`
+is 1% for all sixteen, which is now their edge exactly.
+
 ## 2. Cheese
 
 Each money path, how it was attacked, and what stops it. "Fixed" rows are new on this branch,
@@ -142,16 +177,17 @@ with worker tests in `server/test/audit6.test.ts`.
 | Invites | join a private table without its PIN | Safe: an invite is a floor row naming the invitee; the PIN leaves only in the join answer | invites.test |
 | Jail escape | open another table, a lobby, the online games; take the lift; reconnect; get invited | Safe: every socket and POST /tables checks the jail row in D1; presence confines; the lift refuses; greet() moves you back inside | law.test, lift.test |
 | Bail farming | anything paid on release? | Nothing is paid; progress uses the jail tables' own real results | law.test |
-| Leaving mid-round | stand up after seeing cards to get the bet back | Safe for every engine: dealt bets settle (blackjack stands, Three Card Poker folds, War goes to war, Let It Ride pulls back, Pai Gow is set by the house way, video poker stands pat, Crash cashes out at the clock's multiplier below the crash point, bingo cards play on). Mines, Tower and Hi-Lo hand the stake back only before the first pick or guess, when nothing has been risked (a Hi-Lo skip is free anyway) | each engine's test file |
+| Leaving mid-round | stand up after seeing cards to get the bet back | Safe for every engine: dealt bets settle (blackjack stands, Three Card Poker folds, War goes to war, Let It Ride pulls back, Pai Gow is set by the house way, video poker stands pat, Crash cashes out at the clock's multiplier below the crash point, bingo cards play on). Mines, Tower and Hi-Lo hand the stake back only before the first pick or guess, when nothing has been risked (a Hi-Lo skip is free anyway); the four new games of 2.0 do the same before the first step, and pay what the steps are worth after it | each engine's test file |
 | Crash timing | cash out after the crash point | Safe: cash-outs are judged on the server clock after settling anything due; the crash point is never sent before the crash | crash.test, crash.mc |
-| Mines, Tower, Hi-Lo peeking | read the field from the view | Safe: the field and dragons appear only when the round is over; Hi-Lo draws the next card when you guess | mines.test, tower.test, hilo.test |
+| Mines, Tower, Hi-Lo peeking | read the field from the view | Safe: the field and dragons appear only when the round is over; Hi-Lo draws the next card when you guess, and Crossing, Pump, Snakes and Rock Paper Scissors draw each step when it is asked for | mines.test, tower.test, hilo.test, climb.test |
 | Plinko, Pachinko, Wheel, Cases, Dice, Limbo, Keno | pick the landing | Safe: drawn on the server when the bet lands; the animation plays a known result | each game's engine test |
 | Hidden cards | read hole cards or other hands from snapshots or events | Safe: each engine's view is built per viewer (hole cards, a dealer's hole card and folded hands stay on the server), and the tests read every message a seat receives | seats.test, security.test |
 | Replayed or forged messages | resend an action id, reuse a ticket, fake headers | Safe: action ids are remembered 15 min; tickets are single use; the Durable Objects only trust headers the Worker sets | table.test, tickets.test, security.test |
 | Every POST | retry after a lost answer | Safe: shop, fx, bar, bank, transfers and daily take op ids (a retry is answered with what landed); the loan refuses a second top-up by its own rule | shop.test, bank.test, daily.test |
 | Multi-hand, Max bet, custom limits | exceed the limits, bet off-step, bet more than the stack | Safe: the server checks each spot against the table's limits and step and the stack covers every spot; Max is a client button | limits.test, blackjack-spots.test |
-| Cent rounding | pick bets where rounding pays you | Safe: table payouts are exact (steps make them so); online multipliers are integer hundredths or floored to the cent (the house side); no payout ever rounds up | money.test, dice.test, mines.test, tower.test |
-| Bots and practice | free chips or free play | No practice mode exists; slots' free games are part of the paid spin; Hold'em bots only at solo tables (see 1.2) | |
+| Cent rounding | pick bets where rounding pays you | Safe: table payouts are exact (steps make them so); online multipliers are whole hundredths, or the part of a cent left over is drawn as a fair bet (2.0; it was floored before), so every bet size is worth the same 99% and there is nothing to pick | money.test, online-odds.test |
+| Skip to end (2.0) | play 10,000 bets at a press for better odds, skip a rocket others are watching | Safe: the rounds go through the game's own engine with the table's generator, limits and chips, and land in one step; one run a second; refused while another player is seated; every round counts in the stats and tallies | skip.test (shared and server) |
+| Bots and practice | free chips or free play | No practice mode exists; slots' free games are part of the paid spin. Since 2.0 bots sit down at every table game, bingo and Crash, not only at solo Hold'em. They play the house's chips against the house, so they change nobody's odds, and nothing of theirs reaches the balances, stats, achievements or boards. Hold'em is the one game where their chips can be won, and any hand with a bot dealt in is raked (see 1.2) | bots.test (shared and server) |
 
 ### Known limits, accepted
 

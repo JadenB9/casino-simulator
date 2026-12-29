@@ -1,6 +1,8 @@
 // Keno as data (docs/rules/online-games.md §4): a board of 40 numbers, 1 to 10 of them picked by
 // the player, 10 drawn by the server. The pay depends on how many picks were drawn ("hits") and
-// on the risk level, from Stake's four paytables: Classic, Low, Medium and High.
+// on the risk level, from four paytables: Classic, Low, Medium and High. Their shapes are Stake's; the
+// pays are a hair off Stake's print (3.76× for 3.8×) so that every one of the 40 tables returns
+// exactly 99%: Σ ways(h) · mult_h is 0.99 · C(40, 10) to the last digit.
 //
 // The draw is a partial Fisher-Yates shuffle of 1-40 that stops after ten numbers, so every ordered
 // draw of ten is equally likely and the numbers come out in the order the page reveals them. With
@@ -18,55 +20,55 @@ export type Risk = (typeof RISKS)[number];
 
 export const RISK_NAMES: Record<Risk, string> = { classic: 'Classic', low: 'Low', medium: 'Medium', high: 'High' };
 
-/** Multipliers by picks (row 0 is one pick), indexed by hits, as Stake prints them. */
+/** Multipliers by picks (row 0 is one pick), indexed by hits. Every row returns exactly 99%. */
 const PRINTED: Record<Risk, readonly (readonly number[])[]> = {
   classic: [
     [0, 3.96],
-    [0, 1.9, 4.5],
-    [0, 1, 3.1, 10.4],
-    [0, 0.8, 1.8, 5, 22.5],
-    [0, 0.25, 1.4, 4.1, 16.5, 36],
-    [0, 0, 1, 3.68, 7, 16.5, 40],
-    [0, 0, 0.47, 3, 4.5, 14, 31, 60],
-    [0, 0, 0, 2.2, 4, 13, 22, 55, 70],
-    [0, 0, 0, 1.55, 3, 8, 15, 44, 60, 85],
-    [0, 0, 0, 1.4, 2.25, 4.5, 8, 17, 50, 80, 100],
+    [0, 1.89, 4.56],
+    [0, 1, 3.08, 10.61],
+    [0, 0.78, 1.84, 5, 22.81],
+    [0, 0.24, 1.4, 4.14, 16.6, 36.46],
+    [0, 0, 1, 3.68, 7, 16.7, 38.92],
+    [0, 0, 0.46, 3.02, 4.5, 14.01, 31.1, 60.6],
+    [0, 0, 0, 2.2, 4, 13, 21.8, 55.2, 69.87],
+    [0, 0, 0, 1.56, 2.99, 7.95, 15, 44, 59.6, 85.68],
+    [0, 0, 0, 1.4, 2.26, 4.46, 7.98, 17, 49.4, 79.2, 100.2],
   ],
   low: [
-    [0.7, 1.85],
-    [0, 2, 3.8],
-    [0, 1.1, 1.38, 26],
-    [0, 0, 2.2, 7.9, 90],
-    [0, 0, 1.5, 4.2, 13, 300],
-    [0, 0, 1.1, 2, 6.2, 100, 700],
-    [0, 0, 1.1, 1.6, 3.5, 15, 225, 700],
-    [0, 0, 1.1, 1.5, 2, 5.5, 39, 100, 800],
-    [0, 0, 1.1, 1.3, 1.7, 2.5, 7.5, 50, 250, 1000],
-    [0, 0, 1.1, 1.2, 1.3, 1.8, 3.5, 13, 50, 250, 1000],
+    [0.7, 1.86],
+    [0, 2.01, 3.76],
+    [0, 1.1, 1.38, 26.11],
+    [0, 0, 2.2, 7.89, 90.51],
+    [0, 0, 1.5, 4.21, 13, 300.46],
+    [0, 0, 1.1, 2, 6.2, 100, 698.47],
+    [0, 0, 1.1, 1.6, 3.51, 14.97, 226, 699],
+    [0, 0, 1.1, 1.5, 1.99, 5.55, 39, 101, 790.67],
+    [0, 0, 1.1, 1.3, 1.7, 2.47, 7.52, 50, 251.34, 1002],
+    [0, 0, 1.09, 1.22, 1.3, 1.8, 3.47, 12.9, 50.3, 250, 1008.87],
   ],
   medium: [
-    [0.4, 2.75],
-    [0, 1.8, 5.1],
-    [0, 0, 2.8, 50],
-    [0, 0, 1.7, 10, 100],
-    [0, 0, 1.4, 4, 14, 390],
-    [0, 0, 0, 3, 9, 180, 710],
-    [0, 0, 0, 2, 7, 30, 400, 800],
-    [0, 0, 0, 2, 4, 11, 67, 400, 900],
-    [0, 0, 0, 2, 2.5, 5, 15, 100, 500, 1000],
-    [0, 0, 0, 1.6, 2, 4, 7, 26, 100, 500, 1000],
+    [0.4, 2.76],
+    [0, 1.8, 5.16],
+    [0, 0, 2.8, 50.01],
+    [0, 0, 1.7, 10.04, 100.26],
+    [0, 0, 1.4, 4, 14, 391.46],
+    [0, 0, 0, 3, 9, 181, 704.22],
+    [0, 0, 0, 2, 7, 30, 401, 806.87],
+    [0, 0, 0, 2, 4, 11, 67.6, 401, 907.07],
+    [0, 0, 0, 2, 2.5, 5.02, 15.02, 100, 502.48, 1002],
+    [0, 0, 0, 1.6, 2.01, 3.99, 6.9, 25.8, 100.1, 503, 999.84],
   ],
   high: [
     [0, 3.96],
-    [0, 0, 17.1],
-    [0, 0, 0, 81.5],
-    [0, 0, 0, 10, 259],
-    [0, 0, 0, 4.5, 48, 450],
-    [0, 0, 0, 0, 11, 350, 710],
-    [0, 0, 0, 0, 7, 90, 400, 800],
-    [0, 0, 0, 0, 5, 20, 270, 600, 900],
-    [0, 0, 0, 0, 4, 11, 56, 500, 800, 1000],
-    [0, 0, 0, 0, 3.5, 8, 13, 63, 500, 800, 1000],
+    [0, 0, 17.16],
+    [0, 0, 0, 81.51],
+    [0, 0, 0, 10, 259.41],
+    [0, 0, 0, 4.49, 48, 454.96],
+    [0, 0, 0, 0, 11, 350, 710.22],
+    [0, 0, 0, 0, 7, 90, 401, 806.87],
+    [0, 0, 0, 0, 5, 20, 270.2, 604, 907.07],
+    [0, 0, 0, 0, 4, 11.02, 56.2, 496, 798, 1005],
+    [0, 0, 0, 0, 3.5, 8.01, 13, 62, 503, 796, 1011.6],
   ],
 };
 
@@ -148,18 +150,3 @@ export function tableRtp(risk: Risk, picks: number): number {
   return num / den;
 }
 
-/** The best and worst tables over every risk and pick count, for the tips. */
-export function returnRange(): { min: number; max: number; best: { risk: Risk; picks: number } } {
-  let min = Infinity;
-  let max = 0;
-  let best = { risk: RISKS[0] as Risk, picks: 1 };
-  for (const risk of RISKS) for (let p = 1; p <= MAX_PICKS; p++) {
-    const r = tableRtp(risk, p);
-    min = Math.min(min, r);
-    if (r > max) {
-      max = r;
-      best = { risk, picks: p };
-    }
-  }
-  return { min, max, best };
-}

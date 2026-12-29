@@ -31,7 +31,7 @@ export const CAR_SPECS: Readonly<Record<string, CarSpec>> = {
   'halden-boattail': { paint: '#8fa9bf', seat: [0.36, 0.46, -0.58], eye: [1.26, -0.5], open: 2 },
   'ombra-oro': { paint: '#c99a36', seat: [0.38, 0.25, 0.05], eye: [1.04, 0.1] },
   // v7
-  'kodiak-monster': { paint: '#a82a04', seat: [0.4, 1.55, -0.2], eye: [2.33, 0], roomy: true },
+  'kodiak-monster': { paint: '#a82a04', seat: [0.34, 1.08, -0.04], eye: [2.2, 0.06], roomy: true },
   'vanta-wedge': { paint: '#f2efe6', seat: [0.38, 0.24, -0.2], eye: [0.96, -0.05], underglow: '#ff3b8a' },
   'nocturne-v16': { paint: '#0b0b0d', seat: [0.36, 0.7, 0.1], eye: [1.5, 0.15] },
   'lumen-lm': { paint: '#0e2f6e', seat: [0.2, 0.25, 0.1], eye: [1.05, 0.15] },

@@ -1,8 +1,9 @@
 // The valet out front: the podium with its key box and sign, the valet behind it, and the cars
 // called round to the curb. A call (the floor's `car` message, everyone hears it) plays out on the
-// server's clock, so everyone out front sees the same thing: the car pulls out of the lot and down
+// server's clock, so everyone out front sees the same thing: the car comes out of the lot and down
 // the drive into its space, a runner gets out of the driver's door and hands the keys over, the
-// car waits at the curb, and when its time is up (or it's sent back) it drives off down the street.
+// car waits at the curb, and when its time is up (or it's sent back) it drives off into the other
+// lot. Where it drives, and that it's clear of everything there, is drives.ts's.
 
 import * as THREE from 'three';
 import { ARRIVE_MS, CURB, VALET_ATTENDANT, VALET_STAND, type CarCall } from '../../../../shared/src/valet.ts';
@@ -16,7 +17,8 @@ import { turnToward } from '../npcs.ts';
 import { MatBatch, carKit, carShadow, loadCar, wheelMatrix } from './models.ts';
 import { shadowMesh } from './lot.ts';
 import type { CarMaterials } from './materials.ts';
-import { along, arrivalPath, departurePath, pathLength } from './layout.ts';
+import type { RoadCar } from '../city/parking.ts';
+import { DRIVE_S, callKey, calledCar, timetable, type Times } from './drives.ts';
 
 /** The valets' uniform: a black vest over a white shirt, a red tie's worth of colour in the vest. */
 const VALET_LOOKS: Look[] = [
@@ -26,10 +28,8 @@ const VALET_LOOKS: Look[] = [
 
 /** The attendant faces the guest's side of the podium. */
 const STAND_YAW = VALET_ATTENDANT.yaw;
-/** Seconds the drive in takes out of ARRIVE_MS; the rest is the handover. */
-const DRIVE_S = ARRIVE_MS / 1000 - 3;
-/** Seconds to drive away. */
-const LEAVE_S = 12;
+/** A call is remembered this long after its time was up (ms): the others' waiting goes by it. */
+const REMEMBER_MS = 40_000;
 const WALK = 1.35;
 
 /**
@@ -136,9 +136,12 @@ const _back = new THREE.Matrix4();
 interface Out {
   call: CarCall;
   rig: Rig;
-  /** How far along its path it was last frame (to roll the wheels by the difference). */
+  /** How far along its way it was last frame (to roll the wheels by the difference). */
   d: number;
   leaving: boolean;
+  /** On its way in or out just now (not waiting at the curb), and how fast (m/s). */
+  moving: boolean;
+  v: number;
   runner: { ch: Character; t: number; to: THREE.Vector3; back: THREE.Vector3; handed: boolean; gone: boolean } | null;
   /** While it stands at the curb, it's in the way like any car. */
   solid: Box | null;
@@ -165,6 +168,9 @@ export class Valet {
   readonly group = new THREE.Group();
   /** Cars out, by call (`id:at`): a player's new car and the one it replaces, driving off, can both be. */
   private readonly out = new Map<string, Out>();
+  /** Every call lately, and when each car really drives in and out (drives.ts). */
+  private calls: CarCall[] = [];
+  private times = new Map<string, Times>();
   private readonly staff: Character;
   private readonly geos: THREE.BufferGeometry[] = [];
   private readonly extra: { dispose(): void }[] = [];
@@ -257,15 +263,17 @@ export class Valet {
 
   /** The floor says a car was called (or sent back). */
   hear(call: CarCall): void {
-    const key = `${call.id}:${call.at}`;
+    const key = callKey(call);
     const same = this.out.get(key);
     // v7: its owner got in and drove it off: it's their car on the road now, not the valet's
     if (call.taken) {
       this.drop(key);
+      this.plan((c) => callKey(c) !== key);
       return;
     }
     if (same) {
       same.call = call;
+      this.plan();
       return;
     }
     // a different car of theirs in the same space: the old one drives off now
@@ -273,26 +281,50 @@ export class Valet {
     for (const o of this.out.values()) if (o.call.id === call.id && o.call.until > now) o.call = { ...o.call, until: now };
     if (!carItem(call.car) || call.slot >= CURB.length || call.until <= now) return;
     const rig = new Rig(call.car, this.deps.mats);
+    rig.root.visible = false;
     this.group.add(rig.root);
-    this.out.set(key, { call, rig, d: 0, leaving: false, runner: null, solid: null });
+    this.out.set(key, { call, rig, d: 0, leaving: false, moving: false, v: 0, runner: null, solid: null });
+    this.plan();
+  }
+
+  /** Work out again when each car drives, now that the calls changed (`keep`: those still going). */
+  private plan(keep: (c: CarCall) => boolean = () => true): void {
+    const now = this.deps.now();
+    // (a car already gone is remembered a while: another may be waiting where it is because of it)
+    this.calls = [...this.calls.filter((c) => !this.out.has(callKey(c)) && c.until + REMEMBER_MS > now), ...[...this.out.values()].map((o) => o.call)].filter(keep);
+    this.times = timetable(this.calls, now, this.times);
+  }
+
+  /** The cars on their way in or out now, as the road's (for the driving and the walker to keep clear of). */
+  cars(): RoadCar[] {
+    const list: RoadCar[] = [];
+    for (const o of this.out.values()) {
+      if (!o.moving) continue;
+      const kit = carKit(o.call.car);
+      list.push({ x: o.rig.root.position.x, z: o.rig.root.position.z, yaw: o.rig.root.rotation.y, v: o.v, hl: kit.length / 2, hw: kit.width / 2 });
+    }
+    return list;
   }
 
   /** Everything at the curb, as the floor has it after hello. */
   all(list: CarCall[]): void {
     for (const [key, o] of [...this.out]) if (!list.some((c) => c.id === o.call.id && c.at === o.call.at)) this.drop(key);
+    this.calls = [];
     for (const c of list) this.hear(c);
   }
 
-  /** Your car at the curb (or on its way), for the panel. */
-  /** Your car on its way in: where it is now, and whether the keys are in your hand yet (the camera watches). */
-  arriving(): { key: string; call: CarCall; at: THREE.Vector3; handed: boolean } | null {
+  /** Your car on its way in: whether it has set off, where it is now, and whether the keys are in your hand yet (the camera watches). */
+  arriving(): { key: string; call: CarCall; off: boolean; at: THREE.Vector3; handed: boolean } | null {
     const id = this.deps.me();
     const now = this.deps.now();
-    for (const [key, o] of this.out)
-      if (o.call.id === id && o.call.until > now && now - o.call.at < ARRIVE_MS + 4000) return { key, call: o.call, at: o.rig.root.position, handed: !!o.runner?.handed };
+    for (const [key, o] of this.out) {
+      const off = this.times.get(key)?.off ?? o.call.at;
+      if (o.call.id === id && o.call.until > now && now - off < ARRIVE_MS + 4000) return { key, call: o.call, off: now >= off, at: o.rig.root.position, handed: !!o.runner?.handed };
+    }
     return null;
   }
 
+  /** Your car at the curb (or on its way), for the panel. */
   mine(): CarCall | null {
     const id = this.deps.me();
     const now = this.deps.now();
@@ -330,51 +362,35 @@ export class Valet {
     const want = near ? this.staff.root.rotation.y + turnToward(this.staff.root.rotation.y, sx, sz, p.x, p.z) : STAND_YAW;
     this.staff.root.rotation.y += (want - this.staff.root.rotation.y) * Math.min(1, dt * 3);
     for (const [key, o] of this.out) {
-      const t = (now - o.call.at) / 1000;
-      const leaveT = (now - o.call.until) / 1000;
-      if (leaveT >= LEAVE_S) {
+      const times = this.times.get(key)!;
+      const pose = calledCar(o.call.slot, now, times);
+      // (gone, or called off before it ever set off)
+      if (!pose && (now >= times.away || times.off === Infinity)) {
         this.drop(key);
         continue;
       }
-      if (!active) continue;
-      let pose: { x: number; z: number; yaw: number };
-      if (leaveT >= 0) {
-        const path = departurePath(o.call.slot);
-        const L = pathLength(path);
-        // pulls away gently and picks up speed down the street
-        const k = Math.min(1, leaveT / LEAVE_S);
-        const d = L * k * k;
-        pose = along(path, d);
-        if (!o.leaving) {
-          o.leaving = true;
-          o.d = 0;
-          this.unsolid(o);
-        }
-        o.rig.roll(d - o.d);
-        o.d = d;
-      } else {
-        const path = arrivalPath(o.call.slot);
-        const L = pathLength(path);
-        const k = Math.min(1, Math.max(0, t / DRIVE_S));
-        // eased in and out: pulls out of the stall, cruises down the drive, stops at the curb
-        const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
-        const d = L * e;
-        pose = along(path, d);
-        o.rig.roll(d - o.d);
-        o.d = d;
-        if (k >= 1) {
-          if (!o.solid) {
-            const kit = carKit(o.call.car);
-            o.solid = this.deps.col.box(pose.x, pose.z, kit.width, kit.length, pose.yaw, kit.height, { cam: false });
-          }
-          this.handover(o, dt, t - DRIVE_S);
-        }
+      // (called behind another: it waits its turn out of sight)
+      o.rig.root.visible = pose !== null;
+      if (!active || !pose) continue;
+      if (pose.doing === 'out' && !o.leaving) {
+        o.leaving = true;
+        o.d = 0;
+        this.unsolid(o);
       }
+      o.moving = pose.doing !== 'waiting';
+      o.v = dt > 0 ? Math.max(0, pose.d - o.d) / dt : 0;
+      const wheels = carKit(o.call.car).wheels;
+      o.rig.roll(pose.d - o.d, Math.atan(pose.bend * (wheels[0]!.z - wheels[2]!.z)));
+      o.d = pose.d;
       o.rig.root.position.set(pose.x, 0, pose.z);
-      // turn with the path, smoothly (the path's corners are cut by the easing of the yaw)
-      const cur = o.rig.root.rotation.y;
-      const diff = Math.atan2(Math.sin(pose.yaw - cur), Math.cos(pose.yaw - cur));
-      o.rig.root.rotation.y = cur + diff * Math.min(1, dt * 6);
+      o.rig.root.rotation.y = pose.yaw;
+      if (!o.moving) {
+        if (!o.solid) {
+          const kit = carKit(o.call.car);
+          o.solid = this.deps.col.box(pose.x, pose.z, kit.width, kit.length, pose.yaw, kit.height, { cam: false });
+        }
+        this.handover(o, dt, (now - times.off) / 1000 - DRIVE_S);
+      }
     }
   }
 

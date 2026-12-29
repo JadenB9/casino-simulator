@@ -21,11 +21,12 @@ is the summary. The full rules, every paytable, the strategy charts and the sour
   is paid to the cent with no rounding. The few craps bets that would need fractions of a cent
   take bets in their real-table steps instead (place 6/8 in $6 units, lay bets in $2, $3 or $6
   units). Hold'em pots that don't split evenly give the odd chip to the first winner left of
-  the button. Online Dice, whose multiplier (99 over the win chance) is rarely a whole number of
-  cents, floors each win to the cent, and its published return includes that floor exactly. Tower,
-  Mines and Hi-Lo floor their multipliers to the cent the same way (Hi-Lo only when it pays), and
-  their published returns include that floor exactly too. Coinflip, Wheel, Cases and Diamonds pay
-  two-decimal multipliers, so they never round at all.
+  the button. Online Dice, Tower, Mines, Hi-Lo, Crossing, Pump and Snakes pay 0.99 over the chance of
+  winning, which is rarely a whole number of cents: the part of a cent left over is itself paid as a
+  fair bet (a win worth 147.857... cents pays 148 cents 6 times in 7 and 147 the rest), so it is worth
+  its exact multiplier at any bet. Plinko, Limbo, Keno, Crash, Coinflip, Wheel, Cases, Diamonds and Rock
+  Paper Scissors pay two-decimal multipliers, so they never round at all. All sixteen online games
+  return exactly 99%.
 - **The server draws every card and number** with `crypto.getRandomValues` and rejection
   sampling (no modulo bias), and shuffles shoes with Fisher-Yates.
 - **Rule tables are tested cell by cell** (the blackjack chart, the baccarat drawing rules, the
@@ -38,8 +39,9 @@ is the summary. The full rules, every paytable, the strategy charts and the sour
 ## Several hands at once
 
 Alone at blackjack (up to five circles), Three Card Poker, Let It Ride or Pai Gow Poker (up to
-three hands each) or Casino War (up to three spots), a player can play several hands from one
-stack, each with its own bets and its own decisions, dealt exactly as a full table deals them.
+three hands each) or Casino War (up to three spots), with no bots at the table, a player can play
+several hands from one stack, each with its own bets and its own decisions, dealt exactly as a full
+table deals them.
 Every hand plays by the same rules, so the figures below are per hand either way; sharing the
 shoe or deck changes nothing measurable (Three Card Poker, Let It Ride and Pai Gow Poker exactly
 nothing). The Monte Carlo runs with several hands, their standard errors taken
@@ -101,27 +103,26 @@ inside 3. Seeds are fixed, so `npm run test:mc` reproduces these exactly.
 | | | Specific triple (180:1) / any triple (30:1) | 16.204% / 13.889% | 15.799% on 6-6-6, 14.197% (4M rolls, z −0.66, +1.21) |
 | | | Double (10:1) / two-dice combination (5:1) | 18.519% / 16.667% | 18.524% on 5-5, 16.857% on 2-5 (4M rolls, z +0.04, +1.84) |
 | Texas Hold'em | no-limit, blinds $0.50/$1 to $100K/$200K, Poker TDA rules; bot tables rake 5% (cap 3 BB, no flop no drop), people-only tables no rake | | no house edge | every seat within 1.2 SE of 0 (300K hands, 6 seats); deals uniform (chi-square z 0.45, 2M deals); bots: high-stakes line-ups beat micro ones, trivial strategies lose to them (holdem-bots.mc) |
-| Plinko (online) | 8 to 16 rows, Low/Medium/High (Stake's tables), each bounce 50/50 | 16 rows High (top pay 1,000×) | 98.976% RTP | 98.938% (4M drops, z −0.12) |
-| | | 11 rows High (best) / 8 rows Medium (worst) | 99.160% / 98.906% RTP | 99.405% / 98.913% (4M drops, z +1.18, +0.10) |
-| | | Every board | 98.906% to 99.160% RTP | all 27 within 2.2 SE (4M drops each) |
-| Dice (online) | roll 0.00 to 99.99 over or under a target, multiplier 99/chance, wins floored to the cent | 49.50% (2×), $1 | 99.000% RTP | 98.978% (10M rolls, z −0.68) |
-| | | 70% at $1 (the floor costs 0.3 points) | 98.700% RTP | 98.700% (10M rolls, z +0.01) |
-| | | Any chance, any bet | 98.031% (97.06% at $1) to 99.000% RTP | 8 bets within 1.4 SE (10M rolls) |
+| Plinko (online) | 8 to 16 rows, Low/Medium/High (Stake's boards, repriced to pay exactly 99%), each bounce 50/50 | 16 rows High (top pay 1,000×) | 99.000% RTP | 98.961% (4M drops, z −0.12) |
+| | | Every board | 99.000% RTP | all 27 within 2.2 SE (4M drops each) |
+| Dice (online) | roll 0.00 to 99.99 over or under a target, multiplier 99/chance, the part of a cent paid as a fair draw | 49.50% (2×), $1 | 99.000% RTP | 98.996% (10M rolls, z −0.12) |
+| | | Any chance, any bet | 99.000% RTP | 8 bets within 1 SE (10M rolls) |
 | Limbo (online) | target 1.01× to 1,000,000×, P(result ≥ x) = 0.99/x exactly | Every target | 99.000% RTP | 98.974% at 2× (10M bets, z −0.83); 9 targets to 100,000× within 1.5 SE |
-| Keno (online) | 40 numbers, 10 drawn, 1 to 10 picks, Classic/Low/Medium/High (Stake's tables) | Classic, 10 picks | 99.037% RTP | 99.057% (5M draws, z +0.32) |
-| | | Every table | 98.654% to 99.069% RTP | all 40 within 1.9 SE (5M draws) |
-| Tower (online) | 9 rows; Easy 4 tiles/1 dragon, Medium 3/1, Hard 2/1, Expert 3/2, Master 4/3 (Stake's Dragon Tower rows); a row pays 0.99 ÷ P(survive), floored to the cent | Hard, Expert, Master: any row | 99.000% RTP | 98.970% Hard row 1, 98.891% Master row 1 (4M climbs, z −0.61, −1.27); 4 more rows within 1.6 SE |
-| | | Easy, Medium: by row (the floor costs up to 0.33 points) | 98.667% to 99.000% RTP | Medium row 2 98.623%, Easy row 9 98.820% (4M climbs, z −0.79, −0.82) |
-| Mines (online) | 5×5, 1 to 24 mines; after k gems pays 0.99 · C(25, k) / C(25 − m, k), floored to the cent | 3 mines, 5 gems (1.99×) | 98.635% RTP | 98.683% (4M boards, z +0.97) |
-| | | Every (mines, gems) cell | 98.28% to 99.000% RTP | 10 cells within 1.6 SE (4M boards each) |
-| Hi-Lo (online) | cards with replacement; higher or same / lower or same (strict on an ace or a king); a guess on c ranks pays 12.87/c, the product floored at payout | One guess on the likelier side, then cash out | 98.728% RTP | 98.739% (10M rounds, z +0.62) |
-| | | Skip to an A, 3, 5, 9, J or K, then one guess | 99.000% RTP | exact (enumerated) |
-| | | Each further guess | 99% of what rides | two guesses 97.822%, three 96.824% (10M rounds, z +0.20, −0.18) |
+| Keno (online) | 40 numbers, 10 drawn, 1 to 10 picks, Classic/Low/Medium/High (Stake's tables, repriced to pay exactly 99%) | Classic, 10 picks | 99.000% RTP | 99.020% (5M draws, z +0.32) |
+| | | Every table | 99.000% RTP | all 40 within 1.9 SE (5M draws) |
+| Tower (online) | 9 rows; Easy 4 tiles/1 dragon, Medium 3/1, Hard 2/1, Expert 3/2, Master 4/3 (Stake's Dragon Tower rows); a row pays 0.99 ÷ P(survive) | Every row of every difficulty | 99.000% RTP | 99.030% Easy row 3, 98.894% Hard row 1 (4M climbs, z +0.52, −2.14); 8 more rows within 1.4 SE |
+| Mines (online) | 5×5, 1 to 24 mines; after k gems pays 0.99 · C(25, k) / C(25 − m, k) | 3 mines, 5 gems (1.9974×) | 99.000% RTP | 98.984% (4M boards, z −0.33) |
+| | | Every (mines, gems) cell | 99.000% RTP | 10 cells within 1.4 SE (4M boards each) |
+| Hi-Lo (online) | cards with replacement; higher or same / lower or same (strict on an ace or a king); the first guess on c ranks pays 12.87/c, each one after it 13/c, so the 1% comes off once | Any guesses, cash out any time | 99.000% RTP | 99.000%, 99.041%, 99.000% after one, two, three guesses (10M rounds, z 0.00, +1.43, 0.00) |
 | Crash (online) | shared rounds, m(t) = e^(0.00006 t); P(crash point > x) = 0.99/x, so 1% of rounds end at 1.00×; paid only below the crash point | Every cash-out, auto or pressed | 99.000% RTP | 98.968% at 2× (10M rounds, z −1.03); 5 targets to 100× within 1.6 SE; presses through the engine 99.152% (60K rounds, z +0.39) |
 | Coinflip (online) | call heads or tails on a fair coin; k right calls in a row pay 0.99 × 2^k (1.98×, 3.96×, ...), cash out any time, twenty at most | Every stop, and any plan of when to stop | 99.000% RTP | 98.925% after one call, 98.888% after three (10M rounds, z −2.39, −1.36); after 6 and 10 within 1 SE; through the engine 99.141% (300K rounds, z +0.45) |
 | Wheel (online) | 10 to 50 segments at Low, Medium or High (Stake's shapes: Low 1.2×/1.5×, High one segment at 0.99 × segments, 49.50× on 50) | Every wheel | 99.000% RTP | all 15 wheels within 1.6 SE (2M spins each); Medium 30 through the engine 99.014% (300K spins, z +0.07) |
 | Cases (online) | four cases of weighted items (1,000,000 weights each), Starter to 10×, Classic 50×, High Roller 250×, Vault 1,000× | Every case | 99.000% RTP | 98.984%, 99.250%, 99.204%, 99.496% (5M cases each, z −0.33, +2.01, +0.83, +0.99) |
 | Diamonds (online) | five gems of seven colours; five of a kind 66.99×, four 5×, full house 4×, three 3×, two pair 2×, pair 0.1× (Stake's table, five of a kind raised from 50×) | Every hand | 99.000% RTP | 99.127% (10M hands, z +2.14); all 16,807 hands enumerated exactly |
+| Crossing (online) | a road of lanes, each drawing one of 20 tokens without putting it back; 1, 3, 5 or 10 are cars (Easy to Expert: 19, 17, 15 or 10 lanes); pays 0.99 ÷ P(getting that far), up to 182,908.44× | Every lane of every difficulty | 99.000% RTP | 4 stops within 1.6 SE (200K rounds each, through the engine) |
+| Pump (online) | the same draw from 25 tokens, 1, 3, 5 or 10 of them pins (24, 22, 20 or 15 pumps), up to 3,236,072.40× | Every pump of every difficulty | 99.000% RTP | 4 stops within 1.7 SE (200K rounds each, through the engine) |
+| Snakes (online) | two dice walk eleven squares from Start, 1, 3, 5, 7 or 9 of them snakes; the others multiply what rides; five rolls at most, up to 1,870,672.32× | Every board, after any roll | 99.000% RTP | 5 plans within 2.1 SE (200K rounds each, through the engine) |
+| Rock Paper Scissors (online) | the house throws one of three at random; a win doubles, a draw changes nothing; 0.99 × 2^wins, twenty wins at most (1,038,090.24×) | Every stop, any hand | 99.000% RTP | 99.305% after one win, 98.671% after three (200K rounds each, through the engine, z +1.38, −0.56) |
 | Bingo | 75 balls, 1 to 4 cards a game; line, four corners and blackout each pay a fixed multiple of the card by the call it is completed on (line 50× to 0.4× by call 40, corners 100× to 0.5× by call 35, blackout 20,000× within 45 calls, 2,500× within 50, 200× within 55) | Every card, any number of players | 96.710234% RTP | 96.9530% (3M cards, z −0.31); line, corners and blackout shares within 1.2 SE; through the engine 95.0803% (15K games, z +0.94) |
 | Pachinko | batches of 25 balls; start pocket 1 in 20 pays 4 and spins the reels, tulips 1 in 20 each pay 3; jackpot 1 in 32 spins pays 150 and chains on an odd number, up to 8 | Every batch, any power | 96.69189453125% RTP | 96.5720% (2M batches, z +0.59); through the engine 96.8248% (200K batches, z −0.21) |
 

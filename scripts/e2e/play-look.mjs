@@ -6,6 +6,7 @@
 //   QUALITY=high|low (high), SIZE=1600x900, DPR=1, AT=300,700,1500,4000 (ms after the deal)
 
 import { chromium } from 'playwright';
+import './alone.mjs';
 import { mkdirSync } from 'node:fs';
 
 const [port = '5173', out = 'dist/play-look', ...wanted] = process.argv.slice(2);

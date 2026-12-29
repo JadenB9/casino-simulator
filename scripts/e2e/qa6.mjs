@@ -10,6 +10,7 @@
 //   GPU=1 draws on the machine's GPU. Fixed name qa6_e2e_tour with the dev password.
 
 import { chromium } from 'playwright';
+import './alone.mjs';
 import { mkdirSync } from 'node:fs';
 
 const [port = '6430', out = '/tmp/qa6', ...wanted] = process.argv.slice(2);

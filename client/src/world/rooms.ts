@@ -177,7 +177,11 @@ export type FixtureItem =
   /** A tiered fountain on the floor (room-local middle). */
   | { kind: 'fountain'; x: number; z: number }
   /** LED lines across the ceiling on a grid, `pitch` apart, in two colours (along x, along z). */
-  | { kind: 'ledgrid'; pitch: number; colors: [string, string] };
+  | { kind: 'ledgrid'; pitch: number; colors: [string, string] }
+  /** A video wall (room-local middle on the wall face, its height above the floor, facing into the room). */
+  | { kind: 'screenwall'; x: number; y: number; z: number; ry: number; w: number; h: number }
+  /** A four-sided screen hung from the ceiling (room-local middle), each face `w` by `h`. */
+  | { kind: 'hungscreen'; x: number; y: number; z: number; w: number; h: number };
 
 /** A sign box hung from the ceiling: its text (or wayfinding segments), both faces. */
 export interface HangItem {
@@ -569,19 +573,19 @@ export const ROOMS: RoomSpec[] = [
       { kind: 'tub', x: 6.4, z: 4.9, yaw: Math.PI },
       { kind: 'side', x: 7.7, z: 4.8, yaw: 0 },
     ],
-    fixtures: [{ kind: 'neon', text: 'HIGH LIMIT', color: '#f2c86a', x: 0, y: 2.75, z: -5.85, ry: 0, w: 3.4, h: 0.5, font: 'Cinzel' }],
+    fixtures: [{ kind: 'neon', text: 'HIGH LIMIT', color: '#ffb52e', x: 0, y: 2.75, z: -5.85, ry: 0, w: 4, h: 0.62, font: 'Tilt Neon' }],
     hanging: [],
     spots: [{ x: 0, z: -1.0, tx: 0, tz: -1.5, k: 28, angle: 1.1 }],
     aisles: [{ x0: -1.9, z0: 3.4, x1: 1.9, z1: 5.85 }],
     plants: [[-8.4, -5.4]],
   },
 
-  // --- the online lounge: twenty-four desks, two for each House Original --------------------------
+  // --- the online lounge: thirty-two desks, two for each House Original ---------------------------
   {
     id: 'online',
     name: 'Online Lounge',
     sign: 'ONLINE LOUNGE',
-    about: 'The House Originals on twenty-four computers',
+    about: 'Sixteen House Originals on thirty-two computers',
     x0: -31,
     z0: -31,
     x1: -9,
@@ -592,23 +596,39 @@ export const ROOMS: RoomSpec[] = [
     stations: [
       {
         kind: 'desks',
-        // two long islands either side of the way through to the pachinko parlour
+        // 2.0: four islands round an open middle, each of one sort of game: the ones people come
+        // for by the pit's door, the ones you climb behind them, the quick ones by the slots, and
+        // the ones with something to look at beyond
         islands: [
-          { x: -5.1, z: -0.6 },
-          { x: 5.1, z: -0.6 },
+          { x: 5.7, z: 2.75 },
+          { x: 5.7, z: -2.75 },
+          { x: -5.7, z: 2.75 },
+          { x: -5.7, z: -2.75 },
         ],
-        per: 6,
+        per: 4,
         pitch: 1.3,
-        games: ['plinko', 'tower', 'mines', 'dice', 'limbo', 'keno', 'hilo', 'crash', 'coinflip', 'wheel', 'cases', 'diamonds'],
+        games: ['plinko', 'crossing', 'crash', 'mines', 'pump', 'hilo', 'tower', 'coinflip', 'dice', 'keno', 'limbo', 'wheel', 'snakes', 'cases', 'rps', 'diamonds'],
       },
     ],
-    furniture: [{ kind: 'sofa', x: 3.2, z: 5.05, yaw: Math.PI }],
-    // on the west wall, down the length of the islands (the north wall has the parlour's door)
-    fixtures: [{ kind: 'neon', text: 'HOUSE ORIGINALS', color: '#1fe07e', x: -10.85, y: 2.35, z: -0.6, ry: Math.PI / 2, w: 5.4, h: 0.62, font: 'Tilt Neon' }],
+    furniture: [
+      // against the ends of the islands, looking at the screens
+      { kind: 'sofa', x: 2.6, z: -2.75, yaw: -Math.PI / 2 },
+      { kind: 'sofa', x: 2.6, z: 2.75, yaw: -Math.PI / 2 },
+      { kind: 'sofa', x: -2.6, z: -2.75, yaw: Math.PI / 2 },
+      { kind: 'vending', x: 10.3, z: -1.1, yaw: -Math.PI / 2 },
+      { kind: 'vending', x: 10.3, z: 0, yaw: -Math.PI / 2 },
+    ],
+    // the video wall down the west side, the room's name in neon over it, and the screen hung over
+    // the middle (the north wall has the parlour's door)
+    fixtures: [
+      { kind: 'neon', text: 'HOUSE ORIGINALS', color: '#1fe07e', x: -10.85, y: 2.68, z: 0, ry: Math.PI / 2, w: 5.4, h: 0.5, font: 'Tilt Neon' },
+      { kind: 'screenwall', x: -10.9, y: 1.52, z: 0, ry: Math.PI / 2, w: 7.6, h: 1.62 },
+      { kind: 'hungscreen', x: 0, y: 2.72, z: 0, w: 2.2, h: 0.65 },
+    ],
     hanging: [],
     spots: [
-      { x: -5.1, z: 0.6, tx: -5.1, tz: -0.6, k: 22, angle: 1.0, color: '#cfdcff' },
-      { x: 5.1, z: 0.6, tx: 5.1, tz: -0.6, k: 22, angle: 1.0, color: '#cfdcff' },
+      { x: -5.7, z: 0, tx: -5.7, tz: 0, k: 26, angle: 1.15, color: '#cfdcff' },
+      { x: 5.7, z: 0, tx: 5.7, tz: 0, k: 26, angle: 1.15, color: '#cfdcff' },
     ],
     aisles: [],
     plants: [
@@ -741,7 +761,7 @@ export const ROOMS: RoomSpec[] = [
     ],
     fixtures: [
       { kind: 'prizes', x0: -9.75, x1: -9.05, z0: -3.4, z1: 1.8 },
-      { kind: 'neon', text: 'PACHINKO', color: '#ff4fa8', x: 0, y: 2.5, z: -5.85, ry: 0, w: 4.4, h: 0.74, font: 'Tilt Neon' },
+      { kind: 'neon', text: 'SAKURA STORM', color: '#ff3f9f', x: 0, y: 2.5, z: -5.85, ry: 0, w: 5.4, h: 0.74, font: 'Tilt Neon' },
       // a loud ceiling, as a parlour's is: black, ruled in pink and ice-blue light
       { kind: 'ledgrid', pitch: 3.0, colors: ['#ff4fa8', '#7fe0ff'] },
       // strung across the room, over the islands and the aisles between them
@@ -834,7 +854,7 @@ export const ROOMS: RoomSpec[] = [
       // velvet either side of the stage's wall, a pelmet across the top: the hall's proscenium
       { kind: 'drapes', x: 0, z: -5.85, ry: 0, w: 4.9 },
       { kind: 'patterns', at: [[-10.85, -4.6], [-10.85, -3.3], [-10.85, -2.0]], ry: Math.PI / 2 },
-      { kind: 'neon', text: 'BINGO', color: '#ffcf3a', x: -10.85, y: 2.5, z: 3.4, ry: Math.PI / 2, w: 2.8, h: 0.9, font: 'Limelight' },
+      { kind: 'neon', text: 'BINGO', color: '#ffc61a', x: -10.85, y: 2.5, z: 3.4, ry: Math.PI / 2, w: 3.4, h: 0.9, font: 'Tilt Neon' },
     ],
     hanging: [],
     spots: [

@@ -21,6 +21,8 @@ export const GAME_IDS = [
   'plinko', 'tower', 'mines', 'dice', 'limbo', 'keno', 'hilo', 'crash', 'banditwheel',
   // v6: four more online games, two card tables, the bingo hall and the pachinko parlour
   'coinflip', 'wheel', 'cases', 'diamonds', 'letitride', 'paigow', 'bingo', 'pachinko',
+  // v10: four more online games
+  'crossing', 'pump', 'snakes', 'rps',
 ] as const;
 
 /** The casino's games, plus `highcard`: a tiny fixture game used by tests and the dev harness. */

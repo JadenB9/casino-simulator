@@ -13,6 +13,7 @@
 // balance with them, so every cent still adds up); pass KEEP=1 to skip that.
 
 import { chromium } from 'playwright';
+import './alone.mjs';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 
