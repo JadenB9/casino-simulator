@@ -74,7 +74,7 @@ describe.each(games)('%s: the round', (_name, engine, opts, step) => {
     for (let i = 0; i < 1_000; i++) {
       sim.act(0, { type: 'bet', amount: 700, ...opts });
       const stop = 1 + (i % 4);
-      for (let k = 0; sim.state.phase === 'playing'; k++) sim.act(0, k >= stop && engine.view(sim.state, 0, sim.ctx()).mult > 0 ? { type: 'cashout' } : { type: 'step', ...step });
+      for (let k = 0; sim.state.phase === 'playing'; k++) sim.act(0, k >= stop && engine.view(sim.state, 0).mult > 0 ? { type: 'cashout' } : { type: 'step', ...step });
       const r = sim.state.result!;
       net += r.payout - 700;
       if (r.outcome === 'bust') expect(r).toMatchObject({ mult: 0, payout: 0, ahead: null });
