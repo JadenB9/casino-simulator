@@ -116,6 +116,7 @@ export function mountFloorLife(deps: FloorLifeDeps): FloorLife {
     const fresh = t.day !== day;
     day = t.day;
     tally.set(t.total, t.count, countUp && !fresh);
+    world.setPaidToday(t.total);
   };
 
   const reveal = (w: BigWin, today: WinsToday) => {

@@ -3,7 +3,7 @@
 // last round's result and the recent results), the main button with its key, auto-bet where the
 // game has it, the Tips line and the session tally. A game builds its board and its own choices
 // into it and says when a round has played out; the site keeps everything else the same in all
-// twelve, so a player who knows one page knows them all.
+// sixteen, so a player who knows one page knows them all.
 //
 // The bet panel, top to bottom (flat on a phone, the main button comes up under the bet):
 //   .os-modes      Manual or Auto (games with auto-bet)

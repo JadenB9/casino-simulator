@@ -24,6 +24,8 @@ import { buildRoom } from './room.ts';
 import { buildStations, type WorldStation } from './stations.ts';
 import { buildDecor } from './decor.ts';
 import { tickWater } from './decor-themes.ts';
+import { LoungeScreens } from './lounge.ts';
+import type { Cents } from '../../../shared/src/money.ts';
 import { buildSigns, floorSigns, loadSignFonts, signGain, signProblems } from './signs.ts';
 import { GlowMerge, Lighting, buildPools, tableStop } from './lighting.ts';
 import { fixtures, type Fixture } from './light/fixtures.ts';
@@ -205,6 +207,8 @@ export interface FloorWorld extends World {
    * you), the pit's LED sign (the Headline puts a name on it) and the slots hall's win meter (Own
    * the Night borrows its face). Null forgets a sign.
    */
+  /** What the house has paid out in big wins today (the online lounge's hung screen says it). */
+  setPaidToday(total: Cents): void;
   useFx(o: { self?: () => number | null; marquee?: Marquee | null; tally?: { mesh: THREE.Mesh } | null }): void;
   /** The effects and statues themselves (for the dev floor and the checks). */
   readonly fx: FxPlayer;
@@ -268,6 +272,9 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
   // 1.3: the notice board beside the directory, what's new (E reads it all)
   const bulletin = new Bulletin(plan, ui0);
   bulletin.build(root, aniso);
+  // 2.0: the online lounge's video wall and hung screen
+  const lounge = new LoungeScreens(plan, stations, quality, aniso);
+  for (const m of lounge.meshes) root.add(m);
   progress(0.55);
 
   const props = new Props(quality);
@@ -333,7 +340,7 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
     furniture.setRooms(vis);
     props.setRooms(vis);
     mannequins.setRooms(vis);
-    for (const d of [...directories.meshes, ...bulletin.meshes]) d.visible = vis.has(d.userData.room as string);
+    for (const d of [...directories.meshes, ...bulletin.meshes, ...lounge.meshes]) d.visible = vis.has(d.userData.room as string);
   };
   const sees = (room: string, box: THREE.Box3) => visibility.sees(room, box);
   let everything = false;
@@ -371,7 +378,7 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
     player,
     interact,
     lighting,
-    casino: [...staticMeshes.meshes, ...glowMeshes.meshes, ...grounding.meshes.meshes, ...(signs ? [signs.mesh] : []), ...directories.meshes, ...bulletin.meshes, furniture.group, props.group, stationRoot, staff.group, mannequins.group, life.crew.group],
+    casino: [...staticMeshes.meshes, ...glowMeshes.meshes, ...grounding.meshes.meshes, ...(signs ? [signs.mesh] : []), ...directories.meshes, ...bulletin.meshes, ...lounge.meshes, furniture.group, props.group, stationRoot, staff.group, mannequins.group, life.crew.group],
     addSeats: (seats) => life.seating.add(seats),
     standUp: () => life.seating.stand({ send: false, walk: true }),
     seated: () => interact.seated !== null,
@@ -530,6 +537,7 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
       character.update(dt);
       staff.update(dt, engine.camera, interact.seated, rooms, everything ? null : sees);
       map.update(dt);
+      lounge.update(dt, home && visibility.visible.has('online'));
       life.update(dt, home ? visibility.visible : NO_ROOMS, sees);
       emotes.update(dt);
       const f = world.focus;
@@ -640,6 +648,7 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
     playFx: (ev) => fx.play(ev),
     syncFx: (list) => fx.sync(list),
     setStatues: (list) => fx.setStatues(list),
+    setPaidToday: (total) => lounge.setToday(total),
     useFx(o) {
       if (o.self) fx.useSelf(o.self);
       if (o.marquee !== undefined) fx.useMarquee(o.marquee);
@@ -655,6 +664,7 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
       map.dispose();
       directories.dispose();
       bulletin.dispose();
+      lounge.dispose();
       mannequins.dispose();
       furniture.dispose();
       hint.remove();

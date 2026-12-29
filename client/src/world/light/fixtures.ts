@@ -32,7 +32,7 @@ const ROOMS: Record<string, { color: string; down: number; spot: number; wash: n
   lounge: { color: '#ffdcb4', down: 1, spot: 1.2, wash: 1.1 },
   poker: { color: '#ffeed8', down: 0.6, spot: 1.1, wash: 1.6 },
   salon: { color: '#fff0de', down: 0.8, spot: 0.85, wash: 0.8 },
-  online: { color: '#dbe2ff', down: 1, spot: 2.2, wash: 1 },
+  online: { color: '#dbe2ff', down: 1, spot: 3.4, wash: 1 },
   yard: { color: '#ffdcb6', down: 1.2, spot: 2.4, wash: 0.8 },
   bank: { color: '#ffeedb', down: 0.42, spot: 0.55, wash: 0.42 },
   boutique: { color: '#fff5e8', down: 0.55, spot: 0.68, wash: 0.62 },
@@ -88,6 +88,20 @@ export function fixtures(plan: FloorPlan, chandeliers: Chandelier[], downlights:
       const z = f.z0 + (f.z1 - f.z0) * t;
       out.push({ at: [x, f.y - 0.35, z], aim: [x, 0, z], angle: 4, soft: 0, candela: 9, color: '#ffd8a4', size: 0.05 });
     }
+  }
+  // the video wall's own light on the floor and the desks in front of it, and the hung screen's
+  for (const w of plan.screenWalls) {
+    const n = Math.max(2, Math.round(w.w / 1.6));
+    const [nx, nz] = [Math.sin(w.ry), Math.cos(w.ry)];
+    for (let i = 0; i < n; i++) {
+      const along = ((i + 0.5) / n - 0.5) * w.w;
+      const [x, z] = [w.x + nx * 0.32 + nz * along, w.z + nz * 0.32 - nx * along];
+      out.push({ at: [x, w.y, z], aim: [x + nx, w.y - 0.5, z + nz], angle: 1.4, soft: 0.6, candela: 2.6, color: '#cfe4ff', size: 0.25 });
+    }
+  }
+  for (const h of plan.hungScreens) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+    const d = h.w / 2 + 0.3;
+    out.push({ at: [h.x + dx * d, h.y, h.z + dz * d], aim: [h.x + dx * (d + 1), h.y - 0.9, h.z + dz * (d + 1)], angle: 1.3, soft: 0.6, candela: 1.8, color: '#d8ecff', size: 0.2 });
   }
   for (const c of chandeliers) {
     const R = ROOMS[c.room]!;

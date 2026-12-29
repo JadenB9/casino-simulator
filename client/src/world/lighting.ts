@@ -40,7 +40,7 @@ const TABLE_LAMP = 30;
  * against a bright room's (4.5): in a dim room the lamp comes down and the camera opens up, so the cloth is as
  * bright on the screen but the room behind it isn't lost in the dark.
  */
-const LEVEL: Record<string, number> = { pit: 0.76, slots: 0.7, poker: 0.7, yard: 0.5, cardroom: 0.48, salon: 0.72, online: 0.26, lounge: 0.5 };
+const LEVEL: Record<string, number> = { pit: 0.76, slots: 0.7, poker: 0.7, yard: 0.5, cardroom: 0.48, salon: 0.72, online: 0.46, lounge: 0.5 };
 /** How far the camera opens over a bright room's stop at a table in `room`. */
 export const tableStop = (room: string): number => (LEVEL[room] ?? 1) ** -0.5;
 const LAMP_AT = new THREE.Vector3(-0.62, 3.05, -0.3);

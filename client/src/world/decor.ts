@@ -14,10 +14,10 @@ import type { Mats } from './materials.ts';
 import { hdr } from './materials.ts';
 import { GLOW, type GlowMerge } from './lighting.ts';
 import { BAR_TOP, COFFEE_TABLE, COUCH, FLOOR_LAMP, LOUNGE_LAMP_X, PALM_PLANTER, PLANTER, PODIUM, STOOL, ceilingAt, planterRadius, roomAt, type FloorPlan } from './layout.ts';
-import { FURNITURE } from './furniture-spec.ts';
+import { BUILT_IN, FURNITURE } from './furniture-spec.ts';
 import type { WorldStation } from './stations.ts';
 import { CATALOG } from '../../../shared/src/games/catalog.ts';
-import type { SignSpec } from './signs.ts';
+import { panelFor, type SignSpec } from './signs.ts';
 import { panelled } from './counters.ts';
 import { buildThemes } from './decor-themes.ts';
 
@@ -393,27 +393,74 @@ export function buildDecor(plan: FloorPlan, stations: WorldStation[], b: Batch, 
   }
 
   // --- the online lounge: gaming-cafe light round the desks ------------------------------------
-  // a low divider between the back-to-back monitors with a strip of light along its top, a glow on
-  // the floor under each pair of desks in its game's colour, and two lines of light overhead
-  const accents = ['#ff3d7f', '#35a8ff', '#1fe07e', '#b46bff', '#ffb02e', '#3dd6ff', '#ff5a4a', '#e4ff3d'];
-  for (const isl of plan.deskIslands) {
+  // 2.0: a low divider between the back-to-back monitors with a strip of light along its top; over
+  // each pair of desks its game's name on a lit plate, the way you come at it, with a line of the
+  // game's colour on the floor below; and a ring of light hung over every island, each its own colour
+  const rings = ['#35d8ff', '#ff3fd0', '#ffb02e', '#3ce07a'];
+  plan.deskIslands.forEach((isl, n) => {
     into(isl.room);
     const top = ceilingAt(plan, isl.x, isl.z);
+    const ring = rings[n % rings.length]!;
     b.box(lacquer, isl.x, 1.0, isl.z, isl.w - 0.1, 0.52, 0.05);
-    glow.box(hdr('#35d8ff', 2.4), isl.x, 1.265, isl.z, isl.w - 0.11, 0.012, 0.03);
+    glow.box(hdr(ring, 1.9), isl.x, 1.265, isl.z, isl.w - 0.11, 0.012, 0.03);
+    // the ends of the island, down to the floor
+    for (const e of [-1, 1]) {
+      b.box(lacquer, isl.x + e * (isl.w / 2 + 0.03), 0.66, isl.z, 0.05, 1.32, 1.3);
+      glow.box(hdr(ring, 1.7), isl.x + e * (isl.w / 2 + 0.03), 1.327, isl.z, 0.03, 0.012, 1.26);
+    }
     // the north row holds the first half of its games (two desks each), the south row the rest
     const perRow = Math.max(1, Math.ceil(isl.games.length / 2));
-    isl.games.forEach((g, i) => {
-      const color = hdr(accents[Object.keys(CATALOG).indexOf(g) % accents.length]!, 2.6);
-      const side = i < perRow ? -1 : 1;
-      const x = isl.x - isl.w / 2 + ((i % perRow) + 0.5) * (isl.w / perRow);
-      glow.box(color, x, 0.015, isl.z + side * 0.7, isl.w / perRow - 0.25, 0.012, 0.04);
-    });
-    for (const [side, c] of [
-      [-1, '#35d8ff'],
-      [1, '#ff3fd0'],
-    ] as const) glow.box(hdr(c, 2.2), isl.x, top - 0.03, isl.z + side * 1.25, isl.w + 1.2, 0.02, 0.05);
-    out.pools.push({ x: isl.x, z: isl.z, r: 3.0, room: isl.room });
+    for (let i = 0; i < perRow; i++) {
+      const x = isl.x - isl.w / 2 + (i + 0.5) * (isl.w / perRow);
+      const plates = [-1, 1].flatMap((side) => {
+        const g = isl.games[side < 0 ? i : perRow + i];
+        return g ? [{ side, g, ...panelFor('neon', CATALOG[g].name.toUpperCase(), 'Tilt Neon', 0.25, isl.w / perRow - 0.3) }] : [];
+      });
+      // one board over the divider for the two games back to back, wide enough for the longer name
+      const w = Math.max(...plates.map((p) => p.w), 1.5);
+      b.box(lacquer, x, 1.53, isl.z, w + 0.06, 0.3, 0.07);
+      b.box(chrome, x, 1.686, isl.z, w + 0.08, 0.012, 0.085);
+      for (const e of [-1, 1]) b.box(chrome, x + e * (w / 2 - 0.12), 1.32, isl.z, 0.025, 0.13, 0.025);
+      for (const p of plates) {
+        const color = BUILT_IN[p.g]?.trim ?? ring;
+        out.signs.push({ kind: 'neon', text: CATALOG[p.g].name.toUpperCase(), color, font: 'Tilt Neon', at: [x, 1.53, isl.z + p.side * 0.04], ry: p.side > 0 ? 0 : Math.PI, w: p.w, h: p.h, panel: true });
+        glow.box(hdr(color, 2.2), x, 0.015, isl.z + p.side * 0.7, isl.w / perRow - 0.25, 0.012, 0.04);
+      }
+    }
+    // the ring of light, on four rods
+    const [rw, rd, ry] = [isl.w + 0.1, 2.3, top - 0.42];
+    for (const e of [-1, 1]) {
+      b.box(lacquer, isl.x, ry, isl.z + (e * rd) / 2, rw + 0.07, 0.07, 0.07);
+      b.box(lacquer, isl.x + (e * rw) / 2, ry, isl.z, 0.07, 0.07, rd - 0.07);
+      glow.box(hdr(ring, 2.3), isl.x, ry - 0.04, isl.z + (e * rd) / 2, rw + 0.03, 0.012, 0.035);
+      glow.box(hdr(ring, 2.3), isl.x + (e * rw) / 2, ry - 0.04, isl.z, 0.035, 0.012, rd - 0.04);
+      for (const f of [-1, 1]) b.add(new THREE.CylinderGeometry(0.006, 0.006, top - ry - 0.035, 5), chrome, { x: isl.x + (e * rw) / 2, y: (top + ry + 0.035) / 2, z: isl.z + (f * rd) / 2 });
+    }
+    out.pools.push({ x: isl.x, z: isl.z, r: 2.6, room: isl.room });
+  });
+
+  // the video wall's frame, a line of light round it, and the hung screen's housing (lounge.ts has
+  // the pictures)
+  for (const w of plan.screenWalls) {
+    into(w.room);
+    const [nx, nz] = [Math.sin(w.ry), Math.cos(w.ry)];
+    b.box(lacquer, w.x + nx * 0.04, w.y, w.z + nz * 0.04, w.w + 0.16, w.h + 0.16, 0.08, undefined, w.ry);
+    for (const e of [-1, 1]) {
+      glow.box(hdr('#1fe07e', 1.9), w.x + nx * 0.085, w.y + e * (w.h / 2 + 0.05), w.z + nz * 0.085, w.w + 0.12, 0.014, 0.012, w.ry);
+      glow.box(hdr('#1fe07e', 1.9), w.x + nx * 0.085 + nz * e * (w.w / 2 + 0.053), w.y, w.z + nz * 0.085 - nx * e * (w.w / 2 + 0.053), 0.014, w.h + 0.1, 0.012, w.ry);
+    }
+  }
+  for (const h of plan.hungScreens) {
+    into(h.room);
+    const top = ceilingAt(plan, h.x, h.z);
+    b.box(lacquer, h.x, h.y, h.z, h.w + 0.1, h.h + 0.08, h.w + 0.1);
+    b.box(chrome, h.x, h.y + h.h / 2 + 0.05, h.z, h.w + 0.14, 0.02, h.w + 0.14);
+    b.add(new THREE.CylinderGeometry(0.09, 0.14, top - (h.y + h.h / 2 + 0.06), 20), lacquer, { x: h.x, y: (top + h.y + h.h / 2 + 0.06) / 2, z: h.z });
+    for (const e of [-1, 1]) {
+      glow.box(hdr('#1fe07e', 2.0), h.x, h.y - h.h / 2 - 0.046, h.z + e * (h.w / 2 + 0.02), h.w + 0.08, 0.012, 0.03);
+      glow.box(hdr('#1fe07e', 2.0), h.x + e * (h.w / 2 + 0.02), h.y - h.h / 2 - 0.046, h.z, 0.03, 0.012, h.w);
+    }
+    out.pools.push({ x: h.x, z: h.z, r: 2.0, room: h.room });
   }
 
   // --- the yard's string of bulbs --------------------------------------------------------------

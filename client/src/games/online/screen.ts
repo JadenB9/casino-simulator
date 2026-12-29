@@ -1,4 +1,4 @@
-// The website on the computer's monitor: every online game draws inside this frame, so the twelve
+// The website on the computer's monitor: every online game draws inside this frame, so the sixteen
 // of them read as one site. It's built at a fixed 1280 x 800 and mapped onto the four projected
 // corners of the 3D monitor every frame (the same projective mapping as the video poker glass),
 // so it stays glued to the desk while the camera flies in and is a plain scaled rectangle, with

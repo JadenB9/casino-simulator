@@ -45,6 +45,12 @@ export const giUniforms = {
   giShine: { value: 0 },
   /** The effects' tint on the room's light (Lighting.setTint). */
   giTint: { value: new THREE.Color(1, 1, 1) },
+  /**
+   * How much of the baked light the rooms themselves show, their floors, walls and ceilings (2.0):
+   * a little under all of it, so the tables, the machines, the people and the signs, which keep
+   * theirs, stand out of a dimmer room.
+   */
+  giRoomDim: { value: 0.76 },
   /** The building: x0, z0 and its size in metres. */
   giSite: { value: new THREE.Vector4(0, 0, 1, 1) },
   giRooms: { value: emptyMap() as THREE.Texture },
@@ -61,6 +67,7 @@ const PARS = /* glsl */ `
 uniform float giOn;
 uniform float giShine;
 uniform vec3 giTint;
+uniform float giRoomDim;
 uniform vec4 giSite;
 uniform highp sampler2D giRooms;
 uniform highp sampler3D giVolume;
@@ -133,7 +140,7 @@ vec3 giIrradiance( vec3 p, vec3 n, vec3 ng, vec4 room, ivec2 cell ) {
   if ( at.x >= 0.0 ) {
     // the volume says which way the light comes from, so a bump on the wall still catches it
     vec3 bent = clamp( e / max( giLit( s, ng ), vec3( 1e-3 ) ), 0.35, 1.8 );
-    e = giUnpack( textureLod( giSurface, at / giSurfaceSize, 0.0 ).rgb ) * bent;
+    e = giUnpack( textureLod( giSurface, at / giSurfaceSize, 0.0 ).rgb ) * bent * giRoomDim;
   }
   return e * giTint;
 }

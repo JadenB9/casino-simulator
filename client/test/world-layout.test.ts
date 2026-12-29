@@ -87,7 +87,7 @@ describe('the building', () => {
     for (const r of ROOMS) expect(p.doors.some((d) => d.a === r.id || d.b === r.id), r.id).toBe(true);
   });
 
-  it('places every game: the pit, the salon, poker, twelve slot islands, twenty-four desks, the wheel, the north wing', () => {
+  it('places every game: the pit, the salon, poker, twelve slot islands, thirty-two desks, the wheel, the north wing', () => {
     const p = plan();
     const count = (f: (s: Placement) => boolean) => p.stations.filter(f).length;
     expect(count((s) => s.room === 'pit')).toBe(10);
@@ -95,8 +95,8 @@ describe('the building', () => {
     expect(count((s) => s.game === 'holdem')).toBe(5);
     expect(p.banks).toHaveLength(12);
     expect(count((s) => s.game === 'slots')).toBe(48);
-    expect(count((s) => s.zone === 'online')).toBe(24);
-    for (const g of ['plinko', 'tower', 'mines', 'dice', 'limbo', 'keno', 'hilo', 'crash', 'coinflip', 'wheel', 'cases', 'diamonds'] as GameId[]) expect(count((s) => s.game === g), g).toBe(2);
+    expect(count((s) => s.zone === 'online')).toBe(32);
+    for (const g of ['plinko', 'tower', 'mines', 'dice', 'limbo', 'keno', 'hilo', 'crash', 'coinflip', 'wheel', 'cases', 'diamonds', 'crossing', 'pump', 'snakes', 'rps'] as GameId[]) expect(count((s) => s.game === g), g).toBe(2);
     // the north wing: twelve pachinko machines in two islands, two of each card game, one bingo hall
     expect(count((s) => s.game === 'pachinko' && s.room === 'parlour')).toBe(12);
     expect(p.machineIslands).toHaveLength(2);
