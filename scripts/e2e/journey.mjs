@@ -263,9 +263,9 @@ async function playStation(page, id) {
   // --- the buy-in: the biggest quick pick
   await page.waitForSelector('.modal input[type=number]', { timeout: 60_000 });
   const note = await page.textContent('.modal p');
-  // (the quick picks are the modal's first row; its last row is Buy in and Cancel)
-  const picks = await page.$$eval('.modal .row:first-of-type .btn', (bs) => bs.map((b) => b.textContent.trim()));
-  await page.click('.modal .row:first-of-type .btn >> nth=-1');
+  // (the biggest quick pick comes last)
+  const picks = await page.$$eval('.modal .buyin-quick .btn', (bs) => bs.map((b) => b.textContent.trim()));
+  await page.click('.modal .buyin-quick .btn >> nth=-1');
   const buyIn = Math.round(Number(await page.inputValue('.modal input[type=number]')) * 100);
   await shot(page, `${tag}-1-buyin`);
   await page.click('.modal .btn.primary');
@@ -571,7 +571,7 @@ async function sitAlone(page, id, tier) {
     await page.keyboard.press('s');
     await page.waitForSelector('.modal input[type=number]', { timeout: 60_000 });
   }
-  await page.click('.modal .row:first-of-type .btn >> nth=-1');
+  await page.click('.modal .buyin-quick .btn >> nth=-1');
   const buyIn = Math.round(Number(await page.inputValue('.modal input[type=number]')) * 100);
   await page.click('.modal .btn.primary');
   // (buying in counts as seated before the chips arrive: wait for them)
