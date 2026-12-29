@@ -66,6 +66,12 @@ export interface TableView {
   onError?(code: string, msg: string): void;
   /** The table's socket dropped (false) or is open again (true); a reconnect's onTable follows. */
   onConnection?(open: boolean): void;
+  /**
+   * 2.0: who sits on which of the module's `seats()` as this view shows the table, for a view that
+   * turns it round so your own seat is always the near one (Hold'em). Without it the table's
+   * members sit where their seat numbers say.
+   */
+  company?(): { seat: number; name: string; bot: boolean; chair: number }[];
   /** Keyboard shortcuts at the table; return true when handled. */
   keydown?(e: KeyboardEvent): boolean;
   /**

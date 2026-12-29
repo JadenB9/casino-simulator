@@ -1,4 +1,4 @@
-// Dev harness: /casino/?dev=table&game=<id>[&variant=<v>][&name=<n>][&limits=<min>-<max>] opens a
+// Dev harness: /casino/?dev=table&game=<id>[&variant=<v>][&name=<n>][&limits=<min>-<max>][&bots=1] opens a
 // solo table of one game in a bare room, logged in as a throwaway name, at those limits (in cents;
 // the table's Standard ones without). Every game agent develops against this.
 
@@ -57,7 +57,7 @@ export async function runHarness(params: URLSearchParams): Promise<void> {
     stage.setRest(next);
   };
   const limits = parseLimitsParam(params.get('limits')) ?? undefined;
-  const table = new TableSession({ kind: 'solo', game, variant, station: station.id, limits }, module, stage, ui, sfx, (fn) => engine.onFrame(fn), (code) => toast(`Table closed (${code ?? ''})`, 'err'), {
+  const table = new TableSession({ kind: 'solo', game, variant, station: station.id, limits, bots: params.get('bots') === '1' }, module, stage, ui, sfx, (fn) => engine.onFrame(fn), (code) => toast(`Table closed (${code ?? ''})`, 'err'), {
     onTable: (snap) => repose(snap.you.seat),
   });
   addEventListener('keydown', (e) => {

@@ -20,7 +20,9 @@ import { el } from '../kit.ts';
 import { LobbyWatch, isFull, type LobbyFloor } from './watch.ts';
 import { back, crown, forward, lock, party, seat, unlock } from './icons.ts';
 import { LimitsPicker } from './limits.ts';
-import { soloNote } from './notes.ts';
+import { companyNote, soloNote } from './notes.ts';
+import { setCompany, wantsCompany } from './company.ts';
+import { botsJoinSolo } from '../../../../shared/src/bots/play.ts';
 import { stakeOf, stakesOf } from './table-model.ts';
 import './lobby.css';
 
@@ -40,7 +42,7 @@ export interface TableFlowOpts {
 }
 
 /** Where to sit. Spread it into a TableTarget with the station's game, variant and id. */
-export type TableChoice = Pick<TableTarget, 'kind' | 'tableId' | 'limits'> & { pin?: string };
+export type TableChoice = Pick<TableTarget, 'kind' | 'tableId' | 'limits' | 'bots'> & { pin?: string };
 
 /** Resolves with the chosen table, or null if the player walked away. */
 export function openTableFlow(opts: TableFlowOpts): Promise<TableChoice | null> {
@@ -87,6 +89,9 @@ class TableFlow {
   private liveCount: HTMLElement | null = null;
   private soloBtn: HTMLButtonElement | null = null;
   private soloAside: HTMLElement | null = null;
+  /** 2.0: bots at a table of your own; null at a game they don't sit down at. */
+  private company: boolean | null;
+  private companyBox: HTMLElement | null = null;
   private listEl: HTMLElement | null = null;
   private filterEl: HTMLElement | null = null;
   private countEl: HTMLElement | null = null;
@@ -105,6 +110,7 @@ class TableFlow {
     this.api = opts.api ?? { createTable: apiCreateTable, joinByPin: apiJoinByPin };
     this.picker = hasLimitChoice(opts.game) ? new LimitsPicker(opts.game, opts.variant ?? '', { prefer: opts.prefer, salon: opts.salon }) : null;
     this.picker?.onChange(() => this.limitsChanged());
+    this.company = botsJoinSolo(opts.game) ? wantsCompany() : null;
     this.box.setAttribute('role', 'dialog');
     this.box.setAttribute('aria-label', `${this.info.name}: how do you want to play?`);
     // focus can rest on the panel itself (a touch screen's list step), without a ring
@@ -174,7 +180,39 @@ class TableFlow {
     const limits = this.picker?.value;
     if (this.picker && !limits) return;
     this.picker?.commit();
-    this.finish(limits ? { kind: 'solo', limits } : { kind: 'solo' });
+    this.finish({ kind: 'solo', ...(limits ? { limits } : {}), ...(this.company ? { bots: true } : {}) });
+  }
+
+  /** 2.0: who sits at a table of your own: bots, or nobody. */
+  private companyRow(): HTMLElement {
+    const row = el('div', 'lobby-company');
+    const seg = el('div', 'lobby-seg');
+    seg.setAttribute('role', 'group');
+    seg.setAttribute('aria-label', 'Bots at your table');
+    for (const on of [true, false]) {
+      const b = el('button', '', on ? 'On' : 'Off');
+      b.type = 'button';
+      b.dataset.on = String(on);
+      b.addEventListener('click', () => this.pickCompany(on));
+      seg.append(b);
+    }
+    const words = el('span', 'lobby-company-text');
+    words.append(el('span', 'lobby-company-title', 'Bots at your table'), el('span', 'lobby-company-note', 'They play with house chips.'));
+    row.append(words, seg);
+    return row;
+  }
+
+  private pickCompany(on: boolean): void {
+    this.company = on;
+    setCompany(on);
+    this.companyChanged();
+  }
+
+  private companyChanged(): void {
+    if (this.company === null) return;
+    for (const b of this.companyBox?.querySelectorAll<HTMLButtonElement>('button') ?? []) b.setAttribute('aria-pressed', String(b.dataset.on === String(this.company)));
+    const note = this.soloBtn?.querySelector('.lobby-choice-note');
+    if (note) note.textContent = this.company ? companyNote(this.opts.game) : soloNote(this.opts.game);
   }
 
   // --- step 1: alone or with others -----------------------------------------------------------
@@ -202,6 +240,7 @@ class TableFlow {
     if (this.picker) keys.push(['← →', 'Limits']);
     keys.push(['S', online ? 'Play' : 'Alone']);
     if (!online) keys.push(['M', 'With others']);
+    if (this.company !== null) keys.push(['B', 'Bots']);
     this.keys(...keys);
     const parts: HTMLElement[] = [];
     if (this.picker) {
@@ -210,6 +249,9 @@ class TableFlow {
       block.append(this.picker.root);
       parts.push(block);
     }
+    this.companyBox = this.company === null ? null : this.companyRow();
+    if (this.companyBox) choices.append(this.companyBox);
+    this.companyChanged();
     this.swap('choose', [...parts, choices]);
     this.renderCount();
     this.limitsChanged();
@@ -466,7 +508,8 @@ class TableFlow {
     if (l.started) host.append(el('span', 'lobby-tag live', 'In play'));
     const seats = el('span', 'lobby-seats');
     const pips = el('span', 'lb-pips');
-    for (let i = 0; i < l.max; i++) pips.append(el('span', i < l.players ? 'lb-pip on' : 'lb-pip'));
+    for (let i = 0; i < l.max; i++) pips.append(el('span', i < l.players ? 'lb-pip on' : i < l.players + (l.bots ?? 0) ? 'lb-pip bot' : 'lb-pip'));
+    if (l.bots) seats.title = `${l.bots} ${l.bots === 1 ? 'bot keeps' : 'bots keep'} a seat warm here`;
     seats.append(pips, el('span', 'n', `${l.players}/${l.max}`));
     // in full when it fits the column ("$25–$2,500"), short when it doesn't ("$1K–$100K")
     const range = l.limits ? limitsLabel(this.opts.game, l.limits) : '';
@@ -558,6 +601,8 @@ class TableFlow {
       this.sitSolo();
     } else if (this.step === 'choose' && !typing && this.info.multiplayer && (e.key === 'm' || e.key === 'M')) {
       this.showBrowse();
+    } else if (this.step === 'choose' && !typing && this.company !== null && (e.key === 'b' || e.key === 'B')) {
+      this.pickCompany(!this.company);
     } else if ((this.step === 'choose' || this.step === 'browse') && !typing && this.picker && !this.busy && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
       this.picker.step(e.key === 'ArrowRight' ? 1 : -1);
     } else if (this.step === 'browse' && !typing && /^\d$/.test(e.key) && this.pinInput && !this.busy) {

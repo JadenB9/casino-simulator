@@ -103,6 +103,14 @@ export function slotEdge(k: number, n: number): EdgePoint {
   return oval((k < dealer ? k : k + 1) / places);
 }
 
+/** Which of the chairs (chairSpots) stands nearest a slot: round the oval, the dealer's place between them. */
+export function slotChair(k: number, n: number): number {
+  const places = n + 1;
+  const dealer = places % 2 === 0 ? places / 2 : places - 1;
+  const j = Math.round(((k < dealer ? k : k + 1) / places) * 10) % 10;
+  return j < 5 ? j : Math.max(5, j - 1);
+}
+
 /** A point `inset` metres in from the felt's edge at a slot (negative goes outward, past the rail). */
 export function slotPoint(k: number, n: number, inset: number, y = TOP_Y): THREE.Vector3 {
   const e = slotEdge(k, n);

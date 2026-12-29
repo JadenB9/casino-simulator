@@ -133,7 +133,9 @@ export interface LobbySummary {
   game: GameId;
   variant: string;
   leader: string;
+  /** People at it. Bots aside (`bots`): one gives up its chair to whoever comes. */
   players: number;
+  bots?: number;
   max: number;
   started: boolean;
   /** The table's minimum and maximum bet (Hold'em: its blinds), chosen when it was created. */
@@ -150,6 +152,8 @@ export interface Member {
   ready: boolean;
   status: SeatStatus;
   stack: Cents;
+  /** 2.0: one of the house's bots (its account id is below zero, its name ends in "(bot)"). */
+  bot?: true;
 }
 
 export type SeatStatus = 'watching' | 'buying_in' | 'seated' | 'cashing_out';
@@ -163,7 +167,13 @@ export interface TableMeta {
   /** Only sent to members of the table. */
   pin?: string;
   started: boolean;
+  /**
+   * The rules and limits. Its own `mode` is how the game is played: a single player's table with
+   * bots at it (`bots`) is `solo` here and `multi` there.
+   */
   config: TableConfig;
+  /** 2.0: how many bots the table keeps (shared/src/bots); absent for none. */
+  bots?: number;
 }
 
 export interface GameStats {
@@ -661,6 +671,8 @@ export type TableClientMsg =
   | { t: 'ready'; on: boolean }
   | { t: 'visibility'; visibility: 'public' | 'private' }
   | { t: 'start' }
+  /** 2.0: how many bots there should be: a party's leader, or a single player with company. */
+  | { t: 'bots'; n: number }
   | { t: 'leave' }
   | { t: 'sync' }
   /** The player is at the keyboard (see HERE_MS); keeps the seat from going idle. */
@@ -678,7 +690,7 @@ export type TableServerMsg =
       seq: number;
       now: number;
     }
-  | { t: 'members'; members: Member[]; leader: number | null; visibility: 'public' | 'private'; pin?: string; started: boolean }
+  | { t: 'members'; members: Member[]; leader: number | null; visibility: 'public' | 'private'; pin?: string; started: boolean; bots?: number }
   | { t: 'ev'; seq: number; events: unknown[]; view: unknown; now: number }
   | { t: 'seat'; status: SeatStatus; stack: Cents; escrow: Cents; seat: number | null }
   | { t: 'balance'; balance: Cents; inPlay: Cents; rev: number }
@@ -751,6 +763,8 @@ export function parseTableMsg(raw: unknown): TableClientMsg | null {
     case 'visibility':
       if (raw.visibility !== 'public' && raw.visibility !== 'private') return null;
       return { t: 'visibility', visibility: raw.visibility };
+    case 'bots':
+      return typeof raw.n === 'number' && Number.isInteger(raw.n) && raw.n >= 0 && raw.n <= 50 ? { t: 'bots', n: raw.n } : null;
     case 'start':
     case 'leave':
     case 'sync':

@@ -13,6 +13,7 @@ import { TableStage, type Pose } from '../table/stage.ts';
 import { Sfx } from '../audio/sfx.ts';
 import { createWorld, type FloorWorld, type WorldStation } from '../world/index.ts';
 import { HIGH_TIER, seatWorld } from '../world/stations.ts';
+import { TableCompany, lookOf } from '../world/company.ts';
 import { RemotePlayers, type SeatPose } from '../world/remote-players.ts';
 import { FloorLink, byteToYaw } from '../net/presence.ts';
 import { GAMES, loadView } from '../games/index.ts';
@@ -36,7 +37,7 @@ import { mountDaily, dailyApi, type DailyHandle } from '../ui/daily/index.ts'; /
 // v6 bank6: the bank's calls and its transfer notices
 import * as bankApi from '../ui/bank/api.ts';
 import { bankNotices } from '../ui/bank/notices.ts';
-import { CLOSE, type Profile } from '../../../shared/src/protocol.ts';
+import { CLOSE, type Member, type Profile } from '../../../shared/src/protocol.ts';
 // v6 dine6: drinking and eating what the bar brings
 import { Diner } from '../world/consumables/diner.ts';
 import { mountLaw, type Law } from '../world/law/index.ts'; // v6 law6
@@ -142,6 +143,10 @@ class App {
   private lifeOff: (() => void) | null = null;
   private menu: MenuHandle | null = null;
   private table: OpenTable | null = null;
+  /** 2.0: the others at your table, on their stools (world/company.ts). */
+  private company: TableCompany | null = null;
+  private companyList: readonly Member[] = [];
+  private companyWait = 0;
   private passUsers = 0;
   private passOff: (() => void) | null = null;
   private lookKey = '';
@@ -186,6 +191,15 @@ class App {
       world.update(dt);
       this.link?.update(world.player.state());
       this.remotes?.update(dt);
+      this.company?.update(dt);
+      if (this.table && this.company) {
+        this.table.session.stage.fit.company = this.company.size && this.table.station.game !== 'holdem' ? 0.8 : 1;
+        // (a view that seats people its own way changes who is where between the table's messages)
+        if (this.table.session.view?.company && (this.companyWait -= dt) <= 0) {
+          this.companyWait = 0.4;
+          this.seatCompany();
+        }
+      }
     });
     world.onEnter((station) => void this.sitDown(station));
     world.onCashier(() => this.openCashier());
@@ -877,15 +891,43 @@ class App {
           });
           if (seated) this.poseForSeat(m.seat);
         },
+        onMembers: (list) => {
+          if (current()) this.companyList = list;
+          if (current()) this.seatCompany();
+        },
         onChat: (m) => current() && this.chat?.tableMessage(m),
         // v6 feats6: earned here; shown once the round behind it has played out
         onFeat: (m) => this.feats?.tableFeat(m, current() ? (fn) => table!.afterShown(fn) : undefined),
       },
     );
+    // 2.0: the others at this table, on their stools
+    const company = new TableCompany({
+      factory: this.world.characterFactory,
+      parent: this.engine.scene,
+      seatOf: (seat) => seatWorld(station, seat),
+      eye: () => this.engine.camera.position,
+    });
+    this.company?.dispose();
+    this.company = company;
     this.table = { station, session: table, party, choice, seated: false, posed: null };
     // A lobby table has a chat room of its own (members only); a solo table doesn't.
     const socket = table.socket;
     this.chat?.setTable(choice.kind === 'lobby' ? { say: (text) => socket.send({ t: 'say', text }) } : null);
+  }
+
+  /** 2.0: everyone at your table but you, on the stool they play from. */
+  private seatCompany(): void {
+    const me = session.profile?.id;
+    const seated = this.companyList.filter((m) => m.accountId !== me && m.seat !== null && m.status === 'seated');
+    const own = this.table?.session.view?.company?.();
+    this.company?.set(
+      own
+        ? own.map((c) => {
+            const m = seated.find((x) => x.seat === c.seat);
+            return { id: m?.accountId ?? -1000 - c.seat, name: c.name, look: m?.look ?? lookOf(c.name), seat: c.chair };
+          })
+        : seated.map((m) => ({ id: m.accountId, name: m.name, look: m.look, seat: m.seat! })),
+    );
   }
 
   /**
@@ -937,6 +979,7 @@ class App {
     // The session closes itself (and its stage) once the leave has gone out.
     open.session.leave();
     open.party?.dispose();
+    this.company?.set([]);
     this.chat?.setTable(null);
     this.hud?.setTableChips(null);
     void this.refreshProfile();
@@ -976,6 +1019,7 @@ class App {
     this.table = null;
     open.session.close();
     open.party?.dispose();
+    this.company?.set([]);
     this.chat?.setTable(null);
     this.hud?.setTableChips(null);
     void this.refreshProfile();

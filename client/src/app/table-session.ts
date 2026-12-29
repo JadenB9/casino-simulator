@@ -15,7 +15,7 @@ import type { Sfx } from '../audio/sfx.ts';
 import { session } from './session.ts';
 import { tips } from './tips.ts';
 import type { GameEvent } from '../../../shared/src/engine.ts';
-import type { ChatServerMsg, TableServerMsg } from '../../../shared/src/protocol.ts';
+import type { ChatServerMsg, Member, TableServerMsg } from '../../../shared/src/protocol.ts';
 import { CHECK_MSG } from '../../../shared/src/protocol.ts'; // v6 bot6
 import { limitsLabel, limitsOf, limitsParam, sameLimits, type TableLimits } from '../../../shared/src/limits.ts';
 import { canTip, tipAmounts } from '../../../shared/src/tip.ts'; // v6.1 casino61
@@ -31,12 +31,16 @@ export interface TableTarget {
   station?: string;
   /** A solo table's limits for this sitting (a lobby's were set when it was made). */
   limits?: TableLimits;
+  /** 2.0: a solo table with bots at it (server/src/table/bots.ts). */
+  bots?: boolean;
 }
 
 /** What the app around the table wants to hear besides the view (the HUD, the camera). */
 export interface TableHooks {
   onTable?(snap: TableSnapshot): void;
   onSeat?(msg: SeatMsg): void;
+  /** 2.0: who is at the table, whenever that changes. */
+  onMembers?(members: readonly Member[]): void;
   /** A view asked to stand up; the app leaves the table the way Esc does. */
   onLeave?(): void;
   /** The lobby's chat room: new lines, the backlog after each snapshot, refusals (ui/chat). */
@@ -72,6 +76,7 @@ export class TableSession {
     const params: Record<string, string> = {};
     if (target.kind === 'solo' && target.variant) params.variant = target.variant;
     if (target.kind === 'solo' && target.limits) params.limits = limitsParam(target.limits);
+    if (target.kind === 'solo' && target.bots) params.bots = '1';
     if (target.station) params.station = target.station;
     this.pin = target.pin ?? null;
     this.socket = new Socket({
@@ -226,6 +231,9 @@ export class TableSession {
         this.gen++;
         if (m.meta.pin) this.pin = m.meta.pin;
         const first = !this.snapshot;
+        // a table of your own with bots at it plays as a shared one, and the view shows it as one
+        this.solo = m.meta.mode === 'solo';
+        m.meta.mode = m.meta.config.mode;
         if (first) this.checkLimits(m);
         this.snapshot = m;
         // the table's sign shows this table's limits while you are at it
@@ -234,9 +242,10 @@ export class TableSession {
         view.onTable(m);
         this.paintTip();
         this.hooks.onTable?.(m);
+        this.hooks.onMembers?.(m.members);
         // 1.3: a lobby you've just come into (an invite, a PIN, the list) asks for the buy-in at
         // once as well, before it starts: sitting down is one step, not a button to find
-        if (m.you.status === 'watching' && (m.meta.mode === 'solo' || m.meta.started || (first && m.meta.mode === 'multi'))) void this.promptBuyIn();
+        if (m.you.status === 'watching' && (this.solo || m.meta.started || first)) void this.promptBuyIn();
         break;
       }
       case 'ev': {
@@ -264,7 +273,7 @@ export class TableSession {
           this.seatNext = null;
           this.view?.onSeat(m);
           this.paintTip();
-          if (m.status === 'watching' && this.snapshot?.meta.mode === 'solo' && m.stack === 0) void this.promptBuyIn();
+          if (m.status === 'watching' && this.solo && m.stack === 0) void this.promptBuyIn();
         });
         break;
       }
@@ -277,6 +286,7 @@ export class TableSession {
       case 'members':
         if (m.pin) this.pin = m.pin;
         this.view?.onMembers?.(m);
+        this.hooks.onMembers?.(m.members);
         break;
       case 'check': // v6 bot6: the Quick check is waiting (ui/check)
         dispatchEvent(new Event('casino:check'));
@@ -319,6 +329,8 @@ export class TableSession {
   }
 
   private prompting = false;
+  /** A table of your own (with or without bots). */
+  private solo = false;
   /** The lobby's PIN as last heard (members are told it), for reconnecting. */
   private pin: string | null = null;
   private leavePending = false;

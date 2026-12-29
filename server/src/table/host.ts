@@ -13,7 +13,7 @@ import type { GameEngine, GameEvent, EngineCtx, SeatCtx, Step, TableConfig, Tabl
 import { isRefusal } from '../../../shared/src/engine.ts';
 import { engineFor } from '../../../shared/src/games/index.ts';
 import { gameInfo, isGameId, variantOf } from '../../../shared/src/games/catalog.ts';
-import { cryptoRng, type Rng } from '../../../shared/src/rng.ts';
+import { cryptoRng, pick, type Rng } from '../../../shared/src/rng.ts';
 import { lookFromJson } from '../../../shared/src/look.ts';
 import { formatMoney, type Cents } from '../../../shared/src/money.ts';
 import { applyLimits, clampLimits, hasLimitChoice, limitsOf, parseLimitsParam, sameLimits, type TableLimits } from '../../../shared/src/limits.ts';
@@ -24,6 +24,7 @@ import {
   PROTOCOL_VERSION,
   parseTableMsg,
   parseSay,
+  type ChatLine,
   type ChatServerMsg,
   type ErrorCode,
   type LobbySummary,
@@ -46,6 +47,9 @@ import { RunBook } from '../stats.ts'; // v6 stats6: win runs, day and week nets
 import { TableFair } from '../table-fair.ts'; // v6 bot6: fair play
 import { autoChecks } from '../fair.ts'; // v6 bot6
 import { hello, isHello } from '../egg.ts'; // 2.0: "Hello 1000000"
+import { MOST_BOTS, TableBots, companyFor, type BotRow } from './bots.ts'; // 2.0: the regulars
+import { botsJoinSolo, botsPlay, buyInFor, usualBet, waitsFor } from '../../../shared/src/bots/play.ts';
+import { botName, isBot, regularOf, type Regular } from '../../../shared/src/bots/who.ts';
 import { CHECK_MSG } from '../../../shared/src/protocol.ts'; // v6 bot6
 import { runSkip, type SkipPlan } from '../../../shared/src/games/skip.ts'; // 2.0: auto-bet runs played at once
 import { canTip, tipRefusal } from '../../../shared/src/tip.ts'; // v6.1 casino61: tipping the dealer
@@ -146,6 +150,8 @@ interface Meta {
    * (Absent in tables made before this existed.)
    */
   held?: number[];
+  /** 2.0: how many bots this table keeps (bots.ts). Absent or 0: none. */
+  bots?: number;
 }
 
 interface Att {
@@ -199,15 +205,43 @@ export interface InitParams {
   pin: string | null;
   /** The table's limits as chosen (clamped again here); Standard when left out. */
   limits?: TableLimits | null;
+  /** 2.0: bots to start with. A solo table with any plays by the shared table's rules. */
+  bots?: number;
+  /** 2.0: a bot's own table (floor/regulars.ts): these are at it already, and it is under way. */
+  hosts?: number[];
 }
 
+/** 2.0: the pause between throws at a single player's craps table with bots at it. */
+const COMPANY_PAUSE_MS = 15_000;
+
 /** A game's Standard config, at the given limits when there are any to choose. */
-function configAt(engine: Engine, p: { game: GameId; variant: string; mode: TableMode; limits?: TableLimits | null }): TableConfig {
-  const cfg = engine.config(p.variant, p.mode);
+function configAt(engine: Engine, p: { game: GameId; variant: string; mode: TableMode; limits?: TableLimits | null; bots?: number }): TableConfig {
+  // 2.0: with bots at it, a single player's table runs as a shared one: seats, turns, one round
+  const company = p.mode === 'solo' && (p.bots ?? 0) > 0;
+  const cfg = engine.config(p.variant, company ? 'multi' : p.mode);
+  if (company && p.game === 'craps') cfg.options = { ...cfg.options, pauseMs: COMPANY_PAUSE_MS };
   // (the worker has already held them to the room's ceiling, the salon's only in the salon: here
   // they're held to the most any room allows)
   const l = p.limits ? clampLimits(p.game, p.limits, true) : null;
   return l ? applyLimits(cfg, l) : cfg;
+}
+
+/** What a member's row holds that a step can change: only the rows that did are written. */
+function rowKey(m: MemberRow): string {
+  return `${m.stack}|${m.live}|${m.rounds}|${m.wagered}|${m.net}|${m.biggest_win}`;
+}
+
+/** The least a bot needs to go on: every bet the game asks for in a round, at its smallest. */
+function usualLeast(cfg: TableConfig): Cents {
+  const l = cfg.limits;
+  return 4 * (l.line ?? l.ante ?? l.bet ?? l.outside ?? l.even ?? l.spot ?? l.default).min;
+}
+
+/** A view or an event with no countdown on it: nobody is being hurried. */
+function untimed<T extends object>(x: T): T {
+  const out = { ...x } as Record<string, unknown>;
+  for (const k of ['deadline', 'launchAt', 'rollBy']) if (typeof out[k] === 'number') out[k] = null;
+  return out as T;
 }
 
 export class CasinoTable extends DurableObject<Env> {
@@ -314,7 +348,7 @@ export class CasinoTable extends DurableObject<Env> {
     const live = new Set(this.ctx.getWebSockets().map((ws) => (ws.deserializeAttachment() as Att | null)?.accountId));
     let dropped = false;
     for (const mem of this.members.values()) {
-      if (!live.has(mem.account_id) && mem.disconnected_at === null) {
+      if (!isBot(mem.account_id) && !live.has(mem.account_id) && mem.disconnected_at === null) {
         dropped = true;
         mem.disconnected_at = now;
         this.sql.exec(`UPDATE members SET disconnected_at = ?1 WHERE account_id = ?2`, now, mem.account_id);
@@ -379,7 +413,7 @@ export class CasinoTable extends DurableObject<Env> {
       mode: p.mode,
       visibility: p.visibility,
       pin: p.pin,
-      started: p.mode === 'solo' || gameInfo(p.game).autoStart === true,
+      started: p.mode === 'solo' || gameInfo(p.game).autoStart === true || !!p.hosts?.length,
       leader: null,
       incarnation: crypto.randomUUID(),
       seq: 0,
@@ -388,6 +422,7 @@ export class CasinoTable extends DurableObject<Env> {
       engineVersion: engine.stateVersion,
       createdAt: now,
       closed: false,
+      ...(p.bots || p.hosts?.length ? { bots: p.bots ?? p.hosts!.length } : {}),
     };
     this.meta = meta;
     this.engine = engine;
@@ -401,6 +436,10 @@ export class CasinoTable extends DurableObject<Env> {
       // Nobody may ever come: a lobby that stays empty closes like one that empties.
       this.setDeadline('close', now + EMPTY_CLOSE_MS);
     }
+    for (const id of p.hosts ?? []) {
+      const who = regularOf(id);
+      if (who) this.botSits(id, who, buyInFor(who, usualBet(who, config, this.rng), config, this.rng), now);
+    }
     this.scheduleAlarm();
   }
 
@@ -410,16 +449,20 @@ export class CasinoTable extends DurableObject<Env> {
    * bought in at until they are cashed out: the player sees the table's real limits in the
    * snapshot, and the client says why they differ. A new game state starts at the new limits.
    */
-  private relimit(asked: TableLimits | null, now: number): void {
+  private relimit(asked: TableLimits | null, bots: number, now: number): void {
     const m = this.meta!;
     const engine = this.engine!;
-    const want = asked ? clampLimits(m.game, asked, true) : null;
-    if (!want || sameLimits(want, limitsOf(m.config))) return;
+    const limits = asked ? clampLimits(m.game, asked, true) : hasLimitChoice(m.game) ? limitsOf(m.config) : null;
+    // 2.0: with company or without is chosen each time you sit down, like the limits
+    const same = (m.config.mode === 'multi') === bots > 0;
+    if (same && (!limits || sameLimits(limits, limitsOf(m.config)))) return;
     for (const mem of this.members.values()) if (mem.status !== 'watching' || mem.stack > 0 || mem.live > 0) return;
     if (this.sql.exec<{ n: number }>(`SELECT count(*) AS n FROM outbox WHERE state = 'pending'`).one().n > 0) return;
-    const config = applyLimits(engine.config(m.variant, m.mode), want);
+    const config = configAt(engine, { game: m.game, variant: m.variant, mode: m.mode, limits, bots });
     this.ctx.storage.transactionSync(() => {
       m.config = config;
+      m.bots = bots;
+      this.putMeta('bots', bots);
       this.state = engine.create(config, this.engineCtx(now));
       this.putMeta('config', config);
       this.sql.exec(`INSERT OR REPLACE INTO state (id, json) VALUES (1, ?1)`, JSON.stringify(this.state));
@@ -441,7 +484,8 @@ export class CasinoTable extends DurableObject<Env> {
       game: m.game,
       variant: m.variant,
       leader,
-      players: this.members.size,
+      players: this.people().length,
+      ...(this.members.size > this.people().length ? { bots: this.members.size - this.people().length } : {}),
       max: m.config.maxSeats,
       started: m.started,
       ...(hasLimitChoice(m.game) ? { limits: limitsOf(m.config) } : {}),
@@ -497,7 +541,7 @@ export class CasinoTable extends DurableObject<Env> {
     if (!this.meta && solo) {
       const [game, variant] = solo.split('|');
       if (!isGameId(game)) return new Response('bad game', { status: 400 });
-      this.create({ name: tableName, game, variant: variantOf(game, variant), mode: 'solo', visibility: 'private', pin: null, limits: parseLimitsParam(request.headers.get('x-casino-limits')) }, now);
+      this.create({ name: tableName, game, variant: variantOf(game, variant), mode: 'solo', visibility: 'private', pin: null, limits: parseLimitsParam(request.headers.get('x-casino-limits')), bots: this.companyAsked(request, game) }, now);
     }
     const m = this.meta;
     if (!m || m.closed) return closeWith(CLOSE.NOT_FOUND, 'no such table');
@@ -508,10 +552,10 @@ export class CasinoTable extends DurableObject<Env> {
       return closeWith(CLOSE.TICKET, 'ticket used');
     }
     // Each sitting at a solo table brings its own limits (kept while chips are still on it).
-    if (m.mode === 'solo' && solo) this.relimit(parseLimitsParam(request.headers.get('x-casino-limits')), now);
+    if (m.mode === 'solo' && solo) this.relimit(parseLimitsParam(request.headers.get('x-casino-limits')), this.companyAsked(request, m.game), now);
     let mem = this.members.get(accountId);
     if (!mem) {
-      if (this.members.size >= m.config.maxSeats) return closeWith(CLOSE.FORBIDDEN, 'table full');
+      if (this.members.size >= m.config.maxSeats && !this.botMakesRoom(now)) return closeWith(CLOSE.FORBIDDEN, 'table full');
       // A private lobby lets in only people who bring its PIN. Members already inside when it
       // went private stay members; everyone else, even someone who saw it listed, needs the PIN.
       if (m.mode === 'multi' && m.visibility === 'private') {
@@ -655,6 +699,9 @@ export class CasinoTable extends DurableObject<Env> {
           this.broadcastMembers();
           this.runTicks(now);
           break;
+        case 'bots':
+          this.handleBots(ws, mem, msg.n);
+          break;
         case 'visibility':
           await this.handleVisibility(ws, mem, msg.visibility);
           break;
@@ -729,10 +776,10 @@ export class CasinoTable extends DurableObject<Env> {
           const mem = this.members.get(Number(d.name.slice(6)));
           if (mem && mem.disconnected_at !== null) this.beginLeave(mem, now);
         } else if (d.name === 'heartbeat') {
-          if (this.members.size > 0) this.setDeadline('heartbeat', now + HEARTBEAT_MS);
+          if (this.people().length > 0) this.setDeadline('heartbeat', now + HEARTBEAT_MS);
           await this.syncDirectory();
         } else if (d.name === 'close') {
-          if (this.members.size === 0) await this.closeTable();
+          if (this.people().length === 0) await this.closeTable();
         } else if (d.name === 'leader') {
           this.handOffLead();
         } else if (d.name.startsWith('idle:')) {
@@ -755,7 +802,7 @@ export class CasinoTable extends DurableObject<Env> {
     // An engine deadline still due after running it (tick() had nothing to do, or its step was
     // refused) would bring the alarm straight back, every 10 ms, for as long as it lasts. Retry
     // with a growing wait instead, and say so once.
-    const due = this.engine && this.state !== null ? this.engine.deadline(this.state) : null;
+    const due = this.engineDue();
     if (due !== null && due <= now) {
       if (++this.overdue === 3) console.error('engine deadline stuck; backing off', this.meta?.name, due);
     } else {
@@ -833,7 +880,7 @@ export class CasinoTable extends DurableObject<Env> {
   /** Who leads after `except`: whoever has been here longest, someone connected if possible. */
   private nextLeader(except: number): MemberRow | undefined {
     const rank = (x: MemberRow) => (this.isConnected(x.account_id) ? 0 : 1);
-    return [...this.members.values()].filter((x) => x.account_id !== except).sort((a, b) => rank(a) - rank(b) || a.joined_at - b.joined_at)[0];
+    return this.people().filter((x) => x.account_id !== except).sort((a, b) => rank(a) - rank(b) || a.joined_at - b.joined_at)[0];
   }
 
   /** Pass the lead from a leader who dropped to whoever has been here longest and still is. */
@@ -882,7 +929,10 @@ export class CasinoTable extends DurableObject<Env> {
         m.held = next;
         this.putMeta('held', next);
       }
-      if (this.members.size === 0 && m.mode === 'multi') this.setDeadline('close', now + EMPTY_CLOSE_MS);
+      if (this.people().length === 0) {
+        if (this.members.size > 0) this.clearBots(now);
+        if (m.mode === 'multi') this.setDeadline('close', now + EMPTY_CLOSE_MS);
+      }
     });
     // Say so, then close: someone who has left the table sees nothing more of it (its PIN,
     // who is at it, its play) through a socket left open.
@@ -895,6 +945,10 @@ export class CasinoTable extends DurableObject<Env> {
       }
     }
     this.broadcastMembers();
+    if (isBot(mem.account_id)) {
+      this.ctx.waitUntil(this.syncDirectory());
+      return;
+    }
     this.ctx.waitUntil(this.noteFloor(mem.account_id, null));
     this.ctx.waitUntil(this.syncDirectory());
     this.fair().forget(mem.account_id, now); // v6 bot6
@@ -1046,6 +1100,7 @@ export class CasinoTable extends DurableObject<Env> {
     // sweep after the top-up finishes picks a leaving seat up again.
     if (this.topUpPending(mem.account_id)) return;
     const engine = this.engine!;
+    this.resume(now);
     // Let the game resolve what this seat has on the layout (stand, fold, return bets).
     const step = engine.seatLeaving(this.state, mem.seat, this.engineCtx(now));
     // A seat with nothing on the layout gets its state back untouched: nothing to store or send.
@@ -1055,6 +1110,11 @@ export class CasinoTable extends DurableObject<Env> {
       // Contract bets still working (a craps line bet with a point, say). The sweep cashes the
       // seat out as soon as they resolve.
       if (leaving) this.sendSeat(mem);
+      return;
+    }
+    if (isBot(mem.account_id)) {
+      // the house's chips: nothing to send anywhere
+      this.removeMember(mem, now);
       return;
     }
     const stats: SeatStats = {
@@ -1082,6 +1142,7 @@ export class CasinoTable extends DurableObject<Env> {
       // A busted seat is cashed out at $0 straight away: that closes its escrow, so a player
       // who has lost everything can go to the bank. They stay at the table and can buy in again.
       if (mem.leaving) this.startCashOut(mem, now, true);
+      else if (isBot(mem.account_id)) this.botRebuys(mem);
       else if (mem.stack === 0) this.startCashOut(mem, now, false);
     }
   }
@@ -1252,6 +1313,7 @@ export class CasinoTable extends DurableObject<Env> {
       this.send(ws, { t: 'check' });
       return this.err(ws, 'NOT_ELIGIBLE', CHECK_MSG, aid);
     }
+    this.resume(now);
     const res = engine.act(this.state, mem.seat, action, this.engineCtx(now));
     if (isRefusal(res)) return this.err(ws, res.refuse, res.msg, aid);
     this.rememberAid(mem.account_id, aid, now);
@@ -1276,7 +1338,7 @@ export class CasinoTable extends DurableObject<Env> {
     if (mem.leaving) return this.err(ws, 'WRONG_PHASE', "You're leaving this table.", aid);
     if (m.mode === 'multi' && !m.started) return this.err(ws, 'WRONG_PHASE', 'Waiting for the leader to start.', aid);
     // One rocket for the whole table: it can't be hurried for one of the people watching it.
-    if (this.seatedIds(mem.account_id).some((id) => id > 0)) return this.err(ws, 'WRONG_PHASE', 'Everyone here shares these rounds, so they play out as they come.', aid);
+    if (this.seatedIds(mem.account_id).length > 0) return this.err(ws, 'WRONG_PHASE', 'Everyone here shares these rounds, so they play out as they come.', aid);
     if (now - this.skippedAt < SKIP_GAP_MS) return this.err(ws, 'RATE_LIMITED', 'One run at a time: try again in a second.', aid);
     if (this.fair().blocked(mem.account_id, mem.live, now)) {
       this.send(ws, { t: 'check' });
@@ -1303,6 +1365,14 @@ export class CasinoTable extends DurableObject<Env> {
   private runTicks(now: number): void {
     const engine = this.engine;
     if (!engine || !this.meta || this.state === null) return;
+    // 2.0: a single player's table waits for its player, however long they take
+    if (this.waiting()) {
+      this.waitedFrom ??= now;
+      this.sweepLeavers(now);
+      return;
+    }
+    this.resume(now);
+    this.waitedFrom = null;
     for (let i = 0; i < 50; i++) {
       const step = engine.tick(this.state, this.engineCtx(now));
       if (!step) break;
@@ -1344,8 +1414,9 @@ export class CasinoTable extends DurableObject<Env> {
     // stored with the round)
     let facts = run ? run.facts : step.rounds?.length ? stepFacts(m.game, m.variant, step, (seat) => {
       const mem = bySeat.get(seat);
-      return mem ? { accountId: mem.account_id, name: mem.name } : undefined;
+      return mem && !isBot(mem.account_id) ? { accountId: mem.account_id, name: mem.name } : undefined;
     }, now) : [];
+    const stored = new Map([...bySeat.values()].map((mem) => [mem.account_id, rowKey(mem)]));
     let featWork = false;
     this.ctx.storage.transactionSync(() => {
       for (const [seat, stack] of stacks) {
@@ -1359,7 +1430,7 @@ export class CasinoTable extends DurableObject<Env> {
         mem.wagered += r.wagered;
         mem.net += r.returned - r.wagered;
         mem.biggest_win = Math.max(mem.biggest_win, run ? run.best : r.returned - r.wagered);
-        this.fair().round(mem.account_id, r.wagered, now); // v6 bot6
+        if (!isBot(mem.account_id)) this.fair().round(mem.account_id, r.wagered, now); // v6 bot6
       }
       // A finished round ends everyone's "ready": the next betting window waits for each player
       // again instead of closing on the first chip because of a click made last round.
@@ -1373,6 +1444,7 @@ export class CasinoTable extends DurableObject<Env> {
       this.state = step.state;
       for (const mem of bySeat.values()) {
         mem.live = engine.liveBets(this.state, mem.seat!);
+        if (stored.get(mem.account_id) === rowKey(mem)) continue;
         this.sql.exec(
           `UPDATE members SET stack = ?1, live = ?2, rounds = ?3, wagered = ?4, net = ?5, biggest_win = ?6 WHERE account_id = ?7`,
           mem.stack, mem.live, mem.rounds, mem.wagered, mem.net, mem.biggest_win, mem.account_id,
@@ -1389,14 +1461,22 @@ export class CasinoTable extends DurableObject<Env> {
     // 2.0: a skipped run has nothing to play out: everyone gets the table as it stands
     if (run) this.broadcastTable(now);
     else this.broadcastEvents(step.events, now);
+    this.regulars?.shown(step.events, now);
     for (const seat of stacks.keys()) this.sendSeat(bySeat.get(seat)!);
     if (readyCleared) this.broadcastMembers();
     const news = run ? run.bestStep : step;
     if (news?.rounds?.length) this.announceBigWins(news, bySeat, now); // features: big wins
     if (step.rounds?.length) this.tellLaw(step, bySeat, now); // v6 law6
+    if (this.regulars && step.rounds?.length) {
+      const bots = step.rounds.flatMap((r) => {
+        const id = bySeat.get(r.seat)?.account_id ?? 0;
+        return isBot(id) ? [{ id, wagered: r.wagered, returned: r.returned }] : [];
+      });
+      this.regulars.ended(bots, now);
+    }
     if (featWork) this.ctx.waitUntil(this.runFeats());
     // v6 bot6: a check that's due is asked at the player's next pause: nothing of theirs out
-    for (const mem of bySeat.values()) if (mem.live === 0 && this.fair().due(mem.account_id)) this.fair().ask(mem.account_id, now);
+    for (const mem of bySeat.values()) if (mem.live === 0 && !isBot(mem.account_id) && this.fair().due(mem.account_id)) this.fair().ask(mem.account_id, now);
     // Nothing on the layout anywhere: the round a seat was given up in is over.
     if (m.held?.length && !this.roundInPlay()) {
       m.held = [];
@@ -1448,7 +1528,8 @@ export class CasinoTable extends DurableObject<Env> {
       });
     }
     seats.sort((a, b) => a.seat - b.seat);
-    return { rng: this.rng, now, mode: m.mode, started: m.started, seats };
+    // (the game's own mode: a single player's table with bots plays as a shared one)
+    return { rng: this.rng, now, mode: m.config.mode, started: m.started, seats };
   }
 
   // ------------------------------------------------------------------------------------------
@@ -1467,6 +1548,7 @@ export class CasinoTable extends DurableObject<Env> {
   }
 
   private scheduleAlarm(): void {
+    if (this.meta?.bots || this.regulars) this.company().arm(Date.now());
     const times: number[] = [];
     const d = this.sql.exec<{ at: number | null }>(`SELECT min(at) AS at FROM deadlines`).one().at;
     if (d !== null) times.push(d);
@@ -1475,7 +1557,7 @@ export class CasinoTable extends DurableObject<Env> {
     const f = this.feats.due();
     if (f !== null) times.push(f);
     if (this.engine && this.state !== null) {
-      const e = this.engine.deadline(this.state);
+      const e = this.engineDue();
       if (e !== null) times.push(this.overdue > 0 ? Math.max(e, Date.now() + Math.min(OVERDUE_MAX_MS, 50 * 2 ** this.overdue)) : e);
     }
     if (times.length === 0) return;
@@ -1501,6 +1583,8 @@ export class CasinoTable extends DurableObject<Env> {
   }
 
   private isConnected(accountId: number): boolean {
+    // a bot is here as long as anyone is
+    if (isBot(accountId)) return this.people().some((x) => this.isConnected(x.account_id));
     return this.ctx.getWebSockets(`a:${accountId}`).length > 0;
   }
 
@@ -1517,6 +1601,7 @@ export class CasinoTable extends DurableObject<Env> {
         ready: mem.ready === 1,
         status: mem.status,
         stack: mem.stack,
+        ...(isBot(mem.account_id) ? { bot: true as const } : {}),
       }));
   }
 
@@ -1531,6 +1616,7 @@ export class CasinoTable extends DurableObject<Env> {
       ...(forMember && m.pin ? { pin: m.pin } : {}),
       started: m.started,
       config: m.config,
+      ...(m.bots ? { bots: m.bots } : {}),
     };
   }
 
@@ -1544,7 +1630,7 @@ export class CasinoTable extends DurableObject<Env> {
       members: this.memberList(),
       leader: m.leader,
       you: { accountId, seat: mem?.seat ?? null, status: mem?.status ?? 'watching', stack: mem?.stack ?? 0 },
-      view: this.engine!.view(this.state, this.viewerSeat(mem)),
+      view: this.viewFor(this.viewerSeat(mem), this.waiting()),
       seq: m.seq,
       now,
     };
@@ -1559,6 +1645,7 @@ export class CasinoTable extends DurableObject<Env> {
       visibility: m.visibility,
       ...(m.pin ? { pin: m.pin } : {}),
       started: m.started,
+      ...(m.bots ? { bots: m.bots } : {}),
     } satisfies TableServerMsg);
     for (const ws of this.ctx.getWebSockets()) {
       // Only members hear the party (the PIN included).
@@ -1582,15 +1669,16 @@ export class CasinoTable extends DurableObject<Env> {
 
   private broadcastEvents(events: GameEvent[], now: number): void {
     const m = this.meta!;
-    const engine = this.engine!;
+    const waiting = this.waiting();
     for (const ws of this.ctx.getWebSockets()) {
       const att = ws.deserializeAttachment() as Att | null;
       if (!att) continue;
       const mem = this.members.get(att.accountId);
       if (!mem) continue;
       const seat = this.viewerSeat(mem);
-      const mine = events.filter((e) => e.to === undefined || e.to === 'all' || e.to === seat);
-      this.send(ws, { t: 'ev', seq: m.seq, events: mine, view: engine.view(this.state, seat), now });
+      let mine = events.filter((e) => e.to === undefined || e.to === 'all' || e.to === seat);
+      if (waiting) mine = mine.map(untimed);
+      this.send(ws, { t: 'ev', seq: m.seq, events: mine, view: this.viewFor(seat, waiting), now });
     }
   }
 
@@ -1664,7 +1752,7 @@ export class CasinoTable extends DurableObject<Env> {
     const m = this.meta!;
     const who = (seat: number) => {
       const mem = bySeat.get(seat);
-      return mem ? { accountId: mem.account_id, name: mem.name, station: mem.station } : undefined;
+      return mem && !isBot(mem.account_id) ? { accountId: mem.account_id, name: mem.name, station: mem.station } : undefined;
     };
     for (const w of bigWinsIn(m.game, m.variant, step, who, now)) this.ctx.waitUntil(this.tellBigWin(w));
   }
@@ -1675,7 +1763,7 @@ export class CasinoTable extends DurableObject<Env> {
     this.law ??= new TableLaw(m.name);
     const who = (seat: number) => {
       const mem = bySeat.get(seat);
-      return mem ? { accountId: mem.account_id, name: mem.name } : undefined;
+      return mem && !isBot(mem.account_id) ? { accountId: mem.account_id, name: mem.name } : undefined;
     };
     // v7.2: a hot streak is told once the player has seen the round and its win play out (the pit
     // boss used to take you before the cards had turned); 1.3: a jail table's round once its dice
@@ -1718,10 +1806,10 @@ export class CasinoTable extends DurableObject<Env> {
     return this.fairPart;
   }
 
-  /** Seated players' accounts, but `except`. */
+  /** Seated people's accounts, but `except`. */
   private seatedIds(except: number | null): number[] {
     const ids: number[] = [];
-    for (const mem of this.members.values()) if (mem.status === 'seated' && mem.account_id !== except) ids.push(mem.account_id);
+    for (const mem of this.members.values()) if (mem.status === 'seated' && mem.account_id !== except && !isBot(mem.account_id)) ids.push(mem.account_id);
     return ids;
   }
 
@@ -1832,6 +1920,187 @@ export class CasinoTable extends DurableObject<Env> {
   }
 
   // ------------------------------------------------------------------------------------------
+  // 2.0: the regulars (bots.ts; who they are and how they play: shared/src/bots). They are
+  // members with numbers below zero and the house's chips, so nothing of theirs goes near D1, the
+  // stats, the feats, the law or fair play.
+
+  private regulars: TableBots | null = null;
+  /** Since when a single player's table has been waiting for its player (its clocks stand still). */
+  private waitedFrom: number | null = null;
+
+  private people(): MemberRow[] {
+    return [...this.members.values()].filter((x) => !isBot(x.account_id));
+  }
+
+  private botRows(): MemberRow[] {
+    return [...this.members.values()].filter((x) => isBot(x.account_id));
+  }
+
+  private company(): TableBots {
+    const m = this.meta!;
+    this.regulars ??= new TableBots({
+      game: () => m.game,
+      config: () => m.config,
+      state: () => this.state,
+      view: (seat) => this.engine!.view(this.state, seat),
+      rng: this.rng,
+      wanted: () => (m.closed ? 0 : (m.bots ?? 0)),
+      bots: () => this.botRows(),
+      // a party's table keeps a seat or two open for whoever comes by
+      room: () => m.config.maxSeats - this.members.size - (m.mode === 'solo' ? 0 : m.config.maxSeats >= 6 ? 2 : 1),
+      playing: () => (m.mode === 'solo' ? this.seatedHere() : m.started && this.people().some((x) => this.isConnected(x.account_id))),
+      here: () => (m.mode === 'solo' ? this.seatedHere() : this.people().some((x) => this.isConnected(x.account_id))),
+      alone: () => this.people().length > 0 && !this.people().some((x) => this.isConnected(x.account_id)),
+      sit: (id, who, stack, now) => this.botSits(id, who, stack, now),
+      stand: (row, now) => this.beginLeave(row as MemberRow, now),
+      act: (row, action, now) => this.botActs(row as MemberRow, action, now),
+      ready: (row) => {
+        if (row.ready) return;
+        // (kept in memory only: it lasts a round, and a restart just asks again)
+        row.ready = 1;
+        this.broadcastMembers();
+      },
+      say: (row, text) => {
+        const out = this.chat()?.say({ id: row.account_id, name: (row as MemberRow).name }, text);
+        if (out?.ok) this.chatOut(out.line);
+      },
+      settle: (now) => {
+        this.runTicks(now);
+        this.scheduleAlarm();
+      },
+    });
+    return this.regulars;
+  }
+
+  /** Someone with chips on this table is connected. */
+  private seatedHere(): boolean {
+    return this.people().some((x) => x.status === 'seated' && !x.leaving && this.isConnected(x.account_id));
+  }
+
+  /** How many bots a single player asked for (`bots=1` on the socket), or 0. */
+  private companyAsked(request: Request, game: GameId): number {
+    if (request.headers.get('x-casino-bots') !== '1' || !botsJoinSolo(game)) return 0;
+    if (this.meta?.bots) return this.meta.bots;
+    return companyFor(game, gameInfo(game).seats.max, this.rng);
+  }
+
+  /** The leader of a party, or a single player who has company, says how many bots there should be. */
+  private handleBots(ws: WebSocket, mem: MemberRow, n: number): void {
+    const m = this.meta!;
+    if (m.mode === 'multi' && m.leader !== mem.account_id) return this.err(ws, 'NOT_LEADER', 'Only the party leader can change that.');
+    if (!botsPlay(m.game) || m.config.mode !== 'multi') return this.err(ws, 'BAD_REQUEST', 'Bots don\'t play here.');
+    m.bots = Math.min(n, MOST_BOTS, m.config.maxSeats - 1);
+    this.putMeta('bots', m.bots);
+    this.broadcastMembers();
+  }
+
+  private botSits(id: number, who: Regular, stack: Cents, now: number): void {
+    const m = this.meta!;
+    const taken = new Set([...this.members.values()].map((x) => x.seat));
+    const free: number[] = [];
+    for (let s = 0; s < m.config.maxSeats; s++) if (!taken.has(s) && !(m.held ?? []).includes(s)) free.push(s);
+    if (!free.length || this.members.has(id)) return;
+    // One as far from the people as it can be, across the table or at its end, where a big screen
+    // shows it whole; the next right beside them, where a phone shows its chips; and so on.
+    const people = this.people().flatMap((x) => (x.seat === null ? [] : [x.seat]));
+    const away = (s: number) => Math.min(...people.map((p) => (m.game === 'holdem' ? Math.min(Math.abs(s - p), m.config.maxSeats - Math.abs(s - p)) : Math.abs(s - p))), 99);
+    const beside = m.game === 'banditwheel' || (this.members.size - this.people().length) % 2 === 1;
+    const like = (s: number) => (beside ? -away(s) : away(s));
+    const best = Math.max(...free.map(like));
+    const seat = pick(this.rng, free.filter((s) => like(s) === best));
+    const last = Math.max(0, ...[...this.members.values()].map((x) => x.joined_at));
+    const row: MemberRow = {
+      account_id: id, name: botName(who), look: JSON.stringify(who.look), station: null, joined_at: Math.max(now, last + 1), seat, status: 'seated', stack, escrow: 0, live: 0,
+      ready: 0, leaving: 0, disconnected_at: null, rounds: 0, wagered: 0, net: 0, biggest_win: 0,
+    };
+    this.sql.exec(
+      `INSERT INTO members (account_id, name, look, station, joined_at, seat, status, stack) VALUES (?1, ?2, ?3, NULL, ?4, ?5, 'seated', ?6)`,
+      id, row.name, row.look, row.joined_at, seat, stack,
+    );
+    this.members.set(id, row);
+    this.broadcastMembers();
+    this.commit(this.engine!.seatJoined(this.state, seat, this.engineCtx(now)), now);
+    this.ctx.waitUntil(this.syncDirectory());
+  }
+
+  private botActs(row: MemberRow, raw: unknown, now: number): boolean {
+    const engine = this.engine!;
+    if (!this.members.has(row.account_id) || row.seat === null) return false;
+    this.resume(now);
+    const action = engine.parseAction(raw);
+    const res = action === null ? null : engine.act(this.state, row.seat, action, this.engineCtx(now));
+    if (!res || isRefusal(res)) {
+      console.error('a bot\'s move was refused', this.meta!.game, JSON.stringify(raw), res?.msg);
+      return false;
+    }
+    if (!this.commit(res, now)) return false;
+    this.fair().cue(this.seatedIds(null), now);
+    return true;
+  }
+
+  /** A bot down to less than it takes to play buys more of the house's chips, between rounds. */
+  private botRebuys(mem: MemberRow): void {
+    const m = this.meta!;
+    const who = regularOf(mem.account_id);
+    const least = m.game === 'holdem' ? 1 : usualLeast(m.config);
+    if (!who || mem.stack >= least) return;
+    mem.stack += buyInFor(who, usualBet(who, m.config, this.rng), m.config, this.rng);
+    this.sql.exec(`UPDATE members SET stack = ?1 WHERE account_id = ?2`, mem.stack, mem.account_id);
+    this.broadcastMembers();
+  }
+
+  /** A full table with a person at the door: a bot with nothing on the layout gives up its chair. */
+  private botMakesRoom(now: number): boolean {
+    const bot = this.botRows().find((b) => b.live === 0);
+    if (!bot) return false;
+    this.beginLeave(bot, now);
+    return !this.members.has(bot.account_id);
+  }
+
+  /**
+   * The time spent waiting for a single player so far is given back to the round's clocks: before
+   * anything changes the round, so what comes next starts on time.
+   */
+  private resume(now: number): void {
+    if (this.waitedFrom === null || this.state === null) return;
+    this.state = this.engine!.shiftDeadlines(this.state, Math.max(0, now - this.waitedFrom));
+    this.waitedFrom = now;
+  }
+
+  /** The last person has gone: the bots go with them, whatever they had out, and the table is new. */
+  private clearBots(now: number): void {
+    const m = this.meta!;
+    for (const b of this.botRows()) this.members.delete(b.account_id);
+    this.sql.exec(`DELETE FROM members WHERE account_id < 0`);
+    this.regulars?.clear();
+    this.waitedFrom = null;
+    this.state = this.engine!.create(m.config, this.engineCtx(now));
+    this.sql.exec(`INSERT OR REPLACE INTO state (id, json) VALUES (1, ?1)`, JSON.stringify(this.state));
+    m.held = [];
+    this.putMeta('held', m.held);
+  }
+
+  /** Whether the clocks stand still: one person among bots, and the round is waiting for them. */
+  private waiting(): boolean {
+    const m = this.meta!;
+    if (m.mode !== 'solo' || m.config.mode !== 'multi' || this.state === null) return false;
+    const me = this.people()[0];
+    if (!me || me.status !== 'seated' || me.seat === null || me.leaving || !this.isConnected(me.account_id)) return false;
+    return waitsFor(m.game, this.engine!.view(this.state, me.seat), me.seat, me.ready === 1);
+  }
+
+  /** When the game next has something to do by itself. */
+  private engineDue(): number | null {
+    if (!this.engine || this.state === null || this.waiting()) return null;
+    return this.engine.deadline(this.state);
+  }
+
+  private viewFor(seat: number | null, waiting: boolean): unknown {
+    const view = this.engine!.view(this.state, seat);
+    return waiting ? untimed(view as object) : view;
+  }
+
+  // ------------------------------------------------------------------------------------------
   // Chat: a lobby table's own room, heard and used by its members only. The room and its rules
   // (cleaning, the word mask, limits, mutes, the stored backlog) are floor/chat.ts; this is
   // just who may read and post here. Solo tables have no room.
@@ -1861,7 +2130,11 @@ export class CasinoTable extends DurableObject<Env> {
       if (out.close) ws.close(CLOSE.RATE_LIMITED, 'slow down');
       return;
     }
-    const msg = JSON.stringify({ t: 'chat', lines: [out.line] } satisfies ChatServerMsg);
+    this.chatOut(out.line);
+  }
+
+  private chatOut(line: ChatLine): void {
+    const msg = JSON.stringify({ t: 'chat', lines: [line] } satisfies ChatServerMsg);
     for (const other of this.ctx.getWebSockets()) {
       const att = other.deserializeAttachment() as Att | null;
       if (!att || !this.members.has(att.accountId)) continue;

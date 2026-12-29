@@ -133,7 +133,9 @@ function othersReady(s: CrapsState, ctx: EngineCtx): boolean {
 
 /** A multiplayer betting pause after a roll (or when the dice change hands). */
 function openWindow(s: CrapsState, ctx: EngineCtx, events: GameEvent[]): void {
-  s.pauseUntil = ctx.now + PAUSE_MS;
+  // (2.0: a single player's table with bots at it gives its one person longer, table/host.ts)
+  const pause = Number(s.cfg.options.pauseMs);
+  s.pauseUntil = ctx.now + (pause > 0 ? pause : PAUSE_MS);
   s.minPauseEnd = ctx.now + MIN_PAUSE_MS;
   s.rollBy = s.pauseUntil + SHOOT_MS;
   s.pauseOver = false;

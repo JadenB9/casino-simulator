@@ -98,6 +98,8 @@ export class TableStage {
   label(el: HTMLElement, local: THREE.Vector3): CSS2DObject {
     const obj = new CSS2DObject(el);
     obj.position.copy(local);
+    // (all of it stays on the screen: render/labels.ts)
+    obj.userData.keepIn = true;
     this.root.add(obj);
     return obj;
   }

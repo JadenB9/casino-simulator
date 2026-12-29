@@ -34,6 +34,9 @@ import { Bucket, KeyedBuckets } from '../ratelimit.ts';
 import { spendTicket } from '../tickets.ts';
 import { getAccount } from '../db.ts';
 import { Invites } from './invites.ts'; // v6 invite6
+import { FloorRegulars } from './regulars.ts'; // 2.0
+import { cryptoRng } from '../../../shared/src/rng.ts';
+import { ZONES, inRect } from '../../../shared/src/zones.ts';
 import type { CasinoTable } from '../table/host.ts'; // v6 invite6
 import { Law, type HotReport, type StrikeResult } from '../law.ts'; // v6 law6
 // v6 celebs6: celebrities and the gift box
@@ -89,6 +92,8 @@ export class CasinoFloor extends DurableObject<Env> {
   readonly statues: Statues;
   /** v6 invite6: invites to a lobby table (invites.ts) */
   readonly invites: Invites;
+  /** 2.0: the bots who ask you over to their tables (regulars.ts) */
+  readonly regulars: FloorRegulars;
   /** v6 law6: punches, the staff's catches, jail (server/src/law.ts) */
   readonly law: Law;
   /** v6 cars6: the valet's curb (valet.ts) */
@@ -127,6 +132,18 @@ export class CasinoFloor extends DurableObject<Env> {
       },
       socketsOf: (accountId) => this.ctx.getWebSockets(`a:${accountId}`),
       sockets: () => this.ctx.getWebSockets(),
+      openBots: async ({ tableId, game, variant, hosts }) => {
+        const ns = env.TABLE as unknown as DurableObjectNamespace<CasinoTable>;
+        await ns.get(ns.idFromName(tableId)).init({ name: tableId, game, variant, mode: 'multi', visibility: 'public', pin: null, hosts });
+      },
+    });
+    this.regulars = new FloorRegulars({
+      rng: cryptoRng(),
+      free: (id) => {
+        const at = this.presence.standing().find((s) => s.accountId === id);
+        return !!at && !at.at && !at.seat && !at.car && at.apt === null && inRect(ZONES.casino, at.x, at.z) && !this.law.isConfined(id);
+      },
+      ask: (id, from, game, now) => this.invites.fromBot(id, from, game, now),
     });
     this.law = new Law(ctx, env, this.presence, (msg) => this.broadcast(msg), (id, msg) => this.sendTo(id, msg));
     this.valet = new Valet((msg) => this.broadcast(msg)); // v6 cars6
@@ -304,6 +321,10 @@ export class CasinoFloor extends DurableObject<Env> {
       this.strike(ws, b);
       return;
     }
+    if (msg.t === 'mv' || msg.t === 'here') {
+      const id = this.presence.accountOf(ws);
+      if (id !== null) this.regulars.saw(id, Date.now());
+    }
     if (msg.t === 'watch') {
       this.directory.watch(ws, msg.game);
       this.presence.touch(ws, Date.now());
@@ -321,6 +342,8 @@ export class CasinoFloor extends DurableObject<Env> {
     } else if (msg.t === 'invite' || msg.t === 'invite.take' || msg.t === 'invite.dnd') {
       // v6 invite6: sending, joining with and turning off invites (invites.ts)
       if (msg.t !== 'invite.dnd') this.presence.touch(ws, Date.now());
+      const id = this.presence.accountOf(ws);
+      if (msg.t === 'invite.take' && id !== null) this.regulars.joined(id);
       await this.invites.onMessage(ws, msg);
     } else if (msg.t === 'lift') {
       // v6 city6: the elevator (lift.ts): from beside its doors, not at a table, not while held

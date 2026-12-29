@@ -93,11 +93,12 @@
 }
 
 .bj-name {
+  padding: 1px 8px;
+  border-radius: 3px;
+  background: rgba(var(--glass-rgb), 0.74);
   color: var(--ink-2);
   font-size: 13px;
-  font-weight: 600;
   white-space: nowrap;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
 }
 .bj-name.me { color: var(--accent-hi); }
 
