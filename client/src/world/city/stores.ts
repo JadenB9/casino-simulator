@@ -99,8 +99,6 @@ function shell(kit: Kit, group: THREE.Group, mats: Mats, col: Collider, s: Store
       kit.lamp({ x, y: 2.8, z: wz + side * 0.6, color: '#ffc080', k: 7, reach: 7, shine: 0.4 });
     }
   }
-  kit.pieces.put('hvac', { x: (R.x0 + R.x1) / 2 + 2, y: H + 0.56, z: (R.z0 + R.z1) / 2, s: 0.95 });
-  kit.pieces.put('vent', { x: R.x0 + 4, y: H + 0.56, z: R.z0 + 2.5 });
   kit.solid(R.x1, R.x1 + T, R.z0 - T, R.z1 + T, H);
   kit.solid(R.x0, R.x1, R.z0 - T, R.z0, H);
   kit.solid(R.x0, R.x1, R.z1, R.z1 + T, H);

@@ -15,7 +15,7 @@ import { Props } from '../props.ts';
 import { LIFTS } from '../../../../shared/src/lifts.ts';
 import { Bank, panelTexture } from './bank.ts';
 import { Kit, signAtlas, signMesh } from './kit.ts';
-import { AISLES, GROUND, STALL, SURFACE, VALET_STAND, stalls } from './plan.ts';
+import { AISLES, GROUND, PLAZA_PALMS, STALL, SURFACE, VALET_STAND, stalls } from './plan.ts';
 import { parkedCars, Traffic } from './parking.ts';
 import { StreetLamps } from './lamps.ts';
 import { buildStreets } from './streets.ts';
@@ -23,6 +23,7 @@ import { buildStores } from './stores.ts';
 import { STORES } from '../../../../shared/src/stores.ts';
 import { Beacons, skyDome } from './sky.ts';
 import { SlidingDoors } from './doors.ts';
+import { ACROSS_SIGNS, PLAZA_END } from './street/across.ts';
 import { dressStreet } from './street/dress.ts';
 import { facades } from './street/facade.ts';
 import { LampLight } from './street/lamplight.ts';
@@ -307,7 +308,7 @@ export function buildGround(mats: Mats, col: Collider, quality: Quality): ZoneBu
       kit.shadeRound(P.x0 + 0.35, z, 0.12, 0.9);
     }
     kit.solid(P.x0 + 1.2, P.x1 - 1.4, zA, zB, 1.15);
-    for (const x of [P.x0 + 3, P.x0 + 7.4]) kit.prop('palm', x, (zA + zB) / 2 + side * 0.4, 5.2, x * 0.3, 0.5);
+    for (const p of PLAZA_PALMS) if (Math.sign(p.z) === side) kit.prop('palm', p.x, p.z, 5.2, p.x * 0.3, 0.5);
   }
   // the monument by the street, facing the traffic
   kit.box('granite', P.x1 - 1.3, P.x1 - 0.5, 0, 0.12, 3.1, 8.7);
@@ -387,20 +388,9 @@ export function buildGround(mats: Mats, col: Collider, quality: Quality): ZoneBu
     signalPost(kit, x, z, face);
   }
   // the east side's plaza between the lots, a bench and planters at the lots' corners
-  const gap = { x0: WE.x1, x1: 186, z0: -5, z1: 5 };
-  kit.box('pavers', gap.x0, gap.x1, -0.1, 0.004, gap.z0, gap.z1, 3.2);
-  kit.box('limestone', gap.x1, gap.x1 + 0.6, 0, 4.2, gap.z0, gap.z1, 2.4);
-  kit.solid(gap.x1, gap.x1 + 0.6, gap.z0, gap.z1, 4.2);
-  // a coping on it, planting along its foot and two lanterns
-  kit.box('curb', gap.x1 - 0.12, gap.x1 + 0.72, 4.2, 4.36, gap.z0, gap.z1);
-  kit.box('granite', gap.x1 - 0.75, gap.x1, 0, 0.5, gap.z0 + 0.3, gap.z1 - 0.3);
-  kit.solid(gap.x1 - 0.75, gap.x1, gap.z0 + 0.3, gap.z1 - 0.3, 0.9);
-  for (let z = gap.z0 + 0.8; z < gap.z1 - 0.5; z += 0.93) kit.pieces.put('hedge', { x: gap.x1 - 0.36, y: 0.38, z, ry: Math.PI / 2, s: [1.02, 1.1 + 0.2 * Math.sin(z * 4), 0.95] });
-  for (const z of [-2.6, 2.6]) {
-    kit.box('brass', gap.x1 - 0.12, gap.x1, 2.5, 3.2, z - 0.09, z + 0.09);
-    kit.light(hdr('#ffc98a', 2.4), gap.x1 - 0.13, 2.85, z, 0.02, 0.48, 0.1);
-    kit.lamp({ x: gap.x1 - 0.7, y: 2.8, z, color: '#ffc890', k: 9, reach: 8, shine: 0.5 });
-  }
+  // (the house that closes it off is street/across.ts's)
+  const gap = { x0: WE.x1, x1: PLAZA_END.x0, z0: PLAZA_END.z0, z1: PLAZA_END.z1 };
+  kit.box('pavers', gap.x0, PLAZA_END.x1, -0.1, 0.004, gap.z0, gap.z1, 3.2);
   for (const z of [-3.6, 3.6]) {
     kit.pieces.put('pot', { x: 169.2, z, s: [1.1, 0.62, 1.1] });
     kit.shadeRound(169.2, z, 0.55, 0.6);
@@ -442,6 +432,7 @@ export function buildGround(mats: Mats, col: Collider, quality: Quality): ZoneBu
     { text: 'ACE ARMS', font: '700 104px "Barlow Condensed", "Arial Narrow", sans-serif', color: '#ffe0d8', glow: '#ff3a2a' },
     { text: 'MAISON HOME', font: '600 88px Cinzel, Georgia, serif', color: '#e8fff4', glow: '#3affb0' },
     ...SHOP_NAMES,
+    ...ACROSS_SIGNS,
   ]);
   const signs = signMesh(
     atlas,
@@ -452,6 +443,7 @@ export function buildGround(mats: Mats, col: Collider, quality: Quality): ZoneBu
       { row: 3, x: P.x1 - 0.595, y: 0.68, z: 5.9, h: 0.5, ry: Math.PI / 2 },
       ...([STORES.guns, STORES.homes] as const).map((st, i) => ({ row: 4 + i, x: st.room.x0 - 0.1, y: st.height + 0.31, z: (st.room.z0 + st.room.z1) / 2, h: 0.42, ry: -Math.PI / 2 })),
       ...dressed.shops.signs.map((g) => ({ ...g, row: g.row + 6 })),
+      ...dressed.signs.map((g) => ({ ...g, row: g.row + 6 + SHOP_NAMES.length })),
     ],
     1.6,
   );

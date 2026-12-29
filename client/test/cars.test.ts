@@ -1,13 +1,12 @@
-// The cars' layout and models: stalls that fit the valet lot and keep the drive clear, a called
-// car's way to its curb space and away, bays for every car in the garage that stay inside its walls
-// and clear of each other and the door, the collection order, and every car building into a
-// sensible shape.
+// The cars' layout and models: stalls that fit the valet lot and keep the drive clear, bays for
+// every car in the garage that stay inside its walls and clear of each other and the door, the
+// collection order, and every car building into a sensible shape. (A called car's way to the curb
+// and away is cars-drives.test.ts.)
 
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CARS } from '../../shared/src/items.ts';
-import { CURB } from '../../shared/src/valet.ts';
 import { LOTS, inRect } from '../../shared/src/zones.ts';
-import { CURB_LANE, GARAGE, STALL_D, STALL_W, THROUGH_LANE, VALET, along, arrivalPath, bays, collection, departurePath, parked, pathLength, stalls } from '../src/world/cars/layout.ts';
+import { GARAGE, STALL_D, STALL_W, THROUGH_LANE, bays, collection, parked, stalls } from '../src/world/cars/layout.ts';
 import { CAR_SPECS } from '../src/world/cars/specs.ts';
 import { CAR_SIZES } from '../src/world/cars/sizes.ts';
 import { carKit, mergeCars, wheelMatrix } from '../src/world/cars/models.ts';
@@ -41,37 +40,6 @@ describe('valet lot', () => {
     for (const p of one) expect(carKit(p.id).length, p.id).toBeLessThan(5.6);
     // any stalls (the city's): a different seed parks differently
     expect(parked(stalls(), 7)).not.toEqual(one);
-  });
-
-  it('brings a called car to its curb space nose south, and takes it off down the street', () => {
-    CURB.forEach((c, slot) => {
-      const path = arrivalPath(slot);
-      const end = along(path, pathLength(path));
-      expect(end.done).toBe(true);
-      expect(end.x).toBeCloseTo(c.x);
-      expect(end.z).toBeCloseTo(c.z);
-      // its last leg heads south-ish (nose -z)
-      expect(Math.cos(end.yaw)).toBeLessThan(-0.7);
-      // the drive in comes down the far lane, past the other spaces, never back up it
-      const lane = path.filter((w) => w.z > c.z + 3 && w.z < 9.5);
-      for (const w of lane) expect(w.x).toBeCloseTo(THROUGH_LANE);
-      for (let i = 1; i < path.length; i++) expect(Math.hypot(path[i]!.x - path[i - 1]!.x, path[i]!.z - path[i - 1]!.z)).toBeGreaterThan(0.5);
-      expect(path.slice(3).every((w, i, a) => i === 0 || w.z <= a[i - 1]!.z)).toBe(true);
-      const away = departurePath(slot);
-      expect(away[0]).toEqual({ x: CURB_LANE, z: c.z });
-      expect(away.at(-1)!.z).toBeLessThan(LOTS.valet.minZ / 100);
-    });
-    expect(CURB_LANE).toBeGreaterThan(VALET.x0);
-  });
-
-  it('walks a path at the right distances', () => {
-    const p = [{ x: 0, z: 0 }, { x: 0, z: 10 }, { x: 5, z: 10 }];
-    expect(pathLength(p)).toBe(15);
-    expect(along(p, 5)).toMatchObject({ x: 0, z: 5, done: false });
-    expect(along(p, 12)).toMatchObject({ x: 2, z: 10, done: false });
-    expect(along(p, 99)).toMatchObject({ x: 5, z: 10, done: true });
-    expect(along(p, 5).yaw).toBeCloseTo(0);
-    expect(along(p, 12).yaw).toBeCloseTo(Math.PI / 2);
   });
 });
 

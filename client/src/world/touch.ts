@@ -2,7 +2,8 @@
 // the site's back chip, which keeps the corner itself), drag-to-look everywhere else on the floor
 // view, and a large action button over the right thumb whenever a table, a machine or the cashier
 // is in reach. At a table the stick and the look layer step aside so taps land on the felt and the
-// table's own buttons, and a Leave button joins the HUD. A phone held upright at a table too wide
+// table's own buttons, and a Leave button joins the HUD. In a car (v7.5) the stick drives and
+// steers and the drags look around. A phone held upright at a table too wide
 // for it (roulette, craps, the poker room, a lounge computer) gets one quiet note to turn it
 // sideways.
 //
@@ -53,7 +54,7 @@ const wide = (game: GameId) => WIDE.has(game) || CATALOG[game]?.online === true;
 const NARROW = 0.7;
 const NOTE_MS = 6000;
 
-type Mode = 'off' | 'walk' | 'table';
+type Mode = 'off' | 'walk' | 'drive' | 'table';
 
 export interface TouchDeps {
   player: Player;
@@ -201,7 +202,7 @@ export class TouchControls {
   update(): void {
     const seated = this.deps.seated();
     const clear = overlayCount() === 0;
-    const mode: Mode = !this.on || !clear ? 'off' : seated ? 'table' : this.deps.player.isEnabled ? 'walk' : 'off';
+    const mode: Mode = !this.on || !clear ? 'off' : seated ? 'table' : this.deps.player.isEnabled ? 'walk' : this.deps.player.inCar ? 'drive' : 'off';
     if (mode !== this.mode) this.setMode(mode);
     if (mode === 'walk') {
       this.paintTarget();
@@ -236,7 +237,7 @@ export class TouchControls {
     this.mode = mode;
     this.endStick();
     this.endLook();
-    this.layer.hidden = mode !== 'walk';
+    this.layer.hidden = mode !== 'walk' && mode !== 'drive';
     this.target = '';
     this.act.hidden = true;
     this.caption.hidden = true;
@@ -407,7 +408,7 @@ export class TouchControls {
     // if it came down on the view itself: it used to be lost, so the first push walked nowhere
     if (touch && (e.target === this.layer || (e.target as Element | null)?.tagName === 'CANVAS')) {
       this.update();
-      if (this.mode === 'walk' || this.mode === 'table') this.onDown(e);
+      if (this.mode !== 'off') this.onDown(e);
     }
   };
 

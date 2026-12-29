@@ -145,6 +145,8 @@ export class City {
   lastRide: { to: ZoneId; ok: boolean; msg?: string } | null = null;
   /** v7: the cars being driven on the ground floor (world/drive/ keeps it): the traffic brakes for them. */
   roadCars: readonly RoadCar[] = [];
+  /** The valet's cars on their way to the curb or back to the lot (world/cars/ keeps it). */
+  valetCars: readonly RoadCar[] = [];
   /** v7: whether the walker is on foot (not driving): only then can a car knock them down. */
   onFoot: () => boolean = () => true;
   /** v7: a car knocked the walker down (the sound, a word). */
@@ -268,6 +270,12 @@ export class City {
     z?.shine?.(this.deps.renderer);
     // v7.1: cars on the road are solid: a walker is pushed out of the traffic and others' cars
     if (me) for (const c of [...(z?.traffic?.cars() ?? []), ...this.roadCars]) pushOut(c, p);
+    // (the valet's too, and while the camera watches yours come in: you step aside for it)
+    if (this.zone === 'ground' && !this.ride && this.onFoot())
+      for (const c of this.valetCars) {
+        stepAside(c, p, dt);
+        pushOut(c, p);
+      }
     this.step(dt);
   }
 
@@ -692,6 +700,19 @@ export class City {
 }
 
 export { ZONES };
+
+/** Someone standing in front of a car that's coming moves over to the nearer side of it, at a brisk walk. */
+function stepAside(c: RoadCar, p: { x: number; z: number }, dt: number): void {
+  const fx = Math.sin(c.yaw);
+  const fz = Math.cos(c.yaw);
+  const ahead = (p.x - c.x) * fx + (p.z - c.z) * fz - c.hl;
+  const side = (p.x - c.x) * fz - (p.z - c.z) * fx;
+  const need = c.hw + 0.5 - Math.abs(side);
+  if (c.v < 0.3 || ahead < 0 || ahead > 1.5 + c.v * 1.2 || need <= 0) return;
+  const k = Math.sign(side || 1) * Math.min(need, 2.6 * dt);
+  p.x += fz * k;
+  p.z -= fx * k;
+}
 
 /** v7.1: push a walker (radius 0.32) at `p` out of a car's footprint, by the shortest way. */
 function pushOut(c: RoadCar, p: { x: number; z: number }): void {

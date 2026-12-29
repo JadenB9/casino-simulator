@@ -56,8 +56,8 @@ doors slide open onto the porte-cochere: the valet stand (`VALET_STAND`), the dr
 spot (`PICKUP`), a plaza with palms and the name in stone, the valet's stacked rows and two surface
 lots (`stalls()`: 112 stalls, most with a car in them). The street has four lanes, a crosswalk,
 lamps and signals, and traffic (parking.ts `Traffic`) that stops for anyone on the road ahead of
-it. Across the street the jail's and the garage's lots (`LOTS`) are theirs to build; their front
-doors meet the sidewalk at `ENTRANCES`. Around it all, rows of buildings with shops at their feet,
+it. Across the street the jail and the garage build their own ground floors (`LOTS`), with their front
+doors on the sidewalk at `ENTRANCES`; the buildings over and round them are street/across.ts's. Around it all, rows of buildings with shops at their feet,
 towers behind them, a night sky with a moon, red beacons on the tallest towers (steady when calm).
 
 `parkedCars()` is the one place parked cars are made (stand-ins until the cars slice's models).
@@ -90,6 +90,11 @@ sidewalk, pavers, limestone, deck ...) to the scanned surfaces, and has `pieces`
   it is a flat lit pane. **blocks.ts** says which buildings stand where; **front.ts** hangs real sills,
   cornices, balconies, fire escapes and air conditioners on the ones along the street; **shops.ts**
   fits out the shops under them; **dress.ts** puts the ground floor together.
+- **across.ts**: the block facing the casino. The jail, the garage and the two stores are one-storey
+  rooms you walk into; this puts the rest of their buildings on them (a stone hall of justice stepped
+  up to a clock, two brick houses over the garage, a house over each store, and shops with homes over
+  them at the plaza's end), all in the same draw calls as the street's. It starts outside the rooms'
+  walls or over their roofs, and the jail's yard stays open to the sky.
 - **lamplight.ts** and render/city-light.ts: the light of every lamp, window and sign, added up once
   into a map of the ground when the zone is built. Every lit material out here reads it (people and
   cars too), so a lamp costs nothing to draw. A lamp's `k` is its light a metre off; a roofed place

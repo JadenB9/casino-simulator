@@ -44,6 +44,7 @@ export const SHORTCUTS: readonly { title: string; rows: readonly Row[] }[] = [
     title: 'Driving',
     rows: [
       [walkKeys, 'Drive and steer (the arrow keys too)'],
+      ['Mouse', 'Look around; it comes back to the road by itself while you drive'],
       [() => keyLabel('jump'), 'Handbrake'],
       [() => keyLabel('horn'), 'Horn'],
       [() => keyLabel('carView'), 'Car camera'],

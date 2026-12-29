@@ -5,5 +5,9 @@
 .drive-keys { margin-top: 3px; font-size: 13px; color: var(--ink-3); white-space: nowrap; }
 @media (pointer: coarse) { .drive-keys { display: none; } }
 @media (max-width: 560px) { .drive-hud { bottom: 150px; } }
-.drive-out { display: none; pointer-events: auto; margin-top: 6px; }
-@media (pointer: coarse) { .drive-out { display: inline-flex; min-width: 120px; min-height: 44px; } }
+/* v7.5: with fingers there are no keys: the other view and the way out are buttons */
+.drive-buttons { display: none; gap: 8px; margin-top: 6px; }
+.drive-out { pointer-events: auto; min-width: 88px; min-height: 44px; }
+@media (pointer: coarse) { .drive-buttons { display: flex; } }
+/* (on a phone, over on the right: the thumb on the left drives) */
+@media (pointer: coarse) and (max-width: 900px) { .drive-hud { left: auto; right: max(12px, env(safe-area-inset-right)); bottom: 22px; transform: none; padding: 8px 12px 10px; } }
