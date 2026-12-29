@@ -234,8 +234,8 @@ const BUILD: Record<HomeSlot, Builder> = {
   },
   jukebox(a) {
     a.put('jukebox');
-    a.solid(-0.5, 0.5, -0.3, 0.33, 1.25);
-    a.lamp(0, 0.8, 0.65, 0.4, new THREE.Color(1, 0.5, 0.2));
+    a.solid(-0.42, 0.42, -0.31, 0.3, 1.5);
+    a.lamp(0, 0.9, 0.7, 0.45, new THREE.Color(1, 0.46, 0.16));
   },
   safe(a, style) {
     a.put(`safe-${style}`);

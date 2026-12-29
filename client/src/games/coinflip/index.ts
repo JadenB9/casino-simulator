@@ -84,7 +84,7 @@ function drawAttract(g: CanvasRenderingContext2D, w: number, h: number): void {
 export const coinflip: GameClientModule = {
   game: 'coinflip',
   footprint: PC_FOOTPRINT,
-  createModel: () => pcModel({ attract: attractTexture(drawAttract), accent: ACCENT }),
+  createModel: ({ quality }) => pcModel({ quality, attract: attractTexture(drawAttract), accent: ACCENT }),
   seats: () => [{ position: PC_SEAT, yaw: Math.PI }],
   playPose: () => pcPose(),
 
@@ -155,6 +155,7 @@ export const coinflip: GameClientModule = {
     ladder.append(trackWindow);
     board.append(stage, flipsRow, ladder);
     screen.main.append(board);
+    screen.flatBoard({ w: [600, 900], h: 390 });
     const pop = new OutcomePop(stage);
 
     // The bet panel.
@@ -249,7 +250,9 @@ export const coinflip: GameClientModule = {
         s.classList.toggle('next', live && i === k);
         s.classList.toggle('goal', site.autoOn && i === target - 1);
       });
-      const first = Math.max(0, Math.min(MAX_STREAK - STEPS_SHOWN, k - 1));
+      // (a phone's narrower ladder shows fewer steps at once)
+      const shown = Math.min(STEPS_SHOWN, Math.max(1, Math.floor((trackWindow.clientWidth + 8) / STEP_W) || STEPS_SHOWN));
+      const first = Math.max(0, Math.min(MAX_STREAK - shown, k - 1));
       track.style.transform = `translateX(${-first * STEP_W}px)`;
     };
 

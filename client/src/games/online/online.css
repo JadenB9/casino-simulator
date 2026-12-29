@@ -344,9 +344,11 @@
 
 /* ---- Flat: on a phone either way up, or a tablet upright, the page lies over the scene at the
    screen's own size (screen.ts places it clear of the HUD, the chat and the back chip and sets
-   --os-k, the board's scale, and the board's and panel's sizes). Upright the board sits under the
-   top bar with the panel below it; on its side the panel runs down the left. In the panel the
-   main button comes up under the bet, so a round is one tap whatever the game. ---- */
+   --os-k, the board's scale, --os-mw and --os-mh, its design size, and --os-sw, the panel's width).
+   Upright the board sits under the top bar with the panel below it; on its side the panel runs down
+   the left, the page's name on top of it, and the board has the full height. In the panel the main
+   button comes up under the bet, so a round is one tap whatever the game. Each game's stylesheet
+   ends with its board's own flat layout. ---- */
 
 .os-screen.flat { width: auto; height: auto; display: grid; grid-template-rows: 46px minmax(0, 1fr); border-radius: 10px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5); }
 .os-screen.flat .os-foot { display: none; }
@@ -359,30 +361,48 @@
 .os-screen.flat .os-stack-value { font-size: 19px; }
 .os-screen.flat .os-add { height: 32px; margin-left: 0; }
 .os-screen.flat .os-body { display: flex; flex-direction: column; min-height: 0; }
-.os-screen.flat.sideways .os-body { flex-direction: row; }
 .os-screen.flat .os-stage { flex: none; display: flex; flex-direction: column; align-items: center; background: var(--os-bg); }
 .os-screen.flat.upright .os-stage { order: -1; }
-.os-screen.flat.sideways .os-stage { flex: 1; min-width: 0; }
+/* on its side: two columns, each the page's whole height */
+.os-screen.flat.sideways { grid-template-columns: var(--os-sw) minmax(0, 1fr); }
+.os-screen.flat.sideways .os-body { display: contents; }
+.os-screen.flat.sideways .os-top { grid-area: 1 / 1; border-right: 1px solid var(--os-line); }
+.os-screen.flat.sideways .os-brand { display: none; }
+.os-screen.flat.sideways .os-top { grid-template-columns: minmax(0, 1fr) auto; }
+.os-screen.flat.sideways .os-stage { grid-area: 1 / 2 / 3 / 3; min-width: 0; }
+.os-screen.flat.sideways .os-view { margin-block: auto; }
+/* a small phone upright: the chips share the results' row, and the board gets the other */
+.os-screen.flat.short { grid-template-rows: minmax(0, 1fr); }
+.os-screen.flat.short .os-top { position: absolute; top: 0; right: 0; z-index: 2; height: 42px; display: flex; padding: 0 5px; border: 0; background: none; }
+.os-screen.flat.short .os-brand, .os-screen.flat.short .os-title { display: none; }
+.os-screen.flat.short .os-head { padding-right: 190px; }
 .os-screen.flat .os-head { position: relative; left: auto; right: auto; top: auto; align-self: stretch; height: 42px; padding: 0 10px; gap: 10px; }
 .os-screen.flat .os-round { height: 30px; padding: 0 10px 0 8px; }
 .os-screen.flat .os-round-amt { font-size: 17px; }
 .os-screen.flat .os-strip { height: 30px; gap: 4px; }
 .os-screen.flat .os-strip-item { min-width: 0; padding: 0 9px; border-radius: 15px; font-size: 15px; }
 .os-screen.flat .os-view { position: relative; inset: auto; flex: none; width: var(--os-bw); height: var(--os-bh); }
-/* the board's own top row is cut off (the head row sits above it), and its sides where a game keeps
-   only its middle (OnlineScreen.flatWidth) */
-.os-screen.flat .os-main { position: absolute; left: 0; top: 0; transform-origin: 0 0; transform: scale(var(--os-k)) translate(calc(-1 * var(--os-x0, 0px)), -64px); }
+.os-screen.flat .os-main { position: absolute; left: 0; top: 0; width: var(--os-mw); height: var(--os-mh); transform-origin: 0 0; transform: scale(var(--os-k)); }
 .os-screen.flat .os-side { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px; gap: 12px; border-right: 0; border-top: 1px solid var(--os-line); }
-.os-screen.flat.sideways .os-side { flex: none; width: var(--os-sw); order: -1; border-top: 0; border-right: 1px solid var(--os-line); }
-.os-screen.flat .os-side > .os-bet-slot { order: 1; }
-.os-screen.flat .os-side > .os-main-btn { order: 2; }
-.os-screen.flat .os-side > .os-extras { order: 3; }
-.os-screen.flat .os-side > .os-controls { order: 4; }
-.os-screen.flat .os-side > .os-modes { order: 5; }
-.os-screen.flat .os-side > .os-auto { order: 6; }
-.os-screen.flat .os-side > .os-facts { order: 7; flex-shrink: 0; overflow: visible; }
-.os-screen.flat .os-side > .os-tally { order: 8; margin-top: 0; }
+.os-screen.flat.sideways .os-side { grid-area: 2 / 1; border-top: 0; border-right: 1px solid var(--os-line); }
+.os-screen.flat .os-side > .os-bet-slot { order: 10; }
+.os-screen.flat .os-side > .os-main-btn { order: 20; }
+.os-screen.flat .os-side > .os-more.first { order: 25; }
+.os-screen.flat .os-side > .os-extras { order: 30; }
+.os-screen.flat .os-side > .os-controls { order: 40; }
+.os-screen.flat .os-side > .os-modes { order: 50; }
+.os-screen.flat .os-side > .os-auto { order: 60; }
+.os-screen.flat .os-side > .os-more { order: 65; }
+.os-screen.flat .os-side > .os-facts { order: 70; flex-shrink: 0; overflow: visible; }
+.os-screen.flat .os-side > .os-tally { order: 80; margin-top: 0; }
 .os-screen.flat .os-log { overflow: visible; }
+/* what a board hands the panel (screen.ts flatExtras); fields share a row however narrow it is */
+.os-more { display: grid; gap: 10px; flex-shrink: 0; min-width: 0; }
+.os-more .os-num, .os-more .os-field { min-width: 0; }
+.os-more .os-num-input { width: 0; flex: 1 1 40px; }
+/* the whole field is the thing to tap, not the line of text in it */
+.os-screen.flat .os-bet-input, .os-screen.flat .os-num-input { align-self: stretch; height: auto; min-height: 40px; }
+.os-screen.flat.sideways .os-bet-btn { min-width: 0; padding-inline: 10px; }
 
 /* ---- Reduce flashing & motion (app/comfort.ts): what's new fades in where it stands instead of
    sliding or popping into place; colours and glows stay as they are */

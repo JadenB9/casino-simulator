@@ -1,25 +1,25 @@
-// The blackjack table as it stands on the floor: a lacquered wooden half-moon with a padded
-// leather rail, the printed felt, the dealer's chip rack, the shoe on the dealer's left, the
+// The blackjack table as it stands on the floor: the half-moon table (table/body.ts),
+// the printed felt, the dealer's chip rack, the shoe on the dealer's left, the
 // continuous shuffling machine on the dealer's right (the dealer feeds each round's cards into it,
 // and it keeps the shoe topped up with shuffled decks) and a lit limit sign. Everything is built in code (there
 // is no CC0 casino table good enough to use), with small canvas textures shared by every table.
 
 import * as THREE from 'three';
-import { glass, leather, plastic, wood } from '../../table/surfaces.ts';
+import { glass, plastic } from '../../table/surfaces.ts';
+import type { Quality } from '../../render/engine3d.ts';
+import { moonOutline, tableBody } from '../../table/body.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CHIPS, formatMoney } from '../../../../shared/src/money.ts';
-import { chipRoll } from '../../table/chips.ts';
+import { formatMoney } from '../../../../shared/src/money.ts';
+import { dealingShoe, trayOf } from '../../table/fittings.ts';
 import { tableConfig } from '../../../../shared/src/table-configs.ts';
 import type { TableConfig } from '../../../../shared/src/engine.ts';
 import { repaintable } from '../../table/limit-sign.ts';
 import { DECKS } from '../../../../shared/src/games/blackjack/rules.ts';
-import { BODY_RX, BODY_RZ, DEALER_Z, DISCARD, RACK, RAIL_RX, RAIL_RZ, SHOE, TOP_Y } from './layout.ts';
+import { BODY_RX, BODY_RZ, DEALER_Z, DISCARD, RACK, SHOE, TOP_Y } from './layout.ts';
 import { feltGeometry, floorFeltMaterial } from './felt.ts';
+import { ONCE } from '../../render/paint.ts';
 
 let shared: {
-  wood: THREE.Material;
-  darkWood: THREE.Material;
-  leather: THREE.Material;
   brass: THREE.Material;
   acrylic: THREE.Material;
   smoke: THREE.Material;
@@ -31,7 +31,7 @@ function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D)
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  draw(c.getContext('2d')!);
+  draw(c.getContext('2d', ONCE)!);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
@@ -64,9 +64,6 @@ function cardBackTexture(): THREE.CanvasTexture {
 function materials() {
   if (shared) return shared;
   shared = {
-    wood: wood('#6b3319'),
-    darkWood: wood('#38190d', { roughness: 0.55, clearcoat: 0.4 }),
-    leather: leather('#22150f', { sheenColor: '#4a3024' }),
     brass: new THREE.MeshStandardMaterial({ color: '#b8904a', metalness: 0.85, roughness: 0.32 }),
     acrylic: glass({ opacity: 0.28 }),
     smoke: plastic('#16110e', 0.24),
@@ -76,97 +73,26 @@ function materials() {
   return shared;
 }
 
-function outline(rx: number, rz: number, back: number): THREE.Shape {
-  // Shape coordinates: x across, y = -z (so the dealer edge is at positive y).
-  const s = new THREE.Shape();
-  s.moveTo(-rx, back);
-  s.lineTo(rx, back);
-  s.lineTo(rx, -DEALER_Z);
-  s.absellipse(0, -DEALER_Z, rx, rz, 0, Math.PI, true);
-  s.lineTo(-rx, back);
-  return s;
-}
-
-function tableTop(m: ReturnType<typeof materials>): THREE.Object3D {
-  const g = new THREE.Group();
-  const top = new THREE.Mesh(
-    new THREE.ExtrudeGeometry(outline(BODY_RX, BODY_RZ, -DEALER_Z + 0.06), { depth: 0.06, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 2, curveSegments: 64 }),
-    m.wood,
-  );
-  top.rotation.x = -Math.PI / 2;
-  top.position.y = TOP_Y - 0.072;
-  g.add(top);
-
+function tableTop(quality: Quality): THREE.Object3D {
+  const g = tableBody('table-blackjack', quality, () => ({ outline: moonOutline(BODY_RX, BODY_RZ, DEALER_Z, DEALER_Z - 0.06), top: TOP_Y, depth: 0.07 }));
   const felt = new THREE.Mesh(feltGeometry(), floorFeltMaterial());
   felt.rotation.x = -Math.PI / 2;
   felt.position.y = TOP_Y;
   g.add(felt);
-
-  // The padded rail: a flattened tube along the players' arc, with rounded ends.
-  const points: THREE.Vector3[] = [];
-  for (let i = 0; i <= 96; i++) {
-    const a = -Math.PI / 2 + (Math.PI * i) / 96;
-    points.push(new THREE.Vector3(RAIL_RX * Math.sin(a), 0, DEALER_Z + RAIL_RZ * Math.cos(a)));
-  }
-  const rail = new THREE.Group();
-  rail.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 160, 0.052, 18, false), m.leather));
-  for (const end of [points[0]!, points.at(-1)!]) {
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.052, 18, 12), m.leather);
-    cap.position.copy(end);
-    rail.add(cap);
-  }
-  rail.scale.y = 0.62;
-  rail.position.y = TOP_Y + 0.014;
-  g.add(rail);
-
-  // Pedestal and plinth under the dealer side.
-  const cabinet = new THREE.Mesh(new THREE.BoxGeometry(1.3, TOP_Y - 0.12, 0.44), m.darkWood);
-  cabinet.position.set(0, (TOP_Y - 0.12) / 2 + 0.05, -0.2);
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.05, 0.54), m.darkWood);
-  plinth.position.set(0, 0.025, -0.2);
-  const band = new THREE.Mesh(new THREE.BoxGeometry(1.31, 0.012, 0.445), m.brass);
-  band.position.set(0, TOP_Y - 0.14, -0.2);
-  g.add(cabinet, plinth, band);
   return g;
 }
 
-function chipRack(m: ReturnType<typeof materials>): THREE.Object3D {
-  const g = new THREE.Group();
-  const w = 0.64;
-  const d = 0.11;
-  const tray = new THREE.Mesh(new THREE.BoxGeometry(w, 0.024, d), m.rackBody);
-  tray.position.set(0, TOP_Y + 0.012, RACK.z);
-  const lip = new THREE.Mesh(new THREE.BoxGeometry(w + 0.012, 0.006, 0.01), m.brass);
-  lip.position.set(0, TOP_Y + 0.024, RACK.z + d / 2);
-  g.add(tray, lip);
-  const byValue = new Map(CHIPS.map((c) => [c.value, c]));
-  const order = [100_000, 50_000, 10_000, 10_000, 2_500, 2_500, 2_500, 500, 500, 100];
-  order.forEach((value, i) => {
-    const mesh = chipRoll(byValue.get(value)!, 28);
-    mesh.rotation.x = Math.PI / 2;
-    mesh.position.set(-w / 2 + 0.034 + i * 0.0635, TOP_Y + 0.03, RACK.z);
-    g.add(mesh);
-  });
+function chipRack(): THREE.Object3D {
+  const g = trayOf([100_000, 50_000, 10_000, 10_000, 2_500, 2_500, 2_500, 500, 500, 100], { w: 0.64, d: 0.11, pitch: 0.0628, y: 0.03, count: 29 });
+  g.position.set(0, TOP_Y, RACK.z);
   return g;
 }
 
-function shoe(m: ReturnType<typeof materials>): THREE.Object3D {
+function shoe(m: ReturnType<typeof materials>, quality: Quality): THREE.Object3D {
   const g = new THREE.Group();
-  const profile = new THREE.Shape();
-  profile.moveTo(0, 0);
-  profile.lineTo(0.24, 0);
-  profile.lineTo(0.24, 0.1);
-  profile.lineTo(0.06, 0.078);
-  profile.lineTo(0, 0.03);
-  profile.lineTo(0, 0);
-  const body = new THREE.Mesh(new THREE.ExtrudeGeometry(profile, { depth: 0.104, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 1 }), m.smoke);
-  body.position.set(-0.03, 0, -0.052);
-  // The top card showing at the mouth.
-  const card = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.0015, 0.086), m.cardBack);
-  card.rotation.z = -0.36;
-  card.rotation.y = Math.PI / 2;
-  card.position.set(-0.004, 0.047, 0);
-  g.add(body, card);
+  const body = dealingShoe(quality, m.cardBack);
+  body.position.x = -0.03;
+  g.add(body);
   g.position.copy(SHOE.pos);
   g.rotation.y = SHOE.yaw;
   return g;
@@ -269,10 +195,10 @@ function limitSign(m: ReturnType<typeof materials>): THREE.Object3D {
   return g;
 }
 
-export function tableModel(): THREE.Group {
+export function tableModel(quality: Quality): THREE.Group {
   const m = materials();
   const g = new THREE.Group();
   g.name = 'blackjack-table';
-  g.add(tableTop(m), chipRack(m), shoe(m), shuffler(m), limitSign(m));
+  g.add(tableTop(quality), chipRack(), shoe(m, quality), shuffler(m), limitSign(m));
   return g;
 }

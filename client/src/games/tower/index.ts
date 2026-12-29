@@ -84,7 +84,7 @@ function drawAttract(g: CanvasRenderingContext2D, w: number, h: number): void {
 export const tower: GameClientModule = {
   game: 'tower',
   footprint: PC_FOOTPRINT,
-  createModel: () => pcModel({ attract: attractTexture(drawAttract), accent: ACCENT }),
+  createModel: ({ quality }) => pcModel({ quality, attract: attractTexture(drawAttract), accent: ACCENT }),
   seats: () => [{ position: PC_SEAT, yaw: Math.PI }],
   playPose: () => pcPose(),
 
@@ -124,7 +124,7 @@ export const tower: GameClientModule = {
     });
     const screen = site.screen;
     // on a phone the page keeps the tower (610 px) and a margin, so the tiles come up big enough to tap
-    screen.flatWidth(650);
+    screen.flatBoard({ w: [600, 760], h: 500 });
 
     const board = new TowerBoard(
       (_row, tile) => act({ type: 'pick', tile }),

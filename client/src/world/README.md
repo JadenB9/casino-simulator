@@ -521,7 +521,7 @@ which parts of its texture are cloth, skin or hair; name pieces (`m-suit`, `head
 ### The furniture pack
 Everything that stands in the rooms (chairs, stools, sofas, tables, lamps, palms and plants, the
 bar's bottles and glasses, chandeliers, planters, cases, stands, the yard's crates and drums) comes
-from two files: `furniture-high.glb` and `furniture-low.glb`, one node per piece, one primitive per
+from two files: `furniture-high.bin` and `furniture-low.bin`, one node per piece, one primitive per
 material. pieces.ts loads the one for the quality in use and dresses it (`FINISHES`: leather,
 velvet, wood, brass, glass, leaves...); furniture.ts, props.ts and Hold'em draw from it, and
 `piece(name)` hands out a piece's parts to anything else. Vertex colours carry the ambient

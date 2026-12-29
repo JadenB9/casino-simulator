@@ -19,6 +19,7 @@ import { calm } from '../app/comfort.ts';
 import { FURNITURE } from './furniture-spec.ts';
 import { stationName } from './stations.ts';
 import { isKey, keyLabel, keyed, modified } from '../ui/keys.ts';
+import { ONCE } from '../render/paint.ts';
 
 const DIRECTORY_W = FURNITURE.directory.w;
 
@@ -143,7 +144,7 @@ export function buildDirectories(plan: FloorPlan, parent: THREE.Object3D, anisot
     const c = document.createElement('canvas');
     c.width = W;
     c.height = H;
-    const g = c.getContext('2d')!;
+    const g = c.getContext('2d', ONCE)!;
     g.fillStyle = '#0d0b0a';
     g.fillRect(0, 0, W, H);
     g.strokeStyle = '#8a6a34';

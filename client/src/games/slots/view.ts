@@ -18,7 +18,7 @@ import { el } from '../../ui/kit.ts';
 import { session } from '../../app/session.ts';
 import { tween, wait, ease } from '../../table/tween.ts';
 import { ReelSet, reelMaterial, type SpinTiming } from './reels.ts';
-import { buildCabinet, bulbMaterial, buttonAtUv, candleColor, payGlassPlacement, playFace, type CabinetHandle } from './cabinet.ts';
+import { buildCabinet, bulbMaterial, buttonAtUv, candleColor, payGlassPlacement, frameFace, type CabinetHandle } from './cabinet.ts';
 import { blink, calm, wave } from '../../app/comfort.ts';
 import { lineCells, lineColor, paintMeters, paintOverlay, type MeterValues } from './glass.ts';
 import { MachineSound } from './sound.ts';
@@ -70,7 +70,7 @@ export function mountSlots(ctx: TableViewCtx): TableView {
   const m = MACHINES[machineId];
   const video = m.kind === 'video';
   const { handle, owned } = findCabinet(ctx, machineId);
-  ctx.stage.board(playFace(handle.layout));
+  const frame = frameFace(ctx.stage, handle.layout);
   const l = handle.layout;
   const sound = new MachineSound(ctx.sfx, video ? 'video' : 'stepper');
   let disposed = false;
@@ -749,6 +749,7 @@ export function mountSlots(ctx: TableViewCtx): TableView {
     },
 
     dispose() {
+      frame.dispose();
       disposed = true;
       unTips();
       ctx.kit.tip(null);

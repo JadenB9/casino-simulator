@@ -10,6 +10,7 @@ import { PAYTABLE, HAND_NAMES } from '../../../../shared/src/games/videopoker/ha
 import { el } from '../../ui/kit.ts';
 import { tween, ease } from '../../table/tween.ts';
 import { cardFaceUrl, onDeck } from '../../table/cards.ts';
+import { uiArea } from '../../ui/area.ts';
 
 export const DESIGN_W = 800;
 export const DESIGN_H = 600;
@@ -229,5 +230,6 @@ export function toScreen(local: THREE.Vector3, root: THREE.Object3D, camera: THR
   v.applyMatrix4(camera.matrixWorldInverse);
   if (v.z > -0.01) return null;
   v.applyMatrix4((camera as THREE.PerspectiveCamera).projectionMatrix);
-  return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
+  const a = uiArea();
+  return { x: ((v.x + 1) / 2) * innerWidth - a.left, y: ((1 - v.y) / 2) * innerHeight - a.top };
 }

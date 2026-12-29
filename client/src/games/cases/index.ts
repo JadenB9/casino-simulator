@@ -121,7 +121,7 @@ function drawAttract(g: CanvasRenderingContext2D, w: number, h: number): void {
 export const cases: GameClientModule = {
   game: 'cases',
   footprint: PC_FOOTPRINT,
-  createModel: () => pcModel({ attract: attractTexture(drawAttract), accent: ACCENT }),
+  createModel: ({ quality }) => pcModel({ quality, attract: attractTexture(drawAttract), accent: ACCENT }),
   seats: () => [{ position: PC_SEAT, yaw: Math.PI }],
   playPose: () => pcPose(),
 
@@ -168,6 +168,8 @@ export const cases: GameClientModule = {
     contents.append(contentsHead, contentsGrid);
     board.append(reel.root, result, contents);
     screen.main.append(board);
+    screen.flatBoard({ w: [560, 902], h: 268 });
+    screen.flatExtras([contents]);
 
     // The bet panel.
     const caseSeg = new SegChoice<CaseId>(

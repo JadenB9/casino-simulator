@@ -12,7 +12,7 @@
 
 /* The header, the step's body (it scrolls when a short window can't fit it), and the keys that
    work on the step along the bottom. */
-.lobby { position: fixed; top: 50%; right: max(24px, 6vw); transform: translateY(-50%); width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 40px); display: flex; flex-direction: column; overflow: hidden; z-index: 20; animation: lobby-in 0.3s var(--ease); }
+.lobby { position: fixed; top: 50%; right: max(24px, 6vw); transform: translateY(-50%); width: min(420px, calc(var(--screen-w) - 32px)); max-height: calc(var(--screen-h) - 40px); display: flex; flex-direction: column; overflow: hidden; z-index: 20; animation: lobby-in 0.3s var(--ease); }
 .lobby:focus { outline: none; }
 @keyframes lobby-in { from { opacity: 0; transform: translate(14px, -50%); } }
 .lobby-body { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(var(--accent-rgb), 0.35) transparent; }
@@ -162,7 +162,7 @@
 .party-wait { margin: 0; font-size: 14px; color: var(--ink-2); }
 
 @media (max-width: 640px) {
-  .lobby { top: auto; right: 16px; bottom: 72px; left: 16px; width: auto; transform: none; max-height: calc(100vh - 100px); animation: none; }
+  .lobby { top: auto; right: 16px; bottom: 72px; left: 16px; width: auto; transform: none; max-height: calc(var(--screen-h) - 100px); animation: none; }
   .party { top: 12px; right: 12px; left: 12px; width: auto; }
 }
 
@@ -170,7 +170,7 @@
 
 /* Touch screens: rows and buttons a thumb's width, heights against the visible screen. */
 @media (pointer: coarse) {
-  .lobby { max-height: calc(100dvh - 40px); }
+  .lobby { max-height: calc(var(--screen-h) - 40px); }
   .lobby-back { height: 44px; }
   .lobby-row { height: 48px; }
   .party-head { height: 44px; }
@@ -182,13 +182,13 @@
 @media (max-width: 640px) {
   .party { top: var(--below-hud); left: 10px; right: 10px; }
   :root:has(.party:not([hidden])) { --below-party: calc(var(--below-hud) + 54px); }
-  .lobby { max-height: calc(100dvh - 100px); }
+  .lobby { max-height: calc(var(--screen-h) - 100px); }
 }
 /* A phone on its side: the panel uses the height, its list gets shorter, and the party panel
    sits under the one-row HUD. */
 @media (max-height: 480px) {
   /* hung from under the HUD, so its Leave button stays in reach; the body scrolls if it must */
-  .lobby { top: var(--below-hud); right: 12px; transform: none; animation: none; max-height: calc(100vh - var(--below-hud) - 8px); max-height: calc(100dvh - var(--below-hud) - 8px); }
+  .lobby { top: var(--below-hud); right: 12px; transform: none; animation: none; max-height: calc(var(--screen-h) - var(--below-hud) - 8px); }
   .lobby-body { overflow-y: auto; overscroll-behavior: contain; }
   .lobby-head { padding: 10px 14px 8px; }
   .lobby-choice { padding: 8px 10px; }
@@ -198,7 +198,7 @@
   .party { top: var(--below-hud); right: 10px; width: 280px; }
   .party-row .btn { padding: 0 10px; white-space: nowrap; }
   :root:has(.party:not([hidden])) { --below-party: calc(var(--below-hud) + 52px); }
-  .party-body { max-height: calc(100vh - var(--below-hud) - 70px); max-height: calc(100dvh - var(--below-hud) - 70px); overflow-y: auto; }
+  .party-body { max-height: calc(var(--screen-h) - var(--below-hud) - 70px); overflow-y: auto; }
 }
 
 /* ---- table limits: every tier of the game at once, and Custom ---- */
@@ -224,10 +224,13 @@
 .lim-grid.blinds .lim-opt-range { font-size: 11px; color: var(--ink-3); }
 .lim-opt-range { font-size: 15px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 560px) {
-  .lim-grid { gap: 5px; }
+  .lim-grid { gap: 6px; }
   .lim-opt { padding: 0 2px; }
   .lim-opt-name { font-size: 12px; }
   .lim-opt-range { font-size: 12.5px; }
+  /* every stake's label whole, and a thumb's width each */
+  .lim-grid.blinds { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lim-grid.blinds .lim-opt { height: 40px; }
 }
 .lim-opt[aria-checked='true'] { border-color: var(--accent-hi); background: rgba(var(--accent-rgb), 0.15); box-shadow: inset 0 -2px 0 var(--accent); }
 .lim-opt[aria-checked='true'] .lim-opt-name, .lim-opt[aria-checked='true'] .lim-opt-range { color: var(--accent-hi); }
@@ -262,7 +265,8 @@
 @media (max-height: 480px) {
   .lobby-limits { padding: 8px 14px 8px; }
   .lim-opt { height: 40px; }
-  .lim-grid.blinds .lim-opt { height: 34px; }
+  .lim-grid.blinds { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+  .lim-grid.blinds .lim-opt { height: 40px; }
 }
 
 /* Reduce flashing & motion (app/comfort.ts): the panels appear where they stand. */
@@ -272,7 +276,7 @@ body.calm .lobby, body.calm .party .lb-chev, body.calm .lim-opt .lb-tick { anima
    without scrolling: the limits beside the two ways to play; the list and the PIN box beside
    Start a table. */
 @media (max-height: 480px) and (min-width: 700px) {
-  .lobby { width: min(680px, calc(100vw - 24px)); }
+  .lobby { width: min(680px, calc(var(--screen-w) - 24px)); }
   .lobby-body[data-step='choose'] { display: grid; grid-template-columns: minmax(0, 1fr) 250px; align-items: start; }
   .lobby-body[data-step='choose'] .lobby-limits { border-bottom: 0; border-right: 1px solid var(--line); }
   .lobby-body[data-step='choose'] .lobby-choices { padding: 8px 10px; }
@@ -288,4 +292,9 @@ body.calm .lobby, body.calm .party .lb-chev, body.calm .lim-opt .lb-tick { anima
   .lobby-body[data-step='browse'] > .lobby-list { grid-area: list; }
   .lobby-body[data-step='browse'] > .lobby-section:not(.lobby-join) { grid-area: make; padding-bottom: 12px; border-left: 1px solid var(--line); }
   .lobby-body[data-step='browse'] > .lobby-join { grid-area: join; margin-top: 10px; }
+}
+
+/* A phone: while the choice is up, nothing else asks for the thumb (the chat's button, the notes). */
+@media (max-width: 640px), (max-height: 480px) {
+  #ui:has(> .lobby) .chat-dock, #ui:has(> .lobby) .chat-peeks, #ui:has(> .lobby) .notice-stack { visibility: hidden; }
 }

@@ -3,3 +3,6 @@
 .tip-dealer { position: fixed; right: 16px; bottom: 18px; display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 12px; }
 .tip-dealer-label { font-size: 13px; color: var(--ink-3); margin-right: 2px; }
 .tip-dealer .btn { height: 28px; padding: 0 9px; font-size: 15px; }
+
+/* A phone upright, at a table with no bar for it to sit on (bingo): above the chat button's strip. */
+@media (max-width: 560px) and (max-aspect-ratio: 1/1) { .tip-dealer { right: 10px; bottom: 54px; } }

@@ -3,6 +3,44 @@
 What changed in each numbered release of the casino. Older releases are described by their
 merge commits in the site repo.
 
+## 1.9 (2026-12-29)
+
+The furniture and the machines made again, a sharper picture, and a pass over everything on a phone.
+The games, their rules and their odds are the same.
+
+### The floor
+- Every gaming table is modelled: padded armrests with cup holders, moulded mahogany and brass aprons,
+  panelled cabinets and turned legs, the craps tub, the money wheel's counter. Each felt's edge is where
+  it was, so nothing on a layout has moved.
+- The slot machines, video poker, the online lounge's desks, the pachinko and the bingo hall have new
+  cabinets, and the islands have proper ends.
+- So have the chairs, stools, benches and banquettes, the counters, the fountain, the palms, the lamps,
+  the bottles and glasses, the vending machines, and the Tin Yard's crates, pallets and drums. The
+  apartment's jukebox is one too.
+- The rooms' own light is worked out again for the new pieces.
+- They travel in one packed file that needs next to no unpacking, and much of the rest of the floor is
+  made ready the same way: in our tests the casino opens about a quarter sooner than 1.8.
+- People who arrive together stand beside each other, not inside each other.
+
+### The picture
+- On a phone it is drawn with twice the detail each way that it had, and fewer dots again whenever the
+  frames run slow. Everywhere, it is sharpened a little once it is drawn.
+- When a phone takes the graphics away (iPhones do it to a page left in the background), the page brings
+  itself back: to where you stood, or to your seat with your chips.
+
+### On a phone
+- Every game fits an iPhone upright and on its side, clear of the notch, the home bar and the site's own
+  back button; so do the menus, the look editor, the boutique, the map and every other panel.
+- On its side: the online games keep the bet beside the board, the slots come in close on the reels, and
+  the chips and the buttons share one row.
+- Hold'em shows your cards and the board large in the bar, and each bet under its player's name.
+- Video poker has buttons for a thumb: Coin, Bet one, Bet 5, Deal.
+- Chat opens with a tap to read and type; it used to open as an empty strip.
+- Typing in a field no longer makes Safari zoom the page.
+
+### Fixed
+- At the bar, "Party" had come loose from its drink.
+
 ## 1.8 (2026-12-28)
 
 The street, the roof, the cars and the apartment remade in the floor's realistic style. The games, their

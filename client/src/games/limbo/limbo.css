@@ -30,3 +30,8 @@
 
 /* calm: the number lands where it stands */
 body.calm .lb-number.win, body.calm .lb-number.lose { animation: none; }
+
+/* On a phone (online.css, "Flat"): the number has the board, the fields are in the panel. */
+.os-screen.flat .lb-stage { left: 0; right: 0; top: 0; height: 240px; }
+.os-screen.flat .lb-caption { font-size: 22px; }
+.os-more .lb-fields { position: static; gap: 8px; padding: 0; background: none; }

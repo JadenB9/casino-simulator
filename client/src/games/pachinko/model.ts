@@ -10,7 +10,8 @@
 
 import * as THREE from 'three';
 import type { Quality } from '../../render/engine3d.ts';
-import { M, at, box, cyl, merge, roundedRect } from '../slots/cabinet.ts';
+import { pieceGroup } from '../../world/pieces.ts';
+import { at, box, merge, roundedRect } from '../slots/cabinet.ts';
 import { BOARD_W, BOARD_H, CENTRE, RAIL_R, INNER_R, LANE_FROM, LANE_TO, FRAME, HESO, TULIPS, ATTACKER, PINS, BALL_R, PIN_R } from './board.ts';
 import { paintFace, paintScreen, paintCrown, paintData, paintLeds, paintTopLamp, LED_COUNT, type ScreenState } from './art.ts';
 
@@ -116,7 +117,7 @@ function build(): Shared {
   const dark: THREE.BufferGeometry[] = [
     box(FOOTPRINT.width, BODY_Y0 - 0.04, 0.42, at(0, (BODY_Y0 - 0.04) / 2, -0.05)),
     // the kick panel under the trays, set back for the knees
-    box(BODY_W, 0.3, 0.06, at(0, BODY_Y0 + 0.02, 0.08)),
+    box(BODY_W - 0.008, 0.3, 0.06, at(0, BODY_Y0 + 0.02, 0.078)),
     // the back of the machine and the island's upper wall
     box(FOOTPRINT.width, BODY_Y1 - BODY_Y0 + 0.2, 0.2, at(0, (BODY_Y0 + BODY_Y1 + 0.2) / 2, -0.15)),
   ];
@@ -128,14 +129,6 @@ function build(): Shared {
   frameShape.holes.push(hole);
   const bodyFrame = new THREE.ExtrudeGeometry(frameShape, { depth: 0.04, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 2, curveSegments: 10 });
   bodyFrame.translate(0, 0, FACE_Z - 0.01);
-  const pearl: THREE.BufferGeometry[] = [
-    // the upper tray: a deep dish across the front
-    box(BODY_W - 0.02, 0.05, 0.16, at(0, BODY_Y0 + 0.21, 0.13)),
-    // the lower tray
-    box(BODY_W - 0.12, 0.04, 0.13, at(-0.04, BODY_Y0 + 0.07, 0.13)),
-    // the body's sides down to the base
-    box(BODY_W, 0.14, 0.12, at(0, BODY_Y0 + 0.07, 0.05)),
-  ];
   // --- pink: the body, the crown's arch, the pockets
   const crownShape = new THREE.Shape();
   crownShape.moveTo(-BODY_W / 2 + 0.02, 0);
@@ -144,7 +137,6 @@ function build(): Shared {
   crownShape.quadraticCurveTo(-BODY_W / 2 + 0.02, 0.12, -BODY_W / 2 + 0.02, 0);
   const crown = new THREE.ExtrudeGeometry(crownShape, { depth: 0.05, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 2, curveSegments: 12 });
   crown.translate(0, BODY_Y1 - 0.02, FACE_Z - 0.02);
-  pearl.push(box(BODY_W - 0.02, 0.018, 0.02, at(0, BODY_Y0 + 0.245, 0.215)));
   const pink: THREE.BufferGeometry[] = [
     bodyFrame,
     crown,
@@ -164,7 +156,7 @@ function build(): Shared {
       pink.push(petal);
     }
   }
-  // --- chrome: the bezel round the glass, the rails, the handle's plate, the tray's rim
+  // --- chrome: the bezel round the glass, the rails
   const bezelShape = new THREE.Shape();
   roundedRect(bezelShape, -WIN_W / 2 - 0.018, BOARD_Y - 0.018, WIN_W + 0.036, WIN_H + 0.036, 0.04);
   const bezelHole = new THREE.Path();
@@ -176,10 +168,6 @@ function build(): Shared {
     bezel,
     railArc(RAIL_R + 0.002, -Math.PI / 2 - 0.3, (3 * Math.PI) / 2 + 0.3, 0.0022),
     railArc(INNER_R - 0.002, LANE_TO, LANE_FROM, 0.0018),
-    // the ball tray's inner rim
-    box(BODY_W - 0.04, 0.006, 0.006, at(0, BODY_Y0 + 0.237, 0.2)),
-    // the handle's plate
-    cyl(0.04, 0.012, at(0.2, BODY_Y0 + 0.1, 0.195, Math.PI / 2, 0, 0), 28),
   ];
   // --- the centre piece: a gold frame round the screen, a stage ledge under it
   const yakuShape = new THREE.Shape();
@@ -199,7 +187,6 @@ function build(): Shared {
 
   const geo: Record<string, THREE.BufferGeometry> = {
     dark: merge(dark),
-    pearl: merge(pearl),
     pink: merge(pink),
     chrome: merge(chrome),
     gold: merge(gold),
@@ -221,7 +208,6 @@ function build(): Shared {
   };
   const mat: Record<string, THREE.Material> = {
     dark: new THREE.MeshStandardMaterial({ color: '#241a22', roughness: 0.55, metalness: 0.1 }),
-    pearl: new THREE.MeshStandardMaterial({ color: '#f6eff4', roughness: 0.25, metalness: 0.1 }),
     pink: new THREE.MeshStandardMaterial({ color: '#d6286a', roughness: 0.2, metalness: 0.25 }),
     chrome: new THREE.MeshStandardMaterial({ color: '#f1f3f6', roughness: 0.22, metalness: 0.85 }),
     gold: new THREE.MeshStandardMaterial({ color: '#e7b94c', roughness: 0.22, metalness: 1 }),
@@ -257,6 +243,14 @@ export interface MachineHandle {
   tray: THREE.InstancedMesh;
 }
 
+/** Plain blocks for the trays, where the furniture pack isn't there. */
+function plainTrays(): THREE.Mesh {
+  return new THREE.Mesh(
+    merge([box(BODY_W - 0.02, 0.05, 0.16, at(0, BODY_Y0 + 0.21, 0.13)), box(BODY_W - 0.2, 0.04, 0.13, at(-0.08, BODY_Y0 + 0.07, 0.13)), box(BODY_W, 0.14, 0.12, at(0, BODY_Y0 + 0.07, 0.05))]),
+    new THREE.MeshStandardMaterial({ color: '#f6eff4', roughness: 0.25, metalness: 0.1 }),
+  );
+}
+
 /** One machine in its island. */
 export function machineModel(quality: Quality): THREE.Group {
   shared ??= build();
@@ -269,7 +263,9 @@ export function machineModel(quality: Quality): THREE.Group {
     g.add(m);
     return m;
   };
-  for (const k of ['dark', 'pearl', 'pink', 'chrome', 'gold', 'face', 'crownSign']) mesh(k);
+  for (const k of ['dark', 'pink', 'chrome', 'gold', 'face', 'crownSign']) mesh(k);
+  // the trays, their speakers and button, and the handle's housing (scripts/furniture/stations.mjs)
+  g.add(pieceGroup('pachinko-trays', quality) ?? plainTrays());
   mesh('topLamp').name = TOP_LAMP;
   const glass = mesh('glass');
   glass.renderOrder = 2;

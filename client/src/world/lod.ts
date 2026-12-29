@@ -59,6 +59,8 @@ type Piece = {
   count: number;
   /** Flat colour, for the vertex-coloured merges. */
   color?: THREE.Color;
+  /** The part's own colours a corner (a pack piece's baked shade, a cabinet's paint) count too. */
+  tinted?: boolean;
   /** Metalness and roughness, for the lit merge. */
   pbr?: [number, number];
   /** A reel band's curvature darkening, pow(normal.z, curve), as its shader draws it (reel strips only). */
@@ -290,7 +292,9 @@ export class StationLod {
 
     model.traverseVisible((o) => {
       if (!(o instanceof THREE.Mesh) || o instanceof THREE.SkinnedMesh) return;
-      const geo = o.geometry as THREE.BufferGeometry;
+      // (a big part can bring a lighter shape of itself for this: world/pieces.ts pieceGroup)
+      const far = o.userData.far as { geo: THREE.BufferGeometry; matrix: THREE.Matrix4 } | undefined;
+      const geo = far?.geo ?? (o.geometry as THREE.BufferGeometry);
       if (!geo.attributes.position) return;
       // An instanced mesh is measured across all its instances (a ring of bulbs, not one bulb).
       const holder = o instanceof THREE.InstancedMesh ? o : geo;
@@ -298,6 +302,7 @@ export class StationLod {
       const radius = holder.boundingSphere!.radius * o.matrixWorld.getMaxScaleOnAxis();
       if (radius < TINY_M) return;
       const matrix = new THREE.Matrix4().multiplyMatrices(toModel, o.matrixWorld);
+      if (far) matrix.multiply(far.matrix);
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       const total0 = geo.index ? geo.index.count : geo.attributes.position.count;
       // A small custom-shaded part drawing a texture (a reel strip behind its glass): lit, in the
@@ -325,8 +330,22 @@ export class StationLod {
         out.add(inst);
         return;
       }
-      // Custom shaders and per-vertex colours need attributes a merge would drop: keep those
-      // parts whole (sharing geometry and material), one draw call each as before.
+      // Coloured corner by corner (furniture-pack parts, painted cabinets, light strips): its
+      // colours go into the merge with its material's, a repeating picture as its average.
+      const vm = mats[0] as THREE.MeshStandardMaterial;
+      const seeThrough = vm.transparent || vm.opacity < 1 || vm.alphaTest > 0;
+      if (mats.length === 1 && vm.vertexColors && vm.color && !seeThrough && !(vm instanceof THREE.ShaderMaterial) && geo.attributes.color && !Object.keys(geo.morphAttributes).length) {
+        const color = (vm.map && averageColor(vm.map)) ?? new THREE.Color(1, 1, 1);
+        color.multiply(vm.color);
+        const piece: Piece = { geo, matrix, start: 0, count: total0, tinted: true };
+        const e = vm.emissive;
+        if ((vm as THREE.Material as THREE.MeshBasicMaterial).isMeshBasicMaterial) glow.push({ ...piece, color });
+        else if (e && vm.emissiveIntensity > 0 && e.r + e.g + e.b > 0.05) glow.push({ ...piece, color: e.clone().multiplyScalar(vm.emissiveIntensity) });
+        else solid.push({ ...piece, ...lit(vm, color) });
+        return;
+      }
+      // Custom shaders need attributes a merge would drop: keep those parts whole (sharing
+      // geometry and material), one draw call each as before.
       if (mats.some((m) => m instanceof THREE.ShaderMaterial || (m as THREE.MeshStandardMaterial).vertexColors) || Object.keys(geo.morphAttributes).length) {
         const whole = new THREE.Mesh(geo, o.material);
         matrix.decompose(whole.position, whole.quaternion, whole.scale);
@@ -497,6 +516,12 @@ function merge(pieces: Piece[], extra: 'color' | 'uv', pbr = false): THREE.Buffe
         second[o3] = c.r * sh;
         second[o3 + 1] = c.g * sh;
         second[o3 + 2] = c.b * sh;
+        if (p.tinted) {
+          const own = p.geo.attributes.color!;
+          second[o3]! *= own.getX(v0 + k);
+          second[o3 + 1]! *= own.getY(v0 + k);
+          second[o3 + 2]! *= own.getZ(v0 + k);
+        }
         if (finish) {
           finish[(vo + k) * 2] = p.pbr?.[0] ?? 0;
           finish[(vo + k) * 2 + 1] = p.pbr?.[1] ?? 0.8;

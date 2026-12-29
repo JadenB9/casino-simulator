@@ -3,7 +3,7 @@
 // follow camera, then hands back the handles the rest of the client needs. See README.md.
 
 import * as THREE from 'three';
-import type { Engine3D, Quality } from '../render/engine3d.ts';
+import { isMobile, type Engine3D, type Quality } from '../render/engine3d.ts';
 import { DEFAULT_LOOK, type Look } from '../../../shared/src/look.ts';
 import { GAMES } from '../games/index.ts';
 import type { CashierPoint, Station, World } from './contract.ts';
@@ -388,7 +388,7 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
     scene.onAfterRender = () => void (giUniforms.giOn.value = 0);
   }
   const bloom = new Bloom(engine);
-  const pr = new PixelRatio(renderer, engine.maxPixelRatio);
+  const pr = new PixelRatio(renderer, engine.maxPixelRatio, isMobile());
   // bloom's extra passes would otherwise reset the counters mid-frame; world.update() resets them
   renderer.info.autoReset = false;
   let high = quality === 'high';

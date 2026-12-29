@@ -12,8 +12,9 @@ import type { Mats } from './materials.ts';
 import { hdr } from './materials.ts';
 import { GLOW, type GlowMerge } from './lighting.ts';
 import { DRAPES, FOUNTAIN, ISLAND_CAP, ISLAND_TOP, LANTERN, MOONGATE, PATTERN_BOARD, TABLE_LANTERN, WALL, WALL_COUNTER, ceilingAt, type FloorPlan, type WallMount } from './layout.ts';
-import { BOARD_PATTERNS, drawFalls, drawPatternBoards, drawRipples } from './textures-themes.ts';
+import { BOARD_PATTERNS, drawFalls, drawFoam, drawPatternBoards, drawRipples } from './textures-themes.ts';
 import { canvasTexture } from './carpet.ts';
+import { panelled } from './counters.ts';
 import type { Decor } from './decor.ts';
 
 /** The pachinko machines' own colours, for their islands' trim. */
@@ -54,10 +55,9 @@ export function buildThemes(plan: FloorPlan, b: Batch, m: Mats, glow: GlowMerge,
     glow.room = room;
   };
 
-  const prizeMats = ['#e8467a', '#3a86e0', '#f2c230', '#34b27a', '#f06a2a', '#9a5ad8'].map((c, i) => {
-    m.define1(`prize-${i}`, () => new THREE.MeshLambertMaterial({ color: c }));
-    return m.get(`prize-${i}`);
-  });
+  /** What the prizes on the shelves come in. */
+  const prizes = ['#e8467a', '#3a86e0', '#f2c230', '#34b27a', '#f06a2a', '#9a5ad8'];
+  m.define1('prize-0', () => new THREE.MeshLambertMaterial({ color: prizes[0] }));
 
   // --- the pachinko islands: end caps, the crown over the machines --------------------------------
   for (const isl of plan.machineIslands) {
@@ -126,14 +126,25 @@ export function buildThemes(plan: FloorPlan, b: Batch, m: Mats, glow: GlowMerge,
     const wallA = Math.abs(k.wall - across);
     const shelfA = wallA - WALL_COUNTER.shelf / 2;
     const facing = alongZ ? (k.side > 0 ? -Math.PI / 2 : Math.PI / 2) : k.side > 0 ? Math.PI : 0;
+    // the counter's panelled front, and a bay round each of its ends
+    const fronts = (kind: 'counter-arcade' | 'counter-diner', h: number) => {
+      const at = (a: number, t: number): [number, number] => { const p = pt(a, t); return [p.x, p.z]; };
+      const [f, e] = [-depth / 2, len / 2];
+      // (seen from the front, left to right, whichever wall it stands along)
+      const s = (alongZ ? k.side : -k.side) > 0 ? 1 : -1;
+      panelled(out, kind, at(f, -s * e), at(f, s * e), h, k.room);
+      panelled(out, kind, at(-f, -s * e), at(f, -s * e), h, k.room);
+      panelled(out, kind, at(f, s * e), at(-f, s * e), h, k.room);
+    };
     if (k.kind === 'prizes') {
       // a glass case of a counter: lacquer base, a lit glass top with prizes on a velvet floor
-      bx(lacquer, 0, 0.44, 0, depth, 0.88, len);
-      bx(brass, 0, 0.885, 0, depth + 0.02, 0.01, len + 0.02);
+      bx(lacquer, 0, 0.44, 0, depth, 0.876, len);
+      fronts('counter-arcade', 0.88);
+      bx(brass, 0, 0.885, 0, depth + 0.05, 0.01, len + 0.05);
       bx(m.get('velvet'), 0, 0.9, 0, depth - 0.08, 0.02, len - 0.08);
       bx(m.get('glass'), 0, 0.96, 0, depth - 0.02, 0.1, len - 0.02);
       bx(chrome, 0, H - 0.006, 0, depth + 0.02, 0.012, len + 0.02);
-      bx(GLOW.shelf, -depth / 2 - 0.006, 0.84, 0, 0.012, 0.012, len - 0.1);
+      bx(GLOW.shelf, -depth / 2 - 0.021, 0.874, 0, 0.012, 0.01, len - 0.1);
       // under the glass, the special prizes: little gold plates in rows, what the balls are traded for
       for (let t = -len / 2 + 0.2; t < len / 2 - 0.15; t += 0.12) for (const a of [-0.12, 0.05]) bx(m.get('lacquer-gold'), a, 0.918, t, 0.08, 0.016, 0.05);
       // the wall of prizes: an open lacquer case against the wall, four lit shelves of boxes
@@ -148,36 +159,37 @@ export function buildThemes(plan: FloorPlan, b: Batch, m: Mats, glow: GlowMerge,
         bx(chrome, shelfA - 0.02, y, 0, S - 0.04, 0.02, run - 0.08);
         bx(GLOW.shelf, shelfA - S / 2 + 0.01, y - 0.018, 0, 0.012, 0.012, run - 0.1);
         for (let t = -run / 2 + 0.2; t < run / 2 - 0.15; t += 0.26) {
-          const mat = prizeMats[n % prizeMats.length]!;
+          const color = prizes[n % prizes.length]!;
           const kind = (n * 7) % 5;
-          const hgt = 0.14 + ((n * 37) % 5) * 0.045;
+          const size = ((n * 37) % 5) * 0.022;
           n++;
-          if (kind === 1) {
-            // a tin of sweets
-            const p = pt(shelfA - 0.02, t);
-            b.add(new THREE.CylinderGeometry(0.09, 0.09, 0.16, 16), mat, { x: p.x, y: y + 0.09, z: p.z });
-            b.add(new THREE.CylinderGeometry(0.1, 0.1, 0.02, 16), m.get('lacquer-gold'), { x: p.x, y: y + 0.17, z: p.z });
-          } else if (kind === 3) {
-            // a stuffed toy, round and sitting up
-            const p = pt(shelfA - 0.03, t);
-            b.add(new THREE.SphereGeometry(0.09, 12, 8), mat, { x: p.x, y: y + 0.1, z: p.z });
-            b.add(new THREE.SphereGeometry(0.065, 12, 8), mat, { x: p.x, y: y + 0.24, z: p.z });
-          } else {
-            // a boxed prize with a ribbon round it
-            bx(mat, shelfA - 0.02, y + 0.01 + hgt / 2, t, 0.24, hgt, 0.2);
-            bx(m.get('enamel'), shelfA - 0.02, y + 0.01 + hgt / 2, t, 0.25, hgt + 0.01, 0.03);
-          }
+          // (every fifth a bear, every fifth a tin, the rest presents of all sizes; each turned a little)
+          const p = pt(shelfA - 0.03, t);
+          const turn = facing + (((n * 53) % 7) - 3) * 0.06;
+          const y1 = y + 0.0105;
+          if (kind === 1) out.props.push({ kind: 'sweet-tin', x: p.x, y: y1, z: p.z, ry: turn, size: 0.2, room: k.room, color });
+          else if (kind === 3) out.props.push({ kind: 'teddy', x: p.x, y: y1, z: p.z, ry: turn, size: 0.29, room: k.room, color });
+          else out.props.push({ kind: 'gift', x: p.x, y: y1, z: p.z, ry: turn, size: 0.17 + size, wide: 1.08 - size * 1.6, room: k.room, color });
         }
       }
       const sign = pt(wallA - 0.03, 0);
       out.signs.push({ kind: 'lit', text: 'PRIZE COUNTER', color: '#ffd8ec', font: 'Limelight', at: [sign.x, 2.72, sign.z], ry: facing, w: Math.min(len, 3.2), h: 0.4 });
       out.pools.push({ ...pt(-0.6, 0), r: 2.2, room: k.room });
     } else {
-      // a diner counter: red vinyl front ribbed in chrome, a pale top
-      bx(m.get('vinyl'), 0, 0.46, 0, depth, 0.92, len);
-      for (let t = -len / 2 + 0.3; t < len / 2 - 0.2; t += 0.4) bx(chrome, -depth / 2 - 0.006, 0.46, t, 0.012, 0.8, 0.03);
-      bx(m.get('marble-light'), 0, H - 0.05, 0, depth + 0.08, 0.1, len + 0.06, );
-      bx(chrome, 0, H - 0.1, 0, depth + 0.1, 0.012, len + 0.08);
+      // a diner counter: buttoned red vinyl between chrome ribs, a pale top in a ribbed chrome edge
+      bx(m.get('vinyl'), 0, 0.46, 0, depth - 0.02, 0.92, len - 0.02);
+      fronts('counter-diner', H);
+      bx(m.get('enamel'), 0, H - 0.05, 0, depth + 0.07, 0.096, len + 0.07);
+      // on it: napkins, ketchup and mustard, every metre and a half
+      for (let t = -len / 2 + 0.75; t < len / 2 - 0.3; t += 1.5) {
+        const stand = (kind: 'napkins' | 'squeeze', a: number, dt: number, size: number, color?: string) => {
+          const p = pt(a, t + dt);
+          out.props.push({ kind, x: p.x, y: H - 0.002, z: p.z, ry: facing, size, room: k.room, color });
+        };
+        stand('napkins', 0.02, 0, 0.14);
+        stand('squeeze', 0.0, 0.11, 0.19, '#c21d16');
+        stand('squeeze', 0.0, 0.18, 0.19, '#f0b81e');
+      }
       // behind it: the drinks cooler (a lit window of cans) at one end, a back counter with the
       // popcorn case and the coffee urns on it along the rest
       const S = WALL_COUNTER.shelf;
@@ -190,15 +202,14 @@ export function buildThemes(plan: FloorPlan, b: Batch, m: Mats, glow: GlowMerge,
       bx(chrome, shelfA - S / 2 - 0.014, 1.2, coolerT - (split + run / 2) / 2 + 0.12, 0.012, 1.46, 0.03);
       bx(chrome, shelfA - S / 2 - 0.014, 1.2, coolerT + (split + run / 2) / 2 - 0.12, 0.012, 1.46, 0.03);
       bx(m.get('enamel'), shelfA, 0.45, backT, S, 0.9, run / 2 - split);
-      bx(m.get('marble-light'), shelfA, 0.92, backT, S + 0.02, 0.04, run / 2 - split + 0.02);
-      const popcorn = new THREE.Color('#ffd25a').multiplyScalar(1.7);
-      const pc = split + 0.5;
-      bx(m.get('glass'), shelfA, 1.2, pc, 0.34, 0.52, 0.52);
-      bx(popcorn, shelfA, 1.03, pc, 0.3, 0.2, 0.48);
-      bx(red, shelfA, 1.49, pc, 0.36, 0.06, 0.54);
-      for (const t of [pc + 0.6, pc + 0.95]) {
+      bx(chrome, shelfA, 0.92, backT, S + 0.02, 0.04, run / 2 - split + 0.02);
+      // the popcorn machine behind its glass, and the coffee
+      const pc = pt(shelfA, split + 0.5);
+      out.props.push({ kind: 'popcorn', x: pc.x, y: 0.94, z: pc.z, ry: facing, size: 0.83, room: k.room });
+      bx(m.get('glass'), shelfA, 0.94 + 0.416, split + 0.5, 0.35, 0.53, 0.53);
+      for (const t of [split + 1.15, split + 1.5]) {
         const p = pt(shelfA, t);
-        b.add(new THREE.CylinderGeometry(0.1, 0.1, 0.42, 16), chrome, { x: p.x, y: 1.15, z: p.z });
+        out.props.push({ kind: 'urn', x: p.x, y: 0.94, z: p.z, ry: facing, size: 0.435, room: k.room });
       }
       const sign = pt(wallA - 0.03, 0);
       out.signs.push({ kind: 'neon', text: 'SNACK BAR', sub: 'HOT DOGS · POPCORN · COFFEE · SODA', color: '#ff6a3a', font: 'Limelight', at: [sign.x, 2.78, sign.z], ry: facing, w: Math.min(len, 3.4), h: 0.62 });
@@ -496,12 +507,13 @@ function drawNoren(w: number, h: number): HTMLCanvasElement {
 // --- the fountain ------------------------------------------------------------------------------------
 
 /**
- * The water's two textures, shared by every fountain and both qualities: the pools' ripples drift
- * and the sheets falling off the bowls' lips run down. Moving a texture's offset each frame is all
- * the animation costs (tickWater, from the world's update).
+ * The water's textures, shared by every fountain and both qualities: the pools' ripples drift, the
+ * streams off the bowls' lips run down and the foam where they land creeps round. Moving a texture's
+ * offset each frame is all the animation costs (tickWater, from the world's update).
  */
 let ripples: THREE.CanvasTexture | null = null;
 let falls: THREE.CanvasTexture | null = null;
+let foam: THREE.CanvasTexture | null = null;
 
 /** Scroll the fountains' water (no-op until a fountain is built). */
 export function tickWater(dt: number): void {
@@ -509,56 +521,90 @@ export function tickWater(dt: number): void {
     ripples.offset.x = (ripples.offset.x + dt * 0.021) % 1;
     ripples.offset.y = (ripples.offset.y + dt * 0.013) % 1;
   }
-  if (falls) falls.offset.y = (falls.offset.y + dt * 0.55) % 1;
-}
-
-/** A shape turned round the fountain's axis: [radius, height] from the inside out or bottom up. */
-function lathe(pts: [number, number][], seg = 48): THREE.LatheGeometry {
-  return new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg);
+  if (falls) falls.offset.y = (falls.offset.y + dt * 0.9) % 1;
+  if (foam) foam.offset.x = (foam.offset.x + dt * 0.05) % 1;
 }
 
 /**
- * A sheet of water pouring over a round lip at (r0, y0) into the pool at y1, landing at r1: it
- * leaves the lip moving outward and falls, so it bows out at the top and drops nearly straight
- * (radius with the square root of the drop), not the straight cone of a glass shade.
+ * The streams pouring off a scalloped bowl, one off each of its `n` lobes: from the water inside, over
+ * the lip at (r0, y0) and down into the pool at y1, landing at r1. Water leaves the lip moving
+ * outward and falls, so a stream bows out at the top and drops nearly straight (its radius with the
+ * square root of the drop), drawing in as it goes.
  */
-function sheet(r0: number, y0: number, r1: number, y1: number, segments: number): THREE.BufferGeometry {
-  const pts: THREE.Vector2[] = [];
-  // from the pool up to the lip, as a cylinder's sides run, so the falling threads scroll the same way
-  for (let i = 8; i >= 0; i--) {
-    const s = i / 8;
-    pts.push(new THREE.Vector2(r0 + (r1 - r0) * Math.sqrt(s), y0 - s * (y0 - y1)));
+function streams(n: number, r0: number, y0: number, r1: number, y1: number, rows: number): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const index: number[] = [];
+  const COLS = 3;
+  for (let k = 0; k < n; k++) {
+    const a0 = ((2 * k + 1) * Math.PI) / n;
+    const slow = ((k * 7) % 5) / 5;
+    const base = pos.length / 3;
+    for (let i = 0; i <= rows + 1; i++) {
+      // (the first row lies back in the bowl)
+      const s = Math.max(0, i - 1) / rows;
+      const r = i === 0 ? r0 - 0.05 : r0 + (r1 - r0) * Math.sqrt(s) * (0.92 + 0.16 * slow);
+      const y = i === 0 ? y0 - 0.012 : y0 - s * (y0 - y1);
+      const half = (Math.PI / n) * (0.92 - 0.36 * Math.sqrt(s));
+      for (let j = 0; j <= COLS; j++) {
+        const t = j / COLS;
+        const bow = Math.sin(t * Math.PI) * 0.012 * Math.min(1, s * 4);
+        const a = a0 + (t * 2 - 1) * half;
+        pos.push(Math.sin(a) * (r + bow), y, Math.cos(a) * (r + bow));
+        uv.push(((k % 3) + t) / 3, 1 - s * (y0 - y1) * 1.5 - slow);
+      }
+    }
+    for (let i = 0; i <= rows; i++) {
+      for (let j = 0; j < COLS; j++) {
+        const a = base + i * (COLS + 1) + j;
+        index.push(a, a + COLS + 1, a + 1, a + 1, a + COLS + 1, a + COLS + 2);
+      }
+    }
   }
-  return new THREE.LatheGeometry(pts, segments);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** A flat ring of foam round a landing at `r`, `w` across: the strip's length round it `turns` times. */
+function foamRing(r: number, w: number, turns: number, segments: number): THREE.BufferGeometry {
+  const g = new THREE.RingGeometry(r - w / 2, r + w / 2, segments, 1).rotateX(-Math.PI / 2);
+  const uv = g.getAttribute('uv') as THREE.BufferAttribute;
+  for (let j = 0; j <= 1; j++) for (let i = 0; i <= segments; i++) uv.setXY(j * (segments + 1) + i, (i / segments) * turns, j);
+  return g;
 }
 
 function fountains(plan: FloorPlan, b: Batch, m: Mats, glow: GlowMerge, out: Decor): void {
-  m.define1('water-pool', () => {
-    ripples ??= canvasTexture(drawRipples(256), 4);
-    return new THREE.MeshBasicMaterial({ map: ripples, color: new THREE.Color(1, 1, 1).multiplyScalar(1.05), transparent: true, opacity: 0.86, depthWrite: false });
-  });
-  m.define1('water-fall', () => {
-    falls ??= canvasTexture(drawFalls(128, 256, 107), 4);
-    return new THREE.MeshBasicMaterial({ map: falls, color: new THREE.Color(1, 1, 1).multiplyScalar(1.15), transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide });
-  });
+  // (see-through, so drawn in this order: the pools, the foam on them, the streams in front)
+  const water = (order: number, map: THREE.Texture, light: number, opacity: number) => {
+    const mat = new THREE.MeshBasicMaterial({ map, color: new THREE.Color(1, 1, 1).multiplyScalar(light), transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
+    mat.userData.order = order;
+    return mat;
+  };
+  m.define1('water-pool', () => water(1, (ripples ??= canvasTexture(drawRipples(256), 4)), 0.8, 0.84));
+  m.define1('water-foam', () => water(2, (foam ??= canvasTexture(drawFoam(256, 96), 4)), 0.8, 0.9));
+  m.define1('water-fall', () => water(3, (falls ??= canvasTexture(drawFalls(192, 256, 107), 4)), 0.82, 0.92));
   m.define1('pool-tile', () => new THREE.MeshLambertMaterial({ color: '#0f3a40' }));
-  const stone = m.get('marble-light');
   const brass = m.get('brass');
   const pool = m.get('water-pool');
   const fall = m.get('water-fall');
-  const { r: R, rim, mid, top, crown } = FOUNTAIN;
+  const white = m.get('water-foam');
+  const { r: R, rim, mid, top } = FOUNTAIN;
   const floor = 0.12;
-  // each surface of water sits a little under its bowl's lip, each sheet just outside the lip it pours over
-  const midWater = mid.y - 0.05;
-  const topWater = top.y - 0.04;
+  // the basin's water, and each bowl's: brimming, a hair under the lip its streams pour over
+  const low = rim - 0.075;
+  const midWater = mid.y - 0.012;
+  const topWater = top.y - 0.012;
   for (const f of plan.fountains) {
     b.room = f.room;
     glow.room = f.room;
     const at = (y = 0) => ({ x: f.x, y, z: f.z });
-    // the basin: a stepped travertine wall with a rolled lip, its inside down to a tiled floor
-    b.add(lathe([[R + 0.04, 0], [R + 0.04, 0.06], [R, 0.08], [R, rim - 0.06], [R + 0.03, rim - 0.03], [R, rim], [R - 0.12, rim], [R - 0.14, rim - 0.04], [R - 0.14, floor]]), stone, at(), 1.2);
+    // the stone: basin, baluster, two scalloped bowls and the gilt pine cone (the furniture pack's)
+    out.props.push({ kind: 'fountain', x: f.x, y: 0, z: f.z, ry: 0, size: R, room: f.room });
     b.add(new THREE.CircleGeometry(R - 0.14, 48).rotateX(-Math.PI / 2), m.get('pool-tile'), at(floor));
-    b.add(new THREE.TorusGeometry(R + 0.012, 0.012, 6, 64).rotateX(Math.PI / 2), brass, at(rim - 0.16));
     // coins on the bottom, for luck
     for (let i = 0; i < 26; i++) {
       const a = i * 2.39996;
@@ -567,21 +613,14 @@ function fountains(plan: FloorPlan, b: Batch, m: Mats, glow: GlowMerge, out: Dec
     }
     // light under the water, round the basin's inside wall
     glow.add(new THREE.TorusGeometry(R - 0.17, 0.018, 6, 64).rotateX(Math.PI / 2), new THREE.Color('#9fe8ff').multiplyScalar(1.8), at(floor + 0.12));
-    // the pool's surface
-    b.add(new THREE.CircleGeometry(R - 0.145, 48).rotateX(-Math.PI / 2), pool, at(rim - 0.08));
-    // the baluster up to the middle bowl, the middle bowl, the stem to the top bowl, the top bowl
-    b.add(lathe([[0.24, floor], [0.3, floor + 0.08], [0.2, 0.3], [0.13, 0.55], [0.2, 0.72], [0.14, 0.86], [0.18, mid.y - 0.26]], 24), stone, at(), 1.2);
-    b.add(lathe([[0.18, mid.y - 0.3], [0.4, mid.y - 0.24], [0.66, mid.y - 0.13], [mid.r, mid.y - 0.03], [mid.r + 0.02, mid.y], [mid.r - 0.06, mid.y], [mid.r - 0.08, mid.y - 0.06], [0.3, mid.y - 0.14], [0.001, mid.y - 0.15]]), stone, at(), 1.2);
-    b.add(lathe([[0.11, mid.y - 0.15], [0.14, mid.y + 0.02], [0.09, mid.y + 0.2], [0.13, mid.y + 0.34], [0.1, top.y - 0.14]], 20), stone, at(), 1.2);
-    b.add(lathe([[0.1, top.y - 0.16], [0.24, top.y - 0.11], [top.r, top.y - 0.02], [top.r + 0.015, top.y], [top.r - 0.05, top.y], [top.r - 0.06, top.y - 0.05], [0.001, top.y - 0.08]], 32), stone, at(), 1.2);
-    b.add(new THREE.TorusGeometry(mid.r + 0.01, 0.012, 6, 48).rotateX(Math.PI / 2), brass, at(mid.y - 0.035));
-    // the finial: a brass pine cone on a short stem in the top bowl
-    b.add(lathe([[0.04, topWater - 0.02], [0.05, top.y + 0.08], [0.035, top.y + 0.14], [0.09, top.y + 0.24], [0.11, top.y + 0.33], [0.07, crown - 0.06], [0.001, crown]], 16), brass, at());
-    // the water in each bowl, and the sheets pouring over their lips into the one below
-    b.add(new THREE.CircleGeometry(mid.r - 0.075, 40).rotateX(-Math.PI / 2), pool, at(midWater));
-    b.add(new THREE.CircleGeometry(top.r - 0.055, 28).rotateX(-Math.PI / 2), pool, at(topWater));
-    b.add(sheet(mid.r + 0.035, mid.y - 0.01, mid.r + 0.2, rim - 0.08, 48), fall, at());
-    b.add(sheet(top.r + 0.03, top.y - 0.01, top.r + 0.12, midWater, 32), fall, at());
+    b.add(new THREE.CircleGeometry(R - 0.145, 48).rotateX(-Math.PI / 2), pool, at(low));
+    b.add(new THREE.CircleGeometry(mid.r - 0.052, 40).rotateX(-Math.PI / 2), pool, at(midWater));
+    b.add(new THREE.CircleGeometry(top.r - 0.05, 28).rotateX(-Math.PI / 2), pool, at(topWater));
+    // a stream off each scallop (24 round the middle bowl, 16 round the top: scripts/furniture/fittings.mjs)
+    b.add(streams(24, mid.r * 1.03 + 0.012, mid.y + 0.007, mid.r + 0.22, low, 9), fall, at());
+    b.add(streams(16, top.r * 1.03 + 0.008, top.y + 0.006, top.r + 0.13, midWater, 7), fall, at());
+    b.add(foamRing(mid.r + 0.21, 0.26, 9, 64), white, at(low + 0.004));
+    b.add(foamRing(top.r + 0.12, 0.17, 5, 40), white, at(midWater + 0.004));
     out.pools.push({ x: f.x, z: f.z, r: R + 1.4, room: f.room });
   }
 }

@@ -31,6 +31,7 @@ import { GLOBAL_KEYS, holdKeyboard, isTyping, overlayCount } from '../keyboard.t
 import { EMOTE_LABELS, emoteGlyph, lockGlyph } from './icons.ts';
 import { emoteGate, favourites, lastEmote, noteEmote, toggleFavourite } from './favourites.ts';
 import { isKey, keyName, modified } from '../keys.ts';
+import { uiArea } from '../area.ts';
 
 export interface EmoteDeps {
   root: HTMLElement;
@@ -67,7 +68,9 @@ const OUTER_KEYS = 'QWERTYUIOP[';
 const RADIUS = 92;
 const RADIUS_OUT = 170;
 const WHEEL_PX = 432;
-const HINT = '1-6 · Q-[ · Esc';
+/** No keys on a phone: just what to do. */
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const HINT = TOUCH ? 'Tap one' : '1-6 · Q-[ · Esc';
 
 /** The emote a key picks on the wheel: 1 to 6 the inner ring, Q to P (by key position) the outer, or null. */
 export function emoteForKey(key: string, code = ''): EmoteId | null {
@@ -145,7 +148,7 @@ export function mountEmotes(deps: EmoteDeps): EmoteWheel {
     ui.glyph.replaceChildren(...(e ? [emoteGlyph(e)] : []));
     ui.name.textContent = e ? (EMOTE_LABELS[e] ?? e) : 'Emotes';
     const locked = !!e && !hasEmote(e, ui.have);
-    ui.hint.textContent = locked ? lockedLabel(e).line : e ? (favourites().includes(e) ? 'Starred · F' : 'F to star') : HINT;
+    ui.hint.textContent = locked ? lockedLabel(e).line : e ? (favourites().includes(e) ? (TOUCH ? 'Starred' : 'Starred · F') : TOUCH ? '' : 'F to star') : HINT;
     ui.hint.classList.toggle('price', locked);
   };
 
@@ -223,7 +226,8 @@ export function mountEmotes(deps: EmoteDeps): EmoteWheel {
   /** Fit the wheel on a small screen (a phone held upright). */
   const fit = () => {
     if (!ui) return;
-    const s = Math.min(1, (innerWidth - 16) / WHEEL_PX, (innerHeight - 16) / WHEEL_PX);
+    const a = uiArea();
+    const s = Math.min(1, (a.width - 16) / WHEEL_PX, (a.height - 16) / WHEEL_PX);
     ui.wheel.style.setProperty('--emo-scale', s.toFixed(3));
   };
 

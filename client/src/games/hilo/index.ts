@@ -136,7 +136,7 @@ interface GuessButton {
 export const hilo: GameClientModule = {
   game: 'hilo',
   footprint: PC_FOOTPRINT,
-  createModel: () => pcModel({ attract: attractTexture(drawAttract), accent: ACCENT }),
+  createModel: ({ quality }) => pcModel({ quality, attract: attractTexture(drawAttract), accent: ACCENT }),
   seats: () => [{ position: PC_SEAT, yaw: Math.PI }],
   playPose: () => pcPose(),
 
@@ -202,6 +202,8 @@ export const hilo: GameClientModule = {
     const boardEl = el('div', 'hl-board');
     boardEl.append(stage, stats, trail.root);
     screen.main.append(boardEl);
+    screen.flatBoard({ w: [650, 900], h: 324 });
+    screen.flatExtras([stats, trail.root]);
 
     // --- the panel
     const guessButton = (dir: Guess): GuessButton => {

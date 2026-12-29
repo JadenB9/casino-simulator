@@ -1,4 +1,4 @@
-// The furniture packs (furniture-high.glb, furniture-low.glb: every chair, stool, sofa, lamp, plant
+// The furniture packs (furniture-high.bin, furniture-low.bin: every chair, stool, sofa, lamp, plant
 // and bottle, built by scripts/assets-furniture.mjs) and what their pieces are made of. One file a
 // quality, loaded before anything is stood on the floor; furniture.ts, props.ts and the Hold'em
 // tables take their pieces from here by name, a geometry and a material a part.
@@ -8,18 +8,20 @@
 // roughness map a surface; Low: the same colours on Lambert.
 
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Quality } from '../render/engine3d.ts';
 import { modelBytes } from '../render/model-bytes.ts';
+import { partGeometry, readShapes } from '../render/shape-pack.ts';
 import type { Mats } from './materials.ts';
 
-/** A part of a piece: its shape, the name of its material, and the scale its quantized shape is stored at. */
+/** A part of a piece: its shape, the name of its material, and where in the piece it stands. */
 export interface PiecePart {
   geo: THREE.BufferGeometry;
   mat: string;
   matrix: THREE.Matrix4;
 }
 
+/** The pack's version, in its address: a new one is never read from an old one's cache. */
+const VERSION = '1';
 const MODELS = `${import.meta.env.BASE_URL}assets/models/`;
 const TEXTURES = `${import.meta.env.BASE_URL}assets/textures/furniture/`;
 /** The pack stores a repeating surface's UVs as metres over this (scripts/furniture/pack.mjs). */
@@ -39,7 +41,7 @@ interface Surface {
   bump?: number;
 }
 
-const SURFACES = {
+export const SURFACES = {
   leather: { tile: 0.5, c: 'leather-c', n: 'leather-n', r: 'leather-r', bump: 1 },
   velvet: { tile: 0.3, c: 'velvet-c', n: 'velvet-n', bump: 0.8 },
   wood: { tile: 1.1, c: 'wood-c', n: 'wood-n', r: 'wood-r', bump: 0.5 },
@@ -91,13 +93,26 @@ interface Finish {
   low?: string;
 }
 
-const FINISHES: Record<string, Finish> = {
+export const FINISHES: Record<string, Finish> = {
   'leather-red': { surface: 'leather', color: '#6a1015', rough: 0.95 },
   'leather-black': { surface: 'leather', color: '#1f1b19', rough: 0.95 },
   'leather-brown': { surface: 'leather', color: '#54290f', rough: 0.95 },
   'velvet-green': { surface: 'velvet', color: '#0c4a30', rough: 0.9, sheen: ['#2c7a58', 0.5] },
   'velvet-red': { surface: 'velvet', color: '#6f0d1a', rough: 0.9, sheen: ['#93303c', 0.5] },
   wood: { surface: 'wood', color: '#8a6656', rough: 0.9, coat: [0.4, 0.2] },
+  // the gaming tables: polished mahogany, the hide round their edge
+  mahogany: { surface: 'wood', color: '#e08a5c', rough: 0.72, coat: [0.7, 0.12] },
+  // (brass low under a table's edge, where there's little for it to mirror)
+  gilt: { color: '#e3b768', metal: 0.85, rough: 0.3, glow: ['#a8742c', 0.16], low: '#b08a42' },
+  'leather-rail': { surface: 'leather', color: '#3b2c22', rough: 0.85, coat: [0.25, 0.35] },
+  // carved limestone, waxed
+  stone: { color: '#e4d9c6', rough: 0.42, coat: [0.25, 0.25] },
+  // prizes and bottles, their colour given an instance at a time (props.ts)
+  dyed: { color: '#ffffff', rough: 0.55, coat: [0.25, 0.35] },
+  // the bingo hall's table tops; a pachinko machine's trays; the online lounge's desks
+  laminate: { color: '#e4dac5', rough: 0.36, coat: [0.3, 0.2] },
+  pearl: { color: '#f3e9ef', rough: 0.28, coat: [0.7, 0.08] },
+  graphite: { color: '#24262c', rough: 0.5, coat: [0.25, 0.3] },
   bark: { surface: 'bark', color: '#ffffff', rough: 0.9 },
   sofa: { surface: 'sofa', color: '#ffffff', rough: 0.95 },
   // the leaves are the plants' own green, taken down for a room with no sun in it
@@ -120,6 +135,7 @@ const FINISHES: Record<string, Finish> = {
   'chandelier-lit': { surface: 'chandelier', color: '#8a7a66', rough: 0.9, glow: ['#ffb468', 0.7] },
   bulb: { color: '#000000', glow: ['#ffdcae', 3.2] },
   'bulb-soft': { color: '#000000', glow: ['#ffc98a', 1.25] },
+  'bulb-red': { color: '#1a0300', glow: ['#ff3417', 1.1] },
   // the gaming chair's bands (its desk's colour, an instance at a time) and its moulded parts
   trim: { surface: 'leather', color: '#c9c9c9', rough: 0.95 },
   plastic: { color: '#17181b', rough: 0.5 },
@@ -248,7 +264,7 @@ const packs = new Map<Quality, Promise<Map<string, PiecePart[]>>>();
 const ready = new Map<Quality, Map<string, PiecePart[]>>();
 
 /** Fetch a quality's pieces and every map they wear. Resolves with them (and at once the next time). */
-export function loadPieces(q: Quality, aniso = anisotropy, file = `furniture-${q}.glb`): Promise<Map<string, PiecePart[]>> {
+export function loadPieces(q: Quality, aniso = anisotropy, file = `furniture-${q}.bin`): Promise<Map<string, PiecePart[]>> {
   anisotropy = aniso;
   let p = packs.get(q);
   if (!p) {
@@ -266,21 +282,43 @@ export function loadPieces(q: Quality, aniso = anisotropy, file = `furniture-${q
 }
 
 async function read(file: string): Promise<Map<string, PiecePart[]>> {
-  const gltf = await new GLTFLoader().parseAsync(await modelBytes(MODELS + file), MODELS);
+  const pack = readShapes(await modelBytes(MODELS + file, VERSION));
+  const shapes = pack.meshes.map((parts) => parts.map((p) => ({ mat: p.mat, geo: partGeometry(p) })));
   const out = new Map<string, PiecePart[]>();
-  gltf.scene.updateMatrixWorld(true);
-  gltf.scene.traverse((o) => {
-    const mesh = o as THREE.Mesh;
-    if (!mesh.isMesh) return;
-    // a piece of one part is a mesh, one of several a group of them: the piece's name is on either
-    const owner = mesh.parent && mesh.parent !== gltf.scene && mesh.parent.name ? mesh.parent : mesh;
-    const name = owner.userData.name ?? owner.name;
-    out.set(name, [...(out.get(name) ?? []), { geo: mesh.geometry, mat: (mesh.material as THREE.Material).name, matrix: mesh.matrixWorld.clone() }]);
-  });
+  for (const [name, puts] of pack.pieces) out.set(name, puts.flatMap((put) => shapes[put.mesh]!.map(({ geo, mat }) => ({ geo, mat, matrix: put.m }))));
   return out;
 }
 
 /** A piece's parts at a quality, once loadPieces has them; the other quality's while only that is here. */
 export function piece(name: string, q: Quality): PiecePart[] | null {
   return ready.get(q)?.get(name) ?? ready.get(q === 'high' ? 'low' : 'high')?.get(name) ?? null;
+}
+
+/** What the High pack calls a big piece's lighter shape, for its table's far stand-in (lod.ts). */
+export const FAR = '~far';
+
+/**
+ * A piece as something to put in a model of its own (a card table's body, a counter): a mesh a
+ * material, each carrying its lighter shape for the far stand-ins where the pack has one. Null
+ * when the pack isn't there (a game's own dev page, a unit test): the caller has something plainer.
+ */
+export function pieceGroup(name: string, q: Quality): THREE.Group | null {
+  const parts = piece(name, q);
+  if (!parts) return null;
+  const far = piece(name + FAR, q);
+  const g = new THREE.Group();
+  g.name = name;
+  for (const part of parts) {
+    const mat = pieceMaterial(part.mat, q);
+    // shared with every other table that wears them: one leaving keeps them (table/stage.ts dispose)
+    part.geo.userData.shared = mat.userData.shared = true;
+    const mesh = new THREE.Mesh(part.geo, mat);
+    mesh.name = `${name}:${part.mat}`;
+    part.matrix.decompose(mesh.position, mesh.quaternion, mesh.scale);
+    mesh.castShadow = mesh.receiveShadow = true;
+    const light = far?.find((f) => f.mat === part.mat);
+    if (light) mesh.userData.far = { geo: light.geo, matrix: part.matrix.clone().invert().multiply(light.matrix) };
+    g.add(mesh);
+  }
+  return g;
 }

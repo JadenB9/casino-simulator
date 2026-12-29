@@ -75,3 +75,13 @@
 
 /* calm: the coin settles without the bounce */
 body.calm .cf-toss.land { animation: none; }
+
+/* On a phone (online.css, "Flat"): the coin over the ladder, this round's flips stacked at its left. */
+.os-screen.flat .cf-stage { left: 0; right: 0; top: 0; height: 296px; }
+.os-screen.flat .cf-toss { top: 58px; width: 180px; height: 180px; }
+.os-screen.flat .cf-shadow { top: 246px; width: 150px; height: 20px; }
+.os-screen.flat .cf-caption { bottom: 0; font-size: 21px; }
+.os-screen.flat .cf-flips { left: 10px; right: auto; top: 10px; width: 100px; height: auto; flex-wrap: wrap; justify-content: flex-start; gap: 6px; }
+.os-screen.flat .cf-ladder { left: 8px; right: 8px; bottom: 0; height: 84px; padding: 6px 10px; }
+.os-screen.flat .cf-step-m { font-size: 27px; line-height: 1; }
+.os-screen.flat .cf-step-n { font-size: 17px; font-weight: 600; white-space: nowrap; }

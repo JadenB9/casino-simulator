@@ -40,3 +40,11 @@
 .wh-card[hidden] { display: none; }
 .wh-card dt { font-size: 13px; font-weight: 600; color: var(--os-ink-3); }
 .wh-card dd { margin: 0; text-align: right; font-family: var(--os-num); font-size: 18px; font-variant-numeric: tabular-nums; }
+
+/* On a phone (online.css, "Flat"): the wheel at the left, its key down the right. */
+.os-screen.flat .wh-wheel { left: 10px; top: 14px; margin-left: 0; }
+.os-screen.flat .wh-hub-note { font-size: 24px; }
+.os-screen.flat .wh-key { left: auto; right: 8px; top: 14px; bottom: 14px; width: 244px; flex-direction: column; justify-content: center; }
+.os-screen.flat .wh-key-item { flex: 0 1 76px; height: auto; grid-template-columns: auto auto; justify-content: space-between; align-items: center; padding: 0 14px; border-bottom: 0; border-left: 8px solid var(--wh-face); }
+.os-screen.flat .wh-key-mult { font-size: 34px; }
+.os-screen.flat .wh-key-count { font-size: 23px; }

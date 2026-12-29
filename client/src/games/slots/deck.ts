@@ -14,6 +14,7 @@ import { mountAutoDeck, type AutoDeck } from './autodeck.ts';
 import type { SpinFn } from './auto.ts';
 import { timesBet } from './moments.ts';
 import { clock, netText, type SessionLog } from './session.ts';
+import { bottomAt } from '../../ui/area.ts';
 
 export interface DeckOpts {
   ui: HTMLElement;
@@ -289,7 +290,7 @@ export class SessionPanel {
       return;
     }
     const d = this.deck.root.getBoundingClientRect();
-    this.root.style.bottom = `${Math.round(innerHeight - d.top + 10)}px`;
+    this.root.style.bottom = `${bottomAt(d.top - 10)}px`;
     this.root.classList.add('open');
     this.deck.netBtn.setAttribute('aria-expanded', 'true');
     this.outside = (e) => {

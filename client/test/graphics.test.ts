@@ -71,13 +71,13 @@ describe('graphics options', () => {
 });
 
 describe("the floor's pixel ratio", () => {
-  async function ratio(saved: object, dpr: number) {
+  async function ratio(saved: object, dpr: number, phone = false) {
     await load(JSON.stringify(saved));
     vi.stubGlobal('window', { devicePixelRatio: dpr });
     const { PixelRatio } = await import('../src/world/bloom.ts');
     let set = 0;
     const renderer = { getPixelRatio: () => set, setPixelRatio: (v: number) => (set = v) };
-    const pr = new PixelRatio(renderer as never, 2);
+    const pr = new PixelRatio(renderer as never, 2, phone);
     return { pr, get: () => set };
   }
 
@@ -91,10 +91,36 @@ describe("the floor's pixel ratio", () => {
     // a little slow (50 a second) it stays sharp; well behind it goes on down, to three quarters
     for (let i = 0; i < 600; i++) pr.update(0.02);
     expect(get()).toBe(1.25);
-    for (let i = 0; i < 600; i++) pr.update(0.03);
-    expect(get()).toBe(0.75);
+    let least = 2;
+    for (let i = 0; i < 600; i++) {
+      pr.update(0.03);
+      least = Math.min(least, get());
+    }
+    expect(least).toBe(0.75);
     pr.set(false);
     expect(get()).toBe(1);
+  });
+
+  it('on a phone starts sharp on Low too, and stops at one where fewer pixels help', async () => {
+    const { pr, get } = await ratio({}, 3, true);
+    pr.set(false);
+    expect(get()).toBe(2);
+    // a frame that takes as long as its pixels do
+    for (let i = 0; i < 1200; i++) pr.update(Math.max(0.0167, 0.012 * get() * get()));
+    expect(get()).toBeLessThan(2);
+    expect(get()).toBeGreaterThanOrEqual(1);
+  });
+
+  it('gives the sharp picture back when the pixels are not what is slow (Low Power Mode)', async () => {
+    const { pr, get } = await ratio({}, 3, true);
+    pr.set(false);
+    let least = 2;
+    for (let i = 0; i < 1200; i++) {
+      pr.update(1 / 30);
+      least = Math.min(least, get());
+    }
+    expect(least).toBe(1);
+    expect(get()).toBe(2);
   });
 
   it('holds still on Sharp, on Fast and with the battery saver', async () => {

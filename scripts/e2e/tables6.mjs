@@ -308,7 +308,8 @@ async function shared(game) {
   await b.page.click('.lobby-go-btn');
   await a.page.waitForFunction(() => document.querySelectorAll('.party-member').length === 2, null, { timeout: 15_000 });
   for (const p of [a, b]) {
-    await p.page.click('.party-row .btn:has-text("Sit down")');
+    // (the buy-in opens by itself for whoever joins; the button is there for after a Cancel)
+    if (!(await p.page.waitForSelector('.modal input[type=number]', { timeout: 3_000 }).catch(() => null))) await p.page.click('.party-row .btn:has-text("Sit down")');
     await p.page.waitForSelector('.modal input[type=number]', { timeout: 10_000 });
     await p.page.fill('.modal input[type=number]', '2000');
     await p.page.click('.modal .btn.primary');

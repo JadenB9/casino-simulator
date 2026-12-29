@@ -121,7 +121,7 @@ export function openBarMenu(deps: BarMenuDeps): Closable {
     under.append(el('span', 'bar-about', FLOURISH[it.id] ? `${it.about} ${FLOURISH[it.id]}` : it.about));
     const does = el('span', 'bar-does-list');
     for (const d of doesWords(it.id)) {
-      const chip = el('span', `bar-does ${d.kind}`);
+      const chip = el('span', `bar-does does-${d.kind}`);
       chip.title = d.more;
       chip.append(shopIcon(`does-${d.kind}`), el('span', '', d.word));
       does.append(chip);

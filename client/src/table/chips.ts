@@ -11,6 +11,7 @@ import { tween, ease } from './tween.ts';
 import { GroundShadow, shadowPlane, softRect, type ShadowShape } from './shadow.ts';
 import { calm } from '../app/comfort.ts';
 import { savedQuality } from '../render/engine3d.ts';
+import { ONCE } from '../render/paint.ts';
 
 export const CHIP_R = 0.0197; // 39 mm across, the standard casino chip
 export const CHIP_H = 0.0033;
@@ -42,7 +43,7 @@ function inkOf(spec: ChipSpec): string {
 export function chipFaceCanvas(spec: ChipSpec, size = 256, lit = false): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = c.height = size;
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', ONCE)!;
   const r = size / 2;
   g.translate(r, r);
   g.fillStyle = spec.body;
@@ -129,7 +130,7 @@ export function chipSideCanvas(spec: ChipSpec, lit = false): HTMLCanvasElement {
   const H = lit ? 32 : 16;
   c.width = W;
   c.height = H;
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', ONCE)!;
   g.fillStyle = spec.body;
   g.fillRect(0, 0, W, H);
   g.fillStyle = spec.spots;
@@ -273,7 +274,7 @@ function faceRoughness(): THREE.CanvasTexture {
   if (gloss) return gloss;
   const c = document.createElement('canvas');
   c.width = c.height = 128;
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', ONCE)!;
   g.fillStyle = 'rgb(0, 148, 0)';
   g.fillRect(0, 0, 128, 128);
   g.fillStyle = 'rgb(0, 74, 0)';
@@ -467,7 +468,7 @@ export function chipRoll(spec: ChipSpec, count: number, around = 28): THREE.Mesh
     const c = document.createElement('canvas');
     c.width = high ? 384 : 192;
     c.height = count * row;
-    const g = c.getContext('2d')!;
+    const g = c.getContext('2d', ONCE)!;
     const W = c.width;
     for (let i = 0; i < count; i++) {
       g.fillStyle = spec.body;

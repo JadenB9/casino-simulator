@@ -5,7 +5,7 @@
 .bank-sheet { width: min(900px, 100%); }
 .bank-sheet .sheet-body { padding: 0; display: flex; min-height: 0; }
 .bank-sheet .sheet-sub { font-variant-numeric: tabular-nums; color: var(--ink-2); }
-.bank-wrap { display: grid; grid-template-columns: 190px minmax(0, 1fr); width: 100%; min-height: min(580px, calc(100vh - 140px)); }
+.bank-wrap { display: grid; grid-template-columns: 190px minmax(0, 1fr); width: 100%; min-height: min(580px, calc(var(--screen-h) - 140px)); }
 
 .bank-rail { display: flex; flex-direction: column; padding: 14px 0; border-right: 1px solid var(--line); background: rgba(var(--lift-rgb), 0.012); }
 .bank-rail-head { padding: 10px 18px 6px; font-size: 13px; color: var(--ink-3); }

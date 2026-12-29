@@ -8,11 +8,11 @@
 .photo-bar {
   position: absolute;
   left: 50%;
-  bottom: max(18px, calc(env(safe-area-inset-bottom) + 12px));
+  bottom: 18px;
   display: flex;
   align-items: center;
   gap: 10px;
-  max-width: calc(100vw - 32px);
+  max-width: calc(var(--screen-w) - 32px);
   padding: 8px 8px 8px 16px;
   border: 1px solid var(--line-strong);
   border-radius: 999px;

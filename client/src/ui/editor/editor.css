@@ -105,7 +105,7 @@ body.calm .ed-part { animation-name: front-in; }
 /* Narrow screens, and tablets held upright: the stage above, the panel as a sheet of a fixed
    height along the bottom (so a step with fewer fields doesn't move the figure), its buttons
    clear of the back chip. */
-@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+@media (max-width: 760px) and (min-height: 481px), (max-aspect-ratio: 4/5) {
   .editor { flex-direction: column; }
   .editor-stage { flex: 1; min-height: 0; }
   .editor-panel { width: 100%; height: 58vh; border-top: 1px solid var(--line); border-left: 0; border-radius: 14px 14px 0 0; box-shadow: 0 -20px 50px rgba(0, 0, 0, 0.45); animation-name: ed-sheet-in; }
@@ -136,7 +136,7 @@ body.calm .ed-part { animation-name: front-in; }
   .sw { width: 42px; height: 42px; }
   .ed-buttons .btn { height: 44px; }
 }
-@media (pointer: coarse) and (max-width: 760px), (pointer: coarse) and (max-aspect-ratio: 4/5) {
+@media (pointer: coarse) and (max-width: 760px) and (min-height: 481px), (pointer: coarse) and (max-aspect-ratio: 4/5) {
   .editor-panel { height: 58dvh; }
 }
 /* A tablet upright: the back chip has its name beside its arrow there, so the buttons start
@@ -146,8 +146,8 @@ body.calm .ed-part { animation-name: front-in; }
   .editor-panel { height: 52vh; height: 52dvh; }
 }
 /* A phone on its side: the panel a little narrower, its head and foot slimmer. */
-@media (max-height: 480px) and (min-width: 761px) {
-  .editor-panel { width: 380px; }
+@media (max-height: 480px) and (min-aspect-ratio: 4/5) {
+  .editor-panel { width: min(380px, 54vw); background: var(--sheet-solid); box-shadow: 80px 0 0 var(--sheet-solid), 0 80px 0 var(--sheet-solid), 80px 80px 0 var(--sheet-solid); }
   .editor-panel .sheet-head { padding: 10px 18px 8px; }
   .editor-panel .sheet-sub { display: none; }
   .ed-steps { margin: 0 14px 2px; }
@@ -157,9 +157,23 @@ body.calm .ed-part { animation-name: front-in; }
   .ed-foot { padding: 8px 18px 10px; gap: 4px; }
   .ed-state { min-height: 0; }
   .ed-status { font-size: 14px; }
-  .ed-view { bottom: 10px; }
+  /* up the stage's right edge, clear of the back chip in its corner */
+  .ed-view { top: 50%; right: 10px; bottom: auto; left: auto; flex-direction: column; padding: 4px; transform: translateY(-50%); }
+  .ed-view-sep { width: 20px; height: 1px; margin: 3px 0; }
   .ed-view-hint { display: none; }
 }
-@media (max-height: 480px) and (min-width: 761px) and (pointer: coarse) {
+@media (max-height: 480px) and (min-aspect-ratio: 4/5) and (pointer: coarse) {
   .ed-step { height: 40px; }
+}
+/* the smallest phones upright: the view's buttons in two columns, or the top one leaves the stage */
+/* upright its colour runs on under the home bar */
+@media (max-aspect-ratio: 4/5) and (pointer: coarse) { .editor-panel { box-shadow: 0 80px 0 var(--sheet-solid), 0 -8px 40px rgba(0, 0, 0, 0.35); } }
+@media (max-height: 600px) and (max-aspect-ratio: 4/5) {
+  .ed-view { display: grid; grid-template-columns: auto auto; border-radius: 26px; }
+  .ed-view-sep { display: none; }
+  /* and the panel its height for the choices themselves */
+  .editor-panel { height: 62vh; height: 62dvh; }
+  .editor-panel .sheet-sub, .ed-step-note { display: none; }
+  .editor-panel .sheet-head { padding: 10px 16px 8px; }
+  .ed-foot { padding: 6px 16px 10px 58px; }
 }

@@ -42,3 +42,11 @@
 
 /* calm: the crash is said in red, without the jolt */
 body.calm .cs-overlay.crashed .cs-mult { animation: none; }
+
+/* On a phone (online.css, "Flat"): the flight alone, the players in the panel. */
+.os-screen.flat .cs-board { padding: 0; }
+.os-screen.flat .cs-body { grid-template-columns: minmax(0, 1fr); }
+.os-screen.flat .cs-graph { border: 0; border-radius: 0; }
+.os-screen.flat .cs-round { left: auto; right: 34px; top: 30px; font-size: 20px; }
+.os-screen.flat .cs-sub { font-size: 21px; }
+.os-more .cs-players { max-height: 236px; }

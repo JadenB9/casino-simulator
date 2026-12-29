@@ -29,6 +29,7 @@ import { holdKeyboard, isTyping, overlayCount } from '../keyboard.ts';
 import { RoomLog, SendGate, chatLook, continues, mentions, nameHue, type RoomId } from './model.ts';
 import { isKey, keyLabel, keyed } from '../keys.ts';
 import { siteLink } from '../menu/parts.ts';
+import { uiArea } from '../area.ts';
 
 /** Where a room's lines go out: FloorLink.say, or the table socket. False while it's down. */
 export interface RoomLink {
@@ -80,6 +81,9 @@ interface Room {
   /** The newest line drawn, for running the next one on under the same name. */
   last: ChatLine | null;
 }
+
+/** A phone on its side. */
+const SIDEWAYS = typeof matchMedia === 'function' ? matchMedia('(pointer: coarse) and (max-height: 480px)') : null;
 
 export class ChatPanel {
   readonly root = el('section', 'chat pass');
@@ -136,7 +140,16 @@ export class ChatPanel {
     this.dock.append(icon('chat'), el('span', 'chat-dock-label', 'Chat'), this.dockBadge, kc);
     // Idle on a touch screen the dock stays under the log: a tap there starts typing.
     // (v7.2: on a touch screen the chat button closes an open chat again; with a keyboard it goes to the box)
-    this.dock.addEventListener('click', () => (!this.open ? this.show(true, true) : touchScreen() ? this.show(false) : this.focus()));
+    // On a touch screen it opens the whole box, unpinned, to read: the keyboard comes up when the
+    // line is tapped, and a tap outside puts it all away. (It used to open pinned, which there is
+    // only the newest few lines, with nowhere to type, and nothing at all in a quiet room.)
+    this.dock.addEventListener('click', () => {
+      if (!touchScreen()) return this.open ? this.focus() : this.show(true, true);
+      const whole = this.open && !this.root.classList.contains('idle');
+      this.show(false);
+      if (!whole) this.show(true);
+    });
+    keepTyping(this.dock);
 
     // The open box: tabs and switches, the log, the line.
     const head = el('div', 'chat-head');
@@ -254,7 +267,8 @@ export class ChatPanel {
     // v7: unpinned, a click anywhere outside the chat puts it away
     const outside = (e: PointerEvent) => {
       if (!this.visible || !this.open || this.pinned || this.mutedLeft() > 0) return;
-      if (e.target instanceof Node && root.contains(e.target)) return;
+      // (nor its own button, which may stand in the HUD: that closes it by itself)
+      if (e.target instanceof Node && (root.contains(e.target) || this.dock.contains(e.target))) return;
       this.input.blur();
       this.show(false);
       this.paintLook();
@@ -285,7 +299,7 @@ export class ChatPanel {
     // above it while it's up, so the line being typed stays in sight.
     const vv = window.visualViewport;
     const keyboard = () => {
-      const kb = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0;
+      const kb = vv ? Math.max(0, uiArea().bottom - vv.height - vv.offsetTop) : 0;
       root.style.setProperty('--chat-kb', `${Math.round(kb)}px`);
     };
     vv?.addEventListener('resize', keyboard);
@@ -312,6 +326,7 @@ export class ChatPanel {
     if (!on) {
       this.input.blur();
       clearInterval(this.placeTimer);
+      this.home();
       this.paintLook();
       return;
     }
@@ -429,6 +444,7 @@ export class ChatPanel {
     for (const t of this.peekTimers) clearTimeout(t);
     this.peekTimers.clear();
     for (const off of this.offs) off();
+    this.dock.remove();
     this.root.remove();
   }
 
@@ -459,6 +475,8 @@ export class ChatPanel {
     }
     this.paintLook();
     this.place();
+    // (placed, the log may be shorter than it was: the newest line still in view)
+    if (on) this.toBottom();
   }
 
   private pin(): void {
@@ -731,7 +749,7 @@ export class ChatPanel {
   private paintLook(): void {
     const look = chatLook({ visible: this.visible, open: this.open, pinned: this.pinned, typing: this.release !== null });
     this.root.classList.toggle('idle', look === 'idle');
-    this.dock.hidden = look === 'box';
+    this.dock.hidden = look === 'box' && !this.dock.classList.contains('in-hud');
     // the newest lines in view, whatever was scrolled to while typing
     if (look === 'idle') this.toBottom();
   }
@@ -799,6 +817,21 @@ export class ChatPanel {
   }
 
   /**
+   * Where the button lives: in its corner, or, at a table on a phone on its side, among the HUD's
+   * buttons (every other place there is a game's: its meters, its bar, its cards).
+   */
+  private home(): void {
+    const bar = SIDEWAYS?.matches && this.visible ? this.deps.root.querySelector<HTMLElement>('.hud:has(.hud-table:not([hidden])) .hud-right') : null;
+    if (bar ? this.dock.parentElement === bar : this.dock.parentElement === this.root) return;
+    this.dock.classList.toggle('in-hud', bar !== null);
+    this.root.classList.toggle('docked', bar !== null);
+    if (bar) bar.insertBefore(this.dock, bar.querySelector('.hud-more-btn'));
+    else this.root.insertBefore(this.dock, this.box);
+    this.placed = '';
+    this.paintLook();
+  }
+
+  /**
    * Share the corner with whatever the table keeps there, measured, since each game lays out its
    * own: rise above the panels low in our column (baccarat's meters, a wide action bar on a narrow
    * screen), and let the log give up height to stay under the ones higher up (a lobby's party
@@ -806,15 +839,17 @@ export class ChatPanel {
    * hides a few numbers for a moment, never the party's buttons.
    */
   private place = (): void => {
+    this.home();
     if (!this.visible) return;
     // (idle on a touch screen the box stands beside the dock, which keeps the corner)
     const compact = this.root.classList.contains('idle') && document.documentElement.classList.contains('touch-ui');
     const shown = this.open && !compact ? this.box : this.dock;
     const r0 = shown.getBoundingClientRect();
-    if (r0.width === 0) return;
+    if (r0.width === 0 || (shown === this.dock && this.dock.classList.contains('in-hud'))) return;
     // Unlifted, from the CSS's own base (not the live rect: `bottom` is transitioned, and a
     // reading taken mid-way would be off), at the log's full height.
-    const bottom = innerHeight - (parseFloat(getComputedStyle(this.root).getPropertyValue('--chat-base')) || 18);
+    // (at the box's own place: its button may be up in the HUD, or tight against the bottom edge)
+    const bottom = uiArea().bottom - (parseFloat(getComputedStyle(this.root).getPropertyValue('--chat-base')) || 18);
     const log = Math.min(232, Math.max(120, innerHeight * 0.3));
     const height = shown === this.box ? shown.offsetHeight - this.scroller.offsetHeight + log : shown.offsetHeight;
     const top = bottom - height;

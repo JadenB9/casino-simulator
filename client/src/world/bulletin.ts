@@ -10,6 +10,7 @@ import { openSheet, type Sheet } from '../ui/menu/sheet.ts';
 import type { Spot } from './interact.ts';
 import type { FloorPlan } from './layout.ts';
 import { FURNITURE } from './furniture-spec.ts';
+import { ONCE } from '../render/paint.ts';
 
 interface News {
   title: string;
@@ -25,10 +26,10 @@ interface News {
 export const NEWS: readonly News[] = [
   {
     title: 'A new look',
-    where: 'Casino 1.6',
-    short: 'Real people, real light, and cards, chips and dice that move like them',
+    where: 'Casino 1.9',
+    short: 'Every table, machine and chair made again; sharper, and at home on a phone',
     long: () =>
-      'The same casino and the same games, looking like the real thing. The dealers, the staff and you are lifelike people. Every room is lit by its own lamps, with marble, walnut, brass and silk that catch them. Sit down and the table lamp throws real shadows from your chips, the cards bend as they are dealt and turned, and the dice bounce and tumble. If it runs slowly, Settings has Quality and Contact shading.',
+      'Every table, slot machine, chair, bar and lamp is made again: padded armrests with cup holders, carved mahogany and brass, real glass on the machines. The picture is sharper, and the doors open sooner. On a phone every game fits the screen either way up, with the buttons where your thumbs are. And the people are lifelike, every room is lit by its own lamps, and the cards bend, the chips topple into stacks and the dice bounce off the rail as real ones would.',
   },
   {
     title: 'The new HUD',
@@ -115,7 +116,7 @@ function drawBoard(): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', ONCE)!;
   // cork, a brass edge, pinned cards
   g.fillStyle = '#4a3322';
   g.fillRect(0, 0, W, H);

@@ -8,6 +8,7 @@ import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
 import { el, button } from '../../ui/kit.ts';
 import { holdKeyboard } from '../../ui/keyboard.ts';
 import { AUTO_SPINS, SpinDriver, autoCount, type AutoStops, type SpinFn } from './auto.ts';
+import { bottomAt, uiArea } from '../../ui/area.ts';
 
 /** The last stops chosen, for the next machine this visit. */
 let remembered: AutoStops = { spins: 25, below: null, winOver: null, feature: true };
@@ -208,8 +209,8 @@ export function mountAutoDeck(o: AutoDeckOpts): AutoDeck {
    */
   function place(root: HTMLElement) {
     const d = o.deck.getBoundingClientRect();
-    root.style.bottom = `${Math.round(innerHeight - d.top + 10)}px`;
-    root.style.right = `${innerWidth >= 1000 && innerHeight > 480 ? 16 : Math.max(10, Math.round(innerWidth - d.right))}px`;
+    root.style.bottom = `${bottomAt(d.top - 10)}px`;
+    root.style.right = `${innerWidth >= 1000 && innerHeight > 480 ? 16 : Math.max(10, Math.round(uiArea().right - d.right))}px`;
   }
 
   function row(label: string, control: HTMLElement): HTMLElement {

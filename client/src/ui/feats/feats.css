@@ -5,7 +5,7 @@
 
 /* ---------------------------------------------------------------- the sheet */
 
-.feats-sheet { --ft-top: clamp(0px, 6vh - 24px, 40px); width: min(960px, 100%); align-self: start; margin-top: var(--ft-top); max-height: calc(100vh - 48px - var(--ft-top)); }
+.feats-sheet { --ft-top: clamp(0px, 6vh - 24px, 40px); width: min(960px, 100%); align-self: start; margin-top: var(--ft-top); max-height: calc(var(--screen-h) - 48px - var(--ft-top)); }
 .feats-sheet .sheet-body { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 
 .ft-stats { flex: none; grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -110,7 +110,7 @@
 }
 
 @media (pointer: coarse) {
-  .feats-sheet { max-height: calc(100dvh - 48px - var(--ft-top)); }
+  .feats-sheet { max-height: calc(var(--screen-h) - 48px - var(--ft-top)); }
 }
 /* A phone on its side: the figures and controls on short rows, and the sheet scrolls, so the list
    (which scrolls in its own frame) can have its height. */
@@ -120,14 +120,14 @@
   .ft-stats .stat-value { font-size: 17px; }
   .ft-titles { margin: 8px 0 6px; }
   .ft-tools { margin-bottom: 8px; }
-  .ft-main { flex: none; height: calc(100dvh - 120px); min-height: 220px; }
+  .ft-main { flex: none; height: calc(var(--screen-h) - 120px); min-height: 220px; }
 }
 
 /* ---------------------------------------------------------------- the unlock card */
 
 /* Under the HUD's right-hand buttons (and a lobby's party panel), above the table's panels. */
 .ft-cards { position: fixed; top: calc(var(--below-party) + 6px); right: 16px; z-index: 24; display: grid; justify-items: end; }
-.ft-card { position: relative; display: flex; align-items: center; gap: 14px; width: min(360px, calc(100vw - 32px)); padding: 12px 18px 13px 16px; border-color: var(--line-strong); color: var(--ink); text-align: left; cursor: pointer; overflow: hidden; animation: ft-in 0.42s var(--ease); }
+.ft-card { position: relative; display: flex; align-items: center; gap: 14px; width: min(360px, calc(var(--screen-w) - 32px)); padding: 12px 18px 13px 16px; border-color: var(--line-strong); color: var(--ink); text-align: left; cursor: pointer; overflow: hidden; animation: ft-in 0.42s var(--ease); }
 .ft-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: linear-gradient(var(--accent-hi), var(--accent)); }
 .ft-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ft-card { box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(var(--accent-hi-rgb), 0.08), 0 0 26px rgba(var(--accent-hi-rgb), 0.14); }

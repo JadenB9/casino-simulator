@@ -169,6 +169,13 @@ vec4 gradeFinish( vec4 c, vec2 uv ) {
   return c;
 }`;
 
+/**
+ * How much of a pixel's own difference from its four neighbours is added back: textures, lettering and
+ * edges come out crisp again after the smoothing and the upscaling to the screen. What it gives is
+ * held between the darkest and the brightest of the five, so no edge gets a halo.
+ */
+const SHARPEN = { high: 0.55, low: 0.9 };
+
 /** High's last pass: three's OutputShader (tone mapping, sRGB) with the grade round it. */
 const GRADE_VERTEX = /* glsl */ `
 precision highp float;
@@ -188,9 +195,21 @@ uniform sampler2D tDiffuse;
 #include <tonemapping_pars_fragment>
 #include <colorspace_pars_fragment>
 ${GRADE_PARS}
+uniform vec2 uTexel;
 varying vec2 vUv;
+// brightness on a scale like the eye's (0 to 1), from linear light, and back
+float seen( vec3 c ) { float l = max( dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ), 0.0 ); return sqrt( l / ( 1.0 + l ) ); }
 void main() {
   vec4 c = texture2D( tDiffuse, vUv );
+  float m = seen( c.rgb );
+  float n = seen( texture2D( tDiffuse, vUv + vec2( 0.0, uTexel.y ) ).rgb );
+  float s = seen( texture2D( tDiffuse, vUv - vec2( 0.0, uTexel.y ) ).rgb );
+  float e = seen( texture2D( tDiffuse, vUv + vec2( uTexel.x, 0.0 ) ).rgb );
+  float w = seen( texture2D( tDiffuse, vUv - vec2( uTexel.x, 0.0 ) ).rgb );
+  float to = clamp( m + ( m - 0.25 * ( n + s + e + w ) ) * ${SHARPEN.high.toFixed(2)}, min( m, min( min( n, s ), min( e, w ) ) ), max( m, max( max( n, s ), max( e, w ) ) ) );
+  to = min( to * to, 0.9999 );
+  float was = min( m * m, 0.9999 );
+  c.rgb *= was > 1e-6 ? ( to / ( 1.0 - to ) ) / ( was / ( 1.0 - was ) ) : 1.0;
   c.rgb *= uBalance;
   c.rgb = AgXToneMapping( c.rgb );
   c.rgb = gradeDisplay( c.rgb );
@@ -206,8 +225,9 @@ void main() {
 export function fxaaFragment(): string | null {
   const tap = /vec4 Sample\(\s*sampler2D\s+tex2D,\s*vec2 uv\s*\)\s*\{\s*return texture\(\s*tex2D,\s*uv\s*\);\s*\}/;
   const end = /gl_FragColor = ApplyFXAA\(\s*tDiffuse,\s*resolution\.xy,\s*vUv\s*\);/;
+  const kept = /return Sample\(\s*tex2D,\s*uv\s*\);/g;
   const src = FXAAShader.fragmentShader;
-  if (!tap.test(src) || !end.test(src)) return null;
+  if (!tap.test(src) || !end.test(src) || src.match(kept)?.length !== 2) return null;
   return `#include <tonemapping_pars_fragment>
 ${GRADE_PARS}
 ${src
@@ -223,6 +243,15 @@ ${src
       c.rgb = gradeDisplay( AgXToneMapping( c.rgb * uBalance ) );
       return sRGBTransferOETF( c );
     }`,
+  )
+  // what isn't an edge, and an edge once smoothed: its own detail brought up (SHARPEN)
+  .replace(
+    kept,
+    `vec4 c = Sample( tex2D, uv );
+      float was = dot( c.rgb, vec3( 0.3, 0.59, 0.11 ) );
+      float to = clamp( was + ( was - 0.25 * ( luminance.n + luminance.e + luminance.s + luminance.w ) ) * ${SHARPEN.low.toFixed(2)}, min( was, luminance.lowest ), max( was, luminance.highest ) );
+      c.rgb *= to / max( was, 1e-3 );
+      return c;`,
   )
   .replace(end, 'gl_FragColor = gradeFinish( ApplyFXAA( tDiffuse, resolution.xy, vUv ), vUv );')}`;
 }
@@ -281,7 +310,7 @@ export class Bloom {
     this.setLook(FLOOR_BLOOM);
     this.sceneRT = new THREE.WebGLRenderTarget(this.size.x, this.size.y, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(this.size.x, this.size.y) });
     this.postRT = new THREE.WebGLRenderTarget(this.size.x, this.size.y, { type: THREE.HalfFloatType, depthBuffer: false });
-    this.gradeMat = new THREE.RawShaderMaterial({ name: 'FloorGrade', uniforms: gradeUniforms(), vertexShader: GRADE_VERTEX, fragmentShader: GRADE_FRAGMENT, depthTest: false, depthWrite: false });
+    this.gradeMat = new THREE.RawShaderMaterial({ name: 'FloorGrade', uniforms: { ...gradeUniforms(), uTexel: { value: new THREE.Vector2(1, 1) } }, vertexShader: GRADE_VERTEX, fragmentShader: GRADE_FRAGMENT, depthTest: false, depthWrite: false });
     this.gradeQuad = new FullScreenQuad(this.gradeMat);
     // Low's smoothing draws the scene into a half-float target first: only where that's allowed
     const ext = r.extensions;
@@ -473,6 +502,7 @@ export class Bloom {
     // (no glow, no shading: the resolved scene goes straight to the grade)
     renderer.setRenderTarget(null);
     this.paint(this.gradeMat.uniforms, renderer, source);
+    (this.gradeMat.uniforms.uTexel!.value as THREE.Vector2).set(1 / this.size.x, 1 / this.size.y);
     this.gradeQuad.render(renderer);
   }
 
@@ -510,15 +540,23 @@ function tail(n: number): number {
 
 /** The fewest pixels (a screen pixel's share, each way) High draws on a card that can't keep up. */
 const LEAST = 0.75;
+/** And a phone on Low: at one, its picture is already a third of the screen's own each way. */
+const LEAST_PHONE = 1;
+
+/** Drawing the fewest pixels must take this much off a frame, or the pixels weren't what was slow. */
+const HELPED = 0.85;
 
 /**
- * Pixel ratio on High: start at min(devicePixelRatio, 2); step down 0.25 when the
- * 90th-percentile frame is over 17 ms for two seconds (to 1.25; on to LEAST when it's over 23), back
- * up when under 12 ms for eight, but never within half a minute of stepping down. Every step resizes the canvas, which stalls the page
- * while the GPU catches up (a fifth of a second or more on a busy machine), so a frame rate hovering
- * near the line mustn't see-saw. The Resolution option (render/graphics.ts) can hold it instead:
- * Sharp at the screen's own, Fast at one (three quarters on Low); and the battery saver's thirty
- * frames a second would read as slow frames, so it holds it too.
+ * Pixel ratio on High, and on a phone or tablet: start at min(devicePixelRatio, 2); step down 0.25
+ * when the 90th-percentile frame is over 17 ms for two seconds (to 1.25; on down when it's over 23,
+ * a phone in half steps), back up when under 12 ms for eight, but never within half a minute of
+ * stepping down. Every step resizes the canvas, which stalls the page while the GPU catches up (a
+ * fifth of a second or more on a busy machine), so a frame rate hovering near the line mustn't
+ * see-saw. If the fewest pixels are no faster than the most, something else sets the pace (an iPhone
+ * in Low Power Mode shows thirty frames a second whatever it draws), and the sharp picture comes
+ * back. The Resolution option (render/graphics.ts) can hold it instead: Sharp at the screen's own,
+ * Fast at one (three quarters on Low); and the battery saver's thirty frames a second would read as
+ * slow frames, so it holds it too. Low on a computer always draws one.
  */
 export class PixelRatio {
   /** The last 60 frame times (ms), as a ring. */
@@ -532,14 +570,22 @@ export class PixelRatio {
   private enabled = false;
   private high = false;
   private max = 1;
+  private least = LEAST;
+  /** The middling frame (ms) before the first step down, and with the fewest pixels when those didn't help. */
+  private first = 0;
+  private floor = 0;
+  /** Whether the pixels have been tried and found not to be what's slow, or to be: no more trying. */
+  private settled = false;
   current = 1;
   private readonly offPrefs: () => void;
   private prefs: Readonly<GraphicsPrefs> = graphicsPrefs();
 
   constructor(
     private readonly renderer: THREE.WebGLRenderer,
-    /** The engine's ceiling (2, a phone's 1.5). */
+    /** The engine's ceiling. */
     private readonly ceiling = 2,
+    /** A phone or tablet: Low adapts as well, from the screen's own sharpness. */
+    private readonly phone = false,
   ) {
     this.offPrefs = followGraphicsPrefs((p) => {
       const changed = p.resolution !== this.prefs.resolution || p.fps !== this.prefs.fps;
@@ -553,9 +599,13 @@ export class PixelRatio {
     const dpr = window.devicePixelRatio || 1;
     const res = this.prefs.resolution;
     const auto = res === 'auto';
-    // adapting only on High's Auto at full frame rate
-    this.enabled = high && auto && this.prefs.fps === 'full';
-    this.max = res === 'sharp' ? Math.min(dpr, this.ceiling) : res === 'fast' ? (high ? Math.min(1, dpr) : 0.75) : high ? Math.min(dpr, this.ceiling) : 1;
+    const full = high || this.phone;
+    // adapting only on Auto at full frame rate
+    this.enabled = full && auto && this.prefs.fps === 'full';
+    this.least = high ? LEAST : LEAST_PHONE;
+    this.max = res === 'sharp' ? Math.min(dpr, this.ceiling) : res === 'fast' ? (high ? Math.min(1, dpr) : 0.75) : full ? Math.min(dpr, this.ceiling) : 1;
+    this.first = this.floor = 0;
+    this.settled = false;
     this.apply(this.max);
   }
 
@@ -585,12 +635,36 @@ export class PixelRatio {
       this.slow = this.fast = 0;
     }
     this.since += dt;
+    if (this.slow > 2) this.down(far >= m);
+    else if (this.fast > 8 && this.current < this.max && this.since > 30) this.apply(Math.min(this.max, this.current + 0.25));
+  }
+
+  /** Two slow seconds: fewer pixels, unless they've been shown not to matter. */
+  private down(far: boolean): void {
+    const now = this.middling();
+    if (this.floor > 0 && !this.settled) {
+      // back at the sharp picture after the fewest pixels didn't help: it stays, unless it's worse
+      this.settled = true;
+      if (now > this.floor / HELPED) this.apply(this.least);
+      return;
+    }
+    if (this.settled) return;
+    if (this.first === 0) this.first = now;
     // under a pixel and a quarter it shows, so only for a card that's well behind (under 45 a second)
-    const next = this.current > 1.25 ? Math.max(1.25, this.current - 0.25) : far >= m && this.current > LEAST ? Math.max(LEAST, this.current - 0.25) : this.current;
-    if (this.slow > 2 && next < this.current) {
+    const step = far && this.phone ? 0.5 : 0.25;
+    const next = this.current > 1.25 ? Math.max(1.25, this.current - step) : far && this.current > this.least ? Math.max(this.least, this.current - 0.25) : this.current;
+    if (next < this.current) {
       this.apply(next);
       this.since = 0;
-    } else if (this.fast > 8 && this.current < this.max && this.since > 30) this.apply(Math.min(this.max, this.current + 0.25));
+    } else if (this.current <= this.least && this.max > this.least && now > this.first * HELPED) {
+      this.floor = now;
+      this.apply(this.max);
+    }
+  }
+
+  /** The median of the last frames (ms). */
+  private middling(): number {
+    return this.samples.slice(0, this.count).sort()[this.count >> 1]!;
   }
 
   private apply(pr: number): void {

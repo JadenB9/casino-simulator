@@ -62,7 +62,7 @@ function drawAttract(g: CanvasRenderingContext2D, w: number, h: number): void {
 export const wheel: GameClientModule = {
   game: 'wheel',
   footprint: PC_FOOTPRINT,
-  createModel: () => pcModel({ attract: attractTexture(drawAttract), accent: ACCENT }),
+  createModel: ({ quality }) => pcModel({ quality, attract: attractTexture(drawAttract), accent: ACCENT }),
   seats: () => [{ position: PC_SEAT, yaw: Math.PI }],
   playPose: () => pcPose(),
 
@@ -104,6 +104,7 @@ export const wheel: GameClientModule = {
     card.hidden = true;
     board.append(wheelView.root, key, card);
     screen.main.append(board);
+    screen.flatBoard({ w: [760, 860], h: 504 });
 
     // The bet panel.
     const riskSeg = new SegChoice(RISKS.map((r) => ({ value: r, label: RISK_NAMES[r] })), risk, (r) => {

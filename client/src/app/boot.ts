@@ -16,6 +16,8 @@ import { HIGH_TIER, seatWorld } from '../world/stations.ts';
 import { RemotePlayers, type SeatPose } from '../world/remote-players.ts';
 import { FloorLink, byteToYaw } from '../net/presence.ts';
 import { GAMES, loadView } from '../games/index.ts';
+import { keepPicture, takeSpot, type Spot } from './picture.ts';
+import { aside } from '../world/aside.ts';
 import { openTableFlow, PartyPanel, withParty, type TableChoice } from '../ui/lobby/index.ts';
 import { closeTableFlows, InviteHub } from '../ui/lobby/index.ts'; // v6 invite6
 import { ensureOwnLook, isNewPlayer, mountHud, mountLogin, mountMenu, openBank, openEditor, openOnboarding, openProfile, openSettings, overlayCount, type Hud, type MenuHandle } from '../ui/menu/index.ts';
@@ -90,6 +92,22 @@ export async function boot(): Promise<void> {
   app = new App(engine, world, sfx, ui);
   // Handles for the console and the headless checks; nothing here can move money.
   (window as unknown as { casino: unknown }).casino = { engine, world, app, session };
+  // a phone that takes the graphics away (app/picture.ts): the page loads again, back where you were
+  const playing = app;
+  keepPicture({
+    canvas: engine.renderer.domElement,
+    spot: () => playing.spot(),
+    onLost: () => {
+      engine.paused = true;
+      if (fill) fill.style.width = '0%';
+      if (note) note.textContent = 'Bringing the picture back';
+      document.getElementById('boot')?.classList.remove('done');
+    },
+    onGiveUp: () => {
+      document.getElementById('boot')?.classList.add('done');
+      playing.pictureLost();
+    },
+  });
   await app.start(saved);
   // the first frames put the floor on the GPU (the first is long): behind the loading screen, not
   // on the login screen where they would hold up typing
@@ -101,6 +119,8 @@ interface OpenTable {
   session: TableSession;
   /** The lobby's party panel; it goes with the view, or with the table if no view ever came. */
   party: PartyPanel | null;
+  /** Which table it is, to sit down at it again (app/picture.ts). */
+  choice: TableChoice;
   /** Bought in (not just watching). */
   seated: boolean;
   /** The seat the camera was last moved to. */
@@ -135,6 +155,8 @@ class App {
   private away: AwayHandle | null = null;
   /** Coming back from away: the floor keeps you where you stand rather than where it last saw you. */
   private comingBack = false;
+  /** The table to sit straight back down at (app/picture.ts). */
+  private backTo: { station: string; choice: TableChoice } | null = null;
   /** Walking when we went away (or at a table, which puts us back on the floor): walking again after. */
   private awayWalking = false;
   /** v6 bank6: money from other players, told on the floor, while the floor is connected. */
@@ -287,16 +309,46 @@ class App {
   async start(saved: Promise<Profile | null>): Promise<void> {
     this.world.player.setEnabled(false);
     const profile = await saved;
+    const back = takeSpot();
     if (profile) {
       session.set(profile);
+      if (back && !isNewPlayer(profile)) {
+        // the floor may have forgotten us: the first position we send says where we stand
+        this.world.player.teleport(back.x, back.z, back.yaw);
+        this.comingBack = true;
+      }
       this.connectFloor();
       // a new player who reloads half way through picking a look carries on picking it
       if (isNewPlayer(profile)) this.onboard();
+      else if (back) this.carryOn(back);
       else this.showMenu();
       return;
     }
     api.forgetToken();
     this.showLogin();
+  }
+
+  // --- the picture coming back (app/picture.ts) ------------------------------------------------
+
+  /** Where you are, for the page that loads next; null in the menu, where it lands anyway. */
+  spot(): Spot | null {
+    if (!this.hud || this.away || this.stopped) return null;
+    const { x, z, yaw } = this.world.player.state();
+    return { x, z, yaw, ...(this.table ? { table: { station: this.table.station.id, choice: this.table.choice } } : {}) };
+  }
+
+  /** The page loaded itself again: straight back onto the floor, and to the table you were at. */
+  private carryOn(back: Spot): void {
+    this.enterFloor();
+    const station = back.table && this.world.stations.find((s) => s.id === back.table!.station);
+    if (!station) return;
+    this.backTo = { station: station.id, choice: back.table!.choice };
+    this.world.enter(station);
+  }
+
+  /** It was taken away again and again: nothing more happens until the player says so. */
+  pictureLost(): void {
+    this.halt('The picture keeps stopping', "This device keeps taking the casino's graphics away, usually because it is short of memory. Close some other apps or tabs, then try again. Your chips are safe.", 'Try again');
   }
 
   // --- login and the menu --------------------------------------------------------------------
@@ -452,7 +504,12 @@ class App {
     link.on('hello', (you, first) => {
       // A tab that takes over from another one carries on where that one stood. Coming back from
       // away, the floor forgot us; the first position we send puts us back where we stand.
-      if (first && !this.table && !this.comingBack) this.world.player.teleport(you.x / 100, you.z / 100, byteToYaw(you.r));
+      if (first && !this.table && !this.comingBack) {
+        const yaw = byteToYaw(you.r);
+        const others = [...link.players.values()].map((p) => ({ x: (p.last?.x ?? p.info.x) / 100, z: (p.last?.z ?? p.info.z) / 100 }));
+        const p = aside({ x: you.x / 100, z: you.z / 100 }, yaw, others, (q, r) => this.world.collider.resolve(q, r));
+        this.world.player.teleport(p.x, p.z, yaw);
+      }
       this.comingBack = false;
     });
     link.on('online', (n) => {
@@ -738,7 +795,10 @@ class App {
       return;
     }
     // v6 invite6: an invite being joined sits straight down at its table
-    const choice = jailed ?? this.invites?.claim(station) ?? await openTableFlow({
+    // the table you had when the picture went, held for you (app/picture.ts)
+    const kept = this.backTo?.station === station.id ? this.backTo.choice : null;
+    this.backTo = null;
+    const choice = jailed ?? this.invites?.claim(station) ?? kept ?? await openTableFlow({
       game: station.game,
       variant: station.variant,
       floor: this.link,
@@ -820,7 +880,7 @@ class App {
         onFeat: (m) => this.feats?.tableFeat(m, current() ? (fn) => table!.afterShown(fn) : undefined),
       },
     );
-    this.table = { station, session: table, party, seated: false, posed: null };
+    this.table = { station, session: table, party, choice, seated: false, posed: null };
     // A lobby table has a chat room of its own (members only); a solo table doesn't.
     const socket = table.socket;
     this.chat?.setTable(choice.kind === 'lobby' ? { say: (text) => socket.send({ t: 'say', text }) } : null);

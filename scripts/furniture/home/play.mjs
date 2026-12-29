@@ -1,9 +1,10 @@
 // What a room is played in: the grand piano, the pool table, the air hockey table, the arcade
 // cabinet, the pinball machine and the jukebox. Every name and picture on them is made up (prints.mjs).
 
-import { HUE, Item, Soup, TAU, ball, box, card, curve, cushion, cutout, dim, disc, front, grid, knob, lathe, lerp, linear, loft, mixed, noise, plate, rectPlan, ring, rng, rod, roundRect, slab, smooth, steps, sweep, tube, turned, vec } from './kit.mjs';
+import { HUE, Item, Soup, TAU, ball, box, card, curve, cushion, cutout, dim, disc, front, grid, knob, lathe, lerp, linear, loft, plate, rectPlan, ring, rng, rod, roundRect, slab, smooth, steps, sweep, tube, turned, vec } from './kit.mjs';
 import { print } from './prints.mjs';
 import { APT } from './plan.mjs';
+import { jukebox } from './jukebox.mjs';
 
 const H = APT.height;
 const Q = Math.PI / 2;
@@ -500,76 +501,6 @@ function arcadePinball(d, lib) {
 }
 
 // --- the jukebox -----------------------------------------------------------------------------------------------------------------
-
-function jukebox(d, lib) {
-  const o = new Item('jukebox');
-  const [W, sh] = [0.44, 0.8]; // half its width, and where the arch springs
-  const k = seg(d, 24, 11);
-  const arch = (r, foot = 0) => [[-r, foot], ...steps(k, (t) => [-Math.cos(t * Math.PI) * r, sh + Math.sin(t * Math.PI) * r])].concat([[r, foot]]);
-  const solid = (r, foot, z0, z1, mat, c, ease = 0.008) => o.add(mat, cutout(arch(r, foot).reverse(), z1 - z0, { ease, crease: 50 }).at({ z: z0 }), c);
-  solid(W, 0.06, -0.28, 0.2, 'walnut', 0.85);
-  o.add('nero', slab(-W - 0.02, W + 0.02, 0, 0.065, -0.28, 0.25, 0.006));
-  solid(W - 0.035, 0.09, 0.2, 0.235, 'paint', linear('#4a0d14'));
-  const along = (r, z, foot = 0.1) => arch(r, foot).map(([x, y]) => [x, y, z]);
-  // chrome beads either side of the bubble tubes
-  for (const [r, z, w] of [[W - 0.008, 0.222, 0.011], [W - 0.098, 0.238, 0.0085], [W - 0.2, 0.238, 0.0085]]) o.add('metal', tube(along(r, z), w, seg(d, 9, 5)), HUE.chrome);
-  // the tubes: amber turning to rose and green up the arch, light in them, bubbles rising
-  const glow = [['#ff7a00', W - 0.053, 0.026], ['#ff1446', W - 0.149, 0.03]];
-  for (const [i, [c, r, w]] of glow.entries()) {
-    const path = curve(along(r, 0.236, 0.13), seg(d, 2, 1));
-    const lit = tube(path, w * (d ? 0.78 : 0.73), seg(d, 10, 6)).paint(([x, y]) => mixed(linear(c), i ? linear('#0ac860') : linear('#ffb400'), smooth(0.35, 1.15, y + 0.06 * noise(x * 6, y * 6))));
-    o.add('matte', lit, 1, 0.3);
-    o.add('glass', tube(path, w, seg(d, 12, 7)), linear('#a87a4a'));
-    if (d) {
-      const rnd = rng(9 + i);
-      for (let q = 0; q < 34; q++) {
-        const p = path[Math.floor(rnd() * path.length)];
-        o.add('matte', ball(0.003 + rnd() * 0.003, 6, 4).at({ x: p[0] + (rnd() - 0.5) * w * 0.9, y: p[1] + (rnd() - 0.5) * 0.03, z: 0.236 + w * 0.8 }), linear('#ffe8b0'), 0.5);
-      }
-    }
-  }
-  for (const s of [-1, 1]) for (const r of [W - 0.053, W - 0.149]) o.add('metal', [lathe([[0.03, 0.105], [0.034, 0.112], [0.034, 0.135], [0.028, 0.142]], seg(d, 18, 9)).at({ x: s * r, z: 0.236 }), ...[0.4, 0.72].map((y) => lathe([[0.031, y], [0.034, y + 0.005], [0.031, y + 0.01]], seg(d, 18, 9)).at({ x: s * r, z: 0.236 }))], HUE.chrome);
-  // the window: a hundred records on their edges, one on the turntable, the arm across it
-  const R = W - 0.212;
-  const win = [[-R, 0.72], ...steps(k, (t) => [-Math.cos(t * Math.PI) * R, sh + Math.sin(t * Math.PI) * R]), [R, 0.72]].reverse();
-  o.add('matte', cutout(win, 0.002, { ease: 0 }).at({ z: 0.236 }), linear('#1a0c10'));
-  const m = seg(d, 34, 14);
-  for (let i = 0; i < m; i++) {
-    const x = lerp(-0.17, 0.17, i / (m - 1));
-    o.add('paint', lathe([[0, -0.0009], [0.044, -0.0009], [0.044, 0.0009], [0, 0.0009]], seg(d, 14, 8), { crease: 30 }).at({ rz: Q, rx: 0.2 }).at({ x, y: 0.9, z: 0.247 }), i % 5 === 0 ? linear('#a01a2a') : HUE.char, 0.12);
-  }
-  o.add('metal', [slab(-0.185, 0.185, 0.848, 0.856, 0.237, 0.262, 0.001), slab(-0.185, 0.185, 0.944, 0.95, 0.237, 0.245, 0.001)], HUE.chrome);
-  const disk = (r0, r1, y, mat, c) => o.add(mat, lathe([[r1, y], [r1, y + 0.0015], [r0, y + 0.002]], seg(d, 30, 12)).at({ rx: 1.15 }).at({ y: 0.79, z: 0.25 }), c);
-  disk(0.02, 0.066, 0, 'paint', HUE.ink);
-  disk(0, 0.022, 0.0022, 'paint', linear('#d8902a'));
-  o.add('metal', tube(curve([[0.1, 0.8, 0.255], [0.085, 0.835, 0.268], [0.035, 0.815, 0.27]], seg(d, 4, 2)), 0.0035, 6), HUE.chrome);
-  o.add('matte', cutout(win.map(([x, y]) => [x * 0.985, lerp(y, 0.85, 0.02)]).slice(1, -1), 0.0004, { ease: 0 }).at({ z: 0.2372 }), linear('#ffb060'), 0.13);
-  // the title strips on their slope, lit; the keys under them
-  const desk = { rx: -0.5 };
-  const T = (s) => s.at(desk).at({ y: 0.645, z: 0.262 });
-  o.add('metal', T(slab(-R - 0.012, R + 0.012, -0.078, 0.078, -0.03, 0, 0.004)), HUE.chrome);
-  o.add('sheet', T(card(-R + 0.002, R - 0.002, -0.066, 0.066, 0.0018, print('titles'))), 1, 0.3);
-  const keys = seg(d, 16, 10);
-  o.add('metal', slab(-R - 0.012, R + 0.012, 0.52, 0.572, 0.235, 0.3, 0.006), HUE.chrome);
-  for (let i = 0; i < keys; i++) o.add('paint', slab(lerp(-R + 0.004, R - 0.004, i / keys) + 0.0015, lerp(-R + 0.004, R - 0.004, (i + 1) / keys) - 0.0015, 0.53, 0.562, 0.3, 0.312, 0.003), i % 4 === 3 ? linear('#d42a30') : HUE.ivory, 0.12);
-  // the grille: a sunburst of chrome over red cloth, the name lit in the middle
-  o.add('felt', slab(-R - 0.005, R + 0.005, 0.11, 0.515, 0.234, 0.238, 0), linear('#8a1a20'));
-  const rays = seg(d, 15, 9);
-  for (let i = 0; i <= rays; i++) {
-    const a = lerp(-1.25, 1.25, i / rays);
-    const reach = Math.min(0.4, (R - 0.004) / Math.max(0.001, Math.abs(Math.sin(a))), 0.385 / Math.cos(a));
-    o.add('metal', rod([Math.sin(a) * 0.05, 0.125 + Math.cos(a) * 0.05 * 0.9, 0.245], [Math.sin(a) * reach, 0.125 + Math.cos(a) * reach, 0.245], 0.0038, seg(d, 6, 4)), HUE.chrome);
-  }
-  for (const r of [0.13, 0.25, 0.36]) o.add('metal', tube(steps(seg(d, 21, 9), (t) => { const a = lerp(-1.25, 1.25, t); const q = Math.min(r, (R - 0.004) / Math.max(0.001, Math.abs(Math.sin(a)))); return [Math.sin(a) * q, 0.125 + Math.cos(a) * q, 0.248]; }), 0.0035, seg(d, 6, 4)), HUE.chrome);
-  o.add('metal', slab(-0.128, 0.128, 0.262, 0.342, 0.245, 0.262, 0.006), HUE.chrome);
-  o.add('sheet', card(-0.12, 0.12, 0.268, 0.336, 0.2636, print('jukefront')), 1, 0.42);
-  o.add('metal', slab(-R - 0.005, R + 0.005, 0.095, 0.115, 0.232, 0.256, 0.004), HUE.chrome);
-  // the coin slot, a crest on top, chrome fins down its shoulders
-  o.add('metal', slab(0.3, 0.33, 0.6, 0.66, 0.232, 0.27, 0.003), HUE.chrome);
-  o.add('matte', slab(0.3135, 0.3165, 0.615, 0.645, 0.27, 0.2704, 0), HUE.black);
-  o.add('metal', [lathe([[0.034, 0], [0.03, 0.012], [0.012, 0.018], [0.016, 0.026], [0, 0.034]], seg(d, 18, 9)).at({ y: sh + W - 0.003, z: -0.02 }), ...[-0.13, 0.09].map((z) => tube(arch(W + 0.003, 0.09).map(([x, y]) => [x, y, z]), 0.006, seg(d, 7, 4)))], HUE.chrome);
-  return o.finish(d, lib, { reach: 0.15 });
-}
 
 export const PLAY = {
   'piano-ebony': piano(false),

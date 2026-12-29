@@ -6,6 +6,7 @@ import { el } from '../../ui/kit.ts';
 import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
 import { type SymbolId, SPOTS, symbolAt, spotOf, paysLabel, callFor } from '../../../../shared/src/games/bigsix/rules.ts';
 import { badgeCanvas } from './art.ts';
+import { putTip, uiArea } from '../../ui/area.ts';
 
 /** The last twenty stops, and under them how often each symbol has come up in the table's longer log. */
 export class History {
@@ -131,10 +132,9 @@ export class Tooltip {
     this.root.hidden = false;
     const w = this.root.offsetWidth || 200;
     const h = this.root.offsetHeight || 60;
-    const left = above ? x - w / 2 : x + 22 + w > innerWidth ? x - 22 - w : x + 22;
+    const left = above ? x - w / 2 : x + 22 + w > uiArea().right ? x - 22 - w : x + 22;
     const top = above ? y - h - 48 : y - 34 - h;
-    this.root.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, left))}px`;
-    this.root.style.top = `${Math.max(8, top)}px`;
+    putTip(this.root, w, h, left, top);
   }
 
   hide(): void {

@@ -20,6 +20,7 @@ import { glyph, type GlyphName } from './glyphs.ts';
 import { keycap } from './parts.ts';
 import { overlayCount } from './sheet.ts';
 import { pinCard } from './pin.ts';
+import { uiArea } from '../area.ts';
 
 const DONE_KEY = 'casino.guide';
 /** Set (to '1') by a headless check that wants the tour; see autoStarts(). */
@@ -214,9 +215,11 @@ export function startGuide(deps: GuideDeps): Closable | null {
   const place = () => {
     if (!up) return;
     const m = MARKS[at]!;
-    const r = shown(m.target?.() ?? null);
-    const vw = innerWidth;
-    const vh = innerHeight;
+    const on = shown(m.target?.() ?? null);
+    const a = uiArea();
+    const r = on && new DOMRect(on.left - a.left, on.top - a.top, on.width, on.height);
+    const vw = a.width;
+    const vh = a.height;
     const cw = card.offsetWidth;
     const ch = card.offsetHeight;
     let key = 'free';

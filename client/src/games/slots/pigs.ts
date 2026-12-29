@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { PIGS, type PigSymbol } from '../../../../shared/src/games/slots/pigs.ts';
-import { at, box, merge, panel, slab } from './cabinet.ts';
+import { at, box, panel, slab } from './cabinet.ts';
 import { registerSkin } from './build.ts';
 import { disclaimers, roundRect, text, type OverlaySpec, type Skin, type SkinLayout, type TopperParts } from './skin.ts';
 
@@ -845,7 +845,7 @@ function topper(l: SkinLayout): TopperParts {
   gable.lineTo(0, 0.16);
   gable.closePath();
   const roof = slab(gable, 0.16, 0.006, -0.05).applyMatrix4(at(0, l.top + signH, 0));
-  const face = panel(l.width - 0.1, signH - 0.03, SIGN_FACE, at(0, l.top + signH / 2, 0.08 + 0.002));
+  const face = panel(l.width - 0.1, signH - 0.03, SIGN_FACE, at(0, l.top + signH / 2, 0.08 + 0.0026));
   const trim = [
     // eaves along the roof's foot and the ridge beam
     box(l.width + 0.04, 0.014, 0.19, at(0, l.top + signH + 0.004, 0.03)),
@@ -863,15 +863,7 @@ function topper(l: SkinLayout): TopperParts {
   }
   spots.push(new THREE.Vector3(0, l.top + signH + 0.175, 0.12));
   colors.push(new THREE.Color('#ffd36b'));
-  const strip = (x: number, y0: number, y1: number, z: number) => {
-    const geo = box(0.01, y1 - y0, 0.01, at(x, (y0 + y1) / 2, z));
-    const c = new THREE.Color('#ffb347');
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: geo.getAttribute('position').count }, () => [c.r, c.g, c.b]).flat(), 3));
-    return geo;
-  };
-  const e = l.width / 2 + 0.002;
-  const leds = merge([strip(-e, 0.9, 1.46, 0.272), strip(e, 0.9, 1.46, 0.272)]);
-  return { body: [sign, roof], trim, printed: [face], bulbs: { spots, colors, radius: 0.009 }, leds };
+  return { body: [sign, roof], trim, printed: [face], bulbs: { spots, colors, radius: 0.009 }, glow: ['#ffb36b', '#ffb36b'] };
 }
 
 const LINE_COLORS = ['#ffd36b', '#ff8a5d', '#7fd3ff', '#9dff7a', '#ff6b8b', '#c79bff', '#ffe98a', '#4fe3c1', '#ffb0d0', '#b5e8ff'];

@@ -25,10 +25,13 @@ import { ActionBar } from './actionbar.ts';
 import { advise, bannerOf, distOf, estimateEquity, onBoard, positionOf } from './advice.ts';
 import { holdemFelt, dealerButton, slotPoint, slotEdge, slotYaw, boardPoint, oval, BOARD_SCALE, DEALER_POINT, TOP_Y } from './table.ts';
 import { around } from '../../table/fit.ts';
+import { uiArea } from '../../ui/area.ts';
 import { hideNearChairs } from './model.ts';
 import './holdem.css';
 
 const SVG = 'http://www.w3.org/2000/svg';
+/** A phone, either way up: its plates are smaller (holdem.css). */
+const SMALL = matchMedia('(max-width: 560px), (max-height: 480px)');
 /** A batch this far behind the server is drawn without animating. */
 const SKIP_MS = 2_500;
 /** Your own two cards are drawn a little larger: they're in your hand, nearest the camera. */
@@ -247,6 +250,42 @@ export function mountHoldem(ctx: TableViewCtx): TableView {
     }
   }
 
+  /**
+   * A plate whose player sits at the screen's edge slides in from it (`translate`: the label
+   * renderer owns transform). A few times a second: the seats don't move, the view does at first.
+   */
+  let platesAt = 0;
+  const onScreen = new THREE.Vector3();
+  function keepPlatesIn(): void {
+    const now = performance.now();
+    if (now - platesAt < 200) return;
+    platesAt = now;
+    if (SMALL.matches) {
+      // turned over far enough to see, as on the felt
+      const seen = (ms: readonly CardMesh[]) => ms.filter((m) => Math.cos(m.rotation.x) > 0.2).map((m) => m.card).filter((c): c is Card => c !== null);
+      bar.cards(seen(mySeat !== null ? seats[mySeat]?.cards ?? [] : []), seen(board));
+    }
+    const area = uiArea();
+    // on its side a phone's bar stands at the right of the table: the plates keep clear of it
+    const beside = innerHeight <= 480 && !bar.root.hidden && bar.root.classList.contains('he-live') ? bar.root.getBoundingClientRect().left : area.right;
+    const right = Math.min(area.right, beside);
+    const camera = stage.engine.camera;
+    const at = seats.map((o) => {
+      onScreen.copy(o.label.position);
+      stage.root.localToWorld(onScreen).project(camera);
+      return { x: ((onScreen.x + 1) / 2) * innerWidth, half: o.plate.offsetWidth / 2 };
+    });
+    seats.forEach((o, i) => {
+      const { x, half } = at[i]!;
+      if (half === 0) return;
+      const lo = area.left + 4 + half - x;
+      const hi = right - 4 - half - x;
+      const dx = Math.round(lo > 0 ? lo : hi < 0 ? hi : 0);
+      const want = dx === 0 ? '' : `${dx}px 0`;
+      if (o.plate.style.translate !== want) o.plate.style.translate = want;
+    });
+  }
+
   function layout(): void {
     seats.forEach((o, seat) => {
       const k = slot(seat);
@@ -264,7 +303,8 @@ export function mountHoldem(ctx: TableViewCtx): TableView {
         return new THREE.Vector3(p.x, TOP_Y, p.z);
       }),
       // (a little more than the plate's own size: it's a label of fixed size, larger on the table when the view widens)
-      seats.map((_, seat) => around(plateAt(slot(seat)), 0.18, 0.05)),
+      // (smaller on a phone: holdem.css)
+      seats.map((_, seat) => around(plateAt(slot(seat)), SMALL.matches ? 0.15 : 0.18, SMALL.matches ? 0.13 : 0.05)),
     );
   }
 
@@ -310,7 +350,7 @@ export function mountHoldem(ctx: TableViewCtx): TableView {
     const k = slot(seat);
     clearCards(o);
     o.plate.hidden = !sv;
-    o.betTag.hidden = true;
+    showBet(o, 0);
     if (!sv) {
       o.bet.set(0);
       return;
@@ -323,7 +363,7 @@ export function mountHoldem(ctx: TableViewCtx): TableView {
     setStack(o, sv.stack, sv.allIn);
     const st = statusText(sv, view);
     o.status.textContent = st;
-    o.status.hidden = st === '';
+    o.status.hidden = st === '' && !(SMALL.matches && sv.bet > 0);
     o.status.dataset.kind = sv.won > 0 && view.phase === 'results' ? 'win' : sv.allIn ? 'allin' : sv.folded ? 'fold' : sv.last ?? '';
     o.plate.classList.toggle('he-turn', view.turn?.seat === seat);
     o.plate.classList.toggle('he-folded', sv.folded && view.phase !== 'results');
@@ -335,10 +375,14 @@ export function mountHoldem(ctx: TableViewCtx): TableView {
       o.cards = sv.cards.map((c, i) => placeCard(c, k, i));
     }
     o.bet.set(sv.bet);
-    if (sv.bet > 0) {
-      o.betTag.hidden = false;
-      o.betTag.textContent = money(sv.bet);
-    }
+    showBet(o, sv.bet);
+  }
+
+  /** What a seat has in front of it: a tag by its chips, or on a phone after the word under its plate (the tags would lie on the plates). */
+  function showBet(o: SeatObj, amount: Cents): void {
+    o.betTag.hidden = amount <= 0;
+    o.betTag.textContent = amount > 0 ? money(amount) : '';
+    o.status.dataset.bet = o.betTag.textContent;
   }
 
   function dim(m: CardMesh, on: boolean): void {
@@ -668,7 +712,7 @@ export function mountHoldem(ctx: TableViewCtx): TableView {
         for (const o of seats) {
           clearCards(o);
           o.bet.set(0);
-          o.betTag.hidden = true;
+          showBet(o, 0);
           o.plate.classList.remove('he-winner', 'he-turn');
           o.status.hidden = true;
         }
@@ -742,7 +786,7 @@ export function mountHoldem(ctx: TableViewCtx): TableView {
         const k = slot(e.seat);
         if (o) {
           o.status.hidden = false;
-          o.status.textContent = e.move === 'call' ? `Call ${money(e.added)}` : e.move === 'bet' || e.move === 'raise' ? `${MOVE_LABEL[e.move]} ${money(e.total)}` : MOVE_LABEL[e.move]!;
+          o.status.textContent = SMALL.matches ? MOVE_LABEL[e.move]! : e.move === 'call' ? `Call ${money(e.added)}` : e.move === 'bet' || e.move === 'raise' ? `${MOVE_LABEL[e.move]} ${money(e.total)}` : MOVE_LABEL[e.move]!;
           o.status.dataset.kind = e.move;
           o.plate.classList.remove('he-turn');
         }
@@ -751,10 +795,7 @@ export function mountHoldem(ctx: TableViewCtx): TableView {
           if (o) setStack(o, o.shown - e.added, e.move === 'allin');
           await slideChips(e.added, railAt(k), betAt(k), 280);
           o?.bet.set(e.total);
-          if (o) {
-            o.betTag.hidden = false;
-            o.betTag.textContent = money(e.total);
-          }
+          if (o) showBet(o, e.total);
           sfx.play(e.move === 'allin' ? 'chips-stack' : 'chip-lay');
         } else if (e.move === 'check') sfx.play('chips-handle', { volume: 0.35 });
         if (e.move === 'fold' && o) {
@@ -778,7 +819,7 @@ export function mountHoldem(ctx: TableViewCtx): TableView {
               const amount = o.bet.amount;
               const from = o.bet.position.clone();
               o.bet.set(0);
-              o.betTag.hidden = true;
+              showBet(o, 0);
               await slideChips(amount, from, potAt(0, 1), 320);
             }),
           );
@@ -1042,6 +1083,7 @@ export function mountHoldem(ctx: TableViewCtx): TableView {
     },
     update() {
       tickTimers();
+      keepPlatesIn();
     },
     dispose() {
       chairsBack();

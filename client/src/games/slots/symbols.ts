@@ -3,6 +3,7 @@
 // strips, the pay glass rows and the help screen, so every picture of a symbol is the same one.
 
 import { NEON, SEVENS, WILD, type MachineId, type NeonSymbol } from '../../../../shared/src/games/slots/machines.ts';
+import { ONCE } from '../../render/paint.ts';
 
 type G = CanvasRenderingContext2D;
 
@@ -396,7 +397,7 @@ function stripCanvas(machine: MachineId, reel: number, scale: number): HTMLCanva
     const strip = NEON.strips[reel]!;
     canvas.width = w;
     canvas.height = strip.length * h;
-    const g = canvas.getContext('2d')!;
+    const g = canvas.getContext('2d', ONCE)!;
     g.fillStyle = SCREEN_NIGHT;
     g.fillRect(0, 0, canvas.width, canvas.height);
     // a faint screen raster
@@ -414,7 +415,7 @@ function stripCanvas(machine: MachineId, reel: number, scale: number): HTMLCanva
   const stops = m.reels[reel]!;
   canvas.width = w;
   canvas.height = stops.length * h;
-  const g = canvas.getContext('2d')!;
+  const g = canvas.getContext('2d', ONCE)!;
   g.fillStyle = STRIP_CREAM;
   g.fillRect(0, 0, canvas.width, canvas.height);
   paperGrain(g, canvas.width, canvas.height, reel + 1);
@@ -437,7 +438,7 @@ function blurCanvas(src: HTMLCanvasElement, spanPx: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = Math.max(1, src.width >> 1);
   c.height = Math.max(1, src.height >> 1);
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', ONCE)!;
   const n = 14;
   for (let i = 0; i < n; i++) {
     const off = ((i / (n - 1) - 0.5) * spanPx) / 2;

@@ -23,7 +23,7 @@ import { session } from '../../app/session.ts';
 import { tween, wait, ease } from '../../table/tween.ts';
 import { celebrate } from '../../table/celebrate.ts';
 import type { SpinTiming } from './reels.ts';
-import { bulbMaterial, buttonAtUv, candleColor, playFace } from './cabinet.ts';
+import { bulbMaterial, buttonAtUv, candleColor, frameFace } from './cabinet.ts';
 import { blink, calm, wave } from '../../app/comfort.ts';
 import { bankMaterial, ReelBank } from './bank.ts';
 import { buildSkinned, payMatrix, skinEntry, winMeterAt, type SkinnedHandle } from './build.ts';
@@ -104,7 +104,7 @@ export function mountSkinned(ctx: TableViewCtx): TableView {
   const l = skin.layout;
   const { handle, owned } = findCabinet(ctx, id);
   // the face, and whatever moving part the skin adds (the Cherry Wheel over the glass)
-  ctx.stage.board(playFace(handle.skin.layout), Object.values(handle.extra));
+  const frame = frameFace(ctx.stage, handle.skin.layout, Object.values(handle.extra));
   const sound = new MachineSound(ctx.sfx, stepper ? 'stepper' : 'video');
   let disposed = false;
 
@@ -535,6 +535,7 @@ export function mountSkinned(ctx: TableViewCtx): TableView {
       featureTag(`Free game ${e.spin} of ${r.games} · won ${formatMoney(r.running)}`);
       await wait(450);
     }
+    frame.whole(false);
     sound.startWhir();
     await reels.spin(e.stops, (i) => timing(stepper, i), (i) => sound.reelStop(i));
     sound.stopWhir();
@@ -558,6 +559,7 @@ export function mountSkinned(ctx: TableViewCtx): TableView {
     if (lineWin > 0 && (beats || e.wheel || e.blowdown || free)) showWin(e);
 
     if (e.wheel) {
+      frame.whole(true);
       // the Cherry Wheel: the BONUS symbols that did it ringed, the bulbs flashing, the wheel turned
       const rings = scatterCells(e.stops, false);
       drawOverlay({ rings, keep: keepFor(overlay.lines, rings) });
@@ -897,6 +899,7 @@ export function mountSkinned(ctx: TableViewCtx): TableView {
 
     dispose() {
       disposed = true;
+      frame.dispose();
       unTips();
       ctx.kit.tip(null);
       removeEventListener('pointerdown', onPointer);

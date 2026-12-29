@@ -17,6 +17,12 @@ import { PIT_CEILING, type FloorPlan, type PlannedRoom } from '../layout.ts';
 
 /** Surface-map texels per metre. */
 export const TEXELS = 12;
+/**
+ * How far out from a room's edge its walls' light is traced, metres: clear of the panelling and its
+ * rail. Whatever hangs further out than this covers the points behind it, so it takes the volume's
+ * light instead (render/gi.ts); reading the wall's, a picture in a deep frame would be black.
+ */
+export const WALL_SKIN = 0.09;
 /** Volume points per metre. */
 export const PER_M = 2;
 /** The volume's height: its layers, half a metre apart from 0.25 m up. */

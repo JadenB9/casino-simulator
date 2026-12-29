@@ -114,7 +114,7 @@ html.touch-ui .world-prompt { display: none !important; }
   right: 16px;
   bottom: 170px;
   z-index: 2;
-  max-width: calc(100vw - 32px);
+  max-width: calc(var(--screen-w) - 32px);
   padding: 7px 13px 8px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
@@ -162,7 +162,7 @@ html.touch-ui .world-prompt { display: none !important; }
   align-items: center;
   gap: 12px;
   width: max-content;
-  max-width: calc(100vw - 48px);
+  max-width: calc(var(--screen-w) - 48px);
   padding: 12px 16px 12px 13px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
@@ -199,7 +199,7 @@ body.calm .touch-act, body.calm .touch-caption, body.calm .touch-note { animatio
 @media (max-width: 520px) {
   .touch-ride { bottom: 206px; }
   /* upright, the right-hand column is the buttons' (the gun's go up it): the caption over the stick */
-  .touch-caption { right: auto; left: 16px; bottom: 222px; max-width: calc(100vw - 210px); }
+  .touch-caption { right: auto; left: 16px; bottom: 222px; max-width: calc(var(--screen-w) - 210px); }
 }
 /* v7.2: a phone on its side is short: the round buttons in one row along the foot, right to left
    (action, punch, ride, then the gun's two: arms.css), under anything down the right-hand side */

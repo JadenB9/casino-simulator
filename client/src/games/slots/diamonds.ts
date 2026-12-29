@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { DIAMONDS } from '../../../../shared/src/games/slots/diamonds.ts';
-import { at, box, merge, slab, uvFromBounds } from './cabinet.ts';
+import { at, box, slab, uvFromBounds } from './cabinet.ts';
 import { drawStepperSymbol } from './symbols.ts';
 import { registerSkin } from './build.ts';
 import { disclaimers, rays, roundRect, text, type Skin, type SkinLayout, type TopperParts } from './skin.ts';
@@ -334,21 +334,12 @@ function topper(l: SkinLayout): TopperParts {
   const trim = [box(0.2, 0.014, 0.14, at(0, l.top + 0.072, z0 + 0.05))];
   const face = new THREE.ShapeGeometry(gemShape(0.9, 0.06 + 0.018), 1).toNonIndexed();
   uvFromBounds(face, GEM_FACE);
-  const printed = [face.applyMatrix4(at(0, l.top, z0 + 0.1 + 0.002))];
+  const printed = [face.applyMatrix4(at(0, l.top, z0 + 0.1 + 0.0026))];
   // bulbs along the gem's edge, ice white and blue in turn
   const edge = gemShape(1.04, 0.06 - 0.008);
   const spots = edge.getSpacedPoints(30).slice(0, -1).map((p) => new THREE.Vector3(p.x, l.top + p.y, z0 + 0.1 + 0.012));
   const colors = spots.map((_, i) => new THREE.Color(i % 2 ? '#8fc2ff' : '#f2f8ff'));
-  // ice-blue edge light down both front corners of the cabinet
-  const strip = (x: number, y0: number, y1: number, z: number) => {
-    const g = box(0.01, y1 - y0, 0.01, at(x, (y0 + y1) / 2, z));
-    const c = new THREE.Color('#7fc4ff');
-    g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: g.getAttribute('position').count }, () => [c.r, c.g, c.b]).flat(), 3));
-    return g;
-  };
-  const e = l.width / 2 + 0.002;
-  const leds = merge([strip(-e, 0.14, 0.7, 0.236), strip(e, 0.14, 0.7, 0.236), strip(-e, 0.9, 1.4, 0.254), strip(e, 0.9, 1.4, 0.254)]);
-  return { body, trim, printed, bulbs: { spots, colors, radius: 0.011 }, leds };
+  return { body, trim, printed, bulbs: { spots, colors, radius: 0.011 }, glow: ['#7fc4ff', '#7fc4ff'] };
 }
 
 export const DIAMONDS_SKIN: Skin = {

@@ -67,6 +67,8 @@ if (v.point !== null) {
   await page.waitForTimeout(300);
   shots.push(await shot('7-after-roll'));
   for (let i = 0; i < 3; i++) {
+    // (a seven out takes everything down, and nobody rolls with nothing on the layout)
+    if (!Object.keys((await view()).bets[0] ?? {}).length) break;
     v = await roll();
     if (v.point === null && !v.bets[0]?.pass) break;
   }

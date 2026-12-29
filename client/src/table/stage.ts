@@ -53,6 +53,12 @@ export class TableStage {
     this.fit.setBoard(parts);
   }
 
+  /** `board`, and the lens may come in on it up to `most` times where there's room (a phone's few centimetres). */
+  boardNear(most: number, ...parts: BoardPart[]): void {
+    this.fit.setBoard(parts);
+    this.fit.most = most;
+  }
+
   /**
    * The camera is going to another shot (table-local pose) where these parts must show (the
    * wheel as the ball drops); `shot(null)` when it comes back to the resting pose.

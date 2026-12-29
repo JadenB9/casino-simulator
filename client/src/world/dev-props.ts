@@ -36,7 +36,7 @@ const floorMat = (name: string): THREE.Material =>
     ? new THREE.MeshStandardMaterial({ color: '#cfe0e4', transparent: true, opacity: 0.18, roughness: 0.05 })
     : new THREE.MeshBasicMaterial({ color: name === 'fire' ? '#ff9a3a' : name === 'case-light' ? '#fff2dc' : '#3a6a8a' });
 
-const pieces = await loadPieces(quality, 16, q.get('pack') === 'preview' ? `furniture-${quality}.preview.glb` : undefined);
+const pieces = await loadPieces(quality, 16, q.get('pack') === 'preview' ? `furniture-${quality}.preview.bin` : undefined);
 const show = q.get('show')?.split(',') ?? [...pieces.keys()];
 const turn = (Number(q.get('turn') ?? 0) * Math.PI) / 180;
 const perRow = Number(q.get('row') ?? Math.ceil(Math.sqrt(show.length * 1.8)));

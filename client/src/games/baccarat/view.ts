@@ -39,6 +39,7 @@ import {
   boardPoints, commissionBox, handSlot, parseRegion, polar, regionId, seatAngle, sectorPoints, spotCentre,
 } from './layout.ts';
 import './baccarat.css';
+import { putTip } from '../../ui/area.ts';
 
 type ResultEvent = Extract<BaccaratEvent, { type: 'result' }>;
 
@@ -521,8 +522,7 @@ export class BaccaratTable implements TableView {
       el('span', 'bc-tip-meta', `${formatMoney(lim.min)} to ${formatMoney(lim.max)}${mine ? ` · your bet ${formatMoney(mine)}` : ''}${this.maxNote(s.spot)}`),
     );
     this.tip.hidden = false;
-    this.tip.style.left = `${Math.min(innerWidth - 260, e.clientX + 16)}px`;
-    this.tip.style.top = `${Math.max(8, e.clientY - 70)}px`;
+    putTip(this.tip, 252, 60, e.clientX + 16, e.clientY - 70);
   };
 
   /** With Max picked, what a click on this spot would put down. */

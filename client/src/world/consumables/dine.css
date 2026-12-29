@@ -13,7 +13,7 @@
 .dine-act:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .dine-card-note { grid-column: 1 / -1; font-size: 13px; color: var(--ink-3); }
 
-.dine-chips { display: flex; flex-wrap: wrap; gap: 6px; max-width: min(520px, calc(100vw - 32px)); }
+.dine-chips { display: flex; flex-wrap: wrap; gap: 6px; max-width: min(520px, calc(var(--screen-w) - 32px)); }
 .dine-chip { position: relative; display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 10px 0 9px; background: var(--glass); border: 1px solid var(--line); border-radius: 13px; overflow: hidden; font-size: 13.5px; color: var(--ink-2); animation: dine-in 0.3s var(--ease); }
 .dine-chip-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dot, var(--accent)); box-shadow: 0 0 8px var(--dot, var(--accent)); }
 .dine-chip-name { color: var(--ink); }

@@ -28,9 +28,9 @@
 .tc-meters .down { color: var(--lose); }
 
 /* over the room, not a panel: on the theme's glass so it reads in either theme */
-.tc-rules-btn { position: fixed; top: calc(var(--below-hud) + 98px); left: 16px; height: 30px; font-size: 14px; background: var(--glass); backdrop-filter: blur(10px); }
+.btn.tc-rules-btn { position: fixed; top: calc(var(--below-hud) + 98px); left: 16px; height: 30px; font-size: 14px; background: var(--glass); backdrop-filter: blur(10px); }
 .tc-rules-btn[aria-expanded='true'] { border-color: var(--accent-hi); color: var(--accent-hi); }
-.tc-rules { position: fixed; top: calc(var(--below-hud) + 138px); left: 16px; width: 360px; max-height: calc(100vh - var(--below-hud) - 240px); overflow: auto; padding: 12px 16px 14px; font-size: 15px; line-height: 1.38; color: var(--ink-2); }
+.tc-rules { position: fixed; top: calc(var(--below-hud) + 138px); left: 16px; width: 360px; max-height: calc(var(--screen-h) - var(--below-hud) - 240px); overflow: auto; padding: 12px 16px 14px; font-size: 15px; line-height: 1.38; color: var(--ink-2); }
 .tc-rules[hidden] { display: none; }
 .tc-rules h3 { margin: 2px 0 6px; font-family: var(--display); font-size: 18px; font-weight: 700; color: var(--ink-hi); }
 .tc-rules p { margin: 6px 0; }
@@ -57,25 +57,25 @@
    is measured against the visible screen. */
 @media (pointer: coarse) {
   .tc-keys { display: none; }
-  .tc-rules { max-height: calc(100dvh - var(--below-hud) - 240px); }
+  .tc-rules { max-height: calc(var(--screen-h) - var(--below-hud) - 240px); }
 }
 /* Phones and tablets upright: the decision bar above the back chip, like the tray. */
 @media (max-aspect-ratio: 1/1) {
   .tc-decide { bottom: 54px; }
 }
 @media (max-width: 560px) {
-  .tc-decide { flex-wrap: wrap; justify-content: center; width: calc(100vw - 20px); max-width: 440px; padding: 8px 10px 10px; }
+  .tc-decide { flex-wrap: wrap; justify-content: center; width: calc(var(--screen-w) - 20px); max-width: 440px; padding: 8px 10px 10px; }
   .tc-decide .btn { flex: 1 1 40%; min-width: 0; }
   .tc-hint { flex: 1 0 100%; text-align: center; margin: 0; }
   .tc-meters { left: 10px; gap: 2px 12px; padding: 6px 12px; font-size: 16px; }
   .tc-rules-btn { left: 10px; }
-  .tc-rules { left: 10px; right: 10px; width: auto; max-height: calc(100dvh - var(--below-hud) - 314px); }
+  .tc-rules { left: 10px; right: 10px; width: auto; max-height: calc(var(--screen-h) - var(--below-hud) - 314px); }
 }
 /* On its side: slimmer bars, and the rules card opens on the right where there's height for it. */
 @media (max-height: 480px) {
-  .tc-decide { bottom: max(8px, env(safe-area-inset-bottom, 0px)); padding: 6px 10px; }
+  .tc-decide { bottom: 8px; padding: 6px 10px; }
   .tc-decide .btn { min-width: 130px; }
   .tc-meters { left: 10px; gap: 0 12px; padding: 5px 12px; font-size: 16px; }
   .tc-rules-btn { top: calc(var(--below-hud) + 82px); left: 10px; }
-  .tc-rules { top: var(--below-hud); left: auto; right: 10px; width: min(380px, 50vw); max-height: calc(100vh - var(--below-hud) - 76px); max-height: calc(100dvh - var(--below-hud) - 76px); }
+  .tc-rules { top: var(--below-hud); left: auto; right: 10px; width: min(380px, 50vw); max-height: calc(var(--screen-h) - var(--below-hud) - 76px); }
 }

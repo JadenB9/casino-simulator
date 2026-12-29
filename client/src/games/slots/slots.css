@@ -65,7 +65,7 @@
 .slots-line { position: absolute; transform: translate(-50%, 0); padding: 2px 10px; border-radius: 4px; background: rgba(8, 7, 24, 0.86); border: 1px solid rgba(255, 255, 255, 0.35); color: #fff; font-size: 14px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* (max-content: at left 50% it would otherwise shrink to the half screen to its right and wrap) */
-.slots-banner { position: fixed; top: 34%; left: 50%; transform: translate(-50%, -50%); width: max-content; max-width: calc(100vw - 24px); display: grid; justify-items: center; gap: 4px; padding: 18px 42px; text-align: center; text-wrap: balance; border-radius: 10px; background: rgba(6, 5, 18, 0.82); border: 2px solid rgba(64, 214, 255, 0.7); pointer-events: none; animation: slots-in 0.35s var(--ease); transition: opacity 0.24s var(--ease), scale 0.24s var(--ease); }
+.slots-banner { position: fixed; top: 34%; left: 50%; transform: translate(-50%, -50%); width: max-content; max-width: calc(var(--screen-w) - 24px); display: grid; justify-items: center; gap: 4px; padding: 18px 42px; text-align: center; text-wrap: balance; border-radius: 10px; background: rgba(6, 5, 18, 0.82); border: 2px solid rgba(64, 214, 255, 0.7); pointer-events: none; animation: slots-in 0.35s var(--ease); transition: opacity 0.24s var(--ease), scale 0.24s var(--ease); }
 .slots-banner .tier { font-family: 'Tilt Neon', var(--ui); font-size: 64px; line-height: 1; text-transform: uppercase; letter-spacing: 0.06em; color: #fff; text-shadow: 0 0 10px #ff4fd8, 0 0 28px #ff4fd8; }
 .slots-banner .amount { font-family: var(--meter); font-size: 34px; color: #ffb347; text-shadow: 0 0 10px rgba(255, 150, 40, 0.6); }
 .slots-banner[hidden] { display: none; }
@@ -77,7 +77,7 @@
 
 /* The count-up meter: an LED win meter that sits just under the celebration banner. Once the count
    can be cut short it says so; landing on the total, the amount gives a small pop. */
-.slots-countup { position: fixed; top: calc(30% + 68px); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); display: grid; grid-template-columns: auto auto; grid-template-areas: 'label times' 'amount amount' 'skip skip'; align-items: baseline; gap: 2px 18px; padding: 10px 26px 12px; border-radius: 8px; background: rgba(10, 8, 6, 0.88); border: 1px solid rgba(255, 179, 71, 0.45); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45), inset 0 0 18px rgba(255, 140, 30, 0.08); pointer-events: none; z-index: 24; animation: slots-count-in 0.35s var(--ease) both; }
+.slots-countup { position: fixed; top: calc(30% + 68px); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(var(--screen-w) - 24px); display: grid; grid-template-columns: auto auto; grid-template-areas: 'label times' 'amount amount' 'skip skip'; align-items: baseline; gap: 2px 18px; padding: 10px 26px 12px; border-radius: 8px; background: rgba(10, 8, 6, 0.88); border: 1px solid rgba(255, 179, 71, 0.45); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45), inset 0 0 18px rgba(255, 140, 30, 0.08); pointer-events: none; z-index: 24; animation: slots-count-in 0.35s var(--ease) both; }
 .slots-countup[hidden] { display: none; }
 .slots-countup .label { grid-area: label; font-size: 13px; color: #a8998a; }
 .slots-countup .times { grid-area: times; justify-self: end; font-size: 13px; color: #d9cdb8; font-variant-numeric: tabular-nums; }
@@ -93,7 +93,7 @@ body.calm .slots-banner.out { scale: 1; }
 
 /* The Pays sheet: a drawer that stands just over the deck (pays.ts sets --pays-bottom from the
    deck) and grows up to the HUD, solid so it reads over the cabinet behind it. */
-.slots-pays { position: fixed; left: 50%; bottom: var(--pays-bottom, 96px); transform: translateX(-50%); width: min(720px, calc(100vw - 24px)); max-height: calc(100vh - var(--below-hud) - var(--pays-bottom, 96px) - 8px); max-height: calc(100dvh - var(--below-hud) - var(--pays-bottom, 96px) - 8px); overflow: auto; overscroll-behavior: contain; padding: 0 20px 20px; z-index: 20; background: rgba(var(--sheet-rgb), 0.97); outline: none; animation: slots-sheet-in 0.24s var(--ease); }
+.slots-pays { position: fixed; left: 50%; bottom: var(--pays-bottom, 96px); transform: translateX(-50%); width: min(720px, calc(var(--screen-w) - 24px)); max-height: calc(var(--screen-h) - var(--below-hud) - var(--pays-bottom, 96px) - 8px); overflow: auto; overscroll-behavior: contain; padding: 0 20px 20px; z-index: 20; background: rgba(var(--sheet-rgb), 0.97); outline: none; animation: slots-sheet-in 0.24s var(--ease); }
 .slots-pays-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0 10px; background: rgb(var(--sheet-rgb)); border-bottom: 1px solid var(--line); }
 .slots-pays h2 { margin: 0; font-family: var(--display); font-size: 21px; color: var(--ink-hi); font-weight: 700; }
 .slots-pays h3 { margin: 18px 0 6px; font-size: 14px; color: var(--ink-3); }
@@ -132,7 +132,7 @@ body.calm .slots-banner.out { scale: 1; }
 
 /* Tips at a machine: beside the cabinet over the deck's right end, so the credit, bet and win
    meters just above the deck stay in view. */
-.slots-deck ~ .tip-line { left: auto; right: 20px; transform: none; max-width: min(330px, calc(100vw - 40px)); }
+.slots-deck ~ .tip-line { left: auto; right: 20px; transform: none; max-width: min(330px, calc(var(--screen-w) - 40px)); }
 
 /* ---------------------------------------------------------------- narrower than one row
 
@@ -141,7 +141,7 @@ body.calm .slots-banner.out { scale: 1; }
    coin, down, bet, up, max, sep, auto, spin, net). Not on a phone on its side: that has its own
    one row, further down. */
 @media (max-width: 1179px) and (min-height: 481px) {
-  .slots-deck { flex-wrap: wrap; justify-content: center; gap: 8px 6px; width: calc(100vw - 20px); max-width: 600px; padding: 8px 10px 10px; }
+  .slots-deck { flex-wrap: wrap; justify-content: center; gap: 8px 6px; width: calc(var(--screen-w) - 20px); max-width: 600px; padding: 8px 10px 10px; }
   .slots-deck .sep { display: none; }
   .slots-deck > :nth-child(4) { order: 1; }
   .slots-deck > :nth-child(5) { order: 2; }
@@ -169,15 +169,15 @@ body.calm .slots-banner.out { scale: 1; }
   .slots-deck { bottom: 54px; }
   .slots-deck .slots-net { display: inline-flex; }
   .slots-session:not(.open) { display: none; }
-  .slots-session.open { top: auto; right: 50%; translate: 50% 0; z-index: 26; width: min(300px, calc(100vw - 20px)); background: rgba(var(--sheet-rgb), 0.97); animation: slots-pop-in 0.18s var(--ease); }
+  .slots-session.open { top: auto; right: 50%; translate: 50% 0; z-index: 26; width: min(300px, calc(var(--screen-w) - 20px)); background: rgba(var(--sheet-rgb), 0.97); animation: slots-pop-in 0.18s var(--ease); }
 }
 @media (pointer: coarse) {
-  .slots-pays { max-height: calc(100dvh - var(--below-hud) - var(--pays-bottom, 96px) - 8px); }
+  .slots-pays { max-height: calc(var(--screen-h) - var(--below-hud) - var(--pays-bottom, 96px) - 8px); }
 }
 /* A phone upright: narrower still. */
 @media (max-width: 560px) {
   .slots-deck { max-width: 440px; }
-  .slots-auto-pop { width: calc(100vw - 20px); max-width: 440px; }
+  .slots-auto-pop { width: calc(var(--screen-w) - 20px); max-width: 440px; }
   .slots-deck .btn { padding: 0 11px; white-space: nowrap; }
   .slots-deck .slots-step { min-width: 38px; padding: 0 8px; }
   .slots-deck .slots-coin { min-width: 0; }
@@ -187,7 +187,7 @@ body.calm .slots-banner.out { scale: 1; }
   .slots-bet-amount { font-size: 18px; }
   .slots-deck .btn.primary { min-width: 0; }
   .slots-deck ~ .tip-line { left: 10px; right: 112px; max-width: none; }
-  .slots-banner { padding: 14px 24px; max-width: calc(100vw - 24px); }
+  .slots-banner { padding: 14px 24px; max-width: calc(var(--screen-w) - 24px); }
   .slots-banner .tier { font-size: 46px; }
   .slots-banner .amount { font-size: 28px; }
   .slots-banner.feature .tier { font-size: 34px; }
@@ -204,13 +204,13 @@ body.calm .slots-banner.out { scale: 1; }
 }
 /* On its side: one row, right of the back chip, a little slimmer; the session at the top right. */
 @media (max-height: 480px) {
-  .slots-deck { left: auto; right: 10px; bottom: max(8px, env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 150px); transform: none; gap: 6px; padding: 6px 8px; }
+  .slots-deck { left: 50%; bottom: 8px; width: max-content; max-width: calc(var(--screen-w) - 8px); gap: 6px; padding: 6px 8px; }
   .slots-deck .sep { display: none; }
   .slots-deck .btn { padding: 0 10px; white-space: nowrap; }
   .slots-deck .slots-step { min-width: 36px; padding: 0 8px; }
   .slots-deck .slots-coin { min-width: 0; }
-  .slots-bet { min-width: 0; padding: 0 2px; }
-  .slots-bet-what { font-size: 10px; }
+  .slots-bet { flex: none; min-width: 58px; padding: 0 2px; }
+  .slots-bet-what { font-size: 11px; }
   .slots-bet-lines { display: none; }
   .slots-bet-amount { font-size: 16px; }
   .slots-deck .btn.primary { min-width: 88px; }
@@ -219,7 +219,7 @@ body.calm .slots-banner.out { scale: 1; }
   .slots-session { top: calc(var(--below-hud) + 4px); width: 168px; padding: 7px 11px 8px; gap: 1px; }
   .slots-session-row { font-size: 14px; }
   /* clear of the session panel at the top right */
-  .slots-banner { top: 40%; padding: 10px 28px; max-width: calc(100vw - 400px); }
+  .slots-banner { top: 40%; padding: 10px 28px; max-width: calc(var(--screen-w) - 400px); }
   .slots-banner .tier { font-size: 44px; }
   .slots-banner .amount { font-size: 26px; }
   .slots-countup { top: calc(40% + 50px); padding: 6px 18px 8px; }
@@ -227,7 +227,7 @@ body.calm .slots-banner.out { scale: 1; }
   .slots-pays { padding: 0 16px 14px; }
   .slots-deck ~ .tip-line { left: 10px; right: auto; }
   /* the stops in two columns (the money fields side by side), so the panel fits over the one-row deck */
-  .slots-auto-pop { width: min(540px, calc(100vw - 20px)); max-height: calc(100vh - 70px); max-height: calc(100dvh - 70px); overflow: auto; grid-template-columns: 1fr 1fr; gap: 8px 12px; padding: 10px 14px 12px; }
+  .slots-auto-pop { width: min(540px, calc(var(--screen-w) - 20px)); max-height: calc(var(--screen-h) - 70px); overflow: auto; grid-template-columns: 1fr 1fr; gap: 8px 12px; padding: 10px 14px 12px; }
   .slots-auto-pop > :nth-child(1), .slots-auto-pop > :nth-child(2), .slots-auto-pop > .slots-auto-check, .slots-auto-pop > .slots-auto-go { grid-column: 1 / -1; }
   .slots-auto-pop .slots-auto-note { display: none; }
 }

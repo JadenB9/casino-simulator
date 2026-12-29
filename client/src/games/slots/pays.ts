@@ -10,6 +10,7 @@ import { el, button } from '../../ui/kit.ts';
 import { holdKeyboard, isTyping } from '../../ui/keyboard.ts';
 import { drawNeonSymbol, drawStepperSymbol, STRIP_CREAM, SCREEN_NIGHT } from './symbols.ts';
 import { lineColor } from './glass.ts';
+import { bottomAt } from '../../ui/area.ts';
 
 /** The bet on the deck, for the sheet's money column. */
 export interface PaysBet {
@@ -142,7 +143,7 @@ export function paysFrame(ui: HTMLElement, deck: HTMLElement, title: string, onC
   let release = () => {};
   const place = () => {
     const d = deck.getBoundingClientRect();
-    box.style.setProperty('--pays-bottom', `${Math.max(8, Math.round(innerHeight - d.top + 10))}px`);
+    box.style.setProperty('--pays-bottom', `${Math.max(8, bottomAt(d.top - 10))}px`);
   };
   const onKey = (e: KeyboardEvent) => {
     // I closes it as it opened it (the table doesn't hear keys while a sheet is up)

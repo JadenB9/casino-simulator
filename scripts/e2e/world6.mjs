@@ -8,6 +8,7 @@
 //   overlap where anyone can look. Fails on any, the stations' and props' own models included; a
 //   far stand-in against its own live model is only counted (lod.ts never draws both), and two
 //   see-through overlays that don't write depth (a light pool, a blob shadow) can't fight.
+//   ZONES=casino,ground checks only those, so the three can run side by side.
 // doors: close-ups of both jambs of every doorway from both sides (doors-<id>-<room>-<jamb>.png).
 // palms: every palm and plant from the side, the trunk against its planter's middle
 //   (palm-<n>.png), and the measured trunk base against the planter's centre.
@@ -74,7 +75,7 @@ const frames = (page, n = 6) =>
 if (checks.includes('zfight')) {
   const { page, errors } = await openFloor('quality=high&view=overview');
   // each zone with the player standing in it (the ground floor and the roof are built and shown there)
-  for (const zone of ['casino', 'ground', 'roof']) {
+  for (const zone of (process.env.ZONES ?? 'casino,ground,roof').split(',')) {
   const r = await page.evaluate(async ([zone, root]) => {
     const Z = await import('/casino/src/world/zfight.ts');
     const ZN = await import(`/casino/@fs${root}/shared/src/zones.ts`);
@@ -197,7 +198,42 @@ if (checks.includes('zfight')) {
       return ny > 0.99 && y > L.ceilingAt(plan, x, z) - 0.001;
     };
     const t = performance.now();
-    const fights = Z.findFights(surfaces, { unseen }).filter((f) => !(overlays.has(f.a) && overlays.has(f.b)));
+    // eight-metre squares at a time (a triangle goes in every square it reaches into): the whole
+    // floor in one go is several gigabytes of working
+    const TILE = 8;
+    const tiles = new Map();
+    surfaces.forEach((s, si) => {
+      const p = s.pos;
+      for (let i = 0; i < p.length; i += 9) {
+        const x0 = Math.floor(Math.min(p[i], p[i + 3], p[i + 6]) / TILE - 0.002), x1 = Math.floor(Math.max(p[i], p[i + 3], p[i + 6]) / TILE + 0.002);
+        const z0 = Math.floor(Math.min(p[i + 2], p[i + 5], p[i + 8]) / TILE - 0.002), z1 = Math.floor(Math.max(p[i + 2], p[i + 5], p[i + 8]) / TILE + 0.002);
+        if ((x1 - x0) * (z1 - z0) > 400) continue; // the sky, the sea: nothing lies on them
+        for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
+          const key = `${x},${z}`;
+          let tile = tiles.get(key);
+          if (!tile) tiles.set(key, (tile = new Map()));
+          let list = tile.get(si);
+          if (!list) tile.set(si, (list = []));
+          list.push(i);
+        }
+      }
+    });
+    const met = new Map();
+    for (const [key, tile] of tiles) {
+      tiles.delete(key);
+      const part = [...tile].map(([si, list]) => {
+        const pos = new Float32Array(list.length * 9);
+        list.forEach((i, k) => pos.set(surfaces[si].pos.subarray(i, i + 9), k * 9));
+        return { name: surfaces[si].name, mat: surfaces[si].mat, pos };
+      });
+      // (one pair met in two squares is one fight)
+      for (const f of Z.findFights(part, { unseen })) {
+        const k = `${f.a}|${f.b}|${f.normal.map((v) => v.toFixed(1))}|${f.gap.toFixed(4)}`;
+        if ((met.get(k)?.area ?? 0) < f.area) met.set(k, f);
+      }
+      await new Promise((r) => setTimeout(r));
+    }
+    const fights = [...met.values()].sort((a, b) => b.area - a.area).filter((f) => !(overlays.has(f.a) && overlays.has(f.b)));
     // what a fight is between: a thing (its name less the instance's material), a station's model, a stand-in
     const thing = (x) => x.replace(/ \([^)]*\)$/, '');
     // a stand-in's copy of one station against itself is that station's model again (the game's)

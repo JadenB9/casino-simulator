@@ -8,6 +8,7 @@
 import {
   BOARD_W, BOARD_H, CENTRE, RAIL_R, INNER_R, LANE_FROM, LANE_TO, FRAME, HESO, TULIPS, ATTACKER, PINS,
 } from './board.ts';
+import { ONCE } from '../../render/paint.ts';
 
 export const FACE_W = 1024;
 export const FACE_H = Math.round((FACE_W * BOARD_H) / BOARD_W);
@@ -82,7 +83,7 @@ function waves(g: CanvasRenderingContext2D, x0: number, y0: number, w: number, h
 export function paintFace(canvas: HTMLCanvasElement): void {
   canvas.width = FACE_W;
   canvas.height = FACE_H;
-  const g = canvas.getContext('2d')!;
+  const g = canvas.getContext('2d', ONCE)!;
   const rnd = seq(19);
   const cx = px(CENTRE.u);
   const cy = py(CENTRE.v);
@@ -513,7 +514,7 @@ export function paintData(canvas: HTMLCanvasElement, d: DataLamp): void {
 export function paintCrown(canvas: HTMLCanvasElement): void {
   canvas.width = 512;
   canvas.height = 128;
-  const g = canvas.getContext('2d')!;
+  const g = canvas.getContext('2d', ONCE)!;
   const grad = g.createLinearGradient(0, 0, 0, 128);
   grad.addColorStop(0, '#ff5d98');
   grad.addColorStop(1, '#a3124c');
@@ -605,7 +606,7 @@ function hsv(h: number): [number, number, number] {
 export function paintTopLamp(canvas: HTMLCanvasElement): void {
   canvas.width = 512;
   canvas.height = 160;
-  const g = canvas.getContext('2d')!;
+  const g = canvas.getContext('2d', ONCE)!;
   g.fillStyle = '#2a0718';
   g.fillRect(0, 0, 512, 160);
   const glow = g.createRadialGradient(256, 80, 10, 256, 80, 240);

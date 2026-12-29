@@ -2,6 +2,7 @@
 // canvas atlas (Tilt Neon, Limelight and Cinzel from the site's fonts) and all faces share one
 // additive material pushed past 1.0, so the whole floor's signage is one draw call that blooms.
 
+import { blurred } from '../render/blur.ts';
 import * as THREE from 'three';
 import type { Batch } from './batch.ts';
 import type { Mats } from './materials.ts';
@@ -332,6 +333,11 @@ function drawFace(ctx: CanvasRenderingContext2D, p: Placed): void {
   const h = p.ph - p.padY * 2;
   ctx.save();
   ctx.translate(p.x + p.padX, p.y + p.padY);
+  // its own place in the atlas and no more: a blur works through everything it is let draw on, and
+  // the whole sheet for each of thirty signs held the loading up for three seconds
+  ctx.beginPath();
+  ctx.rect(-p.padX, -p.padY, p.pw, p.ph);
+  ctx.clip();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   if (s.kind === 'neon') {
@@ -373,9 +379,7 @@ function drawFace(ctx: CanvasRenderingContext2D, p: Placed): void {
     ctx.fillStyle = s.color;
     // the glow as a blurred copy under the letters (1.3: a canvas shadow with letter spacing drew
     // a ghost of the words above the box, showing over the doors as a row of dashes)
-    ctx.filter = `blur(${Math.max(1, size * 0.14).toFixed(1)}px)`;
-    ctx.fillText(s.text, w / 2, h / 2 + size * 0.04);
-    ctx.filter = 'none';
+    blurred(ctx, Math.max(1, Math.round(size * 1.4) / 10), s.color, () => ctx.fillText(s.text, w / 2, h / 2 + size * 0.04));
     ctx.fillText(s.text, w / 2, h / 2 + size * 0.04);
   } else {
     // wayfinding: navy panel, cream letters, brass arrows

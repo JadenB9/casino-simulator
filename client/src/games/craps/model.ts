@@ -3,11 +3,12 @@
 // boxman's bank of chips on the dealers' side. Built from primitives and canvas textures.
 
 import * as THREE from 'three';
+import { tableBody } from '../../table/body.ts';
 import { CHIP_H, chipRoll } from '../../table/chips.ts';
-import { leather as hide, wood as veneer } from '../../table/surfaces.ts';
 import { CHIPS } from '../../../../shared/src/money.ts';
 import { Felt } from '../../table/felt.ts';
 import { FELT_W, FELT_D, feltSpec } from './layout.ts';
+import { ONCE } from '../../render/paint.ts';
 
 /** Height of the felt bed; the walls rise to RAIL_Y. Players stand at a craps table. */
 export const BED_Y = 0.8;
@@ -42,7 +43,7 @@ function pyramidTextures(): { map: THREE.CanvasTexture; normal: THREE.CanvasText
   const cell = size / cells;
   const n = document.createElement('canvas');
   n.width = n.height = size;
-  const g = n.getContext('2d')!;
+  const g = n.getContext('2d', ONCE)!;
   const tilt = 0.75;
   const enc = (x: number, y: number) => {
     const len = Math.hypot(x, y, 1);
@@ -73,7 +74,7 @@ function pyramidTextures(): { map: THREE.CanvasTexture; normal: THREE.CanvasText
   }
   const c = document.createElement('canvas');
   c.width = c.height = size;
-  const h = c.getContext('2d')!;
+  const h = c.getContext('2d', ONCE)!;
   h.fillStyle = '#2b2522';
   h.fillRect(0, 0, size, size);
   // a faint sheen on the pyramid tips
@@ -132,16 +133,6 @@ function wallStrip(pts: THREE.Vector2[], y0: number, y1: number, tile: number): 
   return geo;
 }
 
-/** A flat ring between two outlines, extruded upward by `h`. */
-function ring(inner: number, outer: number, h: number, perCorner: number): THREE.ExtrudeGeometry {
-  const shape = new THREE.Shape(outline(outer, perCorner));
-  shape.holes.push(new THREE.Path(outline(inner, perCorner)));
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false, curveSegments: 4 });
-  geo.rotateX(Math.PI / 2); // shape x/y -> world x/z; extrusion points down, so lift by h after
-  geo.translate(0, h, 0);
-  return geo;
-}
-
 /** A stack of chips in the boxman's bank: one cylinder with a striped edge. */
 function bankStack(value: number, count: number): THREE.Mesh {
   const mesh = chipRoll(CHIPS.find((c) => c.value === value)!, count, 24);
@@ -153,9 +144,6 @@ export function tableModel(quality: 'high' | 'low'): THREE.Group {
   const g = new THREE.Group();
   g.name = 'craps-table';
   const per = quality === 'high' ? 10 : 5;
-  const wood = veneer('#552d17');
-  const woodLight = veneer('#7a4622', { roughness: 0.38 });
-  const leather = hide('#2a1713');
   const dark = new THREE.MeshStandardMaterial({ color: '#15100d', roughness: 0.8 });
   const { map, normal } = pyramidTextures();
   const rubber = new THREE.MeshStandardMaterial({ map, normalMap: normal, normalScale: new THREE.Vector2(1.2, 1.2), roughness: 0.85 });
@@ -169,29 +157,10 @@ export function tableModel(quality: 'high' | 'low'): THREE.Group {
   const wall = new THREE.Mesh(wallStrip(outline(-0.002, per * 2), BED_Y, WALL_Y, 0.12), rubber);
   wall.name = 'craps-pyramids';
   g.add(wall);
-  const body = new THREE.Mesh(ring(0, LEDGE[0], WALL_Y - BED_Y + 0.02, per), wood);
-  body.position.y = BED_Y - 0.02;
-  g.add(body);
 
-  // the padded armrest along the top of the wall
-  const railPath = new THREE.CatmullRomCurve3(outline(LEDGE[0] * 0.5, per * 2).map((p) => new THREE.Vector3(p.x, RAIL_Y - 0.012, p.y)), true);
-  const armrest = new THREE.Mesh(new THREE.TubeGeometry(railPath, quality === 'high' ? 240 : 120, 0.042, 12, true), leather);
-  g.add(armrest);
-
-  // the chip rail ledge outside it, with a groove
-  const ledge = new THREE.Mesh(ring(LEDGE[0], LEDGE[1], 0.03, per), woodLight);
-  ledge.position.y = RAIL_Y - 0.075;
-  g.add(ledge);
-  const groove = new THREE.Mesh(ring(LEDGE[0] + 0.035, LEDGE[1] - 0.035, 0.004, per), dark);
-  groove.position.y = RAIL_Y - 0.046;
-  g.add(groove);
-
-  // skirt and kick base
-  const skirt = new THREE.Mesh(ring(LEDGE[1] - 0.03, LEDGE[1], RAIL_Y - 0.075 - 0.1, per), wood);
-  skirt.position.y = 0.1;
-  g.add(skirt);
-  const base = new THREE.Mesh(ring(LEDGE[1] - 0.14, LEDGE[1] - 0.1, 0.1, per), dark);
-  g.add(base);
+  // the tub: its panelled outside, the chip rail and the padded armrest along the top of the wall
+  const round = (off: number) => outline(off, per).map((p): [number, number] => [p.x, p.y]);
+  g.add(tableBody('table-craps', quality, () => ({ outline: round(LEDGE[1]), hole: round(0), top: RAIL_Y - 0.042, depth: RAIL_Y - 0.142 })));
   const fill = new THREE.Mesh(new THREE.BoxGeometry(FELT_W + 0.1, BED_Y - 0.1, FELT_D + 0.1), dark);
   fill.position.y = 0.1 + (BED_Y - 0.1) / 2 - 0.02;
   g.add(fill);

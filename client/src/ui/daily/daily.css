@@ -73,3 +73,6 @@
 /* Reduce flashing & motion (app/comfort.ts), or the system's reduced motion: the dot holds still */
 .daily-btn.calm.waiting .daily-dot { animation: none; }
 body.calm .daily-btn.waiting .daily-dot { animation: none; }
+
+/* a phone has the height for the whole line */
+@media (pointer: coarse) { .daily-celeb-known { white-space: normal; text-overflow: clip; line-height: 1.25; } }

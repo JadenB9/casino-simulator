@@ -2,7 +2,7 @@
    field, the slider along the range with its two ends, the quick amounts as chips, and why an
    amount won't do, in words, under them. */
 
-.modal.buyin { width: min(420px, calc(100vw - 24px)); }
+.modal.buyin { width: min(420px, calc(var(--screen-w) - 24px)); }
 .buyin .buyin-note { margin: 4px 0 12px; font-size: 15px; }
 
 .buyin-amount { display: flex; align-items: baseline; gap: 4px; height: 58px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--field); cursor: text; transition: border-color 0.15s, box-shadow 0.15s; }
@@ -43,4 +43,11 @@
   .modal .buyin-amount .buyin-input { height: 44px; font-size: 28px; line-height: 44px; }
   .buyin-slider { margin-top: 6px; }
   .modal .buyin-quick { margin-top: 8px; }
+  /* everything in view without scrolling: a wider dialog, its quick amounts in one row */
+  .modal.buyin { width: min(560px, calc(var(--screen-w) - 24px)); padding: 10px 16px 12px; }
+  .buyin .buyin-note { margin: 0 0 6px; font-size: 14px; }
+  .buyin-ends { margin-top: -4px; }
+  .modal .buyin-quick { flex-wrap: nowrap; margin-top: 6px; }
+  .modal .buyin-quick .btn.buyin-pick { flex: 1 1 auto; min-width: 0; height: 40px; padding: 0 6px; white-space: nowrap; }
+  .modal.buyin .row:last-child { margin-top: 8px; }
 }

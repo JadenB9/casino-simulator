@@ -82,7 +82,7 @@ function drawAttract(g: CanvasRenderingContext2D, w: number, h: number): void {
 export const crash: GameClientModule = {
   game: 'crash',
   footprint: PC_FOOTPRINT,
-  createModel: () => pcModel({ attract: attractTexture(drawAttract), accent: ACCENT }),
+  createModel: ({ quality }) => pcModel({ quality, attract: attractTexture(drawAttract), accent: ACCENT }),
   seats: () => [{ position: PC_SEAT, yaw: Math.PI }],
   playPose: () => pcPose(),
 
@@ -148,6 +148,8 @@ export const crash: GameClientModule = {
     body.append(graphBox, players.root);
     board.append(body);
     screen.main.append(board);
+    screen.flatBoard({ w: [600, 900], h: 384 });
+    screen.flatExtras([players.root]);
     // The graph's box is a fixed part of the page: measured when it changes size, never per frame.
     let box = { w: 0, h: 0 };
     const measure = () => (box = { w: graphBox.offsetWidth, h: graphBox.offsetHeight });

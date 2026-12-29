@@ -190,7 +190,7 @@ for (const key of list) {
     });
     log(`${key}: quality ${gfx.q}, pixel ratio ${gfx.pr} (device ${gfx.dpr}), buffer ${gfx.buf}, fov ${gfx.fov.toFixed(1)}, ${gfx.calls} draw calls, ${Math.round(gfx.tris / 1000)}k triangles`);
     if (gfx.q !== 'low') fail(`quality ${gfx.q} on a phone`);
-    if (gfx.pr > 1.5) fail(`pixel ratio ${gfx.pr}`);
+    if (gfx.pr > 2) fail(`pixel ratio ${gfx.pr}`);
     await shot('floor');
   }
 

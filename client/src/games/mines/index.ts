@@ -77,7 +77,7 @@ function drawAttract(g: CanvasRenderingContext2D, w: number, h: number): void {
 export const mines: GameClientModule = {
   game: 'mines',
   footprint: PC_FOOTPRINT,
-  createModel: () => pcModel({ attract: attractTexture(drawAttract), accent: ACCENT }),
+  createModel: ({ quality }) => pcModel({ quality, attract: attractTexture(drawAttract), accent: ACCENT }),
   seats: () => [{ position: PC_SEAT, yaw: Math.PI }],
   playPose: () => pcPose(),
 
@@ -115,7 +115,7 @@ export const mines: GameClientModule = {
     });
     const screen = site.screen;
     // on a phone the page keeps the grid (548 px) and a margin, so the tiles come up big enough to tap
-    screen.flatWidth(600);
+    screen.flatBoard({ w: [548, 900], h: 562 });
 
     const board = new MinesBoard(
       (tile) => act({ type: 'reveal', tile }),

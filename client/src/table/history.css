@@ -33,9 +33,9 @@
 /* A phone upright: the list as wide as the screen allows (the dealer's line keeps below the line, dock.ts). */
 @media (max-width: 560px) {
   .th-history { right: 10px; top: var(--below-party, var(--below-hud, 82px)); }
-  .th-history-body { width: min(300px, calc(100vw - 20px)); }
+  .th-history-body { width: min(300px, calc(var(--screen-w) - 20px)); }
 }
 @media (max-height: 480px) {
   .th-history { right: 10px; }
-  .th-history-body { max-height: calc(100dvh - var(--below-party, var(--below-hud, 82px)) - 110px); }
+  .th-history-body { max-height: calc(var(--screen-h) - var(--below-party, var(--below-hud, 82px)) - 110px); }
 }

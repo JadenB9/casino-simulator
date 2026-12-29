@@ -10,6 +10,7 @@
 // reflections (repainted when the collection changes) and shines with the room's reflections, and the cars reflect a
 // showroom of their own (soft boxes overhead), which is what lights paint and chrome here.
 
+import { blurred } from '../../render/blur.ts';
 import * as THREE from 'three';
 import { CARS, carItem } from '../../../../shared/src/items.ts';
 import { formatMoney } from '../../../../shared/src/money.ts';
@@ -456,17 +457,16 @@ export class Garage {
     g.globalCompositeOperation = 'lighter';
     // the honeycomb in the polish: a soft line under each tube, a finer bright one in it
     for (const [blur, w, a] of [[20, 0.42, 0.17], [5, 0.07, 0.2]] as const) {
-      g.filter = `blur(${blur}px)`;
-      g.strokeStyle = `rgba(150,178,225,${a})`;
-      g.lineWidth = w * FLOOR_PX;
-      g.beginPath();
-      for (const [x0, z0, x1, z1] of comb()) {
-        g.moveTo(px(x0), pz(z0));
-        g.lineTo(px(x1), pz(z1));
-      }
-      g.stroke();
+      blurred(g, blur, `rgba(150,178,225,${a})`, () => {
+        g.lineWidth = w * FLOOR_PX;
+        g.beginPath();
+        for (const [x0, z0, x1, z1] of comb()) {
+          g.moveTo(px(x0), pz(z0));
+          g.lineTo(px(x1), pz(z1));
+        }
+        g.stroke();
+      });
     }
-    g.filter = 'none';
     const glow = (x: number, z: number, r: number, color: string, a: number) => {
       const gr = g.createRadialGradient(px(x), pz(z), 0, px(x), pz(z), r * FLOOR_PX);
       gr.addColorStop(0, color.replace('A', String(a)));
@@ -494,10 +494,9 @@ export class Garage {
       g.save();
       g.translate(px(bay.x), pz(bay.z));
       g.rotate(-bay.yaw);
-      g.filter = 'blur(18px)';
-      g.fillStyle = `rgba(${Math.round(paint.r * 255)},${Math.round(paint.g * 255)},${Math.round(paint.b * 255)},0.55)`;
-      g.fillRect((-k.width / 2 - 0.35) * FLOOR_PX, (-k.length / 2 - 0.3) * FLOOR_PX, (k.width + 0.7) * FLOOR_PX, (k.length + 0.6) * FLOOR_PX);
-      g.filter = 'none';
+      blurred(g, 18, `rgba(${Math.round(paint.r * 255)},${Math.round(paint.g * 255)},${Math.round(paint.b * 255)},0.55)`, () => {
+        g.fillRect((-k.width / 2 - 0.35) * FLOOR_PX, (-k.length / 2 - 0.3) * FLOOR_PX, (k.width + 0.7) * FLOOR_PX, (k.length + 0.6) * FLOOR_PX);
+      });
       g.restore();
     }
     g.globalCompositeOperation = 'source-over';

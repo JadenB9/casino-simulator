@@ -4,7 +4,7 @@
 // the resolution, the glow (High) or the smoothing of edges (Low), the film look and the frame rate.
 // The Theme and Flashing & motion rows stay with the rest of Settings (ui/hud/settings.ts).
 
-import { savedQuality, saveQuality, type Quality } from './engine3d.ts';
+import { isMobile, savedQuality, saveQuality, type Quality } from './engine3d.ts';
 import { graphicsPrefs, setGraphicsPref, type FrameRate, type Resolution } from './graphics.ts';
 import { el } from '../ui/kit.ts';
 import { segmented } from '../ui/menu/parts.ts';
@@ -22,7 +22,7 @@ const RESOLUTION_NOTE: Record<Resolution, string> = {
   sharp: 'Every pixel your screen has, always. Needs a strong graphics card.',
   fast: 'Fewer pixels, a softer picture. For a slow graphics card.',
 };
-/** Low's Auto never steps: one pixel per screen pixel, as the Quality note says. */
+/** Low's Auto never steps on a computer: one pixel per screen pixel, as the Quality note says. */
 const LOW_AUTO_NOTE = 'One pixel per screen pixel.';
 
 const FPS_NOTE: Record<FrameRate, string> = {
@@ -86,7 +86,7 @@ export function graphicsRows(opts: GraphicsSettingsOptions = {}): HTMLElement[] 
   rows.push(row('Quality', quality.root, qBox));
 
   // the rest apply at once
-  const resText = (r: Resolution) => (r === 'auto' && running === 'low' ? LOW_AUTO_NOTE : RESOLUTION_NOTE[r]);
+  const resText = (r: Resolution) => (r === 'auto' && running === 'low' && !isMobile() ? LOW_AUTO_NOTE : RESOLUTION_NOTE[r]);
   const resNote = el('p', 'set-note', resText(prefs.resolution));
   const resolution = segmented<Resolution>(
     'Resolution',

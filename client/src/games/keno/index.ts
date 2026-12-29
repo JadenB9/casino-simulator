@@ -76,7 +76,7 @@ function drawAttract(g: CanvasRenderingContext2D, w: number, h: number): void {
 export const keno: GameClientModule = {
   game: 'keno',
   footprint: PC_FOOTPRINT,
-  createModel: () => pcModel({ attract: attractTexture(drawAttract), accent: ACCENT }),
+  createModel: ({ quality }) => pcModel({ quality, attract: attractTexture(drawAttract), accent: ACCENT }),
   seats: () => [{ position: PC_SEAT, yaw: Math.PI }],
   playPose: () => pcPose(),
 
@@ -131,6 +131,7 @@ export const keno: GameClientModule = {
     const pays = el('div', 'kn-pays');
     main.append(grid, pays);
     screen.main.append(main);
+    screen.flatBoard({ w: [848, 900], h: 552 }, { w: [1060, 1200], h: 464 });
     const pop = new OutcomePop(main);
 
     // The bet panel.

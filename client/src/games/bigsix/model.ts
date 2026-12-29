@@ -4,7 +4,7 @@
 // chips use.
 
 import * as THREE from 'three';
-import { leather as hide, wood as veneer } from '../../table/surfaces.ts';
+import { boxOutline, tableBody } from '../../table/body.ts';
 import { SPOTS } from '../../../../shared/src/games/bigsix/rules.ts';
 import { tableConfig } from '../../../../shared/src/table-configs.ts';
 import { formatMoney } from '../../../../shared/src/money.ts';
@@ -17,6 +17,7 @@ import {
   FELT_W, FELT_D, SPOT_W, SPOT_Z0, SPOT_Z1, PANEL_Z, PANEL_W, PANEL_D, PAYS_Z, PAYS_SIZE, CHIPS_Z0, CHIPS_Z1, TITLE_Z, spotX,
 } from './layout.ts';
 import { buildWheel } from './wheel.ts';
+import { ONCE } from '../../render/paint.ts';
 
 export const TOP_Y = 0.9;
 export const TABLE_W = 2.32;
@@ -124,22 +125,6 @@ export function layoutFelt(resolution: number): Felt {
   return new Felt({ width: FELT_W, depth: FELT_D, color: FELT_COLOR, resolution, paint: paintLayout, regions: [] });
 }
 
-function roundedShape(w: number, d: number, r: number): THREE.Shape {
-  const s = new THREE.Shape();
-  const x = -w / 2;
-  const y = -d / 2;
-  s.moveTo(x + r, y);
-  s.lineTo(x + w - r, y);
-  s.quadraticCurveTo(x + w, y, x + w, y + r);
-  s.lineTo(x + w, y + d - r);
-  s.quadraticCurveTo(x + w, y + d, x + w - r, y + d);
-  s.lineTo(x + r, y + d);
-  s.quadraticCurveTo(x, y + d, x, y + d - r);
-  s.lineTo(x, y + r);
-  s.quadraticCurveTo(x, y, x + r, y);
-  return s;
-}
-
 /** The sign's face for a table at these limits (the floor's shows the Standard table's). */
 function paintSign(g: CanvasRenderingContext2D, cfg: TableConfig): void {
   const c = g.canvas;
@@ -178,7 +163,7 @@ function limitSign(): THREE.Mesh {
   const c = document.createElement('canvas');
   c.width = 640;
   c.height = 440;
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', ONCE)!;
   paintSign(g, tableConfig('bigsix', '', 'multi'));
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -193,48 +178,12 @@ function limitSign(): THREE.Mesh {
 /** The station, centred at the origin: players on the +z side, the wheel toward −z. */
 export function tableModel(quality: Quality): THREE.Group {
   const g = new THREE.Group();
-  const wood = veneer('#4a2614');
-  const darkWood = veneer('#301810', { roughness: 0.52, clearcoat: 0.4 });
-  const leather = hide('#1f1412');
   const brass = new THREE.MeshStandardMaterial({ color: '#c9a24b', roughness: 0.3, metalness: 1 });
 
   const table = new THREE.Group();
   table.position.z = TABLE_Z;
   g.add(table);
-  const top = new THREE.Mesh(new THREE.ExtrudeGeometry(roundedShape(TABLE_W, TABLE_D, 0.14), { depth: 0.05, bevelEnabled: false, curveSegments: 16 }), wood);
-  top.rotation.x = -Math.PI / 2;
-  top.position.y = TOP_Y - 0.05;
-  table.add(top);
-  const ring = roundedShape(TABLE_W - 0.02, TABLE_D - 0.02, 0.13);
-  ring.holes.push(roundedShape(FELT_W + 0.01, FELT_D + 0.01, 0.06));
-  const rail = new THREE.Mesh(
-    new THREE.ExtrudeGeometry(ring, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.012, bevelSegments: quality === 'high' ? 5 : 2, curveSegments: 20 }),
-    leather,
-  );
-  rail.rotation.x = -Math.PI / 2;
-  rail.position.y = TOP_Y + 0.012;
-  table.add(rail);
-  const trim = new THREE.Mesh(new THREE.ExtrudeGeometry(roundedShape(TABLE_W + 0.012, TABLE_D + 0.012, 0.145), { depth: 0.012, bevelEnabled: false, curveSegments: 16 }), brass);
-  trim.rotation.x = -Math.PI / 2;
-  trim.position.y = TOP_Y - 0.062;
-  table.add(trim);
-  // a closed cabinet under the top, with a kick and a brass foot rail on the players' side
-  const bodyH = TOP_Y - 0.05 - 0.07;
-  const body = new THREE.Mesh(new THREE.BoxGeometry(TABLE_W - 0.26, bodyH, TABLE_D - 0.3), darkWood);
-  body.position.y = 0.07 + bodyH / 2;
-  const kick = new THREE.Mesh(new THREE.BoxGeometry(TABLE_W - 0.34, 0.07, TABLE_D - 0.38), leather);
-  kick.position.y = 0.035;
-  table.add(body, kick);
-  const footRail = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, TABLE_W - 0.4, 16).rotateZ(Math.PI / 2), brass);
-  footRail.position.set(0, 0.2, TABLE_D / 2 - 0.08);
-  table.add(footRail);
-  for (const x of [-(TABLE_W - 0.5) / 2, 0, (TABLE_W - 0.5) / 2]) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.2, 12), brass);
-    post.position.set(x, 0.1, TABLE_D / 2 - 0.13);
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.05, 10).rotateX(Math.PI / 2), brass);
-    arm.position.set(x, 0.2, TABLE_D / 2 - 0.105);
-    table.add(post, arm);
-  }
+  table.add(tableBody('table-bigsix', quality, () => ({ outline: boxOutline(TABLE_W, TABLE_D), top: TOP_Y, depth: 0.12 })));
 
   const felt = layoutFelt(quality === 'high' ? 560 : 360);
   felt.mesh.name = MODEL_FELT;

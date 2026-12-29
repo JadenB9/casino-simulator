@@ -8,6 +8,15 @@ const inside = (a: Rect, b: Rect, eps = 0.01) => a.left >= b.left - eps && a.rig
 const overlaps = (a: Rect, b: Rect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 
 describe('lensFor', () => {
+  it('comes nearer than the framing only when it may, and no nearer than it may', () => {
+    const b = { left: 600, top: 300, right: 700, bottom: 400 };
+    const safe = { left: 0, top: 0, right: 1280, bottom: 250 };
+    expect(lensFor(b, safe, 1280, 720).zoom).toBe(1);
+    const l = lensFor(b, safe, 1280, 720, 1.6);
+    expect(l.zoom).toBe(1.6);
+    expect(lensed(b, l, 1280, 720).bottom).toBeLessThanOrEqual(250.01);
+    expect(lensFor(b, { ...safe, bottom: 120 }, 1280, 720, 1.6).zoom).toBeCloseTo(1.2);
+  });
   it('leaves a board that already fits exactly as framed', () => {
     const b = { left: 200, top: 100, right: 1000, bottom: 500 };
     expect(lensFor(b, { left: 10, top: 10, right: 1270, bottom: 700 }, W, H)).toEqual({ zoom: 1, dx: 0, dy: 0 });

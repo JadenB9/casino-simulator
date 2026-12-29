@@ -101,6 +101,12 @@ apartment's scripts/furniture/home/, the street's scripts/street/.
 | Apartment: succulent (model, in home-*.bin) | `assets/models/home-*.bin` | James Ray Cock (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/potted_plant_04 |
 | Apartment: candlesticks (model, in home-*.bin) | `assets/models/home-*.bin` | Tina (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/brass_candleholders |
 
+Some of the furniture was designed from pictures and a model made by software, and then modelled by
+hand in this repo; none of what the software made is in the game. The jukebox's proportions are off a
+model made with TRELLIS.2 (Microsoft, MIT, https://github.com/microsoft/TRELLIS.2); the pictures of it,
+of a craps, a card and a roulette table and of a slot machine were made with Z-Image-Turbo (Tongyi-MAI,
+Apache 2.0, https://huggingface.co/Tongyi-MAI/Z-Image-Turbo).
+
 The staff's uniforms, badges and bow ties, the hats, chains and special clothes are made in code on
 the people above (scripts/people/, client/src/world/wearables.ts); they add no files.
 

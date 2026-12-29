@@ -12,6 +12,7 @@ import type { Quality } from '../render/engine3d.ts';
 import { canvasTexture, drawAisle, drawCarpet, drawDamask, PALETTES } from './carpet.ts';
 import { drawAcoustic, drawPanels, drawTiles } from './textures.ts';
 import { drawBingoCarpet, drawLacquerCoffer, drawLandscape, drawSeigaiha, drawSlats, drawVendingFace } from './textures-themes.ts';
+import { ONCE } from '../render/paint.ts';
 
 /** The scanned maps (scripts/textures/build.py): what both qualities draw with, and the relief and
  * polish only High shows. */
@@ -376,7 +377,7 @@ const SILKS: Record<string, string> = {
 function drawCoffer(size: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = c.height = size;
-  const ctx = c.getContext('2d')!;
+  const ctx = c.getContext('2d', ONCE)!;
   const rect = (inset: number, col: string) => {
     ctx.fillStyle = col;
     ctx.fillRect(size * inset, size * inset, size * (1 - 2 * inset), size * (1 - 2 * inset));
@@ -413,7 +414,7 @@ function drawCoffer(size: number): HTMLCanvasElement {
 function drawCeiling(size: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = c.height = size;
-  const ctx = c.getContext('2d')!;
+  const ctx = c.getContext('2d', ONCE)!;
   const h = size / 2;
   for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) {
     ctx.fillStyle = '#4f4333';
@@ -430,7 +431,7 @@ function drawCeiling(size: number): HTMLCanvasElement {
 function drawRadial(size: number, stops: [number, string][]): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = c.height = size;
-  const ctx = c.getContext('2d')!;
+  const ctx = c.getContext('2d', ONCE)!;
   const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
   for (const [k, col] of stops) g.addColorStop(k, col);
   ctx.fillStyle = g;

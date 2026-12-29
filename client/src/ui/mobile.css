@@ -43,7 +43,7 @@
 /* A phone upright: chips on one row, the tray's buttons on the next. */
 @media (max-width: 560px) {
   :root { --tip-bottom: 180px; }
-  .tray { flex-wrap: wrap; justify-content: center; gap: 8px; width: calc(100vw - 12px); max-width: 440px; padding: 8px 6px 10px; }
+  .tray { flex-wrap: wrap; justify-content: center; gap: 8px; width: calc(var(--screen-w) - 12px); max-width: 440px; padding: 8px 6px 10px; }
   /* Up to eight chips on one row: 44 px each on a 390 px phone, a touch less on the narrowest. */
   .tray .chips { flex: 1 0 100%; justify-content: center; gap: 2px; }
   .tray .chip-btn { flex: 0 1 44px; width: auto; height: auto; min-width: 38px; aspect-ratio: 1; }
@@ -51,9 +51,9 @@
   .tray .acts { gap: 6px; }
   .tray .btn { padding: 0 11px; }
 
-  .modal { min-width: 0; width: calc(100vw - 24px); max-width: 460px; padding: 16px; }
+  .modal { min-width: 0; width: calc(var(--screen-w) - 24px); max-width: 460px; padding: 16px; }
   .modal .row .btn { flex: 1 1 auto; }
-  .notice-stack { max-width: calc(100vw - 20px); }
+  .notice-stack { max-width: calc(var(--screen-w) - 20px); }
   /* The dealer's call sits just under the HUD's row (over a second row, if the HUD has one, for the
      moment it's up, so the game's own panels under the HUD stay in view). It lets taps through. */
   .dealer-line { top: 64px; left: 10px; right: 10px; transform: none; max-width: none; min-height: 44px; display: grid; place-items: center; z-index: calc(var(--z-hud) + 1); pointer-events: none; font-size: 16px; padding: 6px 12px; }
@@ -61,7 +61,7 @@
   :root:has(.dealer-line:not([hidden])) .notice-stack { top: max(calc(var(--below-hud) + 2px), 114px); }
   /* left of the chat dock's column (the dock rises to just above the tray on the right) */
   .tip-line { left: 10px; right: 112px; transform: none; max-width: none; font-size: 14px; padding: 6px 12px; }
-  .celebrate { max-width: calc(100vw - 24px); padding: 12px 22px; }
+  .celebrate { max-width: calc(var(--screen-w) - 24px); padding: 12px 22px; }
   .celebrate-title { font-size: 24px; text-wrap: balance; }
   .celebrate.tier-nice .celebrate-title { font-size: 21px; }
   .celebrate.tier-huge { padding: 16px 26px; }
@@ -81,7 +81,7 @@
   .tray .btn { padding: 0 11px; }
   .chip-btn[aria-pressed='true'] { transform: translateY(-4px); }
 
-  .modal { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow: auto; padding: 14px 18px; }
+  .modal { max-height: calc(var(--screen-h) - 16px); overflow: auto; padding: 14px 18px; }
   .modal h2 { font-size: 18px; margin-bottom: 2px; }
   .modal p { margin: 4px 0; font-size: 15px; }
   .modal .row { margin-top: 10px; }
@@ -108,9 +108,29 @@
 @media (display-mode: standalone), (display-mode: fullscreen) {
   .j4-back { display: none !important; }
 }
+/* nor at a table on a phone on its side, where its corner is the table's (Leave is in the HUD) */
+@media (max-height: 480px) and (pointer: coarse) {
+  :root:has(.hud-table:not([hidden])) .j4-back { display: none !important; }
+}
+/* nor over an open sheet or menu on a phone, where it lay on the sheet's own foot (close it first) */
+@media (pointer: coarse) and (max-width: 560px), (pointer: coarse) and (max-height: 480px) {
+  :root:has(.sheet-scrim, .hud-more-scrim, .boutique, .map-scrim, .chat:not(.idle) .chat-box:not([hidden])) .j4-back { display: none !important; }
+}
 @media (pointer: coarse) {
   #ui button, #ui .btn { min-height: 40px; touch-action: manipulation; }
   #ui .x-btn { min-width: 44px; min-height: 44px; }
   .chat .chat-icon { min-width: 44px; min-height: 44px; }
 }
 html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+
+/* What dims or hides the whole screen covers it to the glass's edges, under the notch and the home
+   bar too: these sit in #ui, which stands in from them, so their colour spreads past it. */
+.scrim, .inv-fade, .away-screen, .arms-scope, .celeb-flash, .front { --veil: transparent; box-shadow: 0 0 0 80px var(--veil); }
+.sheet-scrim, .palette-scrim { --veil: transparent; box-shadow: 0 0 0 80px var(--veil); }
+.scrim { --veil: rgba(var(--scrim-rgb), 0.45); }
+.sheet-scrim { --veil: rgba(var(--scrim-rgb), 0.62); }
+.palette-scrim { --veil: rgba(var(--scrim-rgb), 0.42); }
+.sheet-scrim:has(> .fx-sheet), .front.over-scene { --veil: transparent; }
+.inv-fade, .front, .away-screen { --veil: var(--bg); }
+.arms-scope { --veil: #050506; }
+.celeb-flash { --veil: #fffdf6; }

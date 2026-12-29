@@ -6,13 +6,16 @@
 // later machines' cabinets (build.ts).
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Quality } from '../../render/engine3d.ts';
+import type { TableStage } from '../../table/stage.ts';
 import { MACHINES, type MachineId } from '../../../../shared/src/games/slots/machines.ts';
-import { ATLAS_H, ATLAS_W, BUTTONS, COIN_COLUMNS, REGIONS, paintAtlas, paintMeters, paintOverlay, type DeckButton, type Rect } from './glass.ts';
+import { ATLAS_H, ATLAS_W, BUTTONS, COIN_COLUMNS, REGIONS, paintAtlas, paintMeters, paintOverlay, type DeckButton } from './glass.ts';
+import { at, box, merge, panel, payMatrix, rim, roundedRect, shell, slab, uvFromBounds } from './shell.ts';
 import { stripArt, type StripArt } from './symbols.ts';
 import { reelGeometry, reelMaterial, stripTexture, type ReelLook, type ReelMaterial } from './reels.ts';
 import { calmUniform } from '../../app/comfort.ts';
+
+export { at, box, cyl, extrudeProfile, frame, M, merge, panel, roundedRect, slab, solid, uvFromBounds } from './shell.ts';
 
 type ZY = [z: number, y: number];
 
@@ -36,6 +39,8 @@ interface Layout {
   top: number;
   candle: [number, number, number];
   lever: boolean;
+  /** The colour of the light down each front corner. */
+  glow: [left: string, right: string];
 }
 
 const SEVENS_LOOK: ReelLook = { width: 0.155, radius: 0.19, stopAngle: (Math.PI * 2) / 22, arcHalf: 0.75, curve: 1.6 };
@@ -64,6 +69,7 @@ const LAYOUTS: Record<MachineId, Layout> = {
     top: 1.885,
     candle: [0, 1.885 + 0.285, 0.085],
     lever: true,
+    glow: ['#ffdca0', '#ffdca0'],
   },
   wild: {
     width: 0.66,
@@ -82,6 +88,7 @@ const LAYOUTS: Record<MachineId, Layout> = {
     top: 1.885,
     candle: [0.24, 1.885, -0.18],
     lever: true,
+    glow: ['#ffb648', '#ffb648'],
   },
   neon: {
     width: 0.74,
@@ -104,6 +111,7 @@ const LAYOUTS: Record<MachineId, Layout> = {
     top: 1.925,
     candle: [-0.29, 1.925, -0.22],
     lever: false,
+    glow: ['#ff4fd8', '#40d6ff'],
   },
 };
 
@@ -114,8 +122,8 @@ const LAYOUTS: Record<MachineId, Layout> = {
  */
 export function bodyMaterial(body: { color: string; metalness: number; roughness: number; coat?: number }, quality: Quality): THREE.MeshStandardMaterial {
   const { coat = 0, ...paint } = body;
-  if (quality !== 'high' || coat <= 0) return new THREE.MeshStandardMaterial(paint);
-  return new THREE.MeshPhysicalMaterial({ ...paint, clearcoat: coat, clearcoatRoughness: 0.14 });
+  if (quality !== 'high' || coat <= 0) return new THREE.MeshStandardMaterial({ ...paint, vertexColors: true });
+  return new THREE.MeshPhysicalMaterial({ ...paint, vertexColors: true, clearcoat: coat, clearcoatRoughness: 0.14 });
 }
 
 /** Candle colours by coin value (this casino's scheme; white above is the service light). */
@@ -126,121 +134,6 @@ const CANDLE: Record<number, string> = {
 };
 export function candleColor(denom: number): string {
   return CANDLE[denom] ?? '#3d7be0';
-}
-
-// ---------------------------------------------------------------------------------------------
-// geometry helpers
-
-export function extrudeProfile(points: ZY[], width: number, bevel: number): THREE.BufferGeometry {
-  const shape = new THREE.Shape(points.map(([z, y]) => new THREE.Vector2(z, y)));
-  const depth = width - 2 * bevel;
-  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 4 });
-  // shape x is world z; the extrusion runs along world x, centred
-  g.rotateY(-Math.PI / 2);
-  g.translate(depth / 2, 0, 0);
-  return g;
-}
-
-export function roundedRect(path: THREE.Path, x: number, y: number, w: number, h: number, r: number): void {
-  path.moveTo(x + r, y);
-  path.lineTo(x + w - r, y);
-  path.quadraticCurveTo(x + w, y, x + w, y + r);
-  path.lineTo(x + w, y + h - r);
-  path.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  path.lineTo(x + r, y + h);
-  path.quadraticCurveTo(x, y + h, x, y + h - r);
-  path.lineTo(x, y + r);
-  path.quadraticCurveTo(x, y, x + r, y);
-}
-
-/** A slab extruded toward +z from zBack, with optional holes. */
-export function slab(outline: THREE.Shape, depth: number, bevel: number, zBack: number): THREE.BufferGeometry {
-  const g = new THREE.ExtrudeGeometry(outline, { depth: depth - 2 * bevel, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 8 });
-  g.translate(0, 0, zBack + bevel);
-  return g;
-}
-
-/** Point every uv of a flat (x, y) shape into an atlas rectangle, by position within its bounds. */
-export function uvFromBounds(g: THREE.BufferGeometry, rect: Rect): void {
-  g.computeBoundingBox();
-  const b = g.boundingBox!;
-  const pos = g.getAttribute('position');
-  const uv = g.getAttribute('uv');
-  for (let i = 0; i < pos.count; i++) {
-    const u = (pos.getX(i) - b.min.x) / (b.max.x - b.min.x);
-    const v = (pos.getY(i) - b.min.y) / (b.max.y - b.min.y);
-    uv.setXY(i, (rect.x + u * rect.w) / ATLAS_W, 1 - (rect.y + (1 - v) * rect.h) / ATLAS_H);
-  }
-}
-
-/** A flat printed panel of size w x h, its uvs covering `rect` of the atlas. */
-export function panel(w: number, h: number, rect: Rect, m: THREE.Matrix4): THREE.BufferGeometry {
-  const g = new THREE.PlaneGeometry(w, h).toNonIndexed();
-  uvFromBounds(g, rect);
-  g.applyMatrix4(m);
-  return g;
-}
-
-export function solid(g: THREE.BufferGeometry, rect: Rect): THREE.BufferGeometry {
-  const uv = g.getAttribute('uv');
-  const u = (rect.x + rect.w / 2) / ATLAS_W;
-  const v = 1 - (rect.y + rect.h / 2) / ATLAS_H;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, u, v);
-  return g;
-}
-
-export const M = () => new THREE.Matrix4();
-export const at = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) =>
-  M().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1));
-
-export function box(w: number, h: number, d: number, m: THREE.Matrix4): THREE.BufferGeometry {
-  return new THREE.BoxGeometry(w, h, d).toNonIndexed().applyMatrix4(m);
-}
-
-export function cyl(r: number, h: number, m: THREE.Matrix4, seg = 20): THREE.BufferGeometry {
-  return new THREE.CylinderGeometry(r, r, h, seg).toNonIndexed().applyMatrix4(m);
-}
-
-/** A thin frame of four bars around a w x h panel. */
-export function frame(w: number, h: number, t: number, d: number, m: THREE.Matrix4): THREE.BufferGeometry[] {
-  return [
-    box(w + 2 * t, t, d, M().multiplyMatrices(m, at(0, h / 2 + t / 2, 0))),
-    box(w + 2 * t, t, d, M().multiplyMatrices(m, at(0, -h / 2 - t / 2, 0))),
-    box(t, h, d, M().multiplyMatrices(m, at(w / 2 + t / 2, 0, 0))),
-    box(t, h, d, M().multiplyMatrices(m, at(-w / 2 - t / 2, 0, 0))),
-  ];
-}
-
-export function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  // every part must carry the same attributes, unindexed
-  const clean = parts.map((p) => {
-    const g = p.index ? p.toNonIndexed() : p;
-    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'uv' && name !== 'color') g.deleteAttribute(name);
-    g.clearGroups();
-    return g;
-  });
-  const merged = mergeGeometries(clean, false);
-  if (!merged) throw new Error('slot cabinet: geometry merge failed');
-  return merged;
-}
-
-/** The pay glass plane: centred on the top box face, leaning back with it. */
-function payMatrix(l: Layout, lift: number): THREE.Matrix4 {
-  const [z0, y0] = l.pay.bottom;
-  const [z1, y1] = l.pay.top;
-  const tilt = Math.atan2(z0 - z1, y1 - y0);
-  const nz = Math.cos(tilt);
-  const ny = Math.sin(tilt);
-  return at(0, (y0 + y1) / 2 + ny * lift, (z0 + z1) / 2 + nz * lift, -tilt);
-}
-
-function deckMatrix(l: Layout, x: number, lift: number): THREE.Matrix4 {
-  const [z0, y0] = l.deck.front;
-  const [z1, y1] = l.deck.back;
-  const slope = Math.atan2(y1 - y0, z0 - z1);
-  const ny = Math.cos(slope);
-  const nz = Math.sin(slope);
-  return at(x, (y0 + y1) / 2 + ny * lift, (z0 + z1) / 2 + nz * lift, -(Math.PI / 2 - slope));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -290,7 +183,7 @@ interface Parts {
   body: THREE.BufferGeometry;
   trim: THREE.BufferGeometry;
   printed: THREE.BufferGeometry;
-  leds: THREE.BufferGeometry | null;
+  leds: THREE.BufferGeometry;
   bodyMat: THREE.MeshStandardMaterial;
   trimMat: THREE.MeshStandardMaterial;
   printedMat: THREE.MeshStandardMaterial;
@@ -319,87 +212,50 @@ interface Parts {
 
 const cache = new Map<string, Parts>();
 
-function bodyParts(l: Layout): THREE.BufferGeometry[] {
-  const parts = [extrudeProfile(l.profile, l.width, l.bevel)];
-  if (l.lever) parts.push(new THREE.SphereGeometry(0.034, 18, 12).toNonIndexed().applyMatrix4(at(l.width / 2 + 0.05, 1.42, 0.06)));
+/** What stands on top of the first three machines: an arch, a round sign, a wide one, in a chrome band. */
+function topperParts(l: Layout, quality: Quality): { body: THREE.BufferGeometry[]; trim: THREE.BufferGeometry[]; printed: THREE.BufferGeometry[] } {
+  const body: THREE.BufferGeometry[] = [];
+  const trim: THREE.BufferGeometry[] = [];
+  const printed: THREE.BufferGeometry[] = [];
+  const P = REGIONS;
+  const high = quality === 'high';
   if (l.topper === 'arch') {
-    const s = new THREE.Shape();
-    s.moveTo(-0.31, 0);
-    s.lineTo(0.31, 0);
-    s.lineTo(0.31, 0.14);
-    s.absellipse(0, 0.14, 0.31, 0.14, 0, Math.PI, false);
-    s.lineTo(-0.31, 0);
-    parts.push(slab(s, 0.13, 0.008, 0.02).applyMatrix4(at(0, l.top, 0)));
+    const arch = (hw: number, foot: number, rise: number) => {
+      const s = new THREE.Shape();
+      s.moveTo(-hw, foot);
+      s.lineTo(hw, foot);
+      s.lineTo(hw, 0.14);
+      s.absellipse(0, 0.14, hw, rise, 0, Math.PI, false);
+      s.lineTo(-hw, foot);
+      return s;
+    };
+    body.push(slab(arch(0.31, 0, 0.14), 0.13, 0.008, 0.02, 14).applyMatrix4(at(0, l.top, 0)));
+    trim.push(rim(arch(0.3, 0.012, 0.13).getSpacedPoints(high ? 64 : 28).slice(0, -1), 0.149, 0.026, 0.007, quality).applyMatrix4(at(0, l.top, 0)));
+    const g = new THREE.ShapeGeometry(arch(0.285, 0.02, 0.115), 24).toNonIndexed();
+    uvFromBounds(g, P.topper);
+    printed.push(g.applyMatrix4(at(0, l.top, 0.02 + 0.13 + 0.0026)));
   } else if (l.topper === 'sign') {
     const s = new THREE.Shape();
     roundedRect(s, -l.width / 2, 0, l.width, 0.24, 0.03);
-    parts.push(slab(s, 0.12, 0.008, 0.0).applyMatrix4(at(0, l.top, 0)));
+    body.push(slab(s, 0.12, 0.008, 0.0).applyMatrix4(at(0, l.top, 0)));
+    const edge = new THREE.Path();
+    roundedRect(edge, -l.width / 2 + 0.012, 0.012, l.width - 0.024, 0.216, 0.02);
+    trim.push(rim(edge.getSpacedPoints(high ? 72 : 36).slice(0, -1), 0.119, 0.02, 0.006, quality).applyMatrix4(at(0, l.top, 0)));
+    printed.push(panel(l.width - 0.05, 0.2, P.topper, at(0, l.top + 0.12, 0.12 + 0.0026)));
   } else {
     const s = new THREE.Shape();
     s.absarc(0, 0, 0.25, 0, Math.PI * 2, false);
-    parts.push(slab(s, 0.1, 0.008, 0.03).applyMatrix4(at(0, l.top + 0.26, 0)));
-    parts.push(box(0.12, 0.03, 0.1, at(0, l.top + 0.015, 0.08)));
-  }
-  return parts;
-}
-
-function trimParts(l: Layout): THREE.BufferGeometry[] {
-  const parts: THREE.BufferGeometry[] = [];
-  // bezel plate with the reel window through it
-  const p = l.plate;
-  const outline = new THREE.Shape();
-  roundedRect(outline, -p.w / 2, -p.h / 2, p.w, p.h, 0.03);
-  const hole = new THREE.Path();
-  const w = l.window;
-  roundedRect(hole, -w.w / 2, w.cy - p.cy - w.h / 2, w.w, w.h, 0.014);
-  outline.holes.push(hole);
-  parts.push(slab(outline, p.depth, 0.006, p.zBack).applyMatrix4(at(0, p.cy, 0)));
-  // frames around the glass, the deck's front edge, and the candle's collar and cap
-  const pay = payMatrix(l, 0.012);
-  parts.push(...frame(l.pay.w, l.pay.h, 0.012, 0.016, pay));
-  parts.push(...frame(l.belly.w, l.belly.h, 0.01, 0.014, at(0, l.belly.cy, l.belly.z + 0.012)));
-  parts.push(box(l.width - 0.02, 0.018, 0.022, at(0, l.deck.front[1] - 0.012, l.deck.front[0] + 0.006)));
-  const [cx, cy, cz] = l.candle;
-  parts.push(cyl(0.036, 0.022, at(cx, cy + 0.011, cz)));
-  parts.push(cyl(0.034, 0.012, at(cx, cy + 0.022 + 0.15 + 0.006, cz)));
-  if (l.lever) {
-    const x = l.width / 2 + 0.05;
-    parts.push(box(0.05, 0.1, 0.12, at(l.width / 2 + 0.02, 1.02, 0.06)));
-    parts.push(cyl(0.012, 0.38, at(x, 1.22, 0.06, 0, 0, 0), 12));
-  }
-  if (l.topper === 'disc') {
-    parts.push(new THREE.TorusGeometry(0.25, 0.012, 8, 64).toNonIndexed().applyMatrix4(at(0, l.top + 0.26, 0.13)));
-  }
-  return parts;
-}
-
-function printedParts(l: Layout): THREE.BufferGeometry[] {
-  const parts: THREE.BufferGeometry[] = [];
-  const P = REGIONS;
-  parts.push(panel(l.pay.w, l.pay.h, P.pay, payMatrix(l, l.bevel + 0.002)));
-  parts.push(panel(l.belly.w, l.belly.h, P.belly, at(0, l.belly.cy, l.belly.z + l.bevel + 0.002)));
-  l.deck.xs.forEach((x, i) => parts.push(panel(l.deck.bw, l.deck.bh, P.buttons[i]!, deckMatrix(l, x, l.bevel + 0.003))));
-  // the dark inside of the reel box, behind the reels
-  parts.push(solid(new THREE.PlaneGeometry(l.window.w + 0.02, l.window.h + 0.06).toNonIndexed().applyMatrix4(at(0, l.window.cy, l.plate.zBack + 0.016)), P.black));
-  // topper face
-  if (l.topper === 'arch') {
-    const s = new THREE.Shape();
-    s.moveTo(-0.285, 0.02);
-    s.lineTo(0.285, 0.02);
-    s.lineTo(0.285, 0.14);
-    s.absellipse(0, 0.14, 0.285, 0.115, 0, Math.PI, false);
-    s.lineTo(-0.285, 0.02);
-    const g = new THREE.ShapeGeometry(s, 24).toNonIndexed();
-    uvFromBounds(g, P.topper);
-    parts.push(g.applyMatrix4(at(0, l.top, 0.02 + 0.13 + 0.002)));
-  } else if (l.topper === 'sign') {
-    parts.push(panel(l.width - 0.05, 0.2, P.topper, at(0, l.top + 0.12, 0.12 + 0.002)));
-  } else {
+    body.push(slab(s, 0.1, 0.008, 0.03, 24).applyMatrix4(at(0, l.top + 0.26, 0)));
+    trim.push(box(0.13, 0.03, 0.11, at(0, l.top + 0.012, 0.08)));
+    trim.push(new THREE.TorusGeometry(0.25, 0.013, high ? 10 : 6, high ? 64 : 32).toNonIndexed().applyMatrix4(at(0, l.top + 0.26, 0.13)));
+    const edge = new THREE.Path();
+    edge.absarc(0, 0, 0.222, 0, Math.PI * 2, false);
+    trim.push(rim(edge.getSpacedPoints(high ? 64 : 32).slice(0, -1), 0.129, 0.028, 0.006, quality).applyMatrix4(at(0, l.top + 0.26, 0)));
     const g = new THREE.CircleGeometry(0.205, 48).toNonIndexed();
     uvFromBounds(g, { x: P.topper.x, y: P.topper.y, w: P.topper.h, h: P.topper.h });
-    parts.push(g.applyMatrix4(at(0, l.top + 0.26, 0.03 + 0.1 + 0.002)));
+    printed.push(g.applyMatrix4(at(0, l.top + 0.26, 0.03 + 0.1 + 0.0026)));
   }
-  return parts;
+  return { body, trim, printed };
 }
 
 function bulbLayout(l: Layout): { spots: THREE.Vector3[]; colors: THREE.Color[] } {
@@ -427,23 +283,6 @@ function bulbLayout(l: Layout): { spots: THREE.Vector3[]; colors: THREE.Color[] 
     }
   }
   return { spots, colors };
-}
-
-function ledParts(l: Layout): THREE.BufferGeometry | null {
-  if (l.topper !== 'sign') return null;
-  const strip = (x: number, color: string, y0: number, y1: number, z: number) => {
-    const g = box(0.012, y1 - y0, 0.012, at(x, (y0 + y1) / 2, z));
-    const c = new THREE.Color(color);
-    g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: g.getAttribute('position').count }, () => [c.r, c.g, c.b]).flat(), 3));
-    return g;
-  };
-  const edge = l.width / 2 + 0.002;
-  return merge([
-    strip(-edge, '#ff4fd8', 0.12, 1.46, 0.262),
-    strip(edge, '#40d6ff', 0.12, 1.46, 0.262),
-    strip(-edge, '#ff4fd8', 1.52, 1.88, 0.232),
-    strip(edge, '#40d6ff', 1.52, 1.88, 0.232),
-  ]);
 }
 
 function parts(machine: MachineId, quality: Quality): Parts {
@@ -475,14 +314,16 @@ function parts(machine: MachineId, quality: Quality): Parts {
     overlayMat = new THREE.MeshBasicMaterial({ map: ot, transparent: true, depthWrite: false, toneMapped: false });
   }
   const bulbs = bulbLayout(l);
+  const base = shell(l, quality, l.glow);
+  const top = topperParts(l, quality);
   const p: Parts = {
     layout: l,
-    body: merge(bodyParts(l)),
-    trim: merge(trimParts(l)),
-    printed: merge(printedParts(l)),
-    leds: ledParts(l),
+    body: merge([...base.body, ...top.body]),
+    trim: merge([...base.trim, ...top.trim]),
+    printed: merge([...base.printed, ...top.printed]),
+    leds: base.leds,
     bodyMat: bodyMaterial(l.body, quality),
-    trimMat: new THREE.MeshStandardMaterial(l.trim),
+    trimMat: new THREE.MeshStandardMaterial({ ...l.trim, vertexColors: true }),
     // backlit glass, as on the later cabinets (build.ts): most of its light is its own, so the
     // room's warm light doesn't wash the pay glass's navy and reds out to a pale haze
     printedMat: new THREE.MeshStandardMaterial({ map: atlas, color: '#707070', emissiveMap: atlas, emissive: '#ffffff', emissiveIntensity: 0.55, roughness: 0.6, metalness: 0, envMapIntensity: 0.3 }),
@@ -570,8 +411,7 @@ export function buildCabinet(machine: MachineId, quality: Quality, idleStops?: r
   const body = new THREE.Mesh(p.body, p.bodyMat);
   const trim = new THREE.Mesh(p.trim, p.trimMat);
   const printed = new THREE.Mesh(p.printed, p.printedMat);
-  root.add(body, trim, printed);
-  if (p.leds) root.add(new THREE.Mesh(p.leds, p.ledMat));
+  root.add(body, trim, printed, new THREE.Mesh(p.leds, p.ledMat));
 
   const reels = p.reelMats.map((mat, i) => {
     const mesh = new THREE.Mesh(p.reelGeo, mat);
@@ -677,13 +517,36 @@ interface Face {
  * What stays in view at a machine (table/fit.ts): the pay glass, the reels' window and the meters
  * under it. The deck's buttons are the control bar's too, so the bar may cover them.
  */
-export function playFace(l: Face): THREE.Vector3[] {
+export function playFace(l: Face, reelsOnly = false): THREE.Vector3[] {
   const out: THREE.Vector3[] = [];
   const front = l.plate.zBack + l.plate.depth;
   for (const s of [-1, 1]) {
-    for (const [z, y] of [l.pay.bottom, l.pay.top]) out.push(new THREE.Vector3((s * l.pay.w) / 2, y, z));
+    if (!reelsOnly) for (const [z, y] of [l.pay.bottom, l.pay.top]) out.push(new THREE.Vector3((s * l.pay.w) / 2, y, z));
     for (const r of [l.window, l.meters]) for (const t of [-1, 1]) out.push(new THREE.Vector3((s * r.w) / 2, r.cy + (t * r.h) / 2, front));
   }
   return out;
+}
+
+/** A phone on its side: too low for the whole face, so the reels have the height and the pay glass is behind the Pays button. */
+const LOW = '(max-height: 480px) and (min-aspect-ratio: 4/5)';
+
+/**
+ * Keep a machine's face in view, whichever way up the screen is turned. `whole(true)` shows all of it
+ * on a low screen too, moving parts and all (the Cherry Wheel while it turns).
+ */
+export function frameFace(stage: Pick<TableStage, 'board' | 'boardNear'>, l: Face, extra: THREE.Object3D[] = []): { whole(on: boolean): void; dispose(): void } {
+  const low = matchMedia(LOW);
+  let all = false;
+  const set = () => (low.matches && !all ? stage.boardNear(1.6, playFace(l, true)) : stage.board(playFace(l), extra));
+  set();
+  low.addEventListener('change', set);
+  return {
+    whole(on) {
+      if (all === on) return;
+      all = on;
+      set();
+    },
+    dispose: () => low.removeEventListener('change', set),
+  };
 }
 export { LAYOUTS };

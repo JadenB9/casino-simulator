@@ -1,6 +1,6 @@
 /* v7: a store's catalogue: your balance, then sections of rows, each the thing, a line about it,
    its price (and how far short you are) and a button. */
-.store-sheet { width: min(660px, calc(100vw - 24px)); }
+.store-sheet { width: min(660px, calc(var(--screen-w) - 24px)); }
 .store-money { display: flex; align-items: baseline; gap: 10px; margin: -4px 0 12px; }
 .store-money-label { font-size: 13px; color: var(--ink-3); }
 .store-money-val { font-size: 21px; color: var(--ink); }
