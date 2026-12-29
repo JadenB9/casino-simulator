@@ -3,6 +3,49 @@
 What changed in each numbered release of the casino. Older releases are described by their
 merge commits in the site repo.
 
+## 2.0 (2026-12-29)
+
+Company at your table, four more online games, and one price for all of them.
+
+### The odds
+- Every one of the sixteen online games returns exactly 99%, at every setting, stop and bet. Plinko,
+  Dice, Keno, Tower, Mines and Hi-Lo had been a little off it either way (98.0% to 99.2%).
+- A win's part of a cent is no longer cut off: it is paid or not by a fair draw, so a $1 bet gets the
+  same price as a $1,000 one.
+- All the other games' odds are as they were, and were checked again.
+
+### Online games
+- Four new ones: Crossing, Pump, Snakes, and Rock Paper Scissors.
+- Crash flies on one smooth curve that ends in the rocket, over axes that don't jump.
+- Skip to end: an Auto run can be played out at once, by the same draws, limits and stops, and says what
+  came of it. At Crash it needs the table to yourself.
+- The lounge is rebuilt: thirty-two desks in four islands round an open middle, each game's name lit over
+  its desks, a video wall and a screen hung over the room.
+
+### Company
+- Bots sit down with you when you play a table by yourself, and wait for you. They play by the same rules
+  with house chips, are marked "(bot)", and a switch on the table's panel leaves them out.
+- A party's leader can fill empty seats with them. They get up when a person wants the seat.
+- Now and then one of them asks you over to its table. Do not disturb stops that too.
+- Whoever sits at your table is there to see, on their stool, at Hold'em too.
+
+### People
+- Private messages: pick a name in the chat or in the list of who's online. A message waits for someone
+  who is out. Block works both ways.
+- You can shoot while you are down, and every gun is held as it should be on a skateboard, a scooter, a
+  hoverboard and a Segway.
+- Emotes, jumps and falls are animated again, for players, staff and guards.
+
+### The street and the cars
+- The building across the street is made again.
+- The valet brings your car round the others instead of through them, and cars collide by their own shape.
+- Look around from the driver's seat with the mouse, or a finger.
+
+### The rooms
+- The rooms' own light is about a quarter lower. Tables, machines, people and signs keep theirs.
+- The neon and door signs sit on dark framed panels cut to their words, in a wider letter.
+- Names at a table stay on the screen. The menu's popular games include Crash.
+
 ## 1.9 (2026-12-29)
 
 The furniture and the machines made again, a sharper picture, and a pass over everything on a phone.

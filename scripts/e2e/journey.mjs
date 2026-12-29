@@ -15,6 +15,7 @@
 //   QUALITY=high|low (default low), ROUNDS=n (default 3), GPU=1 (the machine's GPU), NAME=<player>
 
 import { chromium } from 'playwright';
+import './alone.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { READ_MODEL } from './read-model.mjs';

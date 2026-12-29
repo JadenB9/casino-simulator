@@ -168,7 +168,7 @@ if (checks.includes('prompts')) {
       const got = prompt();
       out.push({ what, ok: re.test(got), got });
     };
-    const fresh = ['pachinko', 'letitride', 'paigow', 'coinflip', 'wheel', 'cases', 'diamonds'];
+    const fresh = ['pachinko', 'letitride', 'paigow', 'coinflip', 'wheel', 'cases', 'diamonds', 'crossing', 'pump', 'snakes', 'rps'];
     for (const s of world.stations.filter((q) => fresh.includes(q.game))) {
       // on the players' side, a step back from the front edge, facing it
       const d = s.footprint.depth / 2 + (s.game === 'pachinko' ? 0.62 : 0.8);

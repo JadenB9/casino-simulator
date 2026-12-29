@@ -8,6 +8,7 @@
 // Usage: node scripts/e2e/casino61.mjs [port] [outDir]   GPU=1 for the Mac's GPU.
 
 import { chromium } from 'playwright';
+import './alone.mjs';
 import { mkdirSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
 

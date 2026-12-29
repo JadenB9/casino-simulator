@@ -9,6 +9,7 @@
 //   --floor   sit down at the floor's roulette table (the real lights and bloom) instead of the dev room
 
 import { chromium } from 'playwright';
+import './alone.mjs';
 import { mkdirSync } from 'node:fs';
 
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));

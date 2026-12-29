@@ -10,6 +10,7 @@
 // headless shell refuses Pointer Lock.
 
 import { chromium } from 'playwright';
+import './alone.mjs';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 

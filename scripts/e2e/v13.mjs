@@ -9,6 +9,7 @@
 // Usage: node scripts/e2e/v13.mjs [port] [outDir]   (PORT_BASE=<port> npm run dev first)
 
 import { chromium } from 'playwright';
+import './alone.mjs';
 import { mkdirSync } from 'node:fs';
 
 const [port = '5600', out = '/tmp/casino-v13'] = process.argv.slice(2);

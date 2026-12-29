@@ -11,6 +11,7 @@
 // Logs in as perf_session with the dev password.
 
 import { chromium } from 'playwright';
+import './alone.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (n, d) => (argv.includes(`--${n}`) ? argv[argv.indexOf(`--${n}`) + 1] : d);

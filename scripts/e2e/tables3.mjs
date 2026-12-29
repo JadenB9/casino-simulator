@@ -11,6 +11,7 @@
 // Usage: node scripts/e2e/tables3.mjs [port] [outDir] [glow|poker ...]
 
 import { chromium } from 'playwright';
+import './alone.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 const [port = '5960', out = '/tmp/tables3', ...wanted] = process.argv.slice(2);

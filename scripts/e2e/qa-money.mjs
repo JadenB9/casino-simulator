@@ -11,6 +11,7 @@
 // the software renderer; on a Mac the GPU draws by default.
 
 import { chromium } from 'playwright';
+import './alone.mjs';
 import { mkdirSync } from 'node:fs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';

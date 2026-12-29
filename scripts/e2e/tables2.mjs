@@ -5,6 +5,7 @@
 // Usage: node scripts/e2e/tables2.mjs [port] [outDir] [blackjack|threecard|baccarat]
 
 import { chromium } from 'playwright';
+import './alone.mjs';
 import { mkdirSync } from 'node:fs';
 
 const [port = '5700', outDir = '/tmp/tables2', only = ''] = process.argv.slice(2);
