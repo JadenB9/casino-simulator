@@ -187,12 +187,13 @@ export function drawSlats(size: number, seed: number): HTMLCanvasElement {
   const n = 12;
   const sw = size / n;
   for (let i = 0; i < n; i++) {
-    const v = rand() * 18;
-    ctx.fillStyle = `rgb(${128 + v},${82 + v * 0.6},${48 + v * 0.3})`;
+    const v = rand() * 7;
+    // (2.1: painted a pale mint; it was bare orange boards, over an orange wainscot)
+    ctx.fillStyle = `rgb(${168 + v},${187 + v},${174 + v})`;
     ctx.fillRect(i * sw, 0, sw, size);
-    // the grain along each slat
-    for (let k = 0; k < 10; k++) {
-      ctx.strokeStyle = `rgba(60,30,12,${0.08 + rand() * 0.1})`;
+    // the grain along each slat, faint under the paint
+    for (let k = 0; k < 6; k++) {
+      ctx.strokeStyle = `rgba(70,96,84,${0.05 + rand() * 0.06})`;
       ctx.lineWidth = Math.max(1, size / 512);
       const x = i * sw + rand() * sw;
       ctx.beginPath();
@@ -200,8 +201,8 @@ export function drawSlats(size: number, seed: number): HTMLCanvasElement {
       ctx.bezierCurveTo(x + (rand() - 0.5) * sw * 0.3, size / 3, x + (rand() - 0.5) * sw * 0.3, (2 * size) / 3, x, size);
       ctx.stroke();
     }
-    ctx.fillStyle = '#2a160c';
-    ctx.fillRect(i * sw, 0, Math.max(2, sw * 0.08), size);
+    ctx.fillStyle = '#5d7468';
+    ctx.fillRect(i * sw, 0, Math.max(2, sw * 0.05), size);
   }
   grain(ctx, size, size, 0.08, rand);
   return c;

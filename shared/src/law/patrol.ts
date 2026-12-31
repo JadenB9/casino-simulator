@@ -161,7 +161,7 @@ export const STAFF: readonly StaffSpec[] = [
     ],
   },
   {
-    // The bar, the poker room past it and the lounge.
+    // The bar, the poker room past it (beside the cup on its stand) and the lounge.
     id: 'g3',
     kind: 'guard',
     name: 'security',
@@ -174,9 +174,9 @@ export const STAFF: readonly StaffSpec[] = [
       { x: 20.6, z: -14.4 },
       { x: 21.1, z: -14.9 },
       { x: 22.5, z: -17.2 },
-      { x: 20, z: -25, wait: 5, face: E, sweep: 0.7 },
+      { x: 21.7, z: -24.4, wait: 5, face: E, sweep: 0.7 },
       { x: 28.5, z: -25, wait: 4, face: W, sweep: 0.6 },
-      { x: 20, z: -25 },
+      { x: 21.7, z: -24.4 },
       { x: 22.5, z: -17.2 },
       { x: 22, z: -1, wait: 3, face: S, sweep: 0.5 },
       { x: 24, z: 8, wait: 5, face: N, sweep: 0.7 },

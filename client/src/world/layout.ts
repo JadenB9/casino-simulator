@@ -12,6 +12,7 @@
 import type { GameId } from '../../../shared/src/engine.ts';
 import { CATALOG } from '../../../shared/src/games/catalog.ts';
 import { DOORS, LINTEL, ROOMS, type DoorKind, type DoorSpec, type FixtureItem, type FurnitureItem, type FurnitureKind, type HangItem, type RoomId, type RoomSpec, type RoomStyle, type SpotItem } from './rooms.ts';
+import { dressingSolids, type PlacedDressing } from './dressing-spec.ts';
 import { BAR_STOOL, CHAIRS, FURNITURE, SEATING, type ChairKind } from './furniture-spec.ts';
 
 export type { RoomId } from './rooms.ts';
@@ -356,7 +357,9 @@ export interface FloorPlan {
   /** 2.0: the online lounge's video wall (its middle on the wall's face) and the screen hung over the room. */
   screenWalls: { x: number; y: number; z: number; ry: number; w: number; h: number; room: RoomId }[];
   hungScreens: { x: number; y: number; z: number; w: number; h: number; room: RoomId }[];
-  /** Tiered fountains standing on the floor (the lobby's). */
+  /** 2.1: pictures, lamps, clocks, the stage, the car on show (dressing.ts). */
+  dressing: PlacedDressing[];
+  /** Tiered fountains standing on the floor (the pit's). */
   fountains: { x: number; z: number; room: RoomId }[];
   /**
    * Where statues on plinths may stand (the lobby's, for the shop's statues): world x, z and the
@@ -708,6 +711,7 @@ export function planFloor(footprint: (game: GameId) => Footprint, slots: readonl
   const ledGrids: FloorPlan['ledGrids'] = [];
   const screenWalls: FloorPlan['screenWalls'] = [];
   const hungScreens: FloorPlan['hungScreens'] = [];
+  const dressing: FloorPlan['dressing'] = [];
   for (const spec of ROOMS) {
     const r = room(spec.id);
     for (const fx of spec.fixtures) fixture(fx, r);
@@ -824,6 +828,14 @@ export function planFloor(footprint: (game: GameId) => Footprint, slots: readonl
         break;
       case 'pit-podium':
         break;
+      case 'sconces':
+        dressing.push({ ...fx, at: fx.at.map(([x, z]) => [r.cx + x, r.cz + z]), room: r.id });
+        break;
+      case 'bunting':
+        dressing.push({ ...fx, from: [r.cx + fx.from[0], r.cz + fx.from[1]], to: [r.cx + fx.to[0], r.cz + fx.to[1]], room: r.id });
+        break;
+      default:
+        dressing.push({ ...fx, x: r.cx + fx.x, z: r.cz + fx.z, room: r.id });
     }
   }
   const b = bar as FloorPlan['bar'] | null;
@@ -930,6 +942,7 @@ export function planFloor(footprint: (game: GameId) => Footprint, slots: readonl
     ledGrids,
     screenWalls,
     hungScreens,
+    dressing,
     statues,
     deskIslands,
     columns,
@@ -1315,6 +1328,9 @@ function baseSolids(plan: FloorPlan): Solid[] {
     room = l.room;
     turned(`table-lamp-${Math.round(l.x)}-${Math.round(l.z)}`, 'table-lamps', l.x, l.z, 1.9, 0.62, l.yaw, 2.02, ceilingAt(plan, l.x, l.z));
   }
+
+  // the pictures, the lamps on the walls, the stage, the cup, the car on show
+  out.push(...dressingSolids(plan, ceilingAt));
 
   // hanging signs: the box with its brass trims
   for (const h of plan.hanging) {

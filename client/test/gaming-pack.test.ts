@@ -38,6 +38,12 @@ beforeAll(() => {
   for (const q of QUALITIES) {
     const file = readFileSync(new URL(`../public/assets/models/furniture-${q}.bin`, import.meta.url));
     packs[q] = readShapes(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer);
+    // 2.1: the rooms' dressing, in a pack of its own beside it (pieces.ts reads the two as one)
+    const more = readFileSync(new URL(`../public/assets/models/decor-${q}.bin`, import.meta.url));
+    const decor = readShapes(more.buffer.slice(more.byteOffset, more.byteOffset + more.byteLength) as ArrayBuffer);
+    const at = packs[q].meshes.length;
+    packs[q].meshes.push(...decor.meshes);
+    for (const [name, puts] of decor.pieces) packs[q].pieces.set(name, puts.map((p) => ({ ...p, mesh: p.mesh + at })));
   }
 });
 

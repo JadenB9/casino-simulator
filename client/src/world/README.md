@@ -351,6 +351,16 @@ bar over the bartender's Order, a computer over its own desk chair).
   cases" at a display case (or a mannequin, at what it
   wears): a welcome with both hands, a word by name, then `openShop()`; a goodbye after. Between
   customers: polishing a case, straightening a mannequin.
+- **Guests** (guests.ts, guest-spots.ts, guest-motions.ts; 2.1): the house's own company. `ROWS` in
+  guest-spots.ts says who is where and what they do (talk, play, look, rest, write), `STROLLS` who
+  walks which loop. They are neither players nor bots: nothing about them goes over the socket.
+  They give up a seat or a machine as soon as a person takes it, step out of a camera that sits down
+  beside them, and only come back where nobody is looking. `guestPosts()` puts the standing ones on
+  the paths' grid, on both qualities, so waiters, celebrities' crowds and the map's way go round them.
+  On Low only the `core` rows are out. They come in with `world.dress()`, once the floor is up, a
+  piece at a time between frames. The concierge (lobby) and the pianist (the bar's stage; the tune is
+  audio/piano.ts, on the server's clock) are among them. A new row has to pass life-guests.test.ts:
+  0.55 m clear of every table, seat, route, guard and gift spot.
 - **Cost**: the crew (crew.ts) are characters like the dealers (uniforms from characters.ts, one
   draw call each, the shared material), hidden out of view and in rooms the camera can't see
   into, waiters and the bartender as still copies past 22 m (one instanced mesh per uniform), one
@@ -411,8 +421,10 @@ lamps and carpet throw back at it, a wall by the lamp that grazes it.
   own models. It writes `public/assets/light/surface.webp` (the light on every floor, wall and
   ceiling) and `light.bin` (the light at every point of the air, with its direction: tables,
   chairs, people and cards are lit from it), and the version in light/version.ts. Run it again
-  after anything big on the floor moves or changes colour, with `npm run dev` up: about two
-  minutes at 512 passes. `look.mjs` with `BAKE=96` tries a change without writing anything.
+  after anything big on the floor moves or changes colour, with `npm run dev` up: about a
+  minute at 1024 passes (fewer leave clouds on the ceilings). Points of a wall that lie past its
+  end or inside something hung on it see nothing, so they take the light beside them. `look.mjs`
+  with `BAKE=96` tries a change without writing anything.
 - **Reading it** (render/gi.ts): three's own light chunks are extended once at start-up, so every
   lit material reads the bake at its own place, on both qualities, with nothing to set on a mesh.
   The other zones, the dressing rooms and the showroom keep the lamps they bring.
@@ -560,6 +572,19 @@ occlusion baked into each piece, and its tint.
 - `/casino/src/world/dev-props.html` shows the pieces on their own under a studio light
   (`?show=chair,stool&quality=low`); `--only=chair` builds just those to a preview pack, which the
   page shows with `&pack=preview` (delete it afterwards: it isn't shipped).
+
+### What's on the walls and in the open (2.1)
+`dressing-spec.ts` types the pieces that give a room its purpose or cover its walls (pictures, mirrors,
+wall lamps, clocks, the bar's stage, the show car, ropes, signs), rooms.ts places them per room, and
+dressing.ts builds them. Their models are a pack of their own, `decor-{high,low}.bin`:
+
+- `node scripts/assets-decor.mjs` builds it (scripts/furniture/decor.mjs; borrow.mjs takes the piano,
+  the pool table and a few small things out of the apartment's pack);
+- `node scripts/wall-art.mjs` draws the pictures' sheet (all of them our own), `wall-art.ts` cuts it;
+- the walls' silks and painted panels are colours over one texture each: `SILKS` and `PAINTS` in
+  materials.ts; clocks.ts keeps the clocks on time.
+
+Bake the light again after moving any of them.
 
 ### The apartment's pack
 Every piece in shared/src/estate.ts `HOME_ITEMS`, and the flat's own rooms, kitchens, bathrooms,

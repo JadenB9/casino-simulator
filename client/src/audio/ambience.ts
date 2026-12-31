@@ -1,7 +1,7 @@
 // The room itself: a casino floor is never quiet. Under everything a low room tone (the air
 // handling); over it the murmur of people at the pit, the bar and the poker room; soft chimes from
 // the slot islands; now and then chips clicking at a table somewhere; and a bell from wherever
-// someone has just won big.
+// someone has just won big. 2.1: and the piano in the bar (piano.ts).
 //
 // All of it is synthesized here except the chips, which are the Kenney recordings (CC0) the tables
 // already use (docs/CREDITS.md). The murmur is speech-shaped noise with the slow, shallow wobble
@@ -14,6 +14,8 @@
 // the bed is taken out of the mix, and its noise and reverb cost nothing.
 
 import type * as THREE from 'three';
+import { serverNow } from '../net/clock.ts';
+import { Piano } from './piano.ts';
 import type { Sfx } from './sfx.ts';
 
 export interface AmbienceSpots {
@@ -23,8 +25,12 @@ export interface AmbienceSpots {
   slots: { x: number; z: number }[];
   /** Tables, for chips. */
   tables: { x: number; z: number }[];
+  /** 2.1: the piano on the bar's stage. */
+  piano?: { x: number; z: number } | null;
 }
 
+/** The piano is played while you're within this far of it. */
+const PIANO_M = 24;
 /** The whole bed, relative to the master volume. */
 const LEVEL = 0.55;
 /** Seated at a table the room steps back to this. */
@@ -42,6 +48,7 @@ export class Ambience {
   private readonly nodes: AudioNode[] = [];
   private readonly sources: AudioScheduledSourceNode[] = [];
   private chips = new Map<string, AudioBuffer[]>();
+  private piano: Piano | null = null;
   private nextChip = 1.5;
   private readonly nextChime: number[];
   private seated = false;
@@ -93,6 +100,20 @@ export class Ambience {
       else this.duck.disconnect();
     }
     if (!hear) return;
+    const keys = this.spots.piano;
+    if (keys) {
+      const e = camera.matrixWorld.elements;
+      if (Math.hypot(e[12]! - keys.x, e[14]! - keys.z) < PIANO_M) {
+        if (!this.piano) {
+          const pan = this.panner(keys.x, 1.2, keys.z, 3);
+          pan.rolloffFactor = 1.7;
+          pan.connect(this.bus);
+          this.nodes.push(pan);
+          this.piano = new Piano(this.ctx, pan, () => serverNow() / 1000);
+        }
+        this.piano.update();
+      }
+    }
     this.nextChip -= dt;
     if (this.nextChip <= 0) {
       this.nextChip = 0.9 + Math.random() * 3.2;
@@ -120,6 +141,7 @@ export class Ambience {
 
   dispose(): void {
     this.disposed = true;
+    this.piano?.dispose();
     for (const s of this.sources) {
       try {
         s.stop();

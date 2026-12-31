@@ -8,6 +8,7 @@
 //   bartender.ts   the counter's Order, every order made, handed across or passed to a waiter
 //   bankers.ts     a banker at each teller window: greeting, the sheet beside them, reactions
 //   shopkeeper.ts  the boutique's counter and its chores
+//   guests.ts      2.1: the casino's guests, the concierge and the pianist (guest-spots.ts: who is where)
 //   crew.ts        the staff's characters (motions.ts, pose.ts) and speech.ts their words
 
 import * as THREE from 'three';
@@ -35,6 +36,9 @@ import { Trays } from './tray.ts';
 import { Waiters } from './waiters.ts';
 // v6 celebs6: celebrity visits and the gift box (world/celebs/)
 import { Celebs, type CelebLink } from '../celebs/index.ts';
+import { Guests } from './guests.ts';
+import { guestPosts } from './guest-spots.ts';
+import type { Quality } from '../../render/engine3d.ts';
 import './life.css';
 
 export type { LifeApp } from './ctx.ts';
@@ -62,6 +66,9 @@ export interface LifeDeps {
   collider: Collider;
   /** The dealers and the rest of the staff standing on the floor (the waiters keep clear). */
   staff: { x: number; z: number }[];
+  /** 2.1: a machine's stool as measured (stations.ts seatWorld), and the floor's map, for the guests and the concierge. */
+  stool(station: string): { x: number; z: number; yaw: number; sit: number | null } | null;
+  openMap(): void;
 }
 
 export class FloorLife {
@@ -73,6 +80,8 @@ export class FloorLife {
   shopkeeper: Shopkeeper | null = null;
   /** v6 celebs6: celebrities who drop in, and the gift box (world/celebs/); the app gives it its side with celebs.useApp. */
   readonly celebs: Celebs;
+  /** 2.1: the guests; they come once the floor is up (`invite`). */
+  readonly guests: Guests;
   readonly grid: NavGrid;
   private readonly speech: Speech;
   private readonly trays = new Trays();
@@ -84,8 +93,8 @@ export class FloorLife {
   private readonly peopleNow: { x: number; z: number }[] = [];
 
   constructor(private readonly deps: LifeDeps) {
-    // the waiters' walkable floor: the plan's own, a waiter's width from everything, the staff too
-    this.grid = NavGrid.fromWalk(walkGrid(deps.plan, { radius: NAV_RADIUS, cell: NAV_CELL, extra: deps.staff.map((s) => ({ kind: 'round' as const, x: s.x, z: s.z, r: 0.28 })) }));
+    // the waiters' walkable floor: the plan's own, a waiter's width from everything, the staff and the standing guests too
+    this.grid = NavGrid.fromWalk(walkGrid(deps.plan, { radius: NAV_RADIUS, cell: NAV_CELL, extra: [...deps.staff, ...guestPosts(deps.plan, deps.points)].map((s) => ({ kind: 'round' as const, x: s.x, z: s.z, r: 0.28 })) }));
     const rounds = waiterRounds(deps.points, deps.plan, this.grid, WAITERS);
     const roles: CrewRole[] = [...rounds.map(() => 'waiter' as const), 'bartender', ...deps.points.bank.windows.slice(0, 3).map(() => 'banker' as const), 'shopkeeper'];
     this.crew = new Crew(deps.characters, deps.collider, roles);
@@ -122,11 +131,31 @@ export class FloorLife {
     const over = new Collider();
     overhead(deps.plan, over);
     this.seating = new Seating(deps.points.seats, deps.player, deps.player.character, deps.collider, () => this.playing(), over);
+    this.guests = new Guests({
+      root: deps.root,
+      camera: deps.camera,
+      characters: deps.characters,
+      plan: deps.plan,
+      points: deps.points,
+      player: deps.player,
+      interact: deps.interact,
+      collider: deps.collider,
+      grid: this.grid,
+      speech: this.speech,
+      stool: deps.stool,
+      holder: (seat) => this.seating.book.holder(seat),
+      playing: () => this.playing(),
+      app: () => this.app,
+      openMap: deps.openMap,
+    });
+    // where a guest sits, or plays, there's nothing to press E for until they've gone
+    this.seating.held = (id) => this.guests.onSeat(id);
+    deps.interact.held = (id) => this.guests.atStation(id);
     // the tellers take the cage's customers: its own prompt steps aside
     if (this.bankers.tellers.length) deps.interact.cashierPrompt = false;
     this.offs.push(
       deps.interact.spots((p) => this.seating.spots(p)),
-      deps.interact.spots((p) => (this.seating.seated ? [] : [...this.waiters.spots(p), ...this.bartender.spots(p), ...this.bankers.spots(p), ...(this.shopkeeper?.spots(p) ?? [])])),
+      deps.interact.spots((p) => (this.seating.seated ? [] : [...this.waiters.spots(p), ...this.bartender.spots(p), ...this.bankers.spots(p), ...(this.shopkeeper?.spots(p) ?? []), ...this.guests.spots(p)])),
       // v6 celebs6: "Talk to <name>", "Open the gift box"
       deps.interact.spots((p) => (this.seating.seated ? [] : this.celebs.spots(p))),
     );
@@ -135,6 +164,11 @@ export class FloorLife {
   /** The staff's models (behind the loading screen). */
   load(): Promise<void> {
     return this.crew.load();
+  }
+
+  /** 2.1: let the guests in, a few at a time (nothing waits for them). */
+  invite(q: Quality, idle: () => Promise<void>): Promise<void> {
+    return this.guests.load(q, idle);
   }
 
   /** The boutique's counter, cases and mannequins, when the building has them (or a stand-in for checks). */
@@ -197,6 +231,7 @@ export class FloorLife {
     this.shopkeeper?.update(dt);
     this.crew.update(dt, this.deps.camera, rooms, sees, this.roomOf);
     this.waiters.place();
+    this.guests.update(dt, rooms, sees, this.roomOf);
     this.celebs.update(dt, rooms, sees); // v6 celebs6
     this.speech.update(dt);
   }
@@ -211,6 +246,7 @@ export class FloorLife {
     this.useBar(null);
     this.seating.dispose();
     this.celebs.dispose(); // v6 celebs6
+    this.guests.dispose();
     this.waiters.dispose();
     this.speech.dispose();
     this.crew.dispose();
@@ -234,5 +270,6 @@ export class FloorLife {
       for (let o: THREE.Object3D | null = r; o && shown; o = o.parent) shown = o.visible || (o === r && r.userData.offscreen === true);
       if (shown) this.peopleNow.push({ x: r.position.x, z: r.position.z });
     }
+    for (const g of this.guests.walking()) this.peopleNow.push({ x: g.x, z: g.z });
   }
 }

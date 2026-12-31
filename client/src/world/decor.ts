@@ -19,13 +19,16 @@ import type { WorldStation } from './stations.ts';
 import { CATALOG } from '../../../shared/src/games/catalog.ts';
 import { panelFor, type SignSpec } from './signs.ts';
 import { panelled } from './counters.ts';
+import { buildDressing } from './dressing.ts';
 import { buildThemes } from './decor-themes.ts';
 
 export type PropKind =
   | 'stool' | 'couch' | 'coffee' | 'lamp-floor' | 'chandelier' | 'pendant' | 'podium-pit' | 'slot-end' | 'counter-bar' | 'counter-bank' | 'counter-diner' | 'counter-arcade' | 'fountain' | 'teddy' | 'gift' | 'sweet-tin' | 'popcorn' | 'urn' | 'squeeze' | 'napkins'
   | 'palm' | 'plant-a' | 'plant-b' | 'planter' | 'planter-palm'
   | 'bottle-tall' | 'bottle-red' | 'bottle-white' | 'bottle-whisky' | 'bottle-cognac' | 'bottle-gin' | 'bottle-liqueur' | 'bottle-rum'
-  | 'glass-cocktail' | 'glass-rocks' | 'glass-wine';
+  | 'glass-cocktail' | 'glass-rocks' | 'glass-wine'
+  // 2.1, the rooms' dressing (dressing.ts)
+  | 'sconce' | 'picture-light' | 'stanchion' | 'rope' | 'trophy' | 'piano' | 'mic-stand' | 'bunting' | 'key-rack' | 'cue-rack' | 'globe' | 'bust' | 'horse' | 'mantel-clock' | 'bouquet';
 
 export interface PropPlace {
   kind: PropKind;
@@ -273,7 +276,7 @@ export function buildDecor(plan: FloorPlan, stations: WorldStation[], b: Batch, 
       out.pools.push({ x: w, z: c.z1 + 0.6, r: 1.4, room });
     }
     // fascia above the cage carries the sign; warm light inside it, seen through the bars
-    b.box(m.get('lacquer-red'), cx, (2.66 + top) / 2, zf, width, top - 2.66, 0.2);
+    b.box(m.get('banker-green'), cx, (2.66 + top) / 2, zf, width, top - 2.66, 0.2);
     b.box(brass, cx, 2.66, zf + 0.11, width, 0.04, 0.03);
     // warm light inside the cage over each window, seen through the bars
     for (const w of cage.windows) glow.box(GLOW.soft, w, 2.5, c.z0 + 0.12, 1.6, 0.025, 0.03);
@@ -373,9 +376,7 @@ export function buildDecor(plan: FloorPlan, stations: WorldStation[], b: Batch, 
     b.box(brass, f.x - 0.56, 0.45, f.z, 0.012, 0.74, 1.24);
     glow.box(new THREE.Color('#ff7a1e').multiplyScalar(2.6), f.x - 0.4, 0.26, f.z, 0.2, 0.18, 0.9);
     glow.box(new THREE.Color('#ffb24a').multiplyScalar(2.0), f.x - 0.42, 0.42, f.z, 0.08, 0.2, 0.6);
-    // a mirror over the mantel
-    b.add(new THREE.PlaneGeometry(1.2, 0.9), m.get('mirror'), { x: f.x - 0.35, y: 2.05, z: f.z, ry: -Math.PI / 2 });
-    b.box(brass, f.x - 0.345, 2.05, f.z, 0.02, 0.96, 1.26);
+    // (2.1: a painting over the mantel, rooms.ts)
     out.pools.push({ x: f.x - 1.2, z: f.z, r: 1.9, room: f.room });
   }
 
@@ -503,11 +504,14 @@ export function buildDecor(plan: FloorPlan, stations: WorldStation[], b: Batch, 
       }
       out.pools.push({ x: f.x, z: f.z, r: 1.3, room: f.room });
     }
-    if (f.kind === 'banquette' || f.kind === 'mannequin' || f.kind === 'case' || f.kind === 'drum-fire') out.pools.push({ x: f.x, z: f.z, r: f.kind === 'banquette' ? 2.4 : 1.2, room: f.room });
+    if (f.kind === 'banquette' || f.kind === 'mannequin' || f.kind === 'case' || f.kind === 'drum-fire' || f.kind === 'booth' || f.kind === 'pool' || f.kind === 'flower-table' || f.kind === 'concierge' || f.kind === 'slip-desk' || f.kind === 'prize-stand' || f.kind === 'stall' || f.kind === 'lucky-cat') out.pools.push({ x: f.x, z: f.z, r: f.kind === 'banquette' ? 2.4 : 1.2, room: f.room });
   }
 
   // --- the north wing: the parlour's islands and prizes, lanterns, the moon gate, the snack bar ------
   buildThemes(plan, b, m, glow, out);
+
+  // --- 2.1: the pictures, the lamps on the walls, the stage, the cup, the car's platform ---------------
+  buildDressing(plan, b, m, glow, out);
 
   // --- the entrance doors ----------------------------------------------------------------------
   // v6 city6: the street doors are the casino's elevator now: their leaves slide (city/entrance.ts)

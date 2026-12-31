@@ -54,6 +54,22 @@ export const PIECES: Record<PropKind, { piece: string; built: number }> = {
   'glass-cocktail': { piece: 'glass-cocktail', built: 0.17 },
   'glass-rocks': { piece: 'glass-rocks', built: 0.09 },
   'glass-wine': { piece: 'glass-wine', built: 0.195 },
+  // 2.1, the rooms' dressing: a size is a scale
+  sconce: { piece: 'sconce', built: 1 },
+  'picture-light': { piece: 'picture-light', built: 1 },
+  stanchion: { piece: 'stanchion', built: 1 },
+  rope: { piece: 'rope', built: 1 },
+  trophy: { piece: 'trophy', built: 1 },
+  piano: { piece: 'piano', built: 1 },
+  'mic-stand': { piece: 'mic-stand', built: 1 },
+  bunting: { piece: 'bunting', built: 1 },
+  'key-rack': { piece: 'key-rack', built: 1 },
+  'cue-rack': { piece: 'cue-rack', built: 1 },
+  globe: { piece: 'globe', built: 1 },
+  bust: { piece: 'bust', built: 1 },
+  horse: { piece: 'horse', built: 1 },
+  'mantel-clock': { piece: 'mantel-clock', built: 1 },
+  bouquet: { piece: 'bouquet', built: 1 },
 };
 
 interface Part {
@@ -74,6 +90,8 @@ interface Set {
 }
 
 const WHITE = new THREE.Color(1, 1, 1);
+/** Lamps on the wall: the baked light has theirs. */
+const WALL_LAMPS = new Set<string>(['sconce', 'picture-light']);
 
 export class Props {
   readonly group = new THREE.Group();
@@ -209,8 +227,8 @@ export class Props {
     const meshes: THREE.InstancedMesh[] = [];
     for (const part of parts) {
       const mesh = new THREE.InstancedMesh(part.geometry, part.material, at.length);
-      // glass throws no shadow worth its draw
-      mesh.castShadow = !part.material.transparent;
+      // glass throws no shadow worth its draw, and a lit lamp on a wall none at all
+      mesh.castShadow = !part.material.transparent && !WALL_LAMPS.has(name);
       mesh.receiveShadow = true;
       g.add(mesh);
       meshes.push(mesh);

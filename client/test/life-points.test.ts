@@ -28,7 +28,7 @@ function inStation(plan: FloorPlan, x: number, z: number): string | null {
 }
 
 /** The furniture a seat belongs to may hold it; anything else may not. */
-const SEAT_FURNITURE = /^(stool-|lounge-\d+-couch-|[a-z]+-(sofa|armchair|tub|bench|banquette|hightop|crate|plank-bench)-\d+)/;
+const SEAT_FURNITURE = /^(stool-|lounge-\d+-couch-|[a-z]+-(sofa|armchair|tub|booth|bench|banquette|hightop|crate|plank-bench)-\d+)/;
 
 describe('life points', () => {
   const plan = planFloor((g) => GAMES[g].footprint, undefined, { seats: (g, v) => GAMES[g].seats(v) });
@@ -85,7 +85,8 @@ describe('life points', () => {
 
   it('can walk from the doors to every seat', () => {
     expect(isFree(grid, SPAWN.x, SPAWN.z)).toBe(true);
-    const far = pts.seats.filter((s) => !reached(grid, seen, s.x, s.z, 1.0)).map((s) => s.id);
+    // (a booth's inner places are past its outer ones: still in reach of E, sitting.ts REACH)
+    const far = pts.seats.filter((s) => !reached(grid, seen, s.x, s.z, s.id.includes('.booth.') ? 1.15 : 1.0)).map((s) => s.id);
     expect(far).toEqual([]);
   });
 

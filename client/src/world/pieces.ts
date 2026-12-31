@@ -156,6 +156,12 @@ export const FINISHES: Record<string, Finish> = {
   flame: { surface: 'flame', color: '#000000', glow: ['#ffffff', 2.2], double: true, cut: true },
   brass: { color: '#d0a558', metal: 1, rough: 0.28, low: '#a07c38' },
   chrome: { color: '#d6d8dc', metal: 1, rough: 0.14, low: '#94969c' },
+  // the rooms' dressing (scripts/furniture/decor.mjs): their colour is their corners' own
+  'plain-metal': { color: '#ffffff', metal: 1, rough: 0.2, low: '#c0b8ac' },
+  'plain-satin': { color: '#ffffff', metal: 1, rough: 0.32, low: '#c0b8ac' },
+  'plain-paint': { color: '#ffffff', rough: 0.3, coat: [0.7, 0.08] },
+  'plain-matte': { color: '#ffffff', rough: 0.85 },
+  'plain-leather': { surface: 'leather', color: '#ffffff', rough: 0.9 },
 };
 
 const maps = new Map<string, THREE.Texture>();
@@ -264,11 +270,13 @@ const packs = new Map<Quality, Promise<Map<string, PiecePart[]>>>();
 const ready = new Map<Quality, Map<string, PiecePart[]>>();
 
 /** Fetch a quality's pieces and every map they wear. Resolves with them (and at once the next time). */
-export function loadPieces(q: Quality, aniso = anisotropy, file = `furniture-${q}.bin`): Promise<Map<string, PiecePart[]>> {
+export function loadPieces(q: Quality, aniso = anisotropy, file?: string): Promise<Map<string, PiecePart[]>> {
   anisotropy = aniso;
   let p = packs.get(q);
   if (!p) {
-    p = read(file).then(async (pieces) => {
+    // the furniture, and the rooms' dressing (scripts/assets-decor.mjs): a floor without the second is only barer
+    const both = file ? read(file) : Promise.all([read(`furniture-${q}.bin`), read(`decor-${q}.bin`).catch(() => new Map<string, PiecePart[]>())]).then(([a, b]) => new Map([...a, ...b]));
+    p = both.then(async (pieces) => {
       for (const parts of pieces.values()) for (const part of parts) if (!part.mat.startsWith('@')) pieceMaterial(part.mat, q);
       await Promise.all(waiting.splice(0));
       ready.set(q, pieces);

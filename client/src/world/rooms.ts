@@ -13,6 +13,7 @@
 
 import type { GameId } from '../../../shared/src/engine.ts';
 import type { ItemKind } from '../../../shared/src/items.ts';
+import type { DressingItem } from './dressing-spec.ts';
 
 export type RoomId = 'lobby' | 'pit' | 'slots' | 'bar' | 'lounge' | 'poker' | 'salon' | 'online' | 'yard' | 'bank' | 'boutique' | 'parlour' | 'cardroom' | 'bingo';
 
@@ -123,7 +124,21 @@ export type FurnitureKind =
   | 'lamp'
   | 'palm'
   | 'vending'
-  | 'cabinet';
+  | 'cabinet'
+  | 'concierge'
+  | 'luggage-cart'
+  | 'flower-table'
+  | 'booth'
+  | 'bookcase'
+  | 'longcase'
+  | 'pool'
+  | 'slip-desk'
+  | 'trophy-case'
+  | 'prize-stand'
+  | 'lucky-cat'
+  | 'capsules'
+  | 'stall'
+  | 'tyres';
 
 export interface FurnitureItem {
   kind: FurnitureKind;
@@ -181,7 +196,9 @@ export type FixtureItem =
   /** A video wall (room-local middle on the wall face, its height above the floor, facing into the room). */
   | { kind: 'screenwall'; x: number; y: number; z: number; ry: number; w: number; h: number }
   /** A four-sided screen hung from the ceiling (room-local middle), each face `w` by `h`. */
-  | { kind: 'hungscreen'; x: number; y: number; z: number; w: number; h: number };
+  | { kind: 'hungscreen'; x: number; y: number; z: number; w: number; h: number }
+  /** Pictures, lamps, clocks and the rest of what dresses a room (dressing.ts). */
+  | DressingItem;
 
 /** A sign box hung from the ceiling: its text (or wayfinding segments), both faces. */
 export interface HangItem {
@@ -257,7 +274,7 @@ export interface DoorSpec {
 
 const WARM = { sky: '#ffd6a6', ground: '#3a1810', k: 1.35 };
 
-const PIT: RoomStyle = { floor: 'carpet', floorUv: 3.2, wall: 'wall', wainscot: 'wainscot', rail: 'brass', ceiling: 4.4, ceilingMat: 'ceiling', kind: 'coffer', downlights: 2.4, cove: 'warm', ambient: WARM };
+const PIT: RoomStyle = { floor: 'carpet', floorUv: 3.2, wall: 'wall', wainscot: 'wainscot-dark', rail: 'brass', ceiling: 4.4, ceilingMat: 'ceiling', kind: 'coffer', downlights: 2.4, cove: 'warm', ambient: WARM };
 
 export const ROOMS: RoomSpec[] = [
   // --- the lobby: the doors, marble, the directory, and the grand opening to the pit ---------------
@@ -270,7 +287,7 @@ export const ROOMS: RoomSpec[] = [
     z0: 3,
     x1: 7,
     z1: 15,
-    style: { floor: 'marble-floor', floorUv: 2.4, wall: 'wall-lobby', wainscot: 'wainscot', rail: 'brass', ceiling: 5.0, ceilingMat: 'ceiling', kind: 'tray', downlights: 0, cove: 'warm', ambient: { sky: '#ffe2b8', ground: '#3a2016', k: 1.45 } },
+    style: { floor: 'marble-floor', floorUv: 2.4, wall: 'wall-lobby', wainscot: 'wainscot-ivory', rail: 'brass', ceiling: 5.0, ceilingMat: 'ceiling', kind: 'tray', downlights: 0, cove: 'warm', ambient: { sky: '#ffe2b8', ground: '#3a2016', k: 1.45 } },
     stations: [],
     furniture: [
       // the directory and the notice board (what's new, bulletin.ts) stand against the piers either
@@ -283,8 +300,22 @@ export const ROOMS: RoomSpec[] = [
       // two palms flank the way on to the pit
       { kind: 'palm', x: -3.0, z: -3.6, yaw: 0 },
       { kind: 'palm', x: 3.0, z: -3.6, yaw: 0 },
+      // 2.1: the flowers on the compass rose; the concierge by the way to the cashier, the keys on the
+      // wall behind; a guest's luggage waiting by the wall across from it
+      { kind: 'flower-table', x: 0, z: 0, yaw: 0 },
+      { kind: 'concierge', x: -4.75, z: 3.7, yaw: Math.PI / 2 },
+      { kind: 'luggage-cart', x: 6.3, z: 3.5, yaw: Math.PI / 2 },
     ],
-    fixtures: [],
+    fixtures: [
+      { kind: 'thing', thing: 'key-rack', x: -6.85, y: 1.3, z: 3.7, ry: Math.PI / 2, solid: [1.7, 0.18, 1.06] },
+      { kind: 'art', pic: 'roulette', x: -3.3, z: 5.85, ry: Math.PI, y: 2.3, h: 1.65, lamp: true },
+      { kind: 'art', pic: 'blackjack', x: 3.3, z: 5.85, ry: Math.PI, y: 2.3, h: 1.65, lamp: true },
+      { kind: 'art', pic: 'slots', x: 5.0, z: 5.85, ry: Math.PI, y: 2.3, h: 1.65, lamp: true },
+      { kind: 'art', pic: 'piano', x: -5.0, z: 5.85, ry: Math.PI, y: 2.3, h: 1.65, lamp: true },
+      { kind: 'sconces', at: [[-2.35, 5.85], [2.35, 5.85], [-4.15, 5.85], [4.15, 5.85], [-5.9, 5.85], [5.9, 5.85]], ry: Math.PI, y: 2.3 },
+      { kind: 'mirror', x: -6.85, z: -3.3, ry: Math.PI / 2, y: 2.35, w: 1.1, h: 1.7 },
+      { kind: 'sconces', at: [[-6.85, -4.35], [-6.85, -2.25]], ry: Math.PI / 2, y: 2.3 },
+    ],
     hanging: [],
     spots: [],
     // the runner from the doors to the compass rose (the floor in front of the doors, where players
@@ -298,7 +329,7 @@ export const ROOMS: RoomSpec[] = [
     // facing the lobby's middle three metres toward the doors
     statues: [
       [3.4, -1.4, -0.85],
-      [-4.0, 3.6, 0.93],
+      [-3.4, -1.4, 0.85],
       [4.0, 3.6, -0.93],
     ],
     // (v6 city6: the south-east corner has its plant back, the freestanding lift bank gone)
@@ -353,9 +384,30 @@ export const ROOMS: RoomSpec[] = [
       { kind: 'station', id: 'b6-1', game: 'bigsix', x: -11.55, z: 6.2, yaw: Math.PI / 2 },
     ],
     // the round banquette under its palm west of the main aisle, the fountain in the open floor east
-    // of it, between the cross aisle and the lobby's wall, two metres and more clear all round
+    // of it, between the cross aisle and the lobby's wall, two metres and more clear all round, and
+    // past it the car on show
     furniture: [{ kind: 'banquette', x: -6.3, z: 7.3, yaw: 0 }],
-    fixtures: [{ kind: 'pit-podium' }, { kind: 'fountain', x: 6.6, z: 7.0 }],
+    fixtures: [
+      { kind: 'pit-podium' },
+      { kind: 'fountain', x: 4.75, z: 7.0 },
+      // the car on show by the bar's arch (its name on the sign over it is the Garage's own)
+      { kind: 'showcar', x: 11.4, z: 7.1, ry: 0, car: 'ombra-oro' },
+      { kind: 'art', pic: 'roulette', x: -3.9, z: -10.85, ry: 0, y: 2.05, h: 1.5, lamp: true },
+      { kind: 'art', pic: 'baccarat', x: -7.6, z: -10.85, ry: 0, y: 2.05, h: 1.5, lamp: true },
+      { kind: 'art', pic: 'craps', x: 3.9, z: -10.85, ry: 0, y: 2.05, h: 1.5, lamp: true },
+      { kind: 'art', pic: 'blackjack', x: 7.6, z: -10.85, ry: 0, y: 2.05, h: 1.5, lamp: true },
+      { kind: 'sconces', at: [[-2.35, -10.85], [-5.75, -10.85], [-9.4, -10.85], [2.35, -10.85], [5.75, -10.85], [9.4, -10.85]], ry: 0 },
+      { kind: 'art', pic: 'slots', x: -12.85, z: -3.2, ry: Math.PI / 2, y: 2.05, h: 1.5, lamp: true },
+      { kind: 'art', pic: 'bigsix', x: -12.85, z: -7.6, ry: Math.PI / 2, y: 2.05, h: 1.5, lamp: true },
+      { kind: 'sconces', at: [[-12.85, -1.5], [-12.85, -5.4], [-12.85, -9.7]], ry: Math.PI / 2 },
+      { kind: 'art', pic: 'piano', x: 12.85, z: -3.2, ry: -Math.PI / 2, y: 2.05, h: 1.5, lamp: true },
+      { kind: 'art', pic: 'holdem', x: 12.85, z: -7.6, ry: -Math.PI / 2, y: 2.05, h: 1.5, lamp: true },
+      { kind: 'sconces', at: [[12.85, -1.5], [12.85, -5.4], [12.85, -9.7]], ry: -Math.PI / 2 },
+      { kind: 'art', pic: 'pachinko', x: -7.0, z: 10.85, ry: Math.PI, y: 2.05, h: 1.5, lamp: true },
+      { kind: 'art', pic: 'bingo', x: -9.9, z: 10.85, ry: Math.PI, y: 2.05, h: 1.5, lamp: true },
+      { kind: 'art', pic: 'riviera', x: 7.0, z: 10.85, ry: Math.PI, y: 2.05, h: 1.5, lamp: true },
+      { kind: 'sconces', at: [[-5.5, 10.85], [-8.45, 10.85], [-11.4, 10.85], [5.5, 10.85], [8.45, 10.85]], ry: Math.PI },
+    ],
     hanging: [
       { id: 'table-games', x: 0, y: 3.5, z: -0.15, ry: 0, w: 4.6, h: 0.6, kind: 'lit', text: 'TABLE GAMES', color: '#ffe0a0' },
       // over the north aisle, either side of the salon's door (clear of the signs over the doors):
@@ -401,7 +453,6 @@ export const ROOMS: RoomSpec[] = [
     ],
     plants: [
       [-12.3, 10.3],
-      [12.3, 10.3],
     ],
   },
 
@@ -415,10 +466,19 @@ export const ROOMS: RoomSpec[] = [
     z0: -19,
     x1: -13,
     z1: 3,
-    style: { floor: 'carpet-slots', floorUv: 3.2, wall: 'wall', wainscot: 'wainscot', rail: 'brass', ceiling: 3.4, ceilingMat: 'ceiling', kind: 'panels', downlights: 2.4, cove: 'neon', ambient: { sky: '#ffd0b4', ground: '#2a1024', k: 1.3 } },
+    style: { floor: 'carpet-slots', floorUv: 3.2, wall: 'wall-slots', wainscot: 'wainscot-plum', rail: 'brass', ceiling: 3.4, ceilingMat: 'ceiling', kind: 'panels', downlights: 2.4, cove: 'neon', ambient: { sky: '#ffd0b4', ground: '#2a1024', k: 1.3 } },
     stations: [{ kind: 'islands', cols: [-6.1, -2.3, 1.5, 5.3], rows: [-7.3, -2.1, 5.6] }],
     furniture: [],
-    fixtures: [],
+    fixtures: [
+      { kind: 'art', pic: 'lucky', x: -8.85, z: -7.3, ry: Math.PI / 2, y: 2.05, h: 0.8, frame: 'black' },
+      { kind: 'art', pic: 'slots', x: -8.85, z: -2.1, ry: Math.PI / 2, y: 2.0, h: 1.3, lamp: true },
+      { kind: 'art', pic: 'lucky', x: -8.85, z: 5.6, ry: Math.PI / 2, y: 2.05, h: 0.8, frame: 'black' },
+      { kind: 'art', pic: 'slots', x: -4.6, z: -10.85, ry: 0, y: 2.0, h: 1.3, lamp: true },
+      { kind: 'art', pic: 'lucky', x: 4.6, z: -10.85, ry: 0, y: 2.05, h: 0.8, frame: 'black' },
+      { kind: 'art', pic: 'lucky', x: -5.2, z: 10.85, ry: Math.PI, y: 2.05, h: 0.8, frame: 'black' },
+      { kind: 'art', pic: 'bigsix', x: 5.2, z: 10.85, ry: Math.PI, y: 2.0, h: 1.3, lamp: true },
+      { kind: 'sconces', at: [[-8.85, -4.7], [-8.85, 1.6], [-8.85, 8.6]], ry: Math.PI / 2 },
+    ],
     hanging: [],
     spots: [],
     aisles: [
@@ -444,17 +504,36 @@ export const ROOMS: RoomSpec[] = [
     z0: -19,
     x1: 31,
     z1: 3,
-    style: { floor: 'floor-wood', floorUv: 2.2, wall: 'wall-bar', wainscot: 'wainscot', rail: 'brass', ceiling: 3.8, ceilingMat: 'ceiling', kind: 'panels', downlights: 2.6, cove: 'amber', ambient: { sky: '#ffcf9a', ground: '#2c140c', k: 1.3 } },
+    style: { floor: 'floor-wood', floorUv: 2.2, wall: 'wall-bar', wainscot: 'wainscot-dark', rail: 'brass', ceiling: 3.8, ceilingMat: 'ceiling', kind: 'panels', downlights: 2.6, cove: 'amber', ambient: { sky: '#ffcf9a', ground: '#2c140c', k: 1.3 } },
     stations: [],
     furniture: [
       { kind: 'hightop', x: -5.6, z: -7.6, yaw: 0 },
       { kind: 'hightop', x: -2.0, z: -7.6, yaw: 0.5 },
       { kind: 'hightop', x: -5.6, z: -3.5, yaw: 0.3 },
       { kind: 'hightop', x: -2.0, z: -3.5, yaw: 0.9 },
-      { kind: 'hightop', x: -5.6, z: 6.2, yaw: 0.6 },
-      { kind: 'hightop', x: -2.0, z: 6.2, yaw: 0.1 },
+      { kind: 'hightop', x: -2.2, z: 6.0, yaw: 0.1 },
+      { kind: 'hightop', x: -5.8, z: 5.0, yaw: 0.6 },
+      // 2.1: booths along the west wall, each with its lamp and its picture
+      { kind: 'booth', x: -8.13, z: -8.55, yaw: Math.PI / 2 },
+      { kind: 'booth', x: -8.13, z: -6.55, yaw: Math.PI / 2 },
+      { kind: 'booth', x: -8.13, z: -4.55, yaw: Math.PI / 2 },
+      { kind: 'booth', x: -8.13, z: -2.55, yaw: Math.PI / 2 },
     ],
-    fixtures: [{ kind: 'bar', z0: -9.4, z1: 7.4, vp: 4 }],
+    fixtures: [
+      { kind: 'bar', z0: -9.4, z1: 7.4, vp: 4 },
+      // the stage in the south-west corner, curtains behind it: a pianist plays there in the evening
+      { kind: 'stage', x: -6.3, z: 8.92, w: 4.9, d: 3.1 },
+      { kind: 'drapes', x: -6.35, z: 10.85, ry: Math.PI, w: 0.6 },
+      { kind: 'art', pic: 'martini', x: -8.85, z: -8.55, ry: Math.PI / 2, y: 2.1, h: 1.15, lamp: true },
+      { kind: 'art', pic: 'jazz', x: -8.85, z: -6.55, ry: Math.PI / 2, y: 2.1, h: 1.15, lamp: true },
+      { kind: 'art', pic: 'whiskey', x: -8.85, z: -4.55, ry: Math.PI / 2, y: 2.1, h: 1.15, lamp: true },
+      { kind: 'art', pic: 'champagne', x: -8.85, z: -2.55, ry: Math.PI / 2, y: 2.1, h: 1.15, lamp: true },
+      { kind: 'sconces', at: [[-8.85, -7.55], [-8.85, -5.55], [-8.85, -3.55]], ry: Math.PI / 2 },
+      { kind: 'art', pic: 'riviera', x: -5.2, z: -10.85, ry: 0, y: 2.05, h: 1.4, lamp: true },
+      { kind: 'art', pic: 'cocktails', x: -2.7, z: -10.85, ry: 0, y: 2.1, h: 0.9, frame: 'black', lamp: true },
+      { kind: 'sconces', at: [[-6.5, -10.85], [-3.9, -10.85], [-1.35, -10.85], [2.4, -10.85]], ry: 0 },
+      { kind: 'sconces', at: [[-8.85, 4.6], [-8.85, 6.6]], ry: Math.PI / 2 },
+    ],
     hanging: [],
     spots: [],
     aisles: [
@@ -465,7 +544,6 @@ export const ROOMS: RoomSpec[] = [
     ],
     plants: [
       [-8.4, -10.4],
-      [-8.4, 10.4],
       [7.9, 10.4],
     ],
   },
@@ -480,7 +558,7 @@ export const ROOMS: RoomSpec[] = [
     z0: 3,
     x1: 31,
     z1: 15,
-    style: { floor: 'carpet-lounge', floorUv: 2.8, wall: 'wall-bar', wainscot: 'wainscot', rail: 'brass', ceiling: 3.4, ceilingMat: 'ceiling', kind: 'tray', downlights: 0, cove: 'amber', ambient: { sky: '#ffc890', ground: '#2a120a', k: 1.25 } },
+    style: { floor: 'carpet-lounge', floorUv: 2.8, wall: 'wall-library', wainscot: 'wainscot-dark', rail: 'brass', ceiling: 3.4, ceilingMat: 'ceiling', kind: 'tray', downlights: 0, cove: 'amber', ambient: { sky: '#ffc890', ground: '#2a120a', k: 1.25 } },
     stations: [],
     furniture: [
       { kind: 'armchair', x: -6.0, z: -0.6, yaw: Math.PI / 2 },
@@ -490,11 +568,30 @@ export const ROOMS: RoomSpec[] = [
       { kind: 'armchair', x: -1.2, z: 4.9, yaw: Math.PI },
       { kind: 'armchair', x: 0.6, z: 4.9, yaw: Math.PI },
       { kind: 'side', x: -0.3, z: 5.1, yaw: 0 },
+      // 2.1: books either side of the fire, a clock that tells the time, the pool table
+      { kind: 'bookcase', x: 6.575, z: -3.95, yaw: -Math.PI / 2 },
+      { kind: 'bookcase', x: 6.575, z: 0.75, yaw: -Math.PI / 2 },
+      { kind: 'longcase', x: -4.4, z: -5.6, yaw: 0 },
+      { kind: 'pool', x: -4.3, z: 3.35, yaw: 0 },
     ],
     fixtures: [
       { kind: 'sofas', x: -3.3, z: -0.6 },
       { kind: 'sofas', x: 3.0, z: 2.6 },
       { kind: 'fireplace', z: -1.6 },
+      { kind: 'art', pic: 'desert', x: 6.51, z: -1.6, ry: -Math.PI / 2, y: 2.14, h: 0.96, frame: 'gilt', lamp: true },
+      { kind: 'thing', thing: 'mantel-clock', x: 6.36, y: 1.38, z: -1.6, ry: -Math.PI / 2 },
+      { kind: 'thing', thing: 'bust', x: 6.34, y: 1.38, z: -2.45, ry: -Math.PI / 2 },
+      { kind: 'thing', thing: 'bouquet', x: 6.34, y: 1.38, z: -0.75, ry: 0 },
+      { kind: 'thing', thing: 'cue-rack', x: -4.3, y: 0.2, z: 5.85, ry: Math.PI, solid: [0.76, 0.1, 1.8] },
+      { kind: 'billiard-lamp', x: -4.3, z: 3.35, ry: 0 },
+      { kind: 'art', pic: 'hills', x: -6.85, z: -0.6, ry: Math.PI / 2, y: 2.05, h: 1.05, frame: 'walnut', lamp: true },
+      { kind: 'sconces', at: [[-6.85, -2.1], [-6.85, 0.9]], ry: Math.PI / 2 },
+      { kind: 'art', pic: 'palm', x: -6.85, z: 3.35, ry: Math.PI / 2, y: 2.0, h: 1.2, frame: 'walnut', lamp: true },
+      { kind: 'art', pic: 'fern', x: 4.4, z: -5.85, ry: 0, y: 2.0, h: 1.2, frame: 'walnut', lamp: true },
+      { kind: 'sconces', at: [[3.3, -5.85], [5.5, -5.85], [-5.6, -5.85], [-3.2, -5.85]], ry: 0 },
+      { kind: 'art', pic: 'riviera', x: 2.2, z: 5.85, ry: Math.PI, y: 2.0, h: 1.2, frame: 'walnut', lamp: true },
+      { kind: 'art', pic: 'jazz', x: 4.0, z: 5.85, ry: Math.PI, y: 2.0, h: 1.2, frame: 'walnut', lamp: true },
+      { kind: 'sconces', at: [[-2.9, 5.85], [-0.3, 5.85], [3.1, 5.85], [5.0, 5.85]], ry: Math.PI },
     ],
     hanging: [],
     spots: [],
@@ -516,7 +613,7 @@ export const ROOMS: RoomSpec[] = [
     z0: -31,
     x1: 31,
     z1: -19,
-    style: { floor: 'carpet-poker', floorUv: 2.4, wall: 'wall-navy', wainscot: 'wainscot', rail: 'brass', ceiling: 3.6, ceilingMat: 'ceiling', kind: 'tray', downlights: 2.8, cove: 'warm', ambient: { sky: '#ffd8b0', ground: '#101830', k: 1.2 } },
+    style: { floor: 'carpet-poker', floorUv: 2.4, wall: 'wall-navy', wainscot: 'wainscot-navy', rail: 'brass', ceiling: 3.6, ceilingMat: 'ceiling', kind: 'tray', downlights: 2.8, cove: 'warm', ambient: { sky: '#ffd8b0', ground: '#101830', k: 1.2 } },
     stations: [
       { kind: 'station', id: 'he-1', game: 'holdem', x: -5.2, z: -2.4, yaw: 0 },
       { kind: 'station', id: 'he-2', game: 'holdem', x: 5.2, z: -2.4, yaw: 0 },
@@ -528,8 +625,23 @@ export const ROOMS: RoomSpec[] = [
       { kind: 'armchair', x: 10.0, z: -1.1, yaw: -Math.PI / 2 },
       { kind: 'armchair', x: 10.0, z: 1.1, yaw: -Math.PI / 2 },
       { kind: 'side', x: 10.1, z: 0, yaw: 0 },
+      // 2.1: the cups won here, in their case
+      { kind: 'trophy-case', x: -4.6, z: 5.48, yaw: Math.PI },
     ],
-    fixtures: [{ kind: 'table-lamps' }],
+    fixtures: [
+      { kind: 'table-lamps' },
+      // the cup on its plinth between the tables; what beats what, big enough to read from a seat
+      { kind: 'cup', x: 0, z: 0 },
+      { kind: 'art', pic: 'hands', x: -10.85, z: 0.1, ry: Math.PI / 2, y: 2.1, h: 1.5, lamp: true },
+      { kind: 'sconces', at: [[-10.85, -1.5], [-10.85, 1.7]], ry: Math.PI / 2 },
+      { kind: 'art', pic: 'royal', x: -5.2, z: -5.85, ry: 0, y: 2.1, h: 0.92, frame: 'walnut', lamp: true },
+      { kind: 'art', pic: 'holdem', x: 5.2, z: -5.85, ry: 0, y: 2.05, h: 1.35, lamp: true },
+      { kind: 'sconces', at: [[-7.2, -5.85], [-3.2, -5.85], [-1.9, -5.85], [1.9, -5.85], [3.6, -5.85], [6.8, -5.85]], ry: 0 },
+      { kind: 'art', pic: 'forms', x: 10.85, z: 0, ry: -Math.PI / 2, y: 2.05, h: 1.1, frame: 'walnut', lamp: true },
+      { kind: 'sconces', at: [[10.85, -1.6], [10.85, 1.6]], ry: -Math.PI / 2 },
+      { kind: 'art', pic: 'royal', x: 6.6, z: 5.85, ry: Math.PI, y: 2.1, h: 0.92, frame: 'walnut', lamp: true },
+      { kind: 'sconces', at: [[-6.3, 5.85], [-2.9, 5.85], [4.6, 5.85], [8.6, 5.85]], ry: Math.PI },
+    ],
     hanging: [],
     spots: [{ x: 0, z: 0, tx: 0, tz: 0, k: 31, angle: 1.05 }],
     aisles: [],
@@ -549,7 +661,7 @@ export const ROOMS: RoomSpec[] = [
     z0: -31,
     x1: 9,
     z1: -19,
-    style: { floor: 'carpet-salon', floorUv: 2.6, wall: 'wall-salon', wainscot: 'wainscot', rail: 'brass', ceiling: 4.2, ceilingMat: 'ceiling', kind: 'tray', downlights: 0, cove: 'warm', ambient: { sky: '#ffe2b8', ground: '#0e1c12', k: 1.3 } },
+    style: { floor: 'carpet-salon', floorUv: 2.6, wall: 'wall-salon', wainscot: 'wainscot-green', rail: 'brass', ceiling: 4.2, ceilingMat: 'ceiling', kind: 'tray', downlights: 0, cove: 'warm', ambient: { sky: '#ffe2b8', ground: '#0e1c12', k: 1.3 } },
     stations: [
       {
         kind: 'row',
@@ -573,7 +685,20 @@ export const ROOMS: RoomSpec[] = [
       { kind: 'tub', x: 6.4, z: 4.9, yaw: Math.PI },
       { kind: 'side', x: 7.7, z: 4.8, yaw: 0 },
     ],
-    fixtures: [{ kind: 'neon', text: 'HIGH LIMIT', color: '#ffb52e', x: 0, y: 2.75, z: -5.85, ry: 0, w: 4, h: 0.62, font: 'Tilt Neon' }],
+    fixtures: [
+      { kind: 'neon', text: 'HIGH LIMIT', color: '#ffb52e', x: 0, y: 2.75, z: -5.85, ry: 0, w: 4, h: 0.62, font: 'Tilt Neon' },
+      { kind: 'mirror', x: -8.85, z: -1.6, ry: Math.PI / 2, y: 2.1, w: 1.0, h: 1.5 },
+      { kind: 'art', pic: 'forms', x: -8.85, z: 3.0, ry: Math.PI / 2, y: 2.1, h: 1.15, frame: 'gilt', lamp: true },
+      { kind: 'sconces', at: [[-8.85, -2.7], [-8.85, -0.5], [-8.85, 1.5], [-8.85, 4.5]], ry: Math.PI / 2 },
+      { kind: 'art', pic: 'riviera', x: -5.4, z: -5.85, ry: 0, y: 2.1, h: 1.4, frame: 'gilt', lamp: true },
+      { kind: 'art', pic: 'palm', x: 4.4, z: -5.85, ry: 0, y: 2.1, h: 1.4, frame: 'gilt', lamp: true },
+      { kind: 'sconces', at: [[-6.7, -5.85], [-4.1, -5.85], [3.2, -5.85], [5.5, -5.85]], ry: 0 },
+      { kind: 'art', pic: 'hills', x: 8.85, z: 1.2, ry: -Math.PI / 2, y: 2.1, h: 1.15, frame: 'gilt', lamp: true },
+      { kind: 'sconces', at: [[8.85, -0.3], [8.85, 2.7]], ry: -Math.PI / 2 },
+      { kind: 'mirror', x: 5.0, z: 5.85, ry: Math.PI, y: 2.1, w: 1.0, h: 1.5 },
+      { kind: 'sconces', at: [[3.9, 5.85], [6.1, 5.85], [-3.2, 5.85], [-6.8, 5.85]], ry: Math.PI },
+      { kind: 'art', pic: 'fern', x: -5.0, z: 5.85, ry: Math.PI, y: 2.1, h: 1.4, frame: 'gilt', lamp: true },
+    ],
     hanging: [],
     spots: [{ x: 0, z: -1.0, tx: 0, tz: -1.5, k: 28, angle: 1.1 }],
     aisles: [{ x0: -1.9, z0: 3.4, x1: 1.9, z1: 5.85 }],
@@ -661,8 +786,23 @@ export const ROOMS: RoomSpec[] = [
       { kind: 'plank-bench', x: 6.2, z: -1.4, yaw: -Math.PI / 2 },
       { kind: 'crate', x: 5.9, z: 1.7, yaw: 0.2 },
       { kind: 'barrel', x: 6.1, z: 5.2, yaw: 0 },
+      // 2.1: a stall under a striped sheet, old tyres, a crate or two more to sit on by the wheel
+      { kind: 'stall', x: -2.6, z: -5.15, yaw: 0 },
+      { kind: 'tyres', x: 4.6, z: 5.2, yaw: 0.2 },
+      { kind: 'crate', x: -4.4, z: 4.0, yaw: -0.25 },
+      { kind: 'crate', x: 5.2, z: 2.9, yaw: 0.7 },
+      // out in the middle, barrels to stand a drink on
+      { kind: 'barrel', x: 3.2, z: -1.0, yaw: 0.4 },
+      { kind: 'barrel', x: -1.7, z: 0.9, yaw: 2.1 },
     ],
-    fixtures: [{ kind: 'festoon', from: [-6.4, -4.4], to: [6.4, 1.6] }],
+    fixtures: [
+      { kind: 'festoon', from: [-6.4, -4.4], to: [6.4, 1.6] },
+      // a second string the other way, so the light's in the middle of the yard too
+      { kind: 'festoon', from: [-6.4, 3.4], to: [6.4, -4.8] },
+      { kind: 'art', pic: 'tin-wheel', x: 6.85, z: -1.4, ry: -Math.PI / 2, y: 2.3, h: 0.9, frame: 'tin' },
+      { kind: 'art', pic: 'tin-scrap', x: -6.85, z: -0.2, ry: Math.PI / 2, y: 2.35, h: 0.75, frame: 'tin' },
+      { kind: 'art', pic: 'chalk', x: -5.2, z: -5.85, ry: 0, y: 1.75, h: 0.72, frame: 'walnut' },
+    ],
     hanging: [],
     spots: [],
     aisles: [],
@@ -679,15 +819,28 @@ export const ROOMS: RoomSpec[] = [
     z0: 3,
     x1: -7,
     z1: 15,
-    style: { floor: 'marble-floor', floorUv: 2.4, wall: 'wall-lobby', wainscot: 'wainscot', rail: 'brass', ceiling: 3.4, ceilingMat: 'ceiling', kind: 'panels', downlights: 2.2, cove: null, ambient: { sky: '#ffe0b4', ground: '#34180e', k: 1.4 } },
+    style: { floor: 'marble-floor', floorUv: 2.4, wall: 'wall-bank', wainscot: 'wainscot-dark', rail: 'brass', ceiling: 3.4, ceilingMat: 'ceiling', kind: 'panels', downlights: 2.2, cove: null, ambient: { sky: '#ffe0b4', ground: '#34180e', k: 1.4 } },
     stations: [],
     furniture: [
       { kind: 'bench', x: -2.3, z: 5.35, yaw: Math.PI },
       { kind: 'bench', x: 2.3, z: 5.35, yaw: Math.PI },
+      // 2.1: somewhere to fill in a slip
+      { kind: 'slip-desk', x: -1.5, z: 1.5, yaw: 0 },
     ],
     fixtures: [
       { kind: 'cage', depth: 2.4, windows: [-2.6, 0, 2.6] },
       { kind: 'vault', x: 0 },
+      // 2.1: the time in four cities, on the band over the windows
+      { kind: 'clock', x: -3.65, z: -3.67, ry: 0, y: 3.09, r: 0.19, zone: 'America/Los_Angeles', name: 'Las Vegas' },
+      { kind: 'clock', x: -2.4, z: -3.67, ry: 0, y: 3.09, r: 0.19, zone: 'America/New_York', name: 'New York' },
+      { kind: 'clock', x: 2.4, z: -3.67, ry: 0, y: 3.09, r: 0.19, zone: 'Europe/London', name: 'London' },
+      { kind: 'clock', x: 3.65, z: -3.67, ry: 0, y: 3.09, r: 0.19, zone: 'Asia/Tokyo', name: 'Tokyo' },
+      { kind: 'art', pic: 'hills', x: -4.85, z: 1.0, ry: Math.PI / 2, y: 2.0, h: 1.05, frame: 'walnut', lamp: true },
+      { kind: 'sconces', at: [[-4.85, -0.6], [-4.85, 2.6]], ry: Math.PI / 2 },
+      { kind: 'art', pic: 'riviera', x: -2.3, z: 5.85, ry: Math.PI, y: 2.0, h: 1.2, frame: 'walnut', lamp: true },
+      { kind: 'art', pic: 'desert', x: 2.3, z: 5.85, ry: Math.PI, y: 2.0, h: 0.95, frame: 'walnut', lamp: true },
+      { kind: 'sconces', at: [[-3.6, 5.85], [-1.0, 5.85], [1.0, 5.85], [3.6, 5.85]], ry: Math.PI },
+      { kind: 'art', pic: 'fern', x: 4.85, z: 3.7, ry: -Math.PI / 2, y: 2.0, h: 1.2, frame: 'walnut', lamp: true },
     ],
     hanging: [],
     spots: [],
@@ -721,7 +874,14 @@ export const ROOMS: RoomSpec[] = [
       { kind: 'case', x: -0.9, z: 3.4, yaw: 0 },
       { kind: 'armchair', x: -2.4, z: 5.0, yaw: Math.PI },
     ],
-    fixtures: [{ kind: 'counter', x0: 2.55, x1: 3.25, z0: -2.0, z1: 3.0 }],
+    fixtures: [
+      { kind: 'counter', x0: 2.55, x1: 3.25, z0: -2.0, z1: 3.0 },
+      { kind: 'art', pic: 'watch', x: -1.2, z: -5.85, ry: 0, y: 1.95, h: 1.5, lamp: true },
+      { kind: 'art', pic: 'diamond', x: -2.6, z: -5.85, ry: 0, y: 1.95, h: 1.5, lamp: true },
+      { kind: 'mirror', x: -0.7, z: 5.85, ry: Math.PI, y: 1.4, w: 0.9, h: 2.1 },
+      { kind: 'sconces', at: [[-1.45, 5.85], [0.05, 5.85]], ry: Math.PI },
+      { kind: 'art', pic: 'watch', x: -2.4, z: 5.85, ry: Math.PI, y: 2.0, h: 1.3, lamp: true },
+    ],
     // over the counter, so the way to buy is plain from the door
     hanging: [{ id: 'boutique-counter', x: 2.05, y: 2.62, z: 0.5, ry: -Math.PI / 2, w: 2.6, h: 0.42, kind: 'lit', text: 'PURCHASES & FITTINGS', color: '#ffe6b8' }],
     spots: [],
@@ -758,6 +918,12 @@ export const ROOMS: RoomSpec[] = [
       { kind: 'vending', x: 8.1, z: -5.3, yaw: 0 },
       { kind: 'bench', x: 10.2, z: -3.2, yaw: -Math.PI / 2 },
       { kind: 'bench', x: 10.2, z: 3.3, yaw: -Math.PI / 2 },
+      // 2.1: the beckoning cat, and capsule machines along the south wall
+      { kind: 'lucky-cat', x: 4.9, z: -5.0, yaw: 0 },
+      { kind: 'capsules', x: 6.4, z: 5.5, yaw: Math.PI },
+      { kind: 'capsules', x: 6.94, z: 5.5, yaw: Math.PI },
+      { kind: 'capsules', x: 7.48, z: 5.5, yaw: Math.PI },
+      { kind: 'capsules', x: 8.02, z: 5.5, yaw: Math.PI },
     ],
     fixtures: [
       { kind: 'prizes', x0: -9.75, x1: -9.05, z0: -3.4, z1: 1.8 },
@@ -768,6 +934,11 @@ export const ROOMS: RoomSpec[] = [
       { kind: 'lanterns', from: [-8.2, -3.6], to: [8.2, -3.6], n: 9, color: '#e8352c' },
       { kind: 'lanterns', from: [-8.2, 0.4], to: [8.2, 0.4], n: 9, color: '#e8352c' },
       { kind: 'lanterns', from: [-8.2, 4.2], to: [8.2, 4.2], n: 9, color: '#e8352c' },
+      { kind: 'art', pic: 'wave', x: -3.6, z: 5.85, ry: Math.PI, y: 1.9, h: 1.4, lamp: true },
+      { kind: 'art', pic: 'mountain', x: -5.4, z: 5.85, ry: Math.PI, y: 1.9, h: 1.4, lamp: true },
+      { kind: 'art', pic: 'pachinko', x: 3.6, z: 5.85, ry: Math.PI, y: 1.9, h: 1.4, lamp: true },
+      { kind: 'art', pic: 'mountain', x: 10.85, z: -3.2, ry: -Math.PI / 2, y: 1.95, h: 1.3, lamp: true },
+      { kind: 'art', pic: 'wave', x: 10.85, z: 3.3, ry: -Math.PI / 2, y: 1.95, h: 1.3, lamp: true },
     ],
     hanging: [],
     spots: [
@@ -793,7 +964,7 @@ export const ROOMS: RoomSpec[] = [
     z0: -43,
     x1: 9,
     z1: -31,
-    style: { floor: 'carpet-jade', floorUv: 2.6, wall: 'wall-crimson', wainscot: 'wainscot', rail: 'brass', ceiling: 3.8, ceilingMat: 'ceiling-jade', kind: 'tray', downlights: 0, cove: 'warm', ambient: { sky: '#ffd6a0', ground: '#2e0c0a', k: 1.3 } },
+    style: { floor: 'carpet-jade', floorUv: 2.6, wall: 'wall-crimson', wainscot: 'wainscot-black', rail: 'brass', ceiling: 3.8, ceilingMat: 'ceiling-jade', kind: 'tray', downlights: 0, cove: 'warm', ambient: { sky: '#ffd6a0', ground: '#2e0c0a', k: 1.3 } },
     stations: [
       { kind: 'station', id: 'lr-1', game: 'letitride', x: -4.3, z: -2.2, yaw: 0 },
       { kind: 'station', id: 'pg-1', game: 'paigow', x: 4.3, z: -2.2, yaw: 0 },
@@ -838,12 +1009,16 @@ export const ROOMS: RoomSpec[] = [
     z0: -43,
     x1: 31,
     z1: -31,
-    style: { floor: 'carpet-bingo', floorUv: 2.4, wall: 'wall-bingo', wainscot: 'wainscot', rail: 'brass', ceiling: 4.0, ceilingMat: 'ceiling-bingo', kind: 'troffer', downlights: 0, cove: null, ambient: { sky: '#fff0d8', ground: '#2c1c12', k: 1.5 } },
+    style: { floor: 'carpet-bingo', floorUv: 2.4, wall: 'wall-bingo', wainscot: 'wainscot-mint', rail: 'brass', ceiling: 4.0, ceilingMat: 'ceiling-bingo', kind: 'troffer', downlights: 0, cove: null, ambient: { sky: '#fff0d8', ground: '#2c1c12', k: 1.5 } },
     // the stage's own wall stands a hand's width off the room's north wall
     stations: [{ kind: 'station', id: 'bg-1', game: 'bingo', x: 0, z: -2.3, yaw: 0 }],
     furniture: [
       { kind: 'hightop', x: 5.4, z: -3.2, yaw: 0.2 },
       { kind: 'hightop', x: 5.4, z: 0.4, yaw: 0.7 },
+      { kind: 'hightop', x: 7.6, z: 3.4, yaw: 0.4 },
+      { kind: 'hightop', x: -7.4, z: -3.4, yaw: 0.3 },
+      // 2.1: tonight's prizes on their steps, under the hall's name
+      { kind: 'prize-stand', x: -10.1, z: 3.3, yaw: Math.PI / 2 },
       { kind: 'bench', x: -6.6, z: 5.3, yaw: Math.PI },
       { kind: 'bench', x: -4.3, z: 5.3, yaw: Math.PI },
       { kind: 'bench', x: 4.3, z: 5.3, yaw: Math.PI },
@@ -855,6 +1030,23 @@ export const ROOMS: RoomSpec[] = [
       { kind: 'drapes', x: 0, z: -5.85, ry: 0, w: 4.9 },
       { kind: 'patterns', at: [[-10.85, -4.6], [-10.85, -3.3], [-10.85, -2.0]], ry: Math.PI / 2 },
       { kind: 'neon', text: 'BINGO', color: '#ffc61a', x: -10.85, y: 2.5, z: 3.4, ry: Math.PI / 2, w: 3.4, h: 0.9, font: 'Tilt Neon' },
+      { kind: 'thing', thing: 'teddy', x: -10.45, y: 0.9, z: 2.45, ry: 1.5, size: 0.5, color: '#c98a4a' },
+      { kind: 'thing', thing: 'teddy', x: -10.45, y: 0.9, z: 3.3, ry: 1.7, size: 0.62, color: '#e8dcc8' },
+      { kind: 'thing', thing: 'teddy', x: -10.45, y: 0.9, z: 4.15, ry: 1.4, size: 0.5, color: '#c2556a' },
+      { kind: 'thing', thing: 'gift', x: -10.05, y: 0.62, z: 2.35, ry: 1.4, size: 0.26, color: '#3f6fb8' },
+      { kind: 'thing', thing: 'gift', x: -10.05, y: 0.62, z: 2.95, ry: 1.9, size: 0.32, color: '#c0392f' },
+      { kind: 'thing', thing: 'gift', x: -10.05, y: 0.62, z: 3.65, ry: 1.2, size: 0.28, color: '#3f8a5c' },
+      { kind: 'thing', thing: 'gift', x: -10.05, y: 0.62, z: 4.25, ry: 1.6, size: 0.24, color: '#d8a02c' },
+      { kind: 'thing', thing: 'sweet-tin', x: -9.68, y: 0.34, z: 2.3, ry: 1.5, size: 0.24, color: '#7a3fa0' },
+      { kind: 'thing', thing: 'sweet-tin', x: -9.68, y: 0.34, z: 2.85, ry: 1.5, size: 0.24, color: '#2f8f9a' },
+      { kind: 'thing', thing: 'teddy', x: -9.68, y: 0.34, z: 3.4, ry: 1.5, size: 0.3, color: '#8a5a34' },
+      { kind: 'thing', thing: 'sweet-tin', x: -9.68, y: 0.34, z: 3.9, ry: 1.5, size: 0.24, color: '#c0392f' },
+      { kind: 'thing', thing: 'gift', x: -9.68, y: 0.34, z: 4.35, ry: 1.3, size: 0.22, color: '#d86a9a' },
+      { kind: 'art', pic: 'bingo', x: -5.4, z: 5.85, ry: Math.PI, y: 2.0, h: 1.3, lamp: true },
+      { kind: 'art', pic: 'bingo', x: 5.4, z: 5.85, ry: Math.PI, y: 2.0, h: 1.3, lamp: true },
+      { kind: 'sconces', at: [[-3.6, 5.85], [-7.2, 5.85], [3.6, 5.85], [7.2, 5.85]], ry: Math.PI },
+      { kind: 'bunting', from: [-10.6, -1.2], to: [10.6, -1.2] },
+      { kind: 'bunting', from: [-10.6, 2.6], to: [10.6, 2.6] },
     ],
     hanging: [],
     spots: [
@@ -953,16 +1145,17 @@ export const ROUTES: [RoomId | 'pickup', number, number, number?][][] = [
   [
     ['bar', 0.5, -9.4],
     ['poker', 2.5, 4.9],
-    ['poker', 0, 0, 2],
-    ['poker', 0, -4.9],
+    ['poker', 1.9, 0.2, 2],
+    ['poker', 0.6, -4.9],
     ['bingo', 0, 4.6],
     ['bingo', 4.2, 2.4, 3],
     ['bingo', 0.3, 4.4],
     ['poker', 0.3, -4.8],
-    ['poker', -0.2, 0],
+    ['poker', -1.7, -0.2],
     ['poker', -8.4, 0, 2],
-    ['poker', -8.4, 4.9],
-    ['poker', 2.3, 5.0],
+    // (2.1: clear of the trophy case)
+    ['poker', -8.4, 4.6],
+    ['poker', 2.3, 4.6],
   ],
   // the slots hall: along the main aisle and up and down the lane between the islands
   [

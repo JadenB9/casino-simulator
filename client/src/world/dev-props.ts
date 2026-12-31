@@ -3,7 +3,7 @@
 //   /casino/src/world/dev-props.html?show=chair,plush&quality=high|low&turn=30&zoom=1
 // `show`: pieces side by side (default all of them, in rows); `turn`: degrees each is turned; `cam=
 // x,y,z,tx,ty,tz` places the camera; `pack=preview` reads the pack `assets-furniture.mjs --only=`
-// writes. `window.props` has the engine and the pieces.
+// writes, `pack=decor` the rooms' dressing alone (assets-decor.mjs). `window.props` has the engine and the pieces.
 
 import * as THREE from 'three';
 import { Engine3D, type Quality } from '../render/engine3d.ts';
@@ -36,7 +36,8 @@ const floorMat = (name: string): THREE.Material =>
     ? new THREE.MeshStandardMaterial({ color: '#cfe0e4', transparent: true, opacity: 0.18, roughness: 0.05 })
     : new THREE.MeshBasicMaterial({ color: name === 'fire' ? '#ff9a3a' : name === 'case-light' ? '#fff2dc' : '#3a6a8a' });
 
-const pieces = await loadPieces(quality, 16, q.get('pack') === 'preview' ? `furniture-${quality}.preview.bin` : undefined);
+const pack = q.get('pack');
+const pieces = await loadPieces(quality, 16, pack === 'preview' ? `furniture-${quality}.preview.bin` : pack ? `${pack}-${quality}.bin` : undefined);
 const show = q.get('show')?.split(',') ?? [...pieces.keys()];
 const turn = (Number(q.get('turn') ?? 0) * Math.PI) / 180;
 const perRow = Number(q.get('row') ?? Math.ceil(Math.sqrt(show.length * 1.8)));

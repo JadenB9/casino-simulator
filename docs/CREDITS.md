@@ -107,6 +107,10 @@ model made with TRELLIS.2 (Microsoft, MIT, https://github.com/microsoft/TRELLIS.
 of a craps, a card and a roulette table and of a slot machine were made with Z-Image-Turbo (Tongyi-MAI,
 Apache 2.0, https://huggingface.co/Tongyi-MAI/Z-Image-Turbo).
 
+A few of the apartment's pieces also stand on the casino floor (`assets/models/decor-*.bin`: the mantel
+clock, the bust, the horse, the globe, the piano, the pool table and its rack), under the same credits.
+The pictures, posters and signs on the walls and the pianist's tune are our own.
+
 The staff's uniforms, badges and bow ties, the hats, chains and special clothes are made in code on
 the people above (scripts/people/, client/src/world/wearables.ts); they add no files.
 

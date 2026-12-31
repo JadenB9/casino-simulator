@@ -249,6 +249,8 @@ class App {
       free: () => this.hud !== null && this.table === null && this.world.seated === null && overlayCount() === 0,
     });
     void this.cars.load();
+    // 2.1: the car on show in the pit: E at its ropes opens the showroom at it
+    world.onShowCar((car) => this.openValet(car));
     engine.onFrame((dt) => this.cars.update(dt));
     // v7: driving, the street's knocks, the online list, apartments, stores and guns
     this.v7 = new V7({
@@ -430,6 +432,11 @@ class App {
     this.menu = menu;
   }
 
+  /** 2.1: the guests and the rest of what comes in once the floor is up (once; world.dress). */
+  private dressFloor(): void {
+    void this.world.dress().catch((err) => console.warn('the guests stayed home', err));
+  }
+
   /**
    * The slow pass across the floor behind login and the menu. Screens call it when they mount and
    * the returned stop when they close; counting users lets login hand over to the menu without a
@@ -437,6 +444,8 @@ class App {
    */
   private pass(): () => void {
     this.passUsers++;
+    // (what the floor's boot didn't wait for: there before you walk in)
+    setTimeout(() => this.dressFloor(), 900);
     if (!this.passOff) {
       const plan = this.world.plan;
       const cx = (plan.pit.x0 + plan.pit.x1) / 2;
@@ -628,6 +637,7 @@ class App {
     // Back in control on the floor, the world takes the mouse (this runs inside the Enter Casino
     // click, the gesture the browser wants for Pointer Lock).
     this.world.player.setEnabled(true);
+    this.dressFloor();
     this.hud = mountHud({
       root: this.ui,
       session,

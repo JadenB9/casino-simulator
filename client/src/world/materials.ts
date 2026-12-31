@@ -25,8 +25,11 @@ const TEXTURES = {
   parquet: 'parquet',
   concrete: 'concrete',
   rust: 'rust',
+  /** 2.1: the Tin Yard's walls (same corrugations as `rust`). */
+  tin: 'tin',
   planks: 'planks',
   ceilingTile: 'ceiling-tile',
+  panelPaint: 'panel-paint',
 } as const;
 const DETAIL = {
   pile: 'carpet-normal',
@@ -42,7 +45,8 @@ const DETAIL = {
   ceilingTileNormal: 'ceiling-tile-normal',
 } as const;
 
-export type Tex = Partial<Record<keyof typeof TEXTURES | keyof typeof DETAIL, THREE.Texture>>;
+/** 2.1: the pictures on the walls, one sheet of them (wall-art.ts). */
+export type Tex = Partial<Record<keyof typeof TEXTURES | keyof typeof DETAIL | 'wallArt', THREE.Texture>>;
 
 export const TEXTURE_BASE = `${import.meta.env.BASE_URL}assets/textures/`;
 
@@ -66,8 +70,25 @@ async function load(names: Record<string, string>, srgb: boolean, anisotropy: nu
 /** Load the floor's texture maps (`detail`: High's relief too). A missing map leaves that material on its flat colour. */
 export async function loadTextures(anisotropy: number, detail = true): Promise<Tex> {
   const out: Tex = {};
-  await Promise.all([load(TEXTURES, true, anisotropy, out), detail ? load(DETAIL, false, anisotropy, out) : null]);
+  await Promise.all([load(TEXTURES, true, anisotropy, out), load({ wallArt: 'wall-art-low' }, true, anisotropy, out), detail ? load(DETAIL, false, anisotropy, out) : null]);
   return out;
+}
+
+/**
+ * The pictures on the walls at their full size, on High: half a megabyte nobody has to wait for at the
+ * doors, so it comes once the floor is up and takes the small sheet's place in the same texture.
+ */
+export async function sharpenPictures(tex: Tex, anisotropy: number, ready: (t: THREE.Texture) => void): Promise<void> {
+  const small = tex.wallArt;
+  if (!small || small.userData.full) return;
+  const got: Tex = {};
+  await load({ wallArt: 'wall-art' }, true, anisotropy, got);
+  if (!got.wallArt || small.userData.full || tex.wallArt !== small) return;
+  small.dispose();
+  small.image = got.wallArt.image as TexImageSource;
+  small.userData.full = true;
+  small.needsUpdate = true;
+  ready(small);
 }
 
 /** High's relief, for a floor that opened on Low. */
@@ -226,11 +247,17 @@ export class Mats {
     set('wall-cream', () => lambert({ map: panelTex() }));
     set('wall-parlour', (q) => (hi(q) ? std({ map: waveTex(), roughness: 0.6 }) : lambert({ map: waveTex() })));
     set('wall-bingo', (q) => (hi(q) ? std({ map: slatTex(), roughness: 0.55 }) : lambert({ map: slatTex() })));
-    set('wainscot', (q) =>
-      hi(q)
-        ? std({ map: t.woodPanel ?? null, color: t.woodPanel ? '#ffffff' : '#5a3a28', normalMap: t.woodPanelNormal ?? null, roughness: 0.42 })
-        : lambert({ map: t.woodPanel ?? null, color: t.woodPanel ? '#ffffff' : '#5a3a28' }),
-    );
+    // the panelling under the chair rail: polished walnut, or painted in the room's own colour (2.1:
+    // the same orange wood ran through every room, the blue one and the green one too)
+    const panels = (name: string, map: 'woodPanel' | 'panelPaint', color: string, roughness: number, plain: string) =>
+      set(name, (q) =>
+        hi(q)
+          ? std({ map: t[map] ?? null, color: t[map] ? color : plain, normalMap: t.woodPanelNormal ?? null, roughness })
+          : lambert({ map: t[map] ?? null, color: t[map] ? color : plain }),
+      );
+    panels('wainscot', 'woodPanel', '#ffffff', 0.42, '#5a3a28');
+    panels('wainscot-dark', 'woodPanel', '#a88a7c', 0.36, '#3a2418');
+    for (const [name, color] of Object.entries(PAINTS)) panels(name, 'panelPaint', color, 0.3, color);
 
     // --- hard floors
     const marble = (color: string) => (q: Quality) =>
@@ -257,12 +284,12 @@ export class Mats {
     // the earth in the planters, under the palms and plants
     set('soil', () => lambert({ map: t.concrete ?? null, color: '#6a4830' }));
     // the yard's sheeting
-    const sheet = (color: string, metalness: number) => (q: Quality) =>
+    const sheet = (map: THREE.Texture | undefined, color: string, metalness: number) => (q: Quality) =>
       hi(q)
-        ? std({ map: t.rust ?? null, color, normalMap: t.rustNormal ?? null, metalness, roughness: 0.66 })
-        : lambert({ map: t.rust ?? null, color });
-    set('corrugated', sheet('#d8c8bc', 0.25));
-    set('rust', sheet('#f0dccb', 0.4));
+        ? std({ map: map ?? null, color, normalMap: t.rustNormal ?? null, metalness, roughness: 0.66 })
+        : lambert({ map: map ?? null, color });
+    set('corrugated', sheet(t.tin, '#e4e0d8', 0.25));
+    set('rust', sheet(t.rust, '#f0dccb', 0.4));
 
     // --- ceilings: plaster, so a lamp's light comes back off them
     const cofferTex = lazy(() => drawCoffer(512));
@@ -297,11 +324,14 @@ export class Mats {
     set('lacquer-gold', (q) => (hi(q) ? std({ color: '#c49a50', metalness: 0.95, roughness: 0.36 }) : lambert({ color: '#8c6424', emissive: '#241806' })));
     set('chrome', (q) => (hi(q) ? std({ color: '#d5d7db', metalness: 1, roughness: 0.14 }) : lambert({ color: '#8e8f96', emissive: '#1a1a1c' })));
     set('steel', (q) => (hi(q) ? std({ color: '#5a5d62', metalness: 0.85, roughness: 0.42 }) : lambert({ color: '#34363a' })));
-    set('mirror', (q) => (hi(q) ? std({ color: '#b4b0ae', metalness: 1, roughness: 0.03 }) : new THREE.MeshBasicMaterial({ color: '#2a2224' })));
+    // (High mirrors the room as captured, which is soft: with a palm in the way that alone is a dark
+    // green board, so the room's lamps out of focus lie over it)
+    set('mirror', (q) => (hi(q) ? std({ color: '#a8a4a2', metalness: 1, roughness: 0.03, emissive: '#ffffff', emissiveMap: dimRoom(), emissiveIntensity: 0.8 }) : new THREE.MeshBasicMaterial({ map: dimRoom() })));
 
     // --- lacquer, enamel, stone, glass
     set('lacquer', (q) => (hi(q) ? std({ color: '#161211', roughness: 0.16 }) : lambert({ color: '#161211' })));
     set('lacquer-red', (q) => (hi(q) ? std({ color: '#6e1a1e', roughness: 0.18 }) : lambert({ color: '#5e161a' })));
+    set('banker-green', (q) => (hi(q) ? std({ color: '#1d3a2c', roughness: 0.35 }) : lambert({ color: '#1d3a2c' })));
     set('enamel', (q) => (hi(q) ? std({ color: '#e0dbd0', roughness: 0.3 }) : lambert({ color: '#d8d4cc' })));
     set('porcelain', (q) => (hi(q) ? std({ color: '#e8eaec', roughness: 0.14 }) : lambert({ color: '#e0e4ea' })));
     set('jade', (q) => (hi(q) ? std({ color: '#4c9377', roughness: 0.2 }) : lambert({ color: '#2e8a6a' })));
@@ -339,6 +369,13 @@ export class Mats {
     const basic = (p: THREE.MeshBasicMaterialParameters) => new THREE.MeshBasicMaterial(p);
     set('vending-face', () => basic({ map: cansTex(), color: hdr('#ffffff', 1.1) }));
     set('painting', () => lambert({ map: paintingTex(), emissive: '#1a1206' }));
+    // the pictures on the walls, behind glass (dressing.ts); without their sheet, plain card
+    set('wall-art', (q) =>
+      hi(q)
+        ? std({ map: t.wallArt ?? null, color: t.wallArt ? '#ffffff' : '#6a5a48', roughness: 0.34 })
+        : lambert({ map: t.wallArt ?? null, color: t.wallArt ? '#ffffff' : '#6a5a48' }),
+    );
+    set('shade-green', (q) => (hi(q) ? std({ color: '#0f5a3c', emissive: '#0c3a26', roughness: 0.25, side: THREE.DoubleSide }) : lambert({ color: '#1a5c42', emissive: '#0c3a26', side: THREE.DoubleSide })));
     set('case-light', () => basic({ color: hdr('#fff2dc', 2.0) }));
     set('fire', () => basic({ color: hdr('#ff8a2a', 3.0) }));
     set('shade', () => lambert({ color: '#e8d2a8', emissive: '#6a4a22', side: THREE.DoubleSide }));
@@ -363,15 +400,59 @@ export class Mats {
 
 /** Each room's silk: what the damask is dyed. */
 const SILKS: Record<string, string> = {
-  /** The gaming floor and the slots hall: burgundy. */
-  wall: '#8a4644',
-  /** The lobby and the cashier: champagne. */
-  'wall-lobby': '#cdb48e',
+  /** The pit: charcoal, so the red carpet and the tables are what's red in it. */
+  wall: '#4f474a',
+  /** The slots hall: aubergine, under the machines' own light. */
+  'wall-slots': '#5d3f6c',
+  /** The lobby: warm ivory. */
+  'wall-lobby': '#e0cfae',
+  /** The cashier: a banker's sage. */
+  'wall-bank': '#8c9c80',
   'wall-navy': '#4a5f86',
   'wall-salon': '#4b7a64',
-  'wall-bar': '#6f4238',
+  /** The bar: petrol, against its amber wood. */
+  'wall-bar': '#3d6470',
+  /** The lounge: a library's green-black, behind the books and the fire. */
+  'wall-library': '#4d5a4a',
   'wall-crimson': '#94393a',
 };
+
+/** Painted panelling, by room. */
+const PAINTS: Record<string, string> = {
+  'wainscot-ivory': '#d8cbb2',
+  'wainscot-black': '#26211f',
+  'wainscot-navy': '#17223a',
+  'wainscot-green': '#16271f',
+  'wainscot-plum': '#33233f',
+  'wainscot-mint': '#7f9a8c',
+};
+
+/**
+ * What a mirror shows on Low, where nothing is reflected, and a part of what it shows on High: a
+ * lit room out of focus (its ceiling, a row of lamps, the dark of the floor), so it reads as glass
+ * and not as a grey board.
+ */
+function dimRoom(): THREE.DataTexture {
+  const [w, h] = [48, 48];
+  const px = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const [u, v] = [(x + 0.5) / w, (y + 0.5) / h];
+      const ceiling = THREE.MathUtils.smoothstep(v, 0.5, 1);
+      const wall = Math.exp(-(((v - 0.48) / 0.16) ** 2));
+      let lamps = 0;
+      for (const [lx, ly, r] of [[0.16, 0.7, 0.07], [0.42, 0.66, 0.05], [0.63, 0.68, 0.06], [0.88, 0.72, 0.08]] as const) lamps += Math.exp(-((u - lx) ** 2 + (v - ly) ** 2) / (r * r));
+      const sheen = 0.06 * Math.max(0, 1 - Math.abs(u + v * 0.6 - 0.85) * 5);
+      const k = 0.1 + 0.2 * ceiling + 0.1 * wall + 0.42 * Math.min(1, lamps) + sheen;
+      px.set([k * 268, k * 238, k * 204, 255].map((c) => Math.min(255, Math.round(c))), (y * w + x) * 4);
+    }
+  }
+  const t = new THREE.DataTexture(px, w, h);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
 
 /** One coffer, seen from below: ivory plaster stepping up to a gilt rosette. (Its light is the bake's.) */
 function drawCoffer(size: number): HTMLCanvasElement {

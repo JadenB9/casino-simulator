@@ -67,3 +67,33 @@ export function bartenderTakes(n: number): string {
 export function bartenderServes(item: string, n: number): string {
   return pick([`Your ${item}.`, `There you go. One ${item}.`, 'Enjoy.', `${item}. Cheers.`], n);
 }
+
+// --- 2.1: the concierge, and a word from the guests -----------------------------------------------
+
+export function conciergeSays(name: string | null, hour: number, n: number): string {
+  const t = timeOfDay(hour);
+  if (!name) return pick([`Good ${t}. Here's where everything is.`, 'Let me show you on the map.'], n);
+  return pick([`Good ${t}, ${name}. Let me show you on the map.`, `Of course, ${name}. Here's where everything is.`, `${name}. Pick a game and I'll point the way.`], n);
+}
+
+const GUESTS: Record<string, readonly string[]> = {
+  play: ['One more. Then dinner.', 'It was warm a minute ago.', "Don't look at me, look at the reels.", 'I said one more an hour ago.'],
+  car: ['Two billion. For a car.', 'Do you think they let you sit in it?', "I'd be scared to park it."],
+  bar: ['They do a good martini here.', 'Sit down, the night is long.', 'The pianist takes requests. I think.'],
+  lounge: ['Quietest room in the building.', 'I came in to sit for five minutes.', 'Best chairs in the house, these.'],
+  lobby: ["I'm waiting for someone. They're at the tables.", 'First time here? It goes on for ever.'],
+  pit: ['That table was kind to me. Was.', 'Everyone throws in a coin. I kept mine.', "I only watch. It's cheaper."],
+  poker: ["That cup has my name on it. Well, it will.", 'Never play the table with four quiet people.'],
+  salon: ["What's the minimum in here? No, don't tell me."],
+  bank: ['There is always one more box to tick.', "I'm in no hurry. It's only money."],
+  yard: ['Cold out here. Worth it for the wheel.', 'Best fire in the city.'],
+  parlour: ['Do you think it waves back if you win?'],
+  bingo: ['One number. I needed one number.'],
+  online: ['I just came over for the sofa.'],
+};
+
+/** What a guest says as you come by, for where they are and what they're at. */
+export function guestSays(room: string, doing: string, n: number): string | null {
+  const list = GUESTS[doing === 'play' ? 'play' : doing === 'look' && room === 'pit' && n % 2 ? 'car' : room];
+  return list ? pick(list, n) : null;
+}

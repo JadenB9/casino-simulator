@@ -3,6 +3,38 @@
 What changed in each numbered release of the casino. Older releases are described by their
 merge commits in the site repo.
 
+## 2.1 (2026-12-31)
+
+A house with guests in it, a color for every room, and something on the walls.
+
+### The guests
+- People are out enjoying the place: at the bar and in its booths, on the lounge's sofas, round the pool
+  table, on stools at the slot and pachinko machines, by the fountain, at the poker room's cup, writing a
+  slip at the bank, round the yard's fire. They talk, laugh, nod, point, drink, spin and win, and a few of
+  them walk from room to room.
+- They are the house's own, not players and not bots: they take no bets and never hold a seat you want.
+  Sit at a machine one of them is using and it's yours.
+- A concierge at the desk in the lobby says where things are and opens the map. A pianist plays on the
+  bar's stage, a tune of the casino's own that everyone in the room hears at the same bar.
+- Waiters, celebrities and their crowds walk round them.
+
+### The rooms
+- Every room has its own walls: ivory in the lobby, charcoal round the red pit, aubergine at the slots,
+  petrol in the bar, green-black in the lounge, navy in the poker room, sage at the bank, mint panelling
+  in the bingo hall, weathered tin in the yard. Seven of them used to share one red pattern.
+- Pictures, posters, mirrors, lamps and clocks that tell the time hang on them.
+- Open floors have a reason: a table of roses in the lobby, a show car on its platform in the pit, a stage
+  and booths in the bar, a pool table, bookcases and a long-case clock in the lounge, a cup behind ropes
+  and a trophy case in the poker room, a writing desk at the bank, prizes and bunting in the bingo hall,
+  a lucky cat and capsule machines in the parlour, a stall, tyres and barrels in the yard.
+- The light is worked out again for all of it. The poker room is brighter, the bingo hall warmer.
+- No more black stripe down every corner of a room, dark smudge behind a wall lamp or cloudy patches on
+  the ceilings.
+- Mirrors look like glass on every setting; on Low they were a grey board.
+
+### On a phone
+- A pinned chat no longer lies over the punch button, the action button or its caption.
+
 ## 2.0 (2026-12-29)
 
 Company at your table, four more online games, and one price for all of them.
