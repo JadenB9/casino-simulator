@@ -149,7 +149,9 @@ if (checks.includes('layout')) {
             at = [x, y, z];
           }
         }
-        if (worst > TOL) problems.push(`${label} #${i} (${best.s.group}) sticks out of its solid by ${worst.toFixed(2)} m at ${at.map((q) => q.toFixed(2)).join(',')}`);
+        // (2.1: a lamp on a desk, the stall's awning overhead, a rose, a coin slot)
+        const spare = /concierge|slip-desk/.test(label) ? 0.4 : /stall/.test(label) ? 0.2 : /flower-table|capsules/.test(label) ? 0.06 : TOL;
+        if (worst > spare) problems.push(`${label} #${i} (${best.s.group}) sticks out of its solid by ${worst.toFixed(2)} m at ${at.map((q) => q.toFixed(2)).join(',')}`);
       }
     };
     const props = engine.scene.getObjectByName('props');
@@ -331,7 +333,7 @@ if (checks.includes('reach')) {
     const pts = lifePoints(world.plan);
     const stuck = [];
     for (const s of world.stations) if (!usable(s)) stuck.push(s.id);
-    for (const s of pts.seats) if (!near(s.x, s.z, 1.0)) stuck.push(s.id);
+    for (const s of pts.seats) if (!near(s.x, s.z, s.id.includes('.booth.') ? 1.6 : 1.0)) stuck.push(s.id); // (a booth's bench is behind its table)
     for (const w of pts.bank.windows) if (!near(w.customer.x, w.customer.z, 0.3)) stuck.push(`window ${w.customer.x}`);
     if (!near(pts.bar.pickup.x, pts.bar.pickup.z, 0.3)) stuck.push('bar pickup');
     const b = pts.boutique;

@@ -74,6 +74,8 @@ export class Interact {
   private readonly providers = new Set<SpotProvider>();
   /** The cage's own prompt; off while tellers at its windows take the customers (world/life/). */
   cashierPrompt = true;
+  /** 2.1: a machine one of the casino's guests is playing (world/life/guests.ts): not offered meanwhile. */
+  held: (station: string) => boolean = () => false;
   seated: WorldStation | null = null;
   private fly: { from: THREE.Vector3; fromT: THREE.Vector3; to: THREE.Vector3; toT: THREE.Vector3; t: number; dur: number; lift: number; done: () => void } | null = null;
   private readonly look = new THREE.Vector3();
@@ -249,6 +251,7 @@ export class Interact {
       const qx = Math.max(-hx, Math.min(hx, lx));
       const qz = Math.max(-hz, Math.min(hz, lz));
       const d = Math.hypot(lx - qx, lz - qz);
+      if (d > REACH || this.held(s.id)) continue;
       // nearest point back in world space
       const wx = a.x + qx * c + qz * sn;
       const wz = a.z - qx * sn + qz * c;

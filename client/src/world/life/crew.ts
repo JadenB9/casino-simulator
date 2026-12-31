@@ -21,7 +21,8 @@ import { turnToward } from '../npcs.ts';
 import { Poser, blend, type Pose } from './pose.ts';
 import { MOTIONS, type Motion, type MotionId } from './motions.ts';
 
-export type CrewRole = 'waiter' | 'bartender' | 'banker' | 'shopkeeper';
+/** 2.1: the concierge, the pianist and the guests come with a crew of their own (guests.ts); a guest brings their own look. */
+export type CrewRole = 'waiter' | 'bartender' | 'banker' | 'shopkeeper' | 'concierge' | 'pianist' | 'guest';
 
 /** Drawn live out to here (metres from the camera), a still copy beyond (back in 1 m nearer). */
 export const LIVE_M = 22;
@@ -30,11 +31,13 @@ const NOTICE_M = 3.6;
 const POST_R = 0.28;
 const POST_TOP = 1.9;
 
-const DRESS: Record<CrewRole, { uniform: UniformId; top: string; bottom: string }> = {
+const DRESS: Record<Exclude<CrewRole, 'guest'>, { uniform: UniformId; top: string; bottom: string }> = {
   waiter: { uniform: 'vest', top: '#0f3a36', bottom: '#15161a' },
   bartender: { uniform: 'vest', top: '#5a1a26', bottom: '#1a1b20' },
   banker: { uniform: 'blazer', top: '#1d2a44', bottom: '#1a1b20' },
   shopkeeper: { uniform: 'blazer', top: '#18181c', bottom: '#141417' },
+  concierge: { uniform: 'blazer', top: '#4a1a24', bottom: '#17171b' },
+  pianist: { uniform: 'blazer', top: '#121215', bottom: '#121215' },
 };
 
 const HAIR_LIGHT = ['#2b1d14', '#4a3020', '#1b1512', '#6b4226', '#8f6a3e', '#7a3b22', '#b89660', '#8c8a86', '#0e0c0b'];
@@ -67,12 +70,32 @@ export function crewLooks(roles: CrewRole[], seed = 4242): { look: Look; scale: 
     const skin = (skinStart + i * 3) % SKIN_TONES.length;
     const hairs = skin >= 5 ? HAIR_DARK : HAIR_LIGHT;
     const hair = hairs[(i * 5 + Math.floor(r() * hairs.length)) % hairs.length]!;
-    const d = DRESS[role];
+    const d = DRESS[role === 'guest' ? 'banker' : role];
     const look: Look = { v: 1, body, outfit: uniformOutfit(d.uniform), skin, hair, top: d.top, bottom: d.bottom, shoes: '#0c0c0e' };
     const scale = HEIGHTS[(heightStart + i) % HEIGHTS.length]! * (body === 'f' ? 0.975 : 1);
     // (the faces in turn, from a start of their own too)
     return { look, scale, face: faces[body]++ };
   });
+}
+
+/** 2.1: how a crew is drawn, where it isn't the staff's way: live out to `live` metres, at most `cap` of them at once. */
+export interface CrewOptions {
+  name?: string;
+  live?: number;
+  cap?: number;
+  seed?: number;
+}
+
+/** 2.1: someone who isn't simply standing on the floor in their uniform. */
+export interface MemberOptions {
+  /** A guest's own clothes and face. */
+  look?: Look;
+  /** Sitting: the seat's top, and whether it's a seat of its own (hands in the lap) or one at a machine. */
+  sit?: { top: number; lap: boolean };
+  /** What they stand on (the bar's stage). */
+  y?: number;
+  /** No collision post (someone on a seat: the seat has its own). */
+  ghost?: boolean;
 }
 
 export interface Member {
@@ -92,6 +115,10 @@ export interface Member {
   look: THREE.Vector3 | null;
   /** Shown live this frame (in view and near enough). */
   shown: boolean;
+  /** 2.1: the height they stand at, the seat they sit on, and not here at all just now. */
+  y: number;
+  readonly sit: { top: number; lap: boolean } | null;
+  gone: boolean;
   /** internal */
   act: { m: Motion; t: number } | null;
   col: Post | null;
@@ -107,7 +134,12 @@ export class Crew {
   readonly group = new THREE.Group();
   readonly members: Member[] = [];
   private blobs: THREE.InstancedMesh | null = null;
-  private readonly far: StandIns;
+  /** Still copies, one lot for each way of standing or sitting there is. */
+  private readonly far = new Map<string, StandIns>();
+  private readonly ranks: number[] = [];
+  /** How far out they're drawn live, and how many at once (guests.ts changes them with the quality). */
+  live: number;
+  cap: number;
   private readonly frustum = new THREE.Frustum();
   private readonly viewProj = new THREE.Matrix4();
   private readonly sphere = new THREE.Sphere(new THREE.Vector3(), 1.1);
@@ -124,22 +156,32 @@ export class Crew {
     private readonly characters: Characters,
     private readonly col: Collider | null,
     roles: CrewRole[],
+    private readonly opts: CrewOptions = {},
   ) {
-    this.group.name = 'floor-life';
-    this.far = new StandIns(characters, this.group, 'crew-far');
-    this.looks = crewLooks(roles);
+    this.group.name = opts.name ?? 'floor-life';
+    this.live = opts.live ?? LIVE_M;
+    this.cap = opts.cap ?? Infinity;
+    this.looks = crewLooks(roles, opts.seed);
+  }
+
+  private standIn(m: Member): StandIns | undefined {
+    return this.far.get(postureOf(m));
   }
 
   /** A new member, standing at (x, z) facing `yaw`. */
-  add(role: CrewRole, x: number, z: number, yaw: number): Member {
+  add(role: CrewRole, x: number, z: number, yaw: number, o: MemberOptions = {}): Member {
     const i = this.members.length;
-    const { look, scale, face } = this.looks[i] ?? crewLooks([role], 9000 + i)[0]!;
-    const d = DRESS[role];
-    const ch = this.characters.create({ ...look, top: d.top, bottom: d.bottom, outfit: uniformOutfit(d.uniform, face) }, '', { blob: false, staff: true });
+    const { look, scale: tall, face } = this.looks[i] ?? crewLooks([role], 9000 + i)[0]!;
+    const d = role === 'guest' ? null : DRESS[role];
+    // (a guest's height is in their look: their seat's is measured in metres)
+    const scale = d ? tall : 1;
+    const wears: Look = d ? { ...look, top: d.top, bottom: d.bottom, outfit: uniformOutfit(d.uniform, face) } : (o.look ?? look);
+    const ch = this.characters.create(wears, '', { blob: false, staff: true });
     ch.root.scale.setScalar(scale);
     ch.root.visible = false;
-    ch.root.position.set(x, 0, z);
+    ch.root.position.set(x, o.y ?? 0, z);
     ch.root.rotation.y = yaw;
+    if (o.sit) ch.sit(o.sit.top / scale, o.sit.lap);
     const r = rng(i * 7919 + 101);
     ch.setPace(0.88 + r() * 0.24, r());
     const sway = r() * 10;
@@ -157,7 +199,10 @@ export class Crew {
       look: null,
       shown: false,
       act: null,
-      col: this.col ? this.col.post(x, z, POST_R, POST_TOP, { cam: false }) : null,
+      col: this.col && !o.ghost ? this.col.post(x, z, POST_R, POST_TOP, { cam: false }) : null,
+      y: o.y ?? 0,
+      sit: o.sit ?? null,
+      gone: false,
       gazeWho: null,
       gazeUntil: 0,
       gaze: new THREE.Vector3(),
@@ -168,8 +213,11 @@ export class Crew {
     return m;
   }
 
-  /** Resolves when every uniform's model is ready; then the far copies are baked. */
-  async load(): Promise<void> {
+  /**
+   * Resolves when every uniform's model is ready; then the far copies are baked (`idle`, 2.1: a
+   * quiet moment waited for between one lot of them and the next, for a crew that comes late).
+   */
+  async load(idle?: () => Promise<void>): Promise<void> {
     const seen = new Set<string>();
     const waits: Promise<void>[] = [];
     for (const m of this.members) {
@@ -189,7 +237,20 @@ export class Crew {
     this.group.add(this.blobs);
     // the cage's tellers and the boutique's keeper stand in corners behind bars and counters: from
     // across the floor they simply aren't drawn
-    this.far.build(this.members.filter((m) => m.role !== 'banker' && m.role !== 'shopkeeper').map((m) => m.ch));
+    const lots = new Map<string, Member[]>();
+    for (const m of this.members) {
+      if (m.role === 'banker' || m.role === 'shopkeeper') continue;
+      // (settled on their seat, for the copy to be made of)
+      if (m.sit) m.ch.update(1 / 60);
+      const key = postureOf(m);
+      lots.set(key, [...(lots.get(key) ?? []), m]);
+    }
+    for (const [key, ms] of lots) {
+      const far = new StandIns(this.characters, this.group, this.opts.name ? `${this.opts.name}-far` : 'crew-far');
+      far.build(ms.map((m) => m.ch));
+      this.far.set(key, far);
+      await idle?.();
+    }
   }
 
   /** Play a motion over whatever they're doing (a new one replaces one still playing). */
@@ -221,26 +282,29 @@ export class Crew {
     this.frustum.setFromProjectionMatrix(this.viewProj);
     this.gatherPeople();
     let blobs = 0;
+    const most = this.reach(rooms, roomOf);
     for (const m of this.members) {
       const root = m.ch.root;
       const moved = root.position.x !== m.x || root.position.z !== m.z || root.rotation.y !== m.yaw;
       root.position.x = m.x;
+      root.position.y = m.y;
       root.position.z = m.z;
       root.rotation.y = m.yaw;
       if (m.col) {
         m.col.cx = m.x;
         m.col.cz = m.z;
+        m.col.walk = !m.gone;
       }
       const d = Math.hypot(m.x - this.cam.x, m.z - this.cam.z);
-      const near = m.shown ? d < LIVE_M : d < LIVE_M - 1;
-      this.sphere.center.set(m.x, 0.95, m.z);
+      const near = (m.shown ? d < this.live : d < this.live - 1) && rank(m, d) <= most;
+      this.sphere.center.set(m.x, m.y + 0.95, m.z);
       const room = rooms && roomOf ? roomOf(m.x, m.z) : null;
       _box.min.set(m.x - 0.4, 0, m.z - 0.4);
       _box.max.set(m.x + 0.4, 1.9, m.z + 0.4);
-      const seen = !rooms || !room || (rooms.has(room) && (!sees || sees(room, _box)));
+      const seen = !m.gone && (!rooms || !room || (rooms.has(room) && (!sees || sees(room, _box))));
       const show = seen && near && this.frustum.intersectsSphere(this.sphere);
       const farShow = seen && !show && !near;
-      this.far.show(m.ch, farShow, moved);
+      this.standIn(m)?.show(m.ch, farShow, moved);
       if (show !== m.shown) {
         m.shown = show;
         root.visible = show;
@@ -250,8 +314,9 @@ export class Crew {
         if (m.act.t >= m.act.m.dur) m.act = null;
       }
       if (!show) continue;
-      if (this.blobs && blobs < this.blobs.instanceMatrix.count) {
-        _mat.makeScale(m.scale, 1, m.scale).setPosition(m.x, 0.012, m.z);
+      // (someone sitting is over their seat's own shadow)
+      if (this.blobs && !m.sit && blobs < this.blobs.instanceMatrix.count) {
+        _mat.makeScale(m.scale, 1, m.scale).setPosition(m.x, m.y + 0.012, m.z);
         this.blobs.setMatrixAt(blobs++, _mat);
       }
       m.ch.setMotion(m.motion);
@@ -271,7 +336,25 @@ export class Crew {
       this.blobs.count = blobs;
       this.blobs.instanceMatrix.needsUpdate = true;
     }
-    this.far.update();
+    for (const f of this.far.values()) f.update();
+  }
+
+  /** How near the furthest of the ones drawn live may be, with no more than `cap` of them (Infinity: all). */
+  private reach(rooms: ReadonlySet<string> | null, roomOf: ((x: number, z: number) => string | null) | null): number {
+    if (this.members.length <= this.cap) return Infinity;
+    const r = this.ranks;
+    r.length = 0;
+    for (const m of this.members) {
+      const d = Math.hypot(m.x - this.cam.x, m.z - this.cam.z);
+      if (m.gone || d > this.live) continue;
+      const room = rooms && roomOf ? roomOf(m.x, m.z) : null;
+      if (room && !rooms!.has(room)) continue;
+      this.sphere.center.set(m.x, m.y + 0.95, m.z);
+      if (this.frustum.intersectsSphere(this.sphere)) r.push(rank(m, d));
+    }
+    if (r.length <= this.cap) return Infinity;
+    r.sort((a, b) => a - b);
+    return r[this.cap - 1]!;
   }
 
   dispose(): void {
@@ -283,7 +366,7 @@ export class Crew {
       }
     }
     this.blobs?.dispose();
-    this.far.dispose();
+    for (const f of this.far.values()) f.dispose();
     this.group.removeFromParent();
   }
 
@@ -332,6 +415,11 @@ export class Crew {
     }
   }
 }
+
+/** How a member is posed at rest: those alike can share a still copy. */
+const postureOf = (m: Member): string => (m.sit ? `${m.sit.top.toFixed(2)}${m.sit.lap ? 'l' : ''}` : '');
+/** Their place in the queue to be drawn live: by distance, whoever is drawn already half a metre ahead. */
+const rank = (m: Member, d: number): number => (m.shown ? d - 0.5 : d);
 
 const _mat = new THREE.Matrix4();
 const _box = new THREE.Box3();

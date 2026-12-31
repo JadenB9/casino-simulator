@@ -41,6 +41,8 @@ const call = (path, init = {}) =>
   );
 
 async function enterFloor() {
+  // (alone at the table: with bots there the dealer spins on a clock)
+  await page.addInitScript(() => localStorage.setItem('casino.company', '0'));
   await page.goto(`${process.env.BASE ?? `http://localhost:${port}`}/casino/`);
   await page.waitForSelector('.name-input, .menu-item', { timeout: 180_000 });
   if (await page.$('.name-input')) {

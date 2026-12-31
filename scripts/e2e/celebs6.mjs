@@ -19,7 +19,6 @@
 
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { ROOT } from './root.mjs';
 
@@ -28,7 +27,7 @@ const flag = (n) => process.argv.includes(`--${n}`);
 const [port = '6290', out = '/tmp/celebs6-shots', ...wanted] = args;
 const checks = wanted.length ? wanted : ['daily', 'celeb', 'gift', 'happy', 'phone'];
 mkdirSync(out, { recursive: true });
-const SHARED = `/casino/@fs${resolve('shared/src/celebs.ts')}`;
+const SHARED = `/casino/@fs${ROOT}/shared/src/celebs.ts`;
 const A = 'celebs6_e2e_a';
 const B = 'celebs6_e2e_b';
 
@@ -259,11 +258,20 @@ if (checks.includes('celeb')) {
   if (!prompt.includes('Talk to Seraphina Vale')) fail(`the Talk prompt (${prompt})`);
   await hold(b.p);
   await followStar(b.p, [2.2, 1.7, -2.4, 1.3]);
+  // (every line that comes up on B's screen from here on: one can be over before the picture is taken)
+  await b.p.evaluate(() => {
+    window.said = [];
+    const hear = () => {
+      for (const e of document.querySelectorAll('.staff-say-text')) if (!window.said.includes(e.textContent)) window.said.push(e.textContent);
+    };
+    hear();
+    new MutationObserver(hear).observe(document.body, { childList: true, subtree: true });
+  });
   await a.p.keyboard.press('KeyE');
   await a.p.waitForTimeout(1350);
   await shot(a.p, 'celeb-talk-flash');
   // B, across the lobby, sees them turn to A and say it
-  const said = await b.p.evaluate(() => [...document.querySelectorAll('.staff-say-text')].map((e) => e.textContent));
+  const said = await b.p.evaluate(() => window.said);
   console.log('B hears', JSON.stringify(said));
   if (!said.some((x) => x && x.length > 3)) fail('B sees the line');
   await shot(b.p, 'celeb-seen-by-b');

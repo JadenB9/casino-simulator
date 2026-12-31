@@ -116,6 +116,9 @@ export class Seating {
     });
   }
 
+  /** 2.1: a seat one of the casino's guests is on (guests.ts): not offered. */
+  held: (seat: string) => boolean = () => false;
+
   /** The prompts: Sit at a free seat in reach, or Stand up while sitting. */
   spots = (p: { x: number; z: number }): Spot[] => {
     if (this.mine) return [{ key: `stand:${this.mine.id}`, x: p.x, z: p.z, d: -1, label: 'Stand up', any: true, use: () => this.stand() }];
@@ -126,7 +129,7 @@ export class Seating {
       const d = Math.hypot(s.x - p.x, s.z - p.z) - 0.35;
       if (d > REACH) continue;
       const holder = this.book.holder(s.id);
-      if ((holder !== null && holder !== me) || (s.station && busy.has(s.station))) continue;
+      if ((holder !== null && holder !== me) || (s.station && busy.has(s.station)) || this.held(s.id)) continue;
       out.push({ key: `sit:${s.id}`, x: s.x, z: s.z, d: Math.max(0, d), label: 'Sit', use: () => this.sit(s) });
     }
     return out;

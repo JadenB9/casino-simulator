@@ -5,6 +5,8 @@
 import { describe, expect, it } from 'vitest';
 import { planFloor } from '../src/world/layout.ts';
 import { walkGrid } from '../src/world/reach.ts';
+import { lifePoints } from '../src/world/life-points.ts';
+import { guestPosts } from '../src/world/life/guest-spots.ts';
 import { NAV_CELL, NAV_RADIUS, NavGrid } from '../src/world/life/nav.ts';
 import { GAMES } from '../src/games/index.ts';
 import { followersOf, placeFollower, stopStart } from '../src/world/celebs/crowd.ts';
@@ -13,9 +15,11 @@ import { CELEBS, poseOn, routeOfVisit, type Visit } from '../../shared/src/celeb
 import { parseLook } from '../../shared/src/look.ts';
 
 const plan = planFloor((g) => GAMES[g].footprint, undefined, { seats: (g, v) => GAMES[g].seats(v) });
-const grid = NavGrid.fromWalk(walkGrid(plan, { radius: NAV_RADIUS, cell: NAV_CELL }));
+// (2.1: the casino's own guests, standing about, are in the way like the furniture: life/index.ts)
+const guests = guestPosts(plan, lifePoints(plan)).map((g) => ({ kind: 'round' as const, x: g.x, z: g.z, r: 0.28 }));
+const grid = NavGrid.fromWalk(walkGrid(plan, { radius: NAV_RADIUS, cell: NAV_CELL, extra: guests }));
 // "in something solid": a body's centre closer than a hand's width to it
-const solid = NavGrid.fromWalk(walkGrid(plan, { radius: 0.12, cell: 0.05 }));
+const solid = NavGrid.fromWalk(walkGrid(plan, { radius: 0.12, cell: 0.05, extra: guests }));
 
 const visits: Visit[] = CELEBS.map((c, i) => ({ id: 1_790_000_000_000 + i, celeb: c.id, start: 1_790_000_000_000 + i, seed: 1000 + i * 7919 }));
 

@@ -10,18 +10,20 @@ import type { CashierPoint, Station, World } from './contract.ts';
 import { SPAWN, ceilingAt, planFloor, setVpMode, type FloorPlan } from './layout.ts';
 import { loadLiteCars } from './cars/models.ts';
 import { loadCarSheet } from './cars/materials.ts';
-import { Mats, loadDetail, loadTextures } from './materials.ts';
+import { Mats, loadDetail, loadTextures, sharpenPictures } from './materials.ts';
 import { Batch } from './batch.ts';
 import { Collider } from './collision.ts';
 import { collide } from './collide.ts';
 import { Furniture } from './furniture.ts';
 import { Mannequins } from './mannequins.ts';
+import { Clocks } from './clocks.ts';
+import { ShowCars } from './showcar.ts';
 import { RoomVisibility } from './visibility.ts';
 import { MapOverlay, buildDirectories, type MapPerson } from './wayfinding.ts';
 import { PhotoMode } from './photo.ts';
 import { Bulletin } from './bulletin.ts';
 import { buildRoom } from './room.ts';
-import { buildStations, type WorldStation } from './stations.ts';
+import { buildStations, seatWorld, type WorldStation } from './stations.ts';
 import { buildDecor } from './decor.ts';
 import { tickWater } from './decor-themes.ts';
 import { LoungeScreens } from './lounge.ts';
@@ -209,6 +211,10 @@ export interface FloorWorld extends World {
    */
   /** What the house has paid out in big wins today (the online lounge's hung screen says it). */
   setPaidToday(total: Cents): void;
+  /** 2.1: E at the car on show in the pit: open the showroom at it. */
+  onShowCar(cb: (car: string) => void): void;
+  /** 2.1: with the floor up and drawing: what the boot didn't wait for (the show car's full model, the guests). */
+  dress(): Promise<void>;
   useFx(o: { self?: () => number | null; marquee?: Marquee | null; tally?: { mesh: THREE.Mesh } | null }): void;
   /** The effects and statues themselves (for the dev floor and the checks). */
   readonly fx: FxPlayer;
@@ -275,6 +281,11 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
   // 2.0: the online lounge's video wall and hung screen
   const lounge = new LoungeScreens(plan, stations, quality, aniso);
   for (const m of lounge.meshes) root.add(m);
+  // 2.1: the clocks, and the car on show in the pit
+  const clocks = new Clocks(plan, quality, aniso);
+  for (const m of clocks.meshes) root.add(m);
+  const showCars = new ShowCars(plan, quality);
+  root.add(showCars.group);
   progress(0.55);
 
   const props = new Props(quality);
@@ -340,7 +351,8 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
     furniture.setRooms(vis);
     props.setRooms(vis);
     mannequins.setRooms(vis);
-    for (const d of [...directories.meshes, ...bulletin.meshes, ...lounge.meshes]) d.visible = vis.has(d.userData.room as string);
+    showCars.setRooms(vis);
+    for (const d of [...directories.meshes, ...bulletin.meshes, ...lounge.meshes, ...clocks.meshes]) d.visible = vis.has(d.userData.room as string);
   };
   const sees = (room: string, box: THREE.Box3) => visibility.sees(room, box);
   let everything = false;
@@ -360,6 +372,7 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
   // v6 world6: E at a directory board opens it big (the Map, as the Floor Directory)
   interact.spots(map.spots);
   interact.spots(bulletin.spots);
+  interact.spots(showCars.spots);
   // On the floor with the mouse free (after Esc, or before the first click on the dev floor): how
   // to get looking around back. Only where there's a mouse to hold (the player knows).
   const hint = el('div', 'world-hint');
@@ -370,7 +383,11 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
   const photo = new PhotoMode({ renderer, scene, camera: engine.camera, onFrame: (fn) => engine.onFrame(fn), player, ui, labels: engine.labels.domElement, collider: col, canStart: () => !interact.seated && player.isEnabled && !player.down });
   // Phones and tablets: the thumb stick, drag-to-look, the action button and Leave at a table.
   const touch = new TouchControls({ player, ui, seated: () => interact.seated, focus: () => interact.focus, spot: () => interact.spot, sensitivity: () => player.mouseSettings.sensitivity });
-  const life = new FloorLife({ root, camera: engine.camera, characters, plan, points: lifePoints(plan), player, interact, collider: col, staff: staff.posts });
+  const stool = (id: string) => {
+    const s = stations.find((q) => q.id === id);
+    return s ? seatWorld(s, 0) : null;
+  };
+  const life = new FloorLife({ root, camera: engine.camera, characters, plan, points: lifePoints(plan), player, interact, collider: col, staff: staff.posts, stool, openMap: () => map.show(true) });
   await life.load();
   map.useGrid(life.grid); // v8: the way is found over the waiters' floor
   // v6 city6: the casino's own pieces (hidden while you're in another zone), sitting down out there
@@ -378,7 +395,7 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
     player,
     interact,
     lighting,
-    casino: [...staticMeshes.meshes, ...glowMeshes.meshes, ...grounding.meshes.meshes, ...(signs ? [signs.mesh] : []), ...directories.meshes, ...bulletin.meshes, ...lounge.meshes, furniture.group, props.group, stationRoot, staff.group, mannequins.group, life.crew.group],
+    casino: [...staticMeshes.meshes, ...glowMeshes.meshes, ...grounding.meshes.meshes, ...(signs ? [signs.mesh] : []), ...directories.meshes, ...bulletin.meshes, ...lounge.meshes, ...clocks.meshes, showCars.group, furniture.group, props.group, stationRoot, staff.group, mannequins.group, life.crew.group],
     addSeats: (seats) => life.seating.add(seats),
     standUp: () => life.seating.stand({ send: false, walk: true }),
     seated: () => interact.seated !== null,
@@ -455,6 +472,13 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
   let lastTris = 0;
   const focusAt = new THREE.Vector3();
 
+  // 2.1: what the boot doesn't wait for comes in between frames, a piece at a time
+  const quiet = () =>
+    new Promise<void>((done) => {
+      if (typeof requestIdleCallback === 'function') requestIdleCallback(() => done(), { timeout: 400 });
+      else setTimeout(done, 60);
+    });
+  let dressed: Promise<void> | null = null;
   const world: FloorWorld = {
     stations,
     cashier,
@@ -505,7 +529,10 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
       world.quality = q;
       mats.swap(root, q);
       if (q === 'high') void loadDetail(tex, aniso).then((came) => came && root.parent && quality === 'high' && mats.remake(root));
+      if (q === 'high' && dressed) void sharpenPictures(tex, aniso, (t) => renderer.initTexture(t));
       mannequins.refresh();
+      showCars.setQuality(q);
+      life.guests.setQuality(q);
       if (signs) (signs.mesh.material as THREE.MeshBasicMaterial).color.setScalar(signGain(q));
       lighting.setQuality(q);
       tableLight.setQuality(q === 'high');
@@ -538,6 +565,7 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
       staff.update(dt, engine.camera, interact.seated, rooms, everything ? null : sees);
       map.update(dt);
       lounge.update(dt, home && visibility.visible.has('online'));
+      clocks.update(home ? visibility.visible : NO_ROOMS);
       life.update(dt, home ? visibility.visible : NO_ROOMS, sees);
       emotes.update(dt);
       const f = world.focus;
@@ -649,6 +677,17 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
     syncFx: (list) => fx.sync(list),
     setStatues: (list) => fx.setStatues(list),
     setPaidToday: (total) => lounge.setToday(total),
+    onShowCar: (cb) => showCars.onLook(cb),
+    dress: () => (dressed ??= (async () => {
+      await quiet();
+      if (quality === 'high') await sharpenPictures(tex, aniso, (t) => renderer.initTexture(t));
+      await quiet();
+      await showCars.refine(async (o) => {
+        await renderer.compileAsync(o, engine.camera, scene);
+        await quiet();
+      });
+      await life.invite(quality, quiet);
+    })()),
     useFx(o) {
       if (o.self) fx.useSelf(o.self);
       if (o.marquee !== undefined) fx.useMarquee(o.marquee);
@@ -665,6 +704,8 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
       directories.dispose();
       bulletin.dispose();
       lounge.dispose();
+      clocks.dispose();
+      showCars.dispose();
       mannequins.dispose();
       furniture.dispose();
       hint.remove();

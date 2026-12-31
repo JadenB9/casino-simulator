@@ -17,10 +17,10 @@ import { barrel, crate, drumFire, pallets, plankBench, scrap, workbench } from '
 /** Materials whose UVs are a picture's own (0..1), not metres: the found models and the atlases. */
 export const isPicture = (mat) => /^(@|sofa|barrel|tyre|vice|vase|label|leaf|shade|flame|chandelier)/.test(mat);
 /** Materials with a picture that repeats every so many centimetres: every other one keeps no UVs (gaming-pack.test.ts checks these against the game's own). */
-const isRepeating = (mat) => /^(leather|velvet|wood$|mahogany|bark|soil|marble|timber|rust|trim$)/.test(mat);
+const isRepeating = (mat) => /^(leather|plain-leather|velvet|wood$|mahogany|bark|soil|marble|timber|rust|trim$)/.test(mat);
 export const isBare = (mat) => !isPicture(mat) && !isRepeating(mat);
 /** Polished: their normals are kept as fine as they come, or a highlight steps across them. */
-export const isPolished = (mat) => /^(brass|chrome|gilt|steel|lacquer|enamel|glaze|marble|mahogany|stone|jade|vase|bottle|glass|pearl|cap|drink|laminate|graphite)/.test(mat);
+export const isPolished = (mat) => /^(brass|chrome|gilt|steel|lacquer|enamel|glaze|marble|mahogany|stone|jade|vase|bottle|glass|pearl|cap|drink|laminate|graphite|plain-metal|plain-satin|plain-paint)/.test(mat);
 
 export const PIECES = {
   chair: (d, _s, n) => tableChair(n, { top: 0.58, d, leather: 'leather-red' }),

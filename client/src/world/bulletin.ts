@@ -25,6 +25,13 @@ interface News {
 /** Newest first. */
 export const NEWS: readonly News[] = [
   {
+    title: 'A house with guests',
+    where: 'Casino 2.1',
+    short: 'Guests in every room, a pianist, a concierge, and a new look for the walls',
+    long: () =>
+      `The casino has company of its own: people at the bar and in its new booths, round the pool table, at the slots, by the fountain, writing a slip at the bank. They bet nothing and never keep a seat from you. The concierge in the lobby shows you where things are (or press ${keyLabel('map')}), and there's a pianist on the bar's new stage. Every room has walls in its own colour, with pictures, lamps and clocks on them, and something worth walking over to: a show car, roses, a stage, a library, a cup behind ropes, a lucky cat.`,
+  },
+  {
     title: 'Company at your table',
     where: 'Casino 2.0',
     short: 'Bots at your table, private messages, four new online games, all at 99%',
@@ -137,10 +144,12 @@ function drawBoard(): HTMLCanvasElement {
   g.font = '600 24px "Cinzel", Georgia, serif';
   g.fillStyle = '#e0c68e';
   g.fillText('IN THE CASINO AND ACROSS THE STREET', W / 2, 132);
-  const rows = NEWS.length;
+  // (the newest are on the board; the list has them all)
+  const shown = NEWS.slice(0, 14);
+  const rows = shown.length;
   const top = 160;
   const rowH = (H - top - 60) / rows;
-  NEWS.forEach((n, i) => {
+  shown.forEach((n, i) => {
     const y = top + i * rowH;
     // a card for each, a little askew
     g.save();

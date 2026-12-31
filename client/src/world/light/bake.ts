@@ -690,13 +690,24 @@ export async function bakeLight(input: BakeInput): Promise<BakeOutput> {
     }
 
   // the surface map: a light smoothing that keeps the edges of the light's own shadows
-  const smooth = denoise(surf!, sp, W, H, { x: atlas.w * TEXELS, y: atlas.d * TEXELS });
+  // (points in the wall's own thickness, past a wall's end or inside what hangs on it see nothing: the
+  // room's corners and the wall round every lamp would be black. They take the light beside them.)
+  const seen = sp.slice();
+  for (let i = 0; i < W * H; i++) {
+    const r = atlas.rooms[sp[i * 4 + 3]!];
+    if (!r) continue;
+    const [x, z] = [sp[i * 4]!, sp[i * 4 + 2]!];
+    const out = Math.min(x - r.x0, r.x1 - x, z - r.z0, r.z1 - z) < 0.01;
+    const hung = Math.floor(i / W) >= atlas.d * TEXELS && surf![i * 4 + 3]! > 0.3;
+    if (out || hung) seen[i * 4 + 3] = -1;
+  }
+  const smooth = denoise(surf!, seen, W, H, { x: atlas.w * TEXELS, y: atlas.d * TEXELS });
   const surface = new Uint8ClampedArray(W * H * 4);
   for (let i = 0; i < W * H; i++) {
     for (let c = 0; c < 3; c++) surface[i * 4 + c] = packLight(smooth[i * 4 + c]!) * 255 + 0.5;
     surface[i * 4 + 3] = 255;
   }
-  spread(surface, sp, W, H);
+  spread(surface, seen, W, H);
 
   const levels: [string, number, number][] = atlas.rooms.map((r) => {
     const v: number[] = [];
@@ -765,7 +776,7 @@ function denoise(src: Float32Array, pts: Float32Array, w: number, h: number, cei
 function spread(px: Uint8ClampedArray, pts: Float32Array, w: number, h: number): void {
   let has = new Uint8Array(w * h);
   for (let i = 0; i < w * h; i++) has[i] = pts[i * 4 + 3]! >= 0 ? 1 : 0;
-  for (let pass = 0; pass < 3; pass++) {
+  for (let pass = 0; pass < 8; pass++) {
     const next = has.slice();
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {

@@ -88,6 +88,27 @@ export const FURNITURE: Record<FurnitureKind, FurnitureSpec> = {
   vending: { w: 1.0, d: 0.86, h: 1.9 },
   // the Jade Room's lacquer sideboard, porcelain on it
   cabinet: { w: 1.8, d: 0.5, h: 1.4 },
+  // 2.1, what the rooms are for (scripts/furniture/decor.mjs). The lobby: the concierge's desk, a
+  // birdcage luggage cart, the flowers in the middle
+  concierge: { w: 2.2, d: 0.86, h: 1.1 },
+  'luggage-cart': { w: 1.16, d: 0.66, h: 1.88 },
+  'flower-table': { w: 1.2, d: 1.2, h: 1.86, round: true },
+  // the bar: a booth, open at the front, two a side
+  booth: { w: 1.9, d: 1.24, h: 1.16, seats: [-1, 1].flatMap((e) => [-0.29, 0.29].map((z) => ({ x: e * 0.62, z, yaw: (-e * Math.PI) / 2 }))), top: 0.46, seatKind: 'bench' },
+  // the lounge: bookcases, a long-case clock that tells the time, the pool table
+  bookcase: { w: 1.7, d: 0.38, h: 2.55 },
+  longcase: { w: 0.54, d: 0.34, h: 2.16 },
+  pool: { w: 2.72, d: 1.54, h: 0.87 },
+  // the cashier's writing desk; the poker room's cabinet of cups
+  'slip-desk': { w: 1.9, d: 0.9, h: 1.04 },
+  'trophy-case': { w: 1.44, d: 0.56, h: 2.0 },
+  // the north wing: the bingo hall's prizes, the parlour's lucky cat and capsule machines
+  'prize-stand': { w: 2.6, d: 1.3, h: 1.3 },
+  'lucky-cat': { w: 0.86, d: 0.86, h: 1.72 },
+  capsules: { w: 0.46, d: 0.44, h: 1.16 },
+  // the yard: a market stall under a striped sheet, old tyres
+  stall: { w: 2.3, d: 1.1, h: 2.3 },
+  tyres: { w: 1.3, d: 0.74, h: 0.78 },
 };
 
 /** The chairs and stools at the tables, drawn at every seat the game's module lists. */

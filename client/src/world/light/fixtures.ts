@@ -5,6 +5,7 @@
 import type { Decor } from '../decor.ts';
 import type { FloorPlan } from '../layout.ts';
 import type { Chandelier, Downlight } from '../room.ts';
+import { SHOWCAR_RAIL } from '../dressing-spec.ts';
 import { ceilingHeight } from './atlas.ts';
 
 export interface Fixture {
@@ -24,13 +25,13 @@ export interface Fixture {
  * off white, never orange: the materials bring the colour), how bright its downlights, its spots
  * and its wall washers are, against the pit's.
  */
-const ROOMS: Record<string, { color: string; down: number; spot: number; wash: number }> = {
+const ROOMS: Record<string, { color: string; down: number; spot: number; wash: number; sconce?: number }> = {
   lobby: { color: '#ffecd4', down: 0.62, spot: 0.8, wash: 0.62 },
   pit: { color: '#ffe8ca', down: 0.5, spot: 0.98, wash: 0.66 },
   slots: { color: '#ffe3cc', down: 0.5, spot: 0.44, wash: 0.55 },
   bar: { color: '#ffdcb4', down: 0.55, spot: 0.98, wash: 0.75 },
   lounge: { color: '#ffdcb4', down: 1, spot: 1.2, wash: 1.1 },
-  poker: { color: '#ffeed8', down: 0.6, spot: 1.1, wash: 1.6 },
+  poker: { color: '#ffeed8', down: 0.95, spot: 1.45, wash: 1.8 },
   salon: { color: '#fff0de', down: 0.8, spot: 0.85, wash: 0.8 },
   online: { color: '#dbe2ff', down: 1, spot: 3.4, wash: 1 },
   yard: { color: '#ffdcb6', down: 1.2, spot: 2.4, wash: 0.8 },
@@ -103,12 +104,34 @@ export function fixtures(plan: FloorPlan, chandeliers: Chandelier[], downlights:
     const d = h.w / 2 + 0.3;
     out.push({ at: [h.x + dx * d, h.y, h.z + dz * d], aim: [h.x + dx * (d + 1), h.y - 0.9, h.z + dz * (d + 1)], angle: 1.3, soft: 0.6, candela: 1.8, color: '#d8ecff', size: 0.2 });
   }
+  // 2.1: the lamp over the pool table, its three shades
+  for (const d of plan.dressing) if (d.kind === 'billiard-lamp') {
+    for (const k of [-0.6, 0, 0.6]) {
+      const [x, z] = [d.x + Math.cos(d.ry) * k, d.z - Math.sin(d.ry) * k];
+      out.push({ at: [x, 1.9, z], aim: [x, 0, z], angle: 1.1, soft: 0.7, candela: 4.2, color: '#fff0d2', size: 0.08 });
+    }
+  }
+  // and the rail of lamps on the car in the pit
+  for (const d of plan.dressing) if (d.kind === 'showcar') {
+    const [c, s] = [Math.cos(d.ry), Math.sin(d.ry)];
+    const top = over(d.room, d.x, d.z);
+    for (const lz of SHOWCAR_RAIL.z) {
+      const [ax, az, bz] = [SHOWCAR_RAIL.x + 0.07, lz, lz * 0.8];
+      out.push({ at: [d.x + ax * c + az * s, top - 0.36, d.z - ax * s + az * c], aim: [d.x + 0.3 * c + bz * s, 0.8, d.z - 0.3 * s + bz * c], angle: 0.5, soft: 0.7, candela: 95, color: '#fff4e2', size: 0.05 });
+    }
+  }
   for (const c of chandeliers) {
     const R = ROOMS[c.room]!;
     out.push({ at: [c.x, c.y - c.size * 0.62, c.z], aim: [c.x, 0, c.z], angle: 4, soft: 0, candela: 20 * c.size, color: '#ffecd2', size: 0.22 * c.size });
     void R;
   }
   for (const p of decor.props) {
+    // 2.1: a wall lamp's glow up and down its wall, a picture lamp's on its picture
+    if (p.kind === 'sconce') out.push({ at: [p.x + Math.sin(p.ry) * 0.2, p.y, p.z + Math.cos(p.ry) * 0.2], aim: [p.x, 0, p.z], angle: 4, soft: 0, candela: 2.1 * (ROOMS[p.room]?.sconce ?? 1), color: '#ffdca8', size: 0.06 });
+    if (p.kind === 'picture-light') {
+      const [nx, nz] = [Math.sin(p.ry), Math.cos(p.ry)];
+      out.push({ at: [p.x + nx * 0.34, p.y + 0.1, p.z + nz * 0.34], aim: [p.x, p.y - 0.8, p.z], angle: 0.95, soft: 0.8, candela: 3.4 * (ROOMS[p.room]?.sconce ?? 1), color: '#ffe6bf', size: 0.08 });
+    }
     if (p.kind === 'lamp-floor') out.push({ at: [p.x, p.size * 0.88, p.z], aim: [p.x, 0, p.z], angle: 4, soft: 0, candela: 9, color: '#ffe0b8', size: 0.12 });
   }
   return out;

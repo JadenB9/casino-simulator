@@ -89,8 +89,10 @@ describe('routes', () => {
 
   it('face the way they walk', () => {
     const tl = timeline(ROUTES.bar);
-    // the first walk runs north from the doors: heading pi faces -z
-    expect(poseOn(tl, 2).heading).toBeCloseTo(Math.PI, 9);
+    // the first walk runs north from the doors (heading pi faces -z), a little west: round the lobby's flowers
+    const [[ax, az], [bx, bz]] = [ROUTES.bar.pts[0]!, ROUTES.bar.pts[1]!];
+    expect(poseOn(tl, 2).heading).toBeCloseTo(Math.atan2(bx - ax, bz - az), 9);
+    expect(Math.cos(poseOn(tl, 2).heading)).toBeLessThan(-0.9);
     // the door's stop faces the street
     expect(faceYaw(0)).toBe(0);
     expect(faceYaw(1)).toBeCloseTo(Math.PI / 2, 12);
