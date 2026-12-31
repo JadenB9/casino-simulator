@@ -89,11 +89,17 @@ async function sit(token: string, game: string, chips = 20_000 * DOLLAR): Promis
   return c;
 }
 
+/** The table's own time when it last committed a round here: what its delays are counted from. */
+let committedAt = 0;
+/** A feat is earned once, so a retry of a test about one needs an account of its own. */
+let tries = 0;
+
 /** A round as an engine would report it, committed at the table. */
 function play(stub: DurableObjectStub<CasinoTable>, wagered: number, returned: number, events: GameEvent[] = []): Promise<boolean> {
   return runInDurableObject(stub, (t) => {
     const table = t as unknown as Table;
-    return table.commit({ state: table.state, events, chips: [{ seat: 0, bet: wagered, payout: returned }], rounds: [{ seat: 0, wagered, returned }] }, Date.now());
+    committedAt = Date.now();
+    return table.commit({ state: table.state, events, chips: [{ seat: 0, bet: wagered, payout: returned }], rounds: [{ seat: 0, wagered, returned }] }, committedAt);
   });
 }
 
@@ -106,16 +112,18 @@ async function cashOut(c: Client): Promise<void> {
 
 describe('a feat earned at a table', () => {
   it('is paid once, in one batch, and the player and the floor both hear of it', async () => {
-    const me = await account('ft_first_win');
-    const watcher = await account('ft_watcher');
+    const name = `ft_first_win${++tries}`;
+    const me = await account(name);
+    const watcher = await account(`ft_watcher${tries}`);
     const w = (await connect('floor', watcher.token)).client!;
     await w.next((m) => m.t === 'hello');
     const c = await sit(me.token, 'dice');
     const stub = soloStub('dice', me.id);
 
     // a $100 roll at 4% that won: first-win (a title) and dc-long (cash, scaled by the $100)
-    const rolled = Date.now();
+    const testClock = Date.now();
     expect(await play(stub, 10_000, 247_500, [longRoll(true)])).toBe(true);
+    const rolled = committedAt;
     const first = await c.next((m) => m.t === 'feat' && m.feat === 'first-win', 5_000);
     const long = await c.next((m) => m.t === 'feat' && m.feat === 'dc-long', 5_000);
     expect(first.at).toBeGreaterThan(0);
@@ -129,10 +137,12 @@ describe('a feat earned at a table', () => {
     expect(long.balance.inPlay).toBe(20_000 * DOLLAR);
 
     // the feed
-    const feed = await w.next((m) => m.t === 'feat' && m.name === 'ft_first_win' && m.feat === 'dc-long', 5_000);
+    const feed = await w.next((m) => m.t === 'feat' && m.name === name && m.feat === 'dc-long', 5_000);
     expect(feed.id).toBe(me.id);
-    // not before the player has seen the roll (a dice result shows for about a second)
-    expect(Date.now() - rolled).toBeGreaterThanOrEqual(900);
+    // not before the player has seen the roll (a dice result shows for about a second). GitHub's
+    // machine has had this 0.3 to 0.4 s early by this file's clock, so a failure tells both.
+    const heard = Date.now();
+    expect(heard - rolled, `by the table's clock; ${heard - testClock} ms by the test's`).toBeGreaterThanOrEqual(900);
 
     // D1: a row per feat, a grant per cash reward, keyed by the feat
     expect(await count(`SELECT count(*) AS n FROM casino_feats WHERE account_id = ?1`, me.id)).toBe(2);
