@@ -421,8 +421,10 @@ lamps and carpet throw back at it, a wall by the lamp that grazes it.
   own models. It writes `public/assets/light/surface.webp` (the light on every floor, wall and
   ceiling) and `light.bin` (the light at every point of the air, with its direction: tables,
   chairs, people and cards are lit from it), and the version in light/version.ts. Run it again
-  after anything big on the floor moves or changes colour, with `npm run dev` up: about two
-  minutes at 512 passes. `look.mjs` with `BAKE=96` tries a change without writing anything.
+  after anything big on the floor moves or changes colour, with `npm run dev` up: about a
+  minute at 1024 passes (fewer leave clouds on the ceilings). Points of a wall that lie past its
+  end or inside something hung on it see nothing, so they take the light beside them. `look.mjs`
+  with `BAKE=96` tries a change without writing anything.
 - **Reading it** (render/gi.ts): three's own light chunks are extended once at start-up, so every
   lit material reads the bake at its own place, on both qualities, with nothing to set on a mesh.
   The other zones, the dressing rooms and the showroom keep the lamps they bring.

@@ -75,18 +75,19 @@ const shot = async (page, name) => {
 
 // where each effect is shown: the player stands at `at`, the camera at `cam` looking at `look`,
 // shots `when` seconds after it starts
-const LOBBY = { at: [0.2, 8.6], cam: [0.9, 1.85, 12.7], look: [0, 1.25, 8.4] };
+// (past the flowers in the middle of the lobby, toward the doors)
+const LOBBY = { at: [0.2, 10.6], cam: [0.9, 1.85, 14.7], look: [0, 1.25, 10.4] };
 const PIT = { at: [0, 1.4], cam: [4.2, 2.0, 2.6], look: [-1, 1.5, -4] };
 const PREVIEW = [
   { fx: 'fx-confetti', ...LOBBY, when: [0.55, 2.2, 5.5] },
-  { fx: 'fx-spotlight', ...LOBBY, when: [1.5, 4.5], walk: { at: 2, to: [-1.6, 7.2] }, wide: { cam: [2.4, 2.4, 13.6], look: [0, 3, 7.5] } },
+  { fx: 'fx-spotlight', ...LOBBY, when: [1.5, 4.5], walk: { at: 2, to: [-1.6, 9.2] }, wide: { cam: [2.4, 2.4, 15.6], look: [0, 3, 9.5] } },
   { fx: 'fx-round', ...LOBBY, when: [1.5], crowd: true },
   { fx: 'fx-rain', ...LOBBY, when: [2.5, 7] },
   { fx: 'fx-sparklers', ...LOBBY, when: [1.5, 6] },
   { fx: 'fx-disco', ...PIT, when: [6, 14], wide: { cam: [9, 2.2, 1.8], look: [-2, 1.6, -5] } },
   { fx: 'fx-marquee', at: [0, 1.4], sign: true, when: [1.1, 3.6, 7.5] },
   { fx: 'fx-goldenhour', ...LOBBY, when: [4, 10] },
-  { fx: 'fx-takeover', ...LOBBY, when: [3, 8], wide: { cam: [0.4, 1.9, 13.8], look: [0, 1.2, 6.5] } },
+  { fx: 'fx-takeover', ...LOBBY, when: [3, 8], wide: { cam: [0.4, 1.9, 15.8], look: [0, 1.2, 8.5] } },
 ];
 
 async function preview(quality) {
@@ -185,7 +186,7 @@ async function calmShots(quality) {
       for (const ev of window.casino.world.fx.known) ev.until = Date.now();
     });
     await wait(p, 3.5);
-    await stand(p, 0.2, 8.6, Math.PI);
+    await stand(p, 0.2, 10.6, Math.PI);
     await place(p, [0.4, 1.8, 14.2], [0, 2.2, 5]);
     await p.evaluate(() => window.casino.fx.play('fx-takeover'));
     for (const [t, name] of [[1.1, 'dark'], [1.9, 'reveal'], [3.2, 'show']]) {

@@ -70,6 +70,11 @@ async function open(game, name) {
     // a rerun under the same name can find last run's chips still on the layout
     await page.keyboard.press('x');
     await settle(100);
+    // (or a hand it was cut off in the middle of: no insurance, and stand on the rest)
+    for (let n = 0; n < 20 && !(await page.isVisible('.mh-picker')); n++) {
+      await page.keyboard.press(n % 2 ? 's' : 'n');
+      await settle(400);
+    }
     await page.click(`.mh-picker .mh-n:nth-child(${n})`);
     await page.waitForFunction((n) => document.querySelector('.mh-n[aria-checked="true"]')?.textContent === String(n), n, { timeout: 10000 });
     await page.waitForTimeout(300);

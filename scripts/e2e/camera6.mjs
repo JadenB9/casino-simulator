@@ -843,14 +843,15 @@ if (checks.includes('chat')) {
     const stick = await rectOf(ph.p, '.touch-stick');
     const act = await rectOf(ph.p, '.touch-act');
     const cap = await rectOf(ph.p, '.touch-caption');
+    const punch = await rectOf(ph.p, '.law-punch');
     const dock = await rectOf(ph.p, '.chat-dock');
     ok(c.open && c.idle && c.through && !!dock, `${key}: pinned, the newest lines are up over the floor, touched through, the dock under them`);
-    ok(!overlap(c.log, stick) && !overlap(c.log, act) && !overlap(c.log, cap), `${key}: the lines keep clear of the stick, the action button and its caption`);
+    ok(!overlap(c.log, stick) && !overlap(c.log, act) && !overlap(c.log, cap) && !overlap(c.log, punch), `${key}: the lines keep clear of the stick, the action button, its caption and the punch`);
     await ph.p.screenshot({ path: `${out}/camera6-chat-phone-${key}.png` });
     await ph.p.tap('.chat-dock');
     await ph.p.waitForTimeout(500);
     const typing = await chatState(ph.p);
-    ok(typing.typing && !typing.idle, `${key}: a tap on the dock types, in the whole box`);
+    ok(typing.open && !typing.idle && !typing.pinned && !typing.typing, `${key}: a tap on the dock opens the whole box to read, unpinned, no keyboard yet`);
     await ph.p.screenshot({ path: `${out}/camera6-chat-phone-${key}-typing.png` });
     if (ph.errors.length) fail(`${key} phone errors: ${ph.errors.slice(0, 3).join(' | ')}`);
     await ph.ctx.close();

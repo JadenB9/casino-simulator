@@ -371,12 +371,13 @@ html:not(.touch-ui) .chat.idle button.chat-name { pointer-events: auto; }
 :root[data-theme='light'] .chat.idle .chat-box { background: rgba(var(--glass-rgb), 0.72); }
 html:not(.touch-ui) .chat.idle .chat-dock { display: none; }
 
-/* On a touch screen, idle is the newest few lines only, touched through, beside the action button
-   (world/touch.css: 80 px wide, 22 px in) and clear of the stick on the left; the dock stays under
-   it, and a tap there starts typing. */
+/* On a touch screen, idle is the newest lines only, touched through: beside the action button
+   (world/touch.css: 92 px wide, 22 px in), under the row of round buttons left of it (law.css: the
+   punch, 92 px up) and clear of the stick; the dock stays where it is, and a tap there opens the
+   whole box. */
 html.touch-ui .chat.idle .chat-box {
   position: absolute;
-  right: 96px;
+  right: 102px;
   bottom: 0;
   width: min(300px, calc(var(--screen-w) - 290px));
   background: rgba(var(--glass-rgb), 0.42);
@@ -384,7 +385,7 @@ html.touch-ui .chat.idle .chat-box {
 html.touch-ui .chat.idle .chat-head, html.touch-ui .chat.idle .dm-head, html.touch-ui .chat.idle .dm-time, html.touch-ui .chat.idle .chat-line-in, html.touch-ui .chat.idle .chat-box::before, html.touch-ui .chat.idle .chat-note { display: none; }
 html.touch-ui .chat.idle .chat-log {
   height: auto;
-  max-height: 106px;
+  max-height: 66px;
   padding: 6px 10px;
   overflow: hidden;
   -webkit-mask-image: linear-gradient(transparent, #000 22px);
@@ -406,7 +407,8 @@ html.touch-ui .chat.idle:not(:has(.chat-list:not([hidden]) :is(.chat-line, .dm-l
   .chat { --chat-base: 5px; right: 10px; }
   .chat-kc { display: none; }
   /* upright, the idle lines go over the action button and its caption (world/touch.css), above the stick */
-  html.touch-ui .chat.idle .chat-box { right: 0; bottom: 245px; width: min(300px, calc(var(--screen-w) - 32px)); }
+  html.touch-ui .chat.idle .chat-box { right: 0; bottom: 258px; width: min(300px, calc(var(--screen-w) - 32px)); }
+  html.touch-ui .chat.idle .chat-log { max-height: 106px; }
 }
 
 /* ---------------------------------------------------------------- speech bubbles */

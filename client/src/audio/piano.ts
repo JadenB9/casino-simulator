@@ -91,7 +91,8 @@ export function barOf(n: number): Note[] {
 /** The keys a string is drawn for; the rest are the nearest of these, shifted. */
 const DRAWN = [34, 44, 54, 64, 74, 84];
 
-function string(ctx: BaseAudioContext, key: number): AudioBuffer {
+/** One string's sound, a partial at a time (a frame draws one and goes on: half a second in all, and no hitch). */
+function* string(ctx: BaseAudioContext, key: number): Generator<undefined, AudioBuffer> {
   const f = 440 * 2 ** ((key - 69) / 12);
   const rate = 24000;
   const ring = key < 50 ? 4 : key < 70 ? 3 : 2.2;
@@ -108,16 +109,30 @@ function string(ctx: BaseAudioContext, key: number): AudioBuffer {
     const w = (2 * Math.PI * fp) / rate;
     // two strings a hair apart: the beating that makes it a piano's
     const w2 = w * 1.0007;
+    // (each sine and each fall from the one before it: a turn and a multiplication)
+    const [c1, s1, c2, s2] = [Math.cos(w), Math.sin(w), Math.cos(w2), Math.sin(w2)];
+    const [k1, k2] = [Math.exp(-fall / rate), Math.exp((-fall * 0.3) / rate)];
+    let [x1, y1, x2, y2] = [1, 0, 0.7 * Math.cos(p), 0.7 * Math.sin(p)];
+    let [e1, e2] = [0.62 * a, 0.18 * a];
     for (let i = 0; i < n; i++) {
-      const t = i / rate;
-      d[i] = d[i]! + a * (0.62 * Math.exp(-fall * t) + 0.18 * Math.exp(-fall * 0.3 * t)) * (Math.sin(w * i) + 0.7 * Math.sin(w2 * i + p));
+      d[i] = d[i]! + (e1 + e2) * (y1 + y2);
+      const x = x1 * c1 - y1 * s1;
+      y1 = x1 * s1 + y1 * c1;
+      x1 = x;
+      const z = x2 * c2 - y2 * s2;
+      y2 = x2 * s2 + y2 * c2;
+      x2 = z;
+      e1 *= k1;
+      e2 *= k2;
     }
+    yield;
   }
   let peak = 0;
   for (let i = 0; i < n; i++) {
     const t = i / rate;
     // the felt's thump, the attack, and the tail let go
-    const v = (d[i]! + Math.sin(2 * Math.PI * 90 * t) * Math.exp(-70 * t) * 0.25) * Math.min(1, t / 0.004) * Math.min(1, (ring - t) / 0.25);
+    const thump = t < 0.2 ? Math.sin(2 * Math.PI * 90 * t) * Math.exp(-70 * t) * 0.25 : 0;
+    const v = (d[i]! + thump) * Math.min(1, t / 0.004) * Math.min(1, (ring - t) / 0.25);
     d[i] = v;
     peak = Math.max(peak, Math.abs(v));
   }
@@ -127,6 +142,7 @@ function string(ctx: BaseAudioContext, key: number): AudioBuffer {
 
 export class Piano {
   private strings: Map<number, AudioBuffer> | null = null;
+  private drawing: Generator<undefined, AudioBuffer> | null = null;
   private readonly out: GainNode;
   private bar = -Infinity;
   private readonly live = new Set<AudioBufferSourceNode>();
@@ -147,11 +163,15 @@ export class Piano {
 
   /** Every frame it's in earshot: the next bar is put down shortly before it's due. */
   update(): void {
-    // (one string's sound a frame, so drawing them never costs a hitch)
     this.strings ??= new Map();
     const missing = DRAWN.find((k) => !this.strings!.has(k));
     if (missing !== undefined) {
-      this.strings.set(missing, string(this.ctx, missing));
+      this.drawing ??= string(this.ctx, missing);
+      const step = this.drawing.next();
+      if (step.done) {
+        this.strings.set(missing, step.value);
+        this.drawing = null;
+      }
       return;
     }
     const t = this.now() + 0.35;

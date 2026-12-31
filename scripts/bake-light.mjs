@@ -12,7 +12,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 
 const port = process.argv[2] ?? '5173';
-const passes = Number(process.argv[3] ?? 512);
+const passes = Number(process.argv[3] ?? 1024);
 const browser = await chromium.launch({ channel: process.env.CHANNEL ?? 'msedge', headless: true, args: [`--use-angle=${process.env.ANGLE ?? 'd3d11'}`, '--enable-gpu', '--ignore-gpu-blocklist'] });
 try {
   const page = await browser.newPage({ viewport: { width: 320, height: 200 } });

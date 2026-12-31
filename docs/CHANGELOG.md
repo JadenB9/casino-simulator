@@ -28,7 +28,12 @@ A house with guests in it, a color for every room, and something on the walls.
   and a trophy case in the poker room, a writing desk at the bank, prizes and bunting in the bingo hall,
   a lucky cat and capsule machines in the parlour, a stall, tyres and barrels in the yard.
 - The light is worked out again for all of it. The poker room is brighter, the bingo hall warmer.
+- No more black stripe down every corner of a room, dark smudge behind a wall lamp or cloudy patches on
+  the ceilings.
 - On Low, mirrors show a room instead of a grey board.
+
+### On a phone
+- A pinned chat no longer lies over the punch button, the action button or its caption.
 
 ## 2.0 (2026-12-29)
 
