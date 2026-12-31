@@ -324,7 +324,9 @@ export class Mats {
     set('lacquer-gold', (q) => (hi(q) ? std({ color: '#c49a50', metalness: 0.95, roughness: 0.36 }) : lambert({ color: '#8c6424', emissive: '#241806' })));
     set('chrome', (q) => (hi(q) ? std({ color: '#d5d7db', metalness: 1, roughness: 0.14 }) : lambert({ color: '#8e8f96', emissive: '#1a1a1c' })));
     set('steel', (q) => (hi(q) ? std({ color: '#5a5d62', metalness: 0.85, roughness: 0.42 }) : lambert({ color: '#34363a' })));
-    set('mirror', (q) => (hi(q) ? std({ color: '#b4b0ae', metalness: 1, roughness: 0.03 }) : new THREE.MeshBasicMaterial({ map: dimRoom() })));
+    // (High mirrors the room as captured, which is soft: with a palm in the way that alone is a dark
+    // green board, so the room's lamps out of focus lie over it)
+    set('mirror', (q) => (hi(q) ? std({ color: '#a8a4a2', metalness: 1, roughness: 0.03, emissive: '#ffffff', emissiveMap: dimRoom(), emissiveIntensity: 0.8 }) : new THREE.MeshBasicMaterial({ map: dimRoom() })));
 
     // --- lacquer, enamel, stone, glass
     set('lacquer', (q) => (hi(q) ? std({ color: '#161211', roughness: 0.16 }) : lambert({ color: '#161211' })));
@@ -425,10 +427,10 @@ const PAINTS: Record<string, string> = {
   'wainscot-mint': '#7f9a8c',
 };
 
-/** One coffer, seen from below: ivory plaster stepping up to a gilt rosette. (Its light is the bake's.) */
 /**
- * What a mirror shows on Low, where nothing is reflected: a lit room out of focus (its ceiling, a
- * row of lamps, the dark of the floor), so it reads as glass and not as a grey board.
+ * What a mirror shows on Low, where nothing is reflected, and a part of what it shows on High: a
+ * lit room out of focus (its ceiling, a row of lamps, the dark of the floor), so it reads as glass
+ * and not as a grey board.
  */
 function dimRoom(): THREE.DataTexture {
   const [w, h] = [48, 48];
@@ -452,6 +454,7 @@ function dimRoom(): THREE.DataTexture {
   return t;
 }
 
+/** One coffer, seen from below: ivory plaster stepping up to a gilt rosette. (Its light is the bake's.) */
 function drawCoffer(size: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = c.height = size;
