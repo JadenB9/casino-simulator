@@ -210,7 +210,7 @@ if (checks.includes('dev')) {
 
 if (checks.includes('zfight')) {
   const { p, ctx, errors } = await devFloor('high');
-  for (const zone of ['ground', 'roof', 'casino', 'home']) {
+  for (const zone of (process.env.ZONES ?? 'ground,roof,casino,home,lanes,pool,golf,karts').split(',')) {
     const r = await p.evaluate(async (zone) => {
       const Z = await import('/casino/src/world/zfight.ts');
       const { THREE, world, engine } = window.casino;
@@ -334,7 +334,8 @@ if (checks.includes('camera')) {
       ['lot-aisle', 116, 25.5, E],
       ['stack-rows', 143.8, 18, Math.PI],
       ['ground-lifts', 107.2, 0, -E],
-      ['roof-arrival', -115.2, 0, -E],
+      // (the doors shut behind you, and the camera stays this side of them)
+      ['roof-arrival', -115.7, 0, -E],
       ['roof-bar', -123.2, -9.3, Math.PI],
       ['roof-rail', -145.6, 0, -E],
     ];

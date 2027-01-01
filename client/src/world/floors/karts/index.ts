@@ -467,7 +467,7 @@ export function buildKarts(mats: Mats, col: Collider, quality: Quality): ZoneBui
       for (const z of [V(58.3), V(60.5), V(62.7)]) kit.lamp({ x, y: top - 0.1, z, color: tint, k: 3.4, reach: 4.6, in: 'tunnel' });
     }
     // its outside: a picture along the track's side, a frame of steel round each mouth
-    skin.box(soot, t.x0, t.x1, t.height, t.height + 0.05, t.z0, HALL.z1, 'Zy');
+    skin.box(soot, t.x0, t.x1, t.height, t.height + 0.05, t.z0, HALL.z1, 'zZy');
     skin.box(soot, t.x0, t.x1, -0.05, t.height, t.z0 + 0.01, a - 0.001, 'yYxX');
     pane(t.x1, t.z0, t.x0, t.z0, 0, t.height + 0.05, 2.2, 3.72);
     for (const [x, s] of [[t.x0, -1], [t.x1, 1]] as const) {
