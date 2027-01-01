@@ -10,6 +10,7 @@ import type { ZoneId } from '../../../../shared/src/zones.ts';
 import { buildLanes } from './lanes/index.ts';
 import { buildPool } from './pool/index.ts';
 import { buildKarts } from './karts/index.ts';
+import { buildGolf } from './golf/index.ts';
 
 export type PlayZone = Exclude<ZoneId, 'casino' | 'ground' | 'roof' | 'home'>;
 
@@ -17,5 +18,6 @@ export function buildFloor(zone: ZoneId, mats: Mats, col: Collider, quality: Qua
   if (zone === 'lanes') return buildLanes(mats, col, quality);
   if (zone === 'pool') return buildPool(mats, col, quality);
   if (zone === 'karts') return buildKarts(mats, col, quality);
+  if (zone === 'golf') return buildGolf(mats, col, quality);
   throw new Error(`no floor "${zone}"`);
 }

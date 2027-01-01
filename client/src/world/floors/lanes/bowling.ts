@@ -722,6 +722,8 @@ export class Bowling implements Game {
     this.stage = st;
     this.sheet = el('div', 'play-sheet-box');
     st.top.append(this.sheet);
+    // (a phone on its side: small, under your balance, clear of the menu: play.css)
+    st.top.classList.add('links');
     l.drawn = '';
     this.controls();
   }

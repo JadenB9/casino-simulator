@@ -81,5 +81,7 @@ export function placeOfPlay(at: string): PlayPlace | null {
   if (at === 'ball:1') return { zone: 'pool', x: (POOL.x0 + POOL.x1) / 2, z: (POOL.z0 + POOL.z1) / 2, reach: 15 };
   // (the whole of its floor: you're heard all the way round the track)
   if (at === 'kart:track') return { zone: 'karts', x: -221, z: -87, reach: 70 };
+  // (a round of golf goes all over its floor: `golf:` and whose it is)
+  if (/^golf:\d{1,12}$/.test(at)) return { zone: 'golf', x: -202, z: 0, reach: 32 };
   return null;
 }

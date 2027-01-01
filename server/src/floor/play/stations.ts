@@ -7,6 +7,7 @@ import { arcadeAct, arcadeLeave, freshArcade, type ArcadeCtx, type ArcadeState }
 import { ballAct, boardAct, boardLeave, freshBall, freshBoard, freshSlide, slideAct, type BallState, type BoardState, type SlideState } from '../../../../shared/src/play/deck.ts';
 import { freshMusic, freshPiano, freshTank, freshTv, musicAct, pianoAct, pianoLeave, tankAct, tvAct, type MusicState, type PianoState, type TankState, type TvState } from '../../../../shared/src/play/home.ts';
 import { KART_AT, freshKarts, kartAct, kartLeave, kartMoved, type KartCtx, type KartState } from '../../../../shared/src/play/karts.ts';
+import { freshRound, golfAct, golfLeave, type Round } from '../../../../shared/src/play/golf.ts';
 import type { Act, Station } from './index.ts';
 
 const laneCtx = (c: Act<LaneState>): LaneCtx => ({ id: c.id, name: c.name, now: c.now, rnd: c.rnd, emit: c.emit, score: (id, pins) => c.score('bowl', id, pins) });
@@ -83,4 +84,13 @@ const karts: Station<KartState> = {
   idle: () => false,
 };
 
-export const STATIONS: readonly Station[] = [lanes as Station, tables as Station, machines as Station, board as Station, slide as Station, ball as Station, tv as Station, music as Station, piano as Station, tank as Station, karts as Station];
+/** A round of mini golf: one station for each player's, so nobody waits for anybody. */
+const golf: Station<Round> = {
+  fits: (at) => /^golf:\d{1,12}$/.test(at),
+  fresh: freshRound,
+  act: (c, m) => golfAct(c.s, m, { owner: Number(c.at.slice(5)), id: c.id, name: c.name, now: c.now, emit: c.emit, score: (id, n) => c.score('golf', id, n) }),
+  left: (c) => golfLeave(c.s),
+  idle: (s) => s.id === 0,
+};
+
+export const STATIONS: readonly Station[] = [lanes as Station, tables as Station, machines as Station, board as Station, slide as Station, ball as Station, tv as Station, music as Station, piano as Station, tank as Station, karts as Station, golf as Station];
