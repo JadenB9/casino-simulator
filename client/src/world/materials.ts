@@ -8,6 +8,7 @@
 // Switching quality swaps each mesh's material for its counterpart; nothing is rebuilt.
 
 import * as THREE from 'three';
+import { SHEET } from './wall-art.ts';
 import type { Quality } from '../render/engine3d.ts';
 import { canvasTexture, drawAisle, drawCarpet, drawDamask, PALETTES } from './carpet.ts';
 import { drawAcoustic, drawPanels, drawTiles } from './textures.ts';
@@ -55,7 +56,9 @@ async function load(names: Record<string, string>, srgb: boolean, anisotropy: nu
   await Promise.all(
     Object.entries(names).map(async ([k, file]) => {
       try {
-        const t = await loader.loadAsync(`${TEXTURE_BASE}${file}.webp`);
+        // (the pictures' sheet grows, and where each one is in it is in the code: a browser's old copy
+        // would hang pieces of the wrong ones)
+        const t = await loader.loadAsync(`${TEXTURE_BASE}${file}.webp${k === 'wallArt' ? `?v=${SHEET.h}` : ''}`);
         t.wrapS = t.wrapT = THREE.RepeatWrapping;
         t.anisotropy = anisotropy;
         if (srgb) t.colorSpace = THREE.SRGBColorSpace;

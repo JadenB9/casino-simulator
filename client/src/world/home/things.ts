@@ -14,6 +14,7 @@ import type { Person } from '../characters.ts';
 import type { Spot } from '../interact.ts';
 import type { Pose } from '../gestures.ts';
 import type { Game, Placed, PlayHost } from '../play/index.ts';
+import { Scope } from '../play/scope.ts';
 import { Stage } from '../play/stage.ts';
 import type { Furnished } from './furnish.ts';
 import { APT, type SlotPlace } from './plan.ts';
@@ -55,7 +56,7 @@ export class HomeThings implements Game {
   private joining = 0;
   /** You at the piano: the notes not sent yet. */
   private mine: { st: Stage; notes: string; from: number; last: number; struck: number; keys: HTMLButtonElement[]; tune: HTMLButtonElement } | null = null;
-  private scope: { st: Stage; yaw: number; pitch: number; fov: number; was: number; from: THREE.Vector3 } | null = null;
+  private scope: Scope | null = null;
   /** When whoever's at the piano last struck a key (their hands follow). */
   private heard = 0;
   private t = 0;
@@ -296,39 +297,17 @@ export class HomeThings implements Game {
   private look(): void {
     const s = this.place('telescope');
     if (!s || this.scope) return;
-    this.host.take(this);
-    const cam = this.host.camera;
-    const st = new Stage(this.host.ui, 'Telescope', () => this.leave());
-    st.root.append(el('div', 'home-scope'));
-    st.root.classList.add('home-scoped');
-    st.say('Drag to look about the city.');
     const e = at(s, 0, 0.5);
     // (by the window it looks out past the glass)
     const from = new THREE.Vector3(e.x, 1.75, e.z);
     if (Math.abs(from.x - APT.x1) < 2.2 && Math.sin(s.yaw) > 0.5) from.x = APT.x1 + 0.3;
     if (Math.abs(from.z - APT.z0) < 2.2 && Math.cos(s.yaw) < -0.5) from.z = APT.z0 - 0.3;
-    const o = { st, yaw: s.yaw, pitch: 0.03, fov: 9, was: cam.fov, from };
-    this.scope = o;
-    st.onDrag = (dx, dy) => {
-      o.yaw += dx * 0.00005 * o.fov;
-      o.pitch = Math.max(-0.7, Math.min(0.6, o.pitch + dy * 0.00005 * o.fov));
-    };
-    st.onWheel = (dy) => zoom.set(Math.max(0, Math.min(100, zoom.value - dy * 0.05)));
-    const zoom = st.slider('Closer', ['KeyQ', 'KeyE'], { min: 0, max: 100, value: 10, step: 60 }, (v) => (o.fov = 16 * 0.18 ** (v / 100)));
-    o.fov = 16 * 0.18 ** 0.1;
-    this.host.player.character.root.visible = false;
+    this.scope = new Scope(this.host, this, from, s.yaw, () => this.leave());
   }
 
   private lookAway(): void {
-    const o = this.scope;
+    this.scope?.close();
     this.scope = null;
-    if (!o) return;
-    o.st.close();
-    const cam = this.host.camera;
-    cam.fov = o.was;
-    cam.updateProjectionMatrix();
-    this.host.player.character.root.visible = true;
-    this.host.free(this);
   }
 
   // --- every frame ---------------------------------------------------------------------------------------------------
@@ -372,22 +351,7 @@ export class HomeThings implements Game {
         cam.lookAt(this.gaze);
       }
     }
-    const o = this.scope;
-    if (o) {
-      o.st.update(dt);
-      const keys = o.st.keys;
-      const x = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0);
-      const y = (keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0) - (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0);
-      o.yaw -= x * dt * 0.03 * o.fov;
-      o.pitch = Math.max(-0.7, Math.min(0.6, o.pitch + y * dt * 0.025 * o.fov));
-      const cam = this.host.camera;
-      cam.position.copy(o.from);
-      if (cam.fov !== o.fov) {
-        cam.fov = o.fov;
-        cam.updateProjectionMatrix();
-      }
-      cam.lookAt(_v.set(o.from.x + Math.sin(o.yaw) * Math.cos(o.pitch), o.from.y + Math.sin(o.pitch), o.from.z + Math.cos(o.yaw) * Math.cos(o.pitch)));
-    }
+    this.scope?.update(dt);
   }
   private readonly gaze = new THREE.Vector3();
 

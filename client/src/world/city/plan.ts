@@ -139,6 +139,9 @@ export const ROOF = {
   depth: 140,
 } as const;
 
+/** 2.2.1: the tree in the middle of the roof's deck: its stone bed, the bench round it, the paved ring (m). */
+export const ROOF_TREE = { x: -126.6, z: 0, bed: 1.2, bench: 1.78, top: 0.46, ring: 3.05 } as const;
+
 /** The plaza's palms, two in each bed either side of the walk (the driving camera keeps out of their crowns). */
 export const PLAZA_PALMS: readonly { x: number; z: number }[] = [-1, 1].flatMap((side) => {
   const { plaza: P, walkway: W } = GROUND;

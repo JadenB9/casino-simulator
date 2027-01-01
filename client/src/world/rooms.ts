@@ -308,10 +308,11 @@ export const ROOMS: RoomSpec[] = [
     ],
     fixtures: [
       { kind: 'thing', thing: 'key-rack', x: -6.85, y: 1.3, z: 3.7, ry: Math.PI / 2, solid: [1.7, 0.18, 1.06] },
-      { kind: 'art', pic: 'roulette', x: -3.3, z: 5.85, ry: Math.PI, y: 2.3, h: 1.65, lamp: true },
-      { kind: 'art', pic: 'blackjack', x: 3.3, z: 5.85, ry: Math.PI, y: 2.3, h: 1.65, lamp: true },
-      { kind: 'art', pic: 'slots', x: 5.0, z: 5.85, ry: Math.PI, y: 2.3, h: 1.65, lamp: true },
-      { kind: 'art', pic: 'piano', x: -5.0, z: 5.85, ry: Math.PI, y: 2.3, h: 1.65, lamp: true },
+      // 2.2.1: round the elevator's doors, the floors it goes to (the games' posters hang in their own rooms)
+      { kind: 'art', pic: 'floor-lanes', x: -3.3, z: 5.85, ry: Math.PI, y: 2.3, h: 1.65, lamp: true },
+      { kind: 'art', pic: 'floor-pool', x: 3.3, z: 5.85, ry: Math.PI, y: 2.3, h: 1.65, lamp: true },
+      { kind: 'art', pic: 'floor-golf', x: 5.0, z: 5.85, ry: Math.PI, y: 2.3, h: 1.65, lamp: true },
+      { kind: 'art', pic: 'floor-karts', x: -5.0, z: 5.85, ry: Math.PI, y: 2.3, h: 1.65, lamp: true },
       { kind: 'sconces', at: [[-2.35, 5.85], [2.35, 5.85], [-4.15, 5.85], [4.15, 5.85], [-5.9, 5.85], [5.9, 5.85]], ry: Math.PI, y: 2.3 },
       { kind: 'mirror', x: -6.85, z: -3.3, ry: Math.PI / 2, y: 2.35, w: 1.1, h: 1.7 },
       { kind: 'sconces', at: [[-6.85, -4.35], [-6.85, -2.25]], ry: Math.PI / 2, y: 2.3 },

@@ -90,8 +90,8 @@ body.calm .tw-row.active .tw-tile.open::before { animation: none; opacity: 0.7; 
 .os-screen.flat .tw-board { padding: 0 8px; }
 .os-screen.flat .tw-tower { width: 100%; padding: 0; border: 0; background: none; box-shadow: none; }
 .os-screen.flat .tw-crest { display: none; }
-.os-screen.flat .tw-row { grid-template-columns: 74px 1fr; }
-.os-screen.flat .tw-row-mult { font-size: 24px; }
+.os-screen.flat .tw-row { grid-template-columns: 88px 1fr; }
+.os-screen.flat .tw-row-mult { font-size: 23px; letter-spacing: -0.02em; }
 .os-screen.flat .tw-tile-mult { font-size: 26px; }
 .os-screen.flat .tw-row.active { position: relative; z-index: 2; }
 .os-screen.flat .tw-row.active .tw-tile.open:not(.chosen)::after { content: ''; position: absolute; inset: -30px -4px; }

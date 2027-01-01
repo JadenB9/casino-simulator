@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The pictures on the casino's walls, drawn here and photographed into one sheet:
 //
-//   node scripts/wall-art.mjs            → client/public/assets/textures/wall-art.webp (4096 x 2048)
+//   node scripts/wall-art.mjs            → client/public/assets/textures/wall-art.webp (4096 x 2628)
 //                                          and wall-art-low.webp (half the size each way)
 //   node scripts/wall-art.mjs out.png    → a look at the sheet, nothing written
 //
@@ -424,6 +424,51 @@ const DRAW = {
     g += path('M250 62H392V106C346 148 324 192 322 246H262C266 188 292 142 330 108H288V128H250Z', '#5e0f1a', 'transform="translate(6 7)"') + path('M250 62H392V106C346 148 324 192 322 246H262C266 188 292 142 330 108H288V128H250Z', '#fff3d2', 'stroke="#e6b422" stroke-width="7"');
     g += path('M532 48C500 52 486 86 484 134C482 176 470 194 456 212H610C596 194 584 176 582 134C580 86 566 52 534 48Z', '#8a5a10', 'transform="translate(5 6)"') + path('M532 48C500 52 486 86 484 134C482 176 470 194 456 212H610C596 194 584 176 582 134C580 86 566 52 534 48Z', '#f0be3a') + rect(446, 208, 174, 16, '#d49a24', 'rx="8"') + circle(533, 238, 17, '#b67c18') + circle(533, 44, 10, '#d49a24') + path('M506 90C500 110 500 130 498 160', 'none', 'stroke="#fff0b8" stroke-width="9" stroke-linecap="round"');
     return g + rect(210, 0, 7, 300, INK) + rect(423, 0, 7, 300, INK);
+  },
+  // 2.2.1: what's on the other floors, by the lobby's elevator: each with its letter on the panel
+  'floor-pool'() {
+    let g = rect(0, 0, 384, 576, '#1d6f8a') + rect(0, 0, 384, 300, '#f4b266') + circle(286, 206, 62, '#fff0cf');
+    g += path('M0 300V214H46V182H92V300ZM108 300V196H150V300ZM300 300V232H340V204H384V300Z', '#b9633f') + rect(0, 296, 384, 12, '#fbf1da');
+    for (let i = 0; i < 11; i++) g += line(`M${-20 + (i % 2) * 34} ${330 + i * 24}q24 -13 48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0t48 0`, i % 2 ? '#2f8fae' : '#57b4cb', 4);
+    // the slide, coming round into the water
+    g += line('M52 132C196 138 214 226 130 252C56 276 92 352 214 372', '#8c2430', 44, 'stroke-linecap="round"') + line('M52 128C196 134 214 222 130 248C56 272 92 348 214 368', '#e2483c', 38, 'stroke-linecap="round"') + line('M52 121C190 127 205 216 126 242C52 266 92 340 214 360', '#ff8a6b', 9, 'stroke-linecap="round"');
+    for (const [x, y, r] of [[226, 362, 13], [250, 346, 9], [246, 378, 10], [272, 368, 7], [232, 334, 7]]) g += circle(x, y, r, '#eaf8fb');
+    // a ring on the water
+    g += `<g transform="translate(262 452) scale(1 .46)">${circle(0, 12, 74, '#0f5066')}${circle(0, 0, 74, '#fbf1da')}${[0, 2, 4, 6].map((k) => slice(0, 0, 32, 74, (k / 8) * TAU, ((k + 1) / 8) * TAU, '#e2483c')).join('')}${circle(0, 0, 32, '#2a86a3')}</g>`;
+    return poster('none', g, 'Pool Deck', 'FLOOR P  ·  SWIM, SLIDE, DIVE', { size: 54, titleInk: '#5c1f2a', ink: '#fbf1da' });
+  },
+  'floor-golf'() {
+    let g = rect(0, 0, 384, 576, '#3a2352') + rect(0, 150, 384, 120, '#6d3462') + rect(0, 210, 384, 110, '#c2607a') + rect(0, 262, 384, 60, '#f0a273');
+    g += path('M0 322V284L54 250L96 284L140 262L190 300H384V322Z', '#4a2a55');
+    // the windmill
+    g += path('M206 372L222 214H282L298 372Z', '#f3ead4') + path('M206 372L222 214H238L230 372Z', '#d9ccb0') + path('M212 216L252 172L292 216Z', '#d9503f') + path('M238 372V338A14 14 0 0 1 266 338V372Z', '#2a1c36');
+    for (let i = 0; i < 4; i++) g += `<g transform="rotate(${20 + i * 90} 252 216)">${rect(249, 110, 6, 106, '#7b4a2c')}${rect(255, 114, 26, 78, '#fff6e0', 'stroke="#7b4a2c" stroke-width="2"')}</g>`;
+    g += circle(252, 216, 9, '#7b4a2c');
+    g += path('M0 372H384V576H0Z', '#2d8a4c') + path('M-10 452Q120 388 262 400T400 372V576H-10Z', '#37a05a') + path('M96 576Q150 470 250 372H258Q226 480 262 576Z', '#48b568');
+    g += `<g transform="translate(120 470) scale(1 .42)">${circle(0, 0, 30, '#173f26')}</g>` + line('M120 470V330', '#f3ead4', 5) + path('M122 332L186 352L122 374Z', '#e2483c');
+    g += circle(218, 487, 15, '#17472a', 'opacity=".5"') + circle(214, 478, 16, '#fbf7ea') + circle(209, 473, 5, '#fff');
+    return poster('none', g, 'Lucky Links', 'FLOOR M  ·  NINE HOLES OF MINI GOLF', { size: 49, footSize: 18 });
+  },
+  'floor-lanes'() {
+    let g = rect(0, 0, 384, 576, '#1a1440') + rays(192, 300, 22, 620, '#241b57', 0.07);
+    g += path('M122 250H262L352 576H32Z', '#c98d4e') + [0, 1, 2, 3, 4, 5, 6].map((i) => line(`M${122 + i * 20} 250L${32 + i * 45.7} 576`, '#a9713a', 1.6)).join('');
+    for (let i = -2; i <= 2; i++) g += path(`M${192 + i * 30} ${410 + Math.abs(i) * 16}l9 20h-18Z`, '#6a3f20');
+    const pin = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})">${path('M-9 -92C-20 -78 -11 -60 -12 -46C-14 -30 -24 -20 -22 2C-21 20 -14 30 -11 34H11C14 30 21 20 22 2C24 -20 14 -30 12 -46C11 -60 20 -78 9 -92C4 -98 -4 -98 -9 -92Z', '#f7f1e2', 'stroke="#b9a98a" stroke-width="2"')}${rect(-12.4, -56, 24.8, 6, '#d8323c')}${rect(-12, -46, 24, 5, '#d8323c')}</g>`;
+    g += pin(192, 206, 0.86) + pin(152, 216, 0.95) + pin(232, 216, 0.95) + pin(112, 230, 1.06) + pin(192, 230, 1.06) + pin(272, 230, 1.06);
+    g += circle(252, 424, 62, '#0c0a22', 'opacity=".45"') + circle(244, 412, 62, '#6a3cd6') + path('M192 380A62 62 0 0 1 270 356A74 74 0 0 0 192 380Z', '#a98aff') + circle(226, 392, 9, '#1a1440') + circle(250, 386, 9, '#1a1440') + circle(242, 412, 10, '#1a1440');
+    g += rect(0, 508, 384, 68, '#1a1440');
+    return poster('none', g, 'Lucky Lanes', 'FLOOR L  ·  BOWLING, POOL, ARCADE', { size: 48, footSize: 19 });
+  },
+  'floor-karts'() {
+    let g = rect(0, 0, 384, 576, '#15181d');
+    g += path('M-10 300L394 176V250L-10 388Z', '#c8f23c') + path('M-10 404L394 266V300L-10 446Z', '#f26a2b');
+    for (let i = 0; i < 12; i++) for (let k = 0; k < 3; k++) if ((i + k) % 2) g += rect(i * 32, 116 + k * 24, 32, 24, '#eeeeea');
+    // the kart, head on
+    g += `<g transform="translate(192 424)">${path('M-150 60Q0 88 150 60L140 78Q0 104 -140 78Z', '#000', 'opacity=".5"')}`;
+    for (const s of [-1, 1]) g += rect(s * 122 - 30, -32, 60, 96, '#0a0b0d', 'rx="16"') + rect(s * 122 - 15, -18, 30, 68, '#c9ccd1', 'rx="9"');
+    g += path('M-104 44L-78 -18H78L104 44Z', '#f26a2b') + path('M-92 62Q0 84 92 62V32Q0 54 -92 32Z', '#22262d') + path('M-58 -18L-38 -74H38L58 -18Z', '#22262d') + rect(-44, -24, 88, 56, '#f7f4ea', 'rx="6"') + text('7', 0, 22, 54, '#15181d', { font: 'Rubik', weight: 900, track: 0 });
+    g += path('M-46 -70Q-50 -148 0 -152Q50 -148 46 -70Q0 -52 -46 -70Z', '#f7f4ea', 'stroke="#15181d" stroke-width="5"') + path('M-41 -96Q0 -116 41 -96L38 -72Q0 -60 -38 -72Z', '#11151b') + path('M-30 -96Q-8 -104 6 -104L-6 -72Q-22 -72 -30 -76Z', '#4d6a86') + path('M-7 -150H7V-112H-7Z', '#f26a2b') + '</g>';
+    return poster('none', g, 'The Speedway', 'FLOOR B  ·  INDOOR KARTING', { size: 41, ty: 80, footSize: 20 });
   },
 };
 

@@ -1,8 +1,9 @@
 // v6 cars6: the valet's curb. The Worker checks the car is yours (D1) and asks the floor to bring
 // it round; the floor checks you're at the stand, gives it a space at the curb (valet.ts in
 // shared) and tells everyone, so the players out front see it pull up. A newcomer hears what's at
-// the curb after hello. The curb is only a few minutes deep, so it lives in memory: after the
-// object sleeps it's empty, and the next call starts it again.
+// the curb after hello. 2.2.1: what's at the curb is kept in the floor's SQLite. It was only in
+// memory, and a quiet floor sleeps after seconds: whoever then got into their car at the curb drove
+// off in it while everyone (they too) went on seeing it stand there.
 
 import type { FloorServerMsg } from '../../../shared/src/protocol.ts';
 import { atStand, callCar, sendBack, type CarCall } from '../../../shared/src/valet.ts';
@@ -10,9 +11,25 @@ import { atStand, callCar, sendBack, type CarCall } from '../../../shared/src/va
 export type CallResult = { call: CarCall | null } | { error: 'AWAY' | 'BUSY'; wait?: number };
 
 export class Valet {
-  private calls: CarCall[] = [];
+  private list: CarCall[];
 
-  constructor(private readonly broadcast: (msg: FloorServerMsg) => void) {}
+  constructor(
+    private readonly broadcast: (msg: FloorServerMsg) => void,
+    private readonly sql: SqlStorage,
+  ) {
+    sql.exec(`CREATE TABLE IF NOT EXISTS curb (id INTEGER PRIMARY KEY CHECK (id = 1), calls TEXT NOT NULL)`);
+    const row = sql.exec<{ calls: string }>(`SELECT calls FROM curb WHERE id = 1`).toArray()[0];
+    this.list = row ? (JSON.parse(row.calls) as CarCall[]) : [];
+  }
+
+  private get calls(): CarCall[] {
+    return this.list;
+  }
+
+  private set calls(list: CarCall[]) {
+    this.list = list;
+    this.sql.exec(`INSERT INTO curb (id, calls) VALUES (1, ?1) ON CONFLICT (id) DO UPDATE SET calls = excluded.calls`, JSON.stringify(list));
+  }
 
   /**
    * Bring `car` round for this player standing at (x, z) cm, or send theirs back (car null). A
@@ -30,9 +47,10 @@ export class Valet {
     const r = callCar(this.calls, who, car, now);
     if ('error' in r) return r;
     // (a retry hands back the call already out; 1.3: a new one may set off later than now)
-    const fresh = !this.calls.includes(r.call);
-    this.calls = r.list;
-    if (fresh) this.broadcast({ t: 'car', ...r.call });
+    if (!this.calls.includes(r.call)) {
+      this.calls = r.list;
+      this.broadcast({ t: 'car', ...r.call });
+    }
     return { call: r.call };
   }
 
@@ -51,10 +69,10 @@ export class Valet {
 
   /** What's at the curb, for a newcomer. */
   greet(ws: WebSocket, now: number): void {
-    this.calls = this.calls.filter((c) => c.until > now);
-    if (this.calls.length === 0) return;
+    const list = this.calls.filter((c) => c.until > now);
+    if (list.length === 0) return;
     try {
-      ws.send(JSON.stringify({ t: 'cars', list: this.calls } satisfies FloorServerMsg));
+      ws.send(JSON.stringify({ t: 'cars', list } satisfies FloorServerMsg));
     } catch {
       /* gone */
     }

@@ -3,6 +3,43 @@
 What changed in each numbered release of the casino. Older releases are described by their
 merge commits in the site repo.
 
+## 2.2.1 (2027-01-01)
+
+Played from end to end from three brand-new accounts, on a computer and on a phone, and what was wrong on
+the way put right.
+
+### The Sky Terrace
+- The bare middle of the deck has a stone walk out to the rail, a tree full of lights with a round bench
+  about it, café tables with a candle each, two heaters and hedges along the north rail.
+- There's a bartender behind the bar who pours your order, and a few guests out for the evening.
+- The telescope works. The loungers let you lie back, as on the Pool Deck.
+
+### New
+- The range at Ace Arms keeps score: ten shots to a paper sheet, ringed out of a hundred, and your best is
+  kept. It has a proper bullet trap and lamps over the targets.
+- Above the elevator in the lobby hang a lit sign and a board with every floor on it, with posters for the
+  new floors beside it, and the welcome tour mentions them.
+
+### Put right
+- Your session counted gifts, daily bonuses and money from friends as winnings. It only counts play now,
+  and your net worth includes what's on a table.
+- A car called to the valet could leave a ghost of itself at the curb after a quiet spell.
+- Drivers sat half a meter too high in their cars, and somebody else's driver could stand in the seat.
+- The bowling lane and the pool table notice while their menu is open that a friend has started, and offer
+  to play them.
+- Waiting for a shot at pool, you look from the free end of the table, not through the other player's head.
+- Counters offer to serve you before they offer you the stool.
+- The same message twice replaces itself instead of stacking up.
+- On a phone an invitation is half as tall, and makes room for the other notices.
+- On an iPhone the Hold'em table's menu no longer covers Leave, Plinko's outer bins no longer run into each
+  other, and Tower's ladder and Rock Paper Scissors show their numbers and name whole.
+- On a small iPhone Add chips can be tapped in the online games (the row of results lay over it), Max and
+  Ready have room for their words, and bingo's sale no longer covers its switches.
+- At a table on a phone a bot's invitation waits until you're up again instead of covering the controls.
+- The sign-in page links to the site's privacy page, and the icon on a phone's home screen has a background.
+- Smaller things: the top blinds, the buy-in amounts and the bingo hall's lists fit their boxes; the slot
+  rows are lined on the inside; furniture you already have a better one of says so.
+
 ## 2.2 (2027-01-01)
 
 Four more floors to ride to, apartments with the door open, and an elevator you ride.

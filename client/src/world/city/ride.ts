@@ -140,11 +140,13 @@ export function openPanel(
       if (closed || !list.classList.contains('residents')) return;
       const you = meNow ?? me;
       const ordered = [...people.filter((r) => r.id === you), ...people.filter((r) => r.id !== you)];
+      // (2.2.1: where to get one: the Residences desk sells them, not Maison Home)
+      const sold = me === null ? [el('li', 'lift-note', `${ordered.length ? 'Want one of your own?' : 'Nobody lives here yet.'} The Residences desk sells them, in the lobby on the ground floor.`)] : [];
       if (!ordered.length) {
-        list.replaceChildren(...mine, el('li', 'lift-note', 'Nobody lives here yet. Maison Home across the street sells the apartments.'));
+        list.replaceChildren(...mine, ...sold);
         return;
       }
-      list.replaceChildren(...ordered.map((r) => residentButton(r, you, pick)));
+      list.replaceChildren(...ordered.map((r) => residentButton(r, you, pick)), ...sold);
       const go = list.querySelector<HTMLButtonElement>(`[data-apt="${apts.first}"]`) ?? list.querySelector<HTMLButtonElement>('.lift-btn:not(.here)');
       go?.focus();
       go?.scrollIntoView?.({ block: 'nearest' });

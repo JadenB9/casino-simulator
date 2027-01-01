@@ -435,9 +435,9 @@ export class InviteHub {
    * in short. Measured with the clock's tick, once a second, written only when it moves.
    */
   private placeBox(): void {
-    const party = innerWidth <= 640 ? this.app.root.querySelector<HTMLElement>('.party:not([hidden])') : null;
-    const r = party?.getBoundingClientRect();
-    const top = r && r.height > 0 ? Math.round(r.bottom - this.app.root.getBoundingClientRect().top + 8) : null;
+    // (2.2.1: and under a passing notice; the corner's news cards step aside for it, invites.css)
+    const over = innerWidth <= 640 ? [...this.app.root.querySelectorAll<HTMLElement>('.party:not([hidden]), .celeb-notices')].map((e) => e.getBoundingClientRect()).filter((r) => r.height > 0) : [];
+    const top = over.length ? Math.round(Math.max(...over.map((r) => r.bottom)) - this.app.root.getBoundingClientRect().top + 8) : null;
     const at = top === null ? '' : `${top}px`;
     if (at !== this.boxAt) {
       this.boxAt = at;
@@ -448,7 +448,7 @@ export class InviteHub {
   }
 
   private card(inv: Invite, newest: boolean): HTMLElement {
-    const c = el('article', 'inv-card panel');
+    const c = el('article', inv.from.id < 0 ? 'inv-card panel bot' : 'inv-card panel');
     c.dataset.invite = inv.id;
     c.setAttribute('aria-label', inviteSentence(inv));
     const top = el('div', 'inv-card-top');

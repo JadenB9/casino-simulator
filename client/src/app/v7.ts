@@ -316,7 +316,7 @@ export class V7 {
         const d = Math.hypot(p.x - at.x, p.z - at.z);
         if (d > at.reach) continue;
         const piece = this.d.world.city.homeInterior()?.furnished?.pieces.get(slot);
-        yield { key: `home:${slot}`, x: at.x, z: at.z, d: Math.max(0, d - at.reach * 0.5), label: piece ? `${SLOT_NAMES[slot]} · ${piece.name}` : `${SLOT_NAMES[slot]} · empty: furnish it`, any: true, last: true, use: () => this.openHome(slot) };
+        yield { key: `home:${slot}`, x: at.x, z: at.z, d: Math.max(0, d - at.reach * 0.5), label: piece ? `${SLOT_NAMES[slot]} · ${piece.name}` : `${SLOT_NAMES[slot]} · ${BUILT_IN.has(slot) ? 'have a better one put in' : 'empty: furnish it'}`, any: true, last: true, use: () => this.openHome(slot) };
       }
     }
   }
@@ -376,7 +376,8 @@ export class V7 {
               about: h.comes ? `${h.about} Comes with the apartment.` : h.about,
               owned: owns(h.id) || (!!h.comes && tier() > 0),
               locked: tier() < 1 ? 'Needs an apartment: buy The Residence first.' : (h.tier ?? 1) > tier() ? `Needs ${APARTMENTS[(h.tier ?? 1) - 1]!.name}.` : null,
-              use: { label: 'Put it here', done: standing === h.id, run: () => this.pick(slot, h.id) },
+              // (2.2.1: "here" is at home: the shop on the street sells, and the piece goes up by itself)
+              use: store ? undefined : { label: 'Put it here', done: standing === h.id, run: () => this.pick(slot, h.id) },
             })),
           });
         }

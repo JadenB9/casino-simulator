@@ -53,7 +53,7 @@ export interface CelebLink {
 
 /** The app's side: the balance after a tip, the sounds, and whether you're out on the floor. */
 export interface CelebApp {
-  money(m: { balance: number; inPlay: number; rev: number }): void;
+  money(m: { balance: number; inPlay: number; rev: number; amount: number }): void;
   sfx: Sfx | null;
   /** Walking the floor (not in the menus, at a table or in a sheet): notices and the card show only then. */
   onFloor(): boolean;

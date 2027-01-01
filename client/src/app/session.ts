@@ -5,7 +5,7 @@ import type { Profile } from '../../../shared/src/protocol.ts';
 
 type Listener = (p: Profile) => void;
 
-class Session {
+export class Session {
   profile: Profile | null = null;
   /** Spent in the boutique and at the bar since the page loaded, so the HUD can tell it from losses. */
   spent = 0;
@@ -15,15 +15,24 @@ class Session {
     if (Number.isSafeInteger(amount) && amount > 0) this.spent += amount;
   }
 
+  /**
+   * 2.2.1: money handed to you, not won (the daily bonus, a celebrity's tip, the gift box): the HUD
+   * keeps it out of the session's winnings as it keeps what you spend out of its losses.
+   */
+  gift(amount: number): void {
+    if (Number.isSafeInteger(amount) && amount > 0) this.spent -= amount;
+  }
+
   set(p: Profile): void {
-    this.profile = p;
+    this.profile = worthAfter(this.profile, p);
     this.emit();
   }
 
-  balance(balance: number, inPlay: number, rev: number): void {
+  /** `given`: how much of it was a gift. */
+  balance(balance: number, inPlay: number, rev: number, given = 0): void {
+    this.gift(given);
     if (!this.profile || rev < this.profile.rev) return;
-    this.profile = { ...this.profile, balance, inPlay, rev };
-    this.emit();
+    this.set({ ...this.profile, balance, inPlay, rev });
   }
 
   /** Log out: forget the profile. Listeners stay; they hear from the next login. */
@@ -39,6 +48,16 @@ class Session {
   private emit(): void {
     if (this.profile) for (const fn of this.listeners) fn(this.profile);
   }
+}
+
+/**
+ * 2.2.1: the bank works out your net worth, and only its own answers bring a new one. Until the next,
+ * it moves with your balance and your chips in play (it stood still while you bought an apartment).
+ */
+export function worthAfter(was: Profile | null, p: Profile): Profile {
+  if (!was?.bank || p.bank !== was.bank || p.id !== was.id) return p;
+  const by = p.balance + p.inPlay - was.balance - was.inPlay;
+  return by === 0 ? p : { ...p, bank: { ...was.bank, worth: was.bank.worth + by } };
 }
 
 export const session = new Session();

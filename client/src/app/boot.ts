@@ -578,7 +578,7 @@ class App {
       atTable: () => this.table !== null || this.world.seated !== null,
     });
     // v6 celebs6: a celebrity's tip and a gift box land in the balance; their notices show while you walk the floor
-    this.world.life.celebs.useApp({ money: (m) => session.balance(m.balance, m.inPlay, m.rev), sfx: this.sfx, onFloor: () => this.hud !== null && this.table === null && this.world.seated === null && overlayCount() === 0, snapper: this.engine });
+    this.world.life.celebs.useApp({ money: (m) => session.balance(m.balance, m.inPlay, m.rev, m.amount), sfx: this.sfx, onFloor: () => this.hud !== null && this.table === null && this.world.seated === null && overlayCount() === 0, snapper: this.engine });
     // v6 bank6: money from other players, told on the floor (ui/bank/notices.ts)
     this.bankOff = bankNotices({ link, inbox: () => bankApi.bank().then((s) => s.inbox), me: api.me, setProfile: (p) => session.set(p), say: (t) => toast(t, 'info', 6000), sfx: this.sfx });
   }
@@ -666,7 +666,7 @@ class App {
     hud.addTool({ id: 'bar', button: shopButton('bar', 'Bar', () => this.openBarMenu()), label: 'Bar', group: 'shop', order: 30, keywords: 'drinks food order cocktails waiter' });
     // v6 celebs6: the daily bonus (its button, and its sheet on arrival while today's is waiting)
     const slot = document.createElement('div');
-    this.daily = mountDaily({ root: this.ui, bar: slot, api: dailyApi, money: (m) => session.balance(m.balance, m.inPlay, m.rev), sfx: this.sfx });
+    this.daily = mountDaily({ root: this.ui, bar: slot, api: dailyApi, money: (m) => session.balance(m.balance, m.inPlay, m.rev, m.amount), sfx: this.sfx });
     const gift = slot.querySelector<HTMLButtonElement>('.daily-btn');
     if (gift) hud.addTool({ id: 'daily', button: gift, label: 'Daily bonus', group: 'shop', order: 40, keywords: 'gift streak claim reward' });
     // v6 feats6: the achievements, their cup in More and your title under your name

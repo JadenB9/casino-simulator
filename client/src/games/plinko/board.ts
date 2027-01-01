@@ -419,13 +419,16 @@ export class PlinkoBoard {
     const flat = this.size.flat;
     const w = s - (flat ? 3 : 5);
     for (let k = 0; k <= rows; k++) {
-      const b = el('div', 'pk-bin', flat && s < 42 ? multText(mults[k]!).slice(0, -1) : multText(mults[k]!));
+      const text = flat && s < 42 ? multText(mults[k]!).slice(0, -1) : multText(mults[k]!);
+      const b = el('div', 'pk-bin', text);
       const { face, lip } = binColor(k, rows);
       b.style.left = `${cx + (k - rows / 2) * s - w / 2}px`;
       b.style.top = `${binTop}px`;
       b.style.width = `${w}px`;
       b.style.height = `${binH}px`;
-      b.style.fontSize = `${flat ? clamp(s * 0.5, 15, 24) : clamp(s * 0.34, 12, 18)}px`;
+      // ("109.9" and "41.02" beside each other on a phone: as large as the bin takes)
+      const size = flat ? clamp(s * 0.5, 15, 24) : clamp(s * 0.34, 12, 18);
+      b.style.fontSize = `${flat ? Math.min(size, (w - 2) / (text.length * 0.44)) : size}px`;
       b.style.background = face;
       b.style.setProperty('--pk-lip', lip);
       b.addEventListener('pointerenter', () => this.hover(k));

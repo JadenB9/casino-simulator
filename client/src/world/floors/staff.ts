@@ -69,7 +69,7 @@ export class Staff implements Game {
       if (!at) return;
       const d = Math.hypot(p.x - at.x, p.z - at.z);
       if (d > at.r) return;
-      out.push({ key: `clerk:${i}`, x: at.x, z: at.z, d: d * 0.6, label: at.label, use: () => (c.serve ? this.order(i) : this.speak(i)) });
+      out.push({ key: `clerk:${i}`, x: at.x, z: at.z, d: c.serve && d < 1.05 ? d * 0.1 - 1 : d * 0.6, label: at.label, use: () => (c.serve ? this.order(i) : this.speak(i)) });
     });
     return out;
   }

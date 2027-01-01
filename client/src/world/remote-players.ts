@@ -232,8 +232,9 @@ export class RemotePlayers {
       d.ch.sit?.(seat.sit ?? null);
       return true;
     }
-    // (off a seat they get up over a moment, a floor seat's or a table's)
-    d.ch.sit?.(null, true);
+    // (off a seat they get up over a moment, a floor seat's or a table's; 2.2.1: not at the wheel of a
+    // car, where the driving seats them (drive/index.ts): stood up here every frame, they drove standing)
+    if (!p?.info.car) d.ch.sit?.(null, true);
     if (d.reposed) {
       d.reposed = false;
       settle(d.ch as Person, null);

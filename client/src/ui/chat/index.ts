@@ -79,7 +79,7 @@ export function createChat(deps: ChatDeps): Chat {
   });
   /** 2.0: the easter egg paid: the money, and a million dollars' worth of fuss. */
   const paid = (m: Extract<ChatServerMsg, { t: 'egg' }>) => {
-    session.balance(m.balance, m.inPlay, m.rev);
+    session.balance(m.balance, m.inPlay, m.rev, m.amount);
     helloMillion(deps.root, m.amount, deps.sfx);
   };
   let shown = false;

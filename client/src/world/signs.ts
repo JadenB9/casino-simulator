@@ -187,11 +187,12 @@ export function floorSigns(plan: FloorPlan, b: Batch, m: Mats): SignSpec[] {
     panel({ kind: 'neon', text: n.text, color: n.color, font: n.font, w, h }, [n.x - Math.sin(n.ry) * 0.05, y, n.z - Math.cos(n.ry) * 0.05], n.ry, n.room);
   }
 
-  // the casino's name over the doors, seen on the way out
+  // the casino's name over the doors, seen on the way out (2.2.1: and over the elevator's own sign,
+  // city/entrance-signs.ts)
   const lobby = byId.get('lobby');
   const top = lobby ? wallTop(lobby.style) - 0.05 : 3.4;
   const name = panelFor('neon', 'CASINO SIMULATOR', 'Tilt Neon', 0.62);
-  panel({ kind: 'neon', text: 'CASINO SIMULATOR', color: '#ffb52e', font: 'Tilt Neon', ...name }, [(plan.door.x0 + plan.door.x1) / 2, Math.min(plan.door.height + 0.3 + name.h / 2, top - name.h / 2), plan.door.z - WALL / 2], Math.PI, 'lobby');
+  panel({ kind: 'neon', text: 'CASINO SIMULATOR', color: '#ffb52e', font: 'Tilt Neon', ...name }, [(plan.door.x0 + plan.door.x1) / 2, Math.min(plan.door.height + 0.36 + name.h / 2, top - name.h / 2), plan.door.z - WALL / 2], Math.PI, 'lobby');
   return out;
 }
 

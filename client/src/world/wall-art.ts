@@ -2,7 +2,7 @@
 // and wall-art-low.webp at a quarter of the size), drawn by scripts/wall-art.mjs. Pixels of the
 // full-size sheet: x, y, width, height.
 
-export const SHEET = { w: 4096, h: 2048 };
+export const SHEET = { w: 4096, h: 2628 };
 
 const P = [384, 576] as const;
 const L = [864, 576] as const;
@@ -19,6 +19,8 @@ export const PICS = {
   ...row(['diamond'], 1160, P, 4 * 868),
   // signs and long pictures
   ...row(['royal', 'tin-wheel', 'chalk', 'cocktails', 'lucky', 'tin-scrap'], 1740, W),
+  // 2.2.1: the floors the elevator goes to (by its doors in the lobby)
+  ...row(['floor-pool', 'floor-golf', 'floor-lanes', 'floor-karts'], 2048, P),
 } as const;
 
 export type PicId = keyof typeof PICS;

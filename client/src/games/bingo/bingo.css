@@ -71,7 +71,8 @@
 .bg-toggle { height: 28px; padding: 0 9px; font-size: 13px; flex: 1; }
 .bg-toggle[aria-pressed='true'] { border-color: var(--accent-hi); color: var(--accent-hi); }
 
-.bg-hall { position: fixed; top: calc(var(--below-party) + 300px); right: 16px; width: 262px; max-height: calc(var(--screen-h) - var(--below-party) - 560px); overflow: hidden; padding: 10px 14px; display: grid; gap: 4px; align-content: start; }
+/* (right under the calls, however many rows they take: view.ts measures them) */
+.bg-hall { position: fixed; top: calc(var(--below-party) + var(--bg-calls-h, 290px) + 10px); right: 16px; width: 262px; max-height: max(92px, calc(var(--screen-h) - var(--below-party) - var(--bg-calls-h, 290px) - 270px)); overflow: hidden; padding: 10px 14px; display: grid; gap: 4px; align-content: start; }
 .bg-hall-head { display: grid; gap: 1px; font-family: var(--display); font-size: 15px; color: var(--ink-hi); margin-bottom: 4px; font-weight: 700; }
 .bg-hall-row { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; color: var(--ink-2); }
 .bg-hall-row.you .name { color: var(--accent-hi); }
@@ -133,6 +134,15 @@
   /* the game's result under the calls, clear of the cards it's about */
   .bg-results { top: calc(var(--below-hud) + 70px); bottom: auto; }
   .bg-cards ~ .tip-line { bottom: auto; top: calc(var(--below-hud) + 70px); }
+}
+/* A small phone upright (an iPhone SE): the calls' two switches side by side and the sale closer
+   together, so the one isn't under the other. */
+@media (max-width: 560px) and (max-height: 600px) {
+  .bg-calls { padding: 5px 10px; }
+  .bg-toggles { flex-direction: row; }
+  .bg-toggle { padding: 0 8px; font-size: 12.5px; }
+  .bg-ball.big { width: 40px; height: 40px; }
+  .bg-buy { gap: 6px; padding: 8px 14px 10px; }
 }
 /* A phone on its side: the calls compact at the top right, the sale and the results down the left;
    at eyes down the cards take the bottom from the back chip to the tip panel. */

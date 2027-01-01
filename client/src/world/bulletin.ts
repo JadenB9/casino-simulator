@@ -25,6 +25,13 @@ interface News {
 /** Newest first. */
 export const NEWS: readonly News[] = [
   {
+    title: 'An evening on the roof',
+    where: 'Sky Terrace, by elevator',
+    short: 'A bartender, tables by candlelight, a telescope on the city',
+    long: () =>
+      `Ride up to the Sky Terrace: there's somebody behind the bar now, café tables with a candle each, a bench round a tree full of lights, loungers to lie back on, sofas round the fires, and a telescope that shows you the city. Across the street, the range at Ace Arms keeps score: ten shots to a sheet, a hundred at best.`,
+  },
+  {
     title: 'Four new floors',
     where: 'Casino 2.2, by elevator',
     short: 'Bowling and an arcade, a pool deck, mini golf and go-karts, all free to play',
@@ -93,12 +100,6 @@ export const NEWS: readonly News[] = [
     short: 'Warned once, jailed the next time; win your bail back',
     long: () =>
       "Throw a punch or fire a gun where security can see you, or win too much where the pit boss can, and you're warned. Do it again inside two minutes and you're taken across the street. Win your bail at the jail's own tables, or a friend can pay it from the online list. Watch your pockets in the day room.",
-  },
-  {
-    title: 'Sky Terrace',
-    where: 'The roof, by elevator',
-    short: 'Loungers, fire pits and a bar over the city',
-    long: () => 'Take the elevator to the roof for the loungers along the rail, the sofas round the fires and a bar on the north rail, with the sunset over the city.',
   },
   {
     title: 'Rides and emotes',

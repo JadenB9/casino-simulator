@@ -179,10 +179,17 @@ function gunStore(kit: Kit): Generator<void, THREE.Mesh[]> {
   kit.box('wood', W - 0.35, W + 0.15, 1.05, 1.1, R.z0, R.z1);
   kit.solid(W - 0.15, W + 0.15, R.z0, R.z1, 1.1);
   for (const z of [RANGE.lanes[0]! + 1.5, RANGE.lanes[1]! + 1.5]) kit.box('steel', W + 0.2, R.x1 - 0.4, 0.03, 2.4, z - 0.03, z + 0.03);
-  kit.box('rust', RANGE.x1 - 0.1, R.x1 - 0.02, 0.03, H(), R.z0, R.z1, 2);
-  kit.light(hdr('#ff3322', 2.2), W, 2.9, (R.z0 + R.z1) / 2, 0.04, 0.12, 3);
-  // signs on the side wall: a red RANGE light and a rules board
-  kit.box('lacquer', R.x1 - 0.6, R.x1 - 0.04, 2.6, 3.2, R.z0 + 0.04, R.z0 + 0.08);
+  // 2.2.1: the bullet trap at the end (steel louvres on concrete; it was a striped red wall), a lamp
+  // over each target, and the lanes' numbers on a beam over the shelf
+  kit.box('concrete', RANGE.x1 - 0.04, R.x1 - 0.02, 0.03, H(), R.z0, R.z1, 2);
+  for (let y = 0.16; y < H() - 0.3; y += 0.34) kit.piece(new THREE.BoxGeometry(0.02, 0.33, R.z1 - R.z0 - 0.04), 'steel', { x: RANGE.x1 - 0.1, y: y + 0.17, z: (R.z0 + R.z1) / 2, rz: 0.32 });
+  for (const z of RANGE.lanes) {
+    kit.box('lacquer', RANGE.x1 - 1.16, RANGE.x1 - 1.02, 2.5, 2.58, z - 0.62, z + 0.62);
+    kit.light(hdr('#fff1d8', 2.6), RANGE.x1 - 1.08, 2.494, z, 0.1, 0.012, 1.16);
+    for (const s of [-0.5, 0.5]) kit.box('steel', RANGE.x1 - 1.1, RANGE.x1 - 1.08, 2.58, H(), z + s - 0.01, z + s + 0.01);
+  }
+  kit.box('lacquer', W - 0.05, W + 0.05, 2.86, 3.3, R.z0, R.z1);
+  kit.light(hdr('#ff3322', 2.2), W - 0.03, 2.85, (R.z0 + R.z1) / 2, 0.03, 0.02, R.z1 - R.z0 - 0.2);
   return gunsInTurn(
     [...GUNS, ...trays],
     'store:guns',

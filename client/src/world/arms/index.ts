@@ -3,12 +3,11 @@
 // the rounds count down and it reloads itself when it's empty. A shot is played at once where you
 // are (the kick, the flash, the tracer, the bang) and sent to the floor, which decides what it hit
 // (server/src/floor/street.ts): everyone sees your shot and whoever it knocks down. Nobody is hurt.
-// In the casino security hears every shot. In the gun store's range the targets take the hits.
+// In the casino security hears every shot. In the gun store's range the paper targets take the hits (range.ts).
 
 import * as THREE from 'three';
 import { GUNS, gunItem, type GunItem } from '../../../../shared/src/arms.ts';
 import type { FloorServerMsg } from '../../../../shared/src/protocol.ts';
-import { RANGE, STORES } from '../../../../shared/src/stores.ts';
 import { byteToYaw, yawToByte, type FloorLink } from '../../net/presence.ts';
 import { el, toast } from '../../ui/kit.ts';
 import { isTyping, overlayCount } from '../../ui/keyboard.ts';
@@ -18,6 +17,7 @@ import type { FloorWorld } from '../index.ts';
 import type { Person } from '../characters.ts';
 import { StreetSounds } from '../drive/sound.ts';
 import { disposeGun, gunModel, holdOf } from './models.ts';
+import { ShootingRange, SHEET_SHOTS, type RangeShot } from './range.ts';
 import type { GunRig } from './rig.ts';
 import './arms.css';
 import { openPicker } from '../../ui/hud/picker.ts';
@@ -82,9 +82,9 @@ export class Arms {
   private readonly aimBtn = el('button', 'arms-touch arms-aim', 'Aim');
   private readonly offs: (() => void)[] = [];
   private readonly _v = new THREE.Vector3();
-  /** Range targets knocked flat (lane index -> seconds left down). */
-  private readonly targets = new Map<number, number>();
-  private readonly targetMeshes: THREE.Mesh[] = [];
+  /** 2.2.1: the range's paper targets, and the last shot's score there (shown with the rounds a while). */
+  private readonly sheets = new ShootingRange();
+  private scored: (RangeShot & { until: number }) | null = null;
 
   constructor(private readonly d: ArmsDeps) {
     this.sounds = new StreetSounds(d.sfx);
@@ -112,7 +112,7 @@ export class Arms {
     });
     this.aimBtn.addEventListener('contextmenu', (e) => e.preventDefault());
     d.ui.append(this.scope, this.cross, this.ammo, this.gunBtn, this.fireBtn, this.aimBtn);
-    this.buildTargets();
+    d.engine.scene.add(this.sheets.group);
     this.offs.push(d.world.walker.onClick(() => this.click(), 10));
     this.offs.push(d.engine.onFrame((dt) => this.update(dt)));
     addEventListener('keydown', this.onKey);
@@ -320,7 +320,7 @@ export class Arms {
     this.eject(ch, g);
     this.sounds.shot(weight(g));
     if (!calm()) this.shakeCam(0.02 + 0.03 * weight(g));
-    this.range(from, look.yaw, reach);
+    this.atRange(g);
     this.d.link()?.send({ t: 'shoot', r: yawToByte(look.yaw) });
     this.paintAmmo();
     if (this.rounds === 0) this.reload();
@@ -346,7 +346,8 @@ export class Arms {
     const reloading = performance.now() < this.reloadUntil;
     // (a touch screen has its own buttons for both)
     const how = document.documentElement.classList.contains('touch-ui') ? '' : ` · ${keyLabel('gun')} holster · right-click aims`;
-    this.ammo.textContent = `${g.name} · ${reloading ? 'reloading' : `${this.rounds} / ${g.mag}`}${how}`;
+    const s = this.scored;
+    this.ammo.textContent = `${s ? `Lane ${s.lane} · ${s.score === 0 ? 'off the rings' : s.score} · ${s.total} after ${s.shots} of ${SHEET_SHOTS} · ` : ''}${g.name} · ${reloading ? 'reloading' : `${this.rounds} / ${g.mag}`}${s ? '' : how}`;
   }
 
   private shake = 0;
@@ -419,35 +420,17 @@ export class Arms {
     }
   }
 
-  // --- the range's targets -----------------------------------------------------------------------
+  // --- the range ------------------------------------------------------------------------------------
 
-  private buildTargets(): void {
-    const geo = new THREE.BoxGeometry(0.03, 0.9, 0.55);
-    const face = new THREE.MeshLambertMaterial({ color: '#efe6d2', emissive: '#2a2418' });
-    for (const z of RANGE.lanes) {
-      const m = new THREE.Mesh(geo, face);
-      m.position.set(RANGE.x1 - 0.4, 1.35, z);
-      m.name = 'range-target';
-      this.targetMeshes.push(m);
-      this.d.engine.scene.add(m);
-    }
-  }
-
-  /** A shot in the gun store's range: the lane's target it crosses flips back. */
-  private range(from: THREE.Vector3, yaw: number, reach: number): void {
-    const s = STORES.guns.room;
-    if (from.x < s.x0 || from.x > s.x1 || from.z < s.z0 || from.z > s.z1) return;
-    const dx = Math.sin(yaw);
-    if (dx <= 0.1) return;
-    const t = (RANGE.x1 - 0.4 - from.x) / dx;
-    if (t > reach + 12 || t < 0) return;
-    const z = from.z + Math.cos(yaw) * t;
-    RANGE.lanes.forEach((lz, i) => {
-      if (Math.abs(z - lz) < 0.3) {
-        this.targets.set(i, 1.2);
-        this.sounds.click();
-      }
-    });
+  /** A shot in the gun store's range: a hole where the sights were, and what it scores. */
+  private atRange(g: GunItem): void {
+    if (this.d.world.zone !== 'ground') return;
+    const cam = this.d.engine.camera;
+    // (fired from the hip it wanders more than down the sights, and a heavy gun more than a light one)
+    const hit = this.sheets.shoot(cam.position, cam.getWorldDirection(this._v), (0.11 - 0.095 * this.aimK) * (0.6 + 0.6 * weight(g)));
+    if (!hit) return;
+    this.scored = { ...hit, until: performance.now() + 6000 };
+    if (hit.done) toast(`Lane ${hit.lane}: ${hit.total} out of 100. ${hit.done.isBest ? 'Your best sheet yet.' : `Your best is ${hit.done.best}.`}`, 'info', 5000);
   }
 
   // --- every frame -------------------------------------------------------------------------------
@@ -493,14 +476,11 @@ export class Arms {
       this.tracers.splice(i, 1);
     }
     this.fall(dt);
-    // the targets flip back and stand again
-    this.targetMeshes.forEach((m, i) => {
-      const left = this.targets.get(i) ?? 0;
-      const want = left > 0 ? -1.3 : 0;
-      m.rotation.z += (want - m.rotation.z) * Math.min(1, dt * 12);
-      if (left > 0) this.targets.set(i, left - dt);
-      m.visible = world.zone === 'ground';
-    });
+    this.sheets.update(dt, world.zone === 'ground');
+    if (this.scored && performance.now() > this.scored.until) {
+      this.scored = null;
+      this.paintAmmo();
+    }
     // everyone else's drawn guns, in their hands
     const link = this.d.link();
     const seen = new Set<number>();
@@ -532,7 +512,7 @@ export class Arms {
     this.d.engine.canvas.removeEventListener('contextmenu', this.onMenu);
     removeEventListener('mouseup', this.onUp);
     removeEventListener('blur', this.onUp);
-    for (const m of this.targetMeshes) m.removeFromParent();
+    this.sheets.dispose();
     for (const c of this.cases.splice(0)) c.mesh.removeFromParent();
     for (const x of [this.caseGeo, this.caseMat, this.shellMat]) x.dispose();
     this.cross.remove();

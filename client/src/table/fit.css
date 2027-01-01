@@ -48,3 +48,8 @@
 @media (max-width: 560px) {
   #ui > .dealer-line { top: var(--below-hud, 82px); }
 }
+/* The smallest phones, either way up (an iPhone SE): your chips' colour as its dot alone, so Max and
+   Ready keep their whole words. */
+@media (max-width: 385px), (max-height: 480px) and (max-width: 700px) {
+  .tray.panel :is(.rl-color-note, .bs-color-note, .sb-color-note) { flex: none; gap: 0; padding-right: 4px; font-size: 0; }
+}

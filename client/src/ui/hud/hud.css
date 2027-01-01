@@ -96,9 +96,10 @@ button.hud-online:focus-visible { outline: 2px solid var(--focus); outline-offse
   .hud { padding: 10px; gap: 8px 6px; }
   .hud-right > .hud-btn[data-rank='2'] { display: none; }
   .hud-stat { padding: 5px 11px 6px; }
-  /* at a table (your chips beside your money, Leave on a touch screen) the map and the emotes are
-     in More as well, so the HUD stays one row and the table keeps the height */
-  .hud:has(.hud-table:not([hidden])) :is(.hud-online, .hud-right > .hud-btn[data-rank='1']) { display: none; }
+  /* at a table (your chips beside your money, Leave on a touch screen), and at its menu before you
+     sit down, the map and the emotes are in More as well, so the HUD stays one row and the table
+     keeps the height (2.2.1: the menu of the blinds used to cover Leave) */
+  .hud:is(:has(.hud-table:not([hidden])), :has(.touch-leave:not([hidden]))) :is(.hud-online, .hud-right > .hud-btn[data-rank='1']) { display: none; }
 }
 
 /* ---------------------------------------------------------------- the More panel */
