@@ -121,6 +121,7 @@ const _r = new THREE.Quaternion();
 const _p = new THREE.Vector3();
 const _a = new THREE.Vector3();
 const _s = new THREE.Vector3(1, 1, 1);
+const _scale = new THREE.Vector3(1, 1, 1);
 const HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
 const Y = new THREE.Vector3(0, 1, 0);
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -501,7 +502,10 @@ export class Billiards implements Game {
       t.world(a.x - a.dx * back * Math.cos(lift), a.y - a.dy * back * Math.cos(lift), _p, CLOTH_Y + POOL.r + back * Math.sin(lift));
       _q.setFromAxisAngle(Y, t.yaw(a.dx, a.dy));
       _r.setFromAxisAngle(_a.set(1, 0, 0), lift);
-      this.cues.setMatrixAt(t.i * 2, _m.compose(_p, _q.multiply(_r), _s));
+      // (an extension on the butt for a ball too far off to reach)
+      const far = (a.x - at.x) * a.dx + (a.y - at.y) * a.dy;
+      _scale.set(1, 1, clamp((far + 0.28) / 1.45, 1, 1.75));
+      this.cues.setMatrixAt(t.i * 2, _m.compose(_p, _q.multiply(_r), _scale));
     }
     t.bodies.forEach((b, i) => {
       const body = b.own ?? this.host.body(b.id);

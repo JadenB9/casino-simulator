@@ -35,6 +35,7 @@ export const BOARDS: Readonly<Record<string, { name: string; best: 'high' | 'low
   kart: { name: 'Fastest lap', best: 'low', unit: 'ms', max: 600_000 },
   arcade: { name: 'Neon Runner', best: 'high', unit: 'points', max: 9_999_999 },
   pinball: { name: 'Pinball', best: 'high', unit: 'points', max: 99_999_999 },
+  hoops: { name: 'Hoops', best: 'high', unit: 'points', max: 400 },
 };
 
 /** A station's id: a word, and a number or two after colons (`lane:3`, `apt:12:tv`). */

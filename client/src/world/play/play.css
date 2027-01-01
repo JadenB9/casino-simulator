@@ -39,6 +39,10 @@
 .play-fine { flex: 1 1 0; min-width: 0; display: grid; gap: 5px; }
 .play-fine-strip { height: 24px; border-radius: 6px; cursor: ew-resize; touch-action: none; border: 1px solid var(--line-strong); background: repeating-linear-gradient(90deg, var(--ink-3) 0 1px, transparent 1px 9px) 0 0 / 9px 100%; opacity: 0.8; }
 
+.play-power-sweet { position: absolute; top: 0; bottom: 0; background: rgba(255, 255, 255, 0.32); border-inline: 2px solid #fff; pointer-events: none; }
+.play-hold { flex: 1 1 0; height: 52px; touch-action: none; }
+.play-hold.held { filter: brightness(0.85); transform: translateY(1px); }
+
 /* billiards: who has what, and what is still up */
 .pool-score { display: flex; gap: 8px; }
 .pool-side { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-radius: 9px; background: rgba(var(--shade-rgb), 0.84); border: 1px solid var(--line-strong); color: var(--ink); font-size: 14px; white-space: nowrap; }
@@ -48,6 +52,8 @@
 .pool-balls i { width: 13px; height: 13px; border-radius: 50%; background: var(--ball); box-shadow: inset -1px -2px 3px rgba(0, 0, 0, 0.35), inset 1px 1px 2px rgba(255, 255, 255, 0.5); }
 .pool-balls i.stripe { background: linear-gradient(#f4f0e4 0 24%, var(--ball) 24% 76%, #f4f0e4 76%); }
 .pool-balls i.down { opacity: 0.16; }
+
+.air-goals { font-size: 20px; min-width: 20px; text-align: right; }
 
 .play-best { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 12px; font-size: 14px; }
 

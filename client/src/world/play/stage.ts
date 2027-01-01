@@ -38,6 +38,10 @@ export class Stage {
   onDrag: ((dx: number, dy: number, e: PointerEvent) => void) | null = null;
   onWheel: ((dy: number) => void) | null = null;
   onKey: ((code: string, down: boolean) => void) | null = null;
+  /** Any finger (or the mouse) down on the floor, or up again: for things played by tapping. */
+  onPress: ((e: PointerEvent, on: boolean) => void) | null = null;
+  /** The pointer moving over it, pressed or not. */
+  onMove: ((e: PointerEvent) => void) | null = null;
   private readonly sliders: { keys: [string, string]; s: Slider; step: number }[] = [];
   private readonly release: () => void;
   private bigT = 0;
@@ -61,12 +65,14 @@ export class Stage {
     this.root.addEventListener('keyup', this.key);
     addEventListener('blur', this.blur);
     this.root.addEventListener('pointerdown', (e) => {
+      if (e.target === this.root) this.onPress?.(e, true);
       if (e.target !== this.root || this.at) return;
       this.at = { id: e.pointerId, x: e.clientX, y: e.clientY };
       this.root.setPointerCapture(e.pointerId);
       this.root.focus({ preventScroll: true });
     });
     this.root.addEventListener('pointermove', (e) => {
+      this.onMove?.(e);
       const a = this.at;
       if (!a || a.id !== e.pointerId) return;
       this.onDrag?.(e.clientX - a.x, e.clientY - a.y, e);
@@ -74,6 +80,7 @@ export class Stage {
       a.y = e.clientY;
     });
     const up = (e: PointerEvent) => {
+      this.onPress?.(e, false);
       if (this.at?.id === e.pointerId) this.at = null;
     };
     this.root.addEventListener('pointerup', up);
@@ -106,7 +113,7 @@ export class Stage {
   /** Off with the controls, for others. */
   clear(): void {
     this.row.replaceChildren();
-    this.sliders.length = this.meters.length = this.pads.length = 0;
+    this.sliders.length = this.meters.length = this.pads.length = this.holds.length = 0;
   }
 
   button(label: string, code: string | null, use: () => void, cls = ''): HTMLButtonElement {
@@ -164,13 +171,39 @@ export class Stage {
    * A button held down to fill the meter, let go to do it with that much (0-1). Space does the same.
    * The meter runs up and back down again until it's let go.
    */
-  power(label: string, go: (k: number) => void, secs = 1.15): PowerButton {
-    const p = new PowerButton(label, go, secs);
+  power(label: string, go: (k: number) => void, secs = 1.15, sweet?: [number, number]): PowerButton {
+    const p = new PowerButton(label, go, secs, sweet);
     this.row.append(p.root);
     this.meters.push(p);
     return p;
   }
   private readonly meters: PowerButton[] = [];
+
+  /** A button held: told when it goes down and when it's let go. Any of its keys does the same. */
+  hold(label: string, codes: string[], use: (on: boolean) => void, cls = ''): HTMLButtonElement {
+    const b = el('button', `btn play-hold ${cls}`.trim(), label);
+    b.type = 'button';
+    b.append(el('span', 'key', say(codes[0]!)));
+    let down = 0;
+    const set = (d: 1 | -1) => {
+      const was = down > 0;
+      down = Math.max(0, down + d);
+      if (down > 0 === was) return;
+      b.classList.toggle('held', down > 0);
+      use(down > 0);
+    };
+    b.addEventListener('pointerdown', (e) => {
+      b.setPointerCapture(e.pointerId);
+      set(1);
+    });
+    b.addEventListener('pointerup', () => set(-1));
+    b.addEventListener('pointercancel', () => set(-1));
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+    this.row.append(b);
+    this.holds.push({ codes, set, off: () => down > 0 && ((down = 1), set(-1)) });
+    return b;
+  }
+  private readonly holds: { codes: string[]; set: (d: 1 | -1) => void; off: () => void }[] = [];
 
   /** The cue ball's face: where to hit it. Keys: left, right, down, up. */
   pad(label: string, keys: [string, string, string, string]): Pad {
@@ -259,6 +292,7 @@ export class Stage {
   private readonly blur = () => {
     this.keys.clear();
     for (const m of this.meters) m.cancel();
+    for (const h of this.holds) h.off();
   };
 
   private readonly key = (e: KeyboardEvent) => {
@@ -271,6 +305,7 @@ export class Stage {
     if (down) this.keys.add(e.code);
     else this.keys.delete(e.code);
     if (e.code === 'Space' || e.code === 'Enter') for (const m of this.meters) if (!m.root.disabled) down ? m.press() : m.letGo();
+    if (!this.card.classList.contains('waiting')) for (const h of this.holds) if (h.codes.includes(e.code)) h.set(down ? 1 : -1);
     if (down) {
       const b = [...this.row.querySelectorAll<HTMLButtonElement>('button[data-code]')].find((x) => x.dataset.code === e.code && !x.disabled);
       b?.click();
@@ -291,8 +326,15 @@ export class PowerButton {
     label: string,
     private readonly go: (k: number) => void,
     private readonly secs: number,
+    sweet?: [number, number],
   ) {
     this.root.type = 'button';
+    if (sweet) {
+      const s = el('span', 'play-power-sweet');
+      s.style.setProperty('left', `${sweet[0] * 100}%`);
+      s.style.setProperty('width', `${(sweet[1] - sweet[0]) * 100}%`);
+      this.root.append(s);
+    }
     const text = el('span', 'play-power-text', label);
     text.append(el('span', 'key', 'Space'));
     this.root.append(this.fill, text);

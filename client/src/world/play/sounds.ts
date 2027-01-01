@@ -145,6 +145,56 @@ export class PlaySounds {
     const notes = up ? [659, 784, 988, 1319] : [494, 440, 370];
     notes.forEach((f, i) => this.tone({ at: i * 0.085, f, secs: 0.5, vol: 0.09 * vol }));
   }
+  /** The arcade: a jump, a chip picked up, a knock taken, a prize. */
+  jump(vol: number): void {
+    this.tone({ f: 260, to: 620, secs: 0.13, vol: 0.06 * vol, type: 'square' });
+  }
+  coin(vol: number, step = 0): void {
+    const f = 880 * 2 ** (Math.min(12, step) / 12);
+    this.tone({ f, secs: 0.05, vol: 0.05 * vol, type: 'square' });
+    this.tone({ at: 0.05, f: f * 1.5, secs: 0.12, vol: 0.05 * vol, type: 'square' });
+  }
+  ouch(vol: number): void {
+    this.tone({ f: 300, to: 70, secs: 0.3, vol: 0.1 * vol, type: 'sawtooth' });
+    this.puff({ secs: 0.16, f: 700, vol: 0.14 * vol });
+  }
+  /** Pinball: a flipper, a bumper, a target, its bells; the plunger. */
+  flipper(vol: number): void {
+    this.puff({ secs: 0.035, f: 900, vol: 0.2 * vol });
+    this.tone({ f: 150, to: 90, secs: 0.05, vol: 0.2 * vol });
+  }
+  bumper(vol: number): void {
+    this.tone({ f: 200, to: 90, secs: 0.07, vol: 0.24 * vol });
+    this.tone({ f: 1180, secs: 0.16, vol: 0.05 * vol, type: 'triangle' });
+  }
+  target(vol: number): void {
+    this.puff({ secs: 0.04, f: 1500, vol: 0.2 * vol });
+    this.tone({ f: 1560, secs: 0.2, vol: 0.05 * vol, type: 'triangle' });
+  }
+  bells(vol: number, n = 5): void {
+    for (let i = 0; i < n; i++) this.tone({ at: i * 0.075, f: [1046, 1319, 1568, 2093][i % 4]!, secs: 0.22, vol: 0.07 * vol, type: 'triangle' });
+  }
+  spring(vol: number): void {
+    this.tone({ f: 90, to: 320, secs: 0.16, vol: 0.14 * vol, type: 'triangle' });
+    this.puff({ secs: 0.1, f: 600, vol: 0.14 * vol });
+  }
+  /** Basketball: the ring, the board, through the net, on the ramp. */
+  rim(vol: number): void {
+    this.tone({ f: 430, secs: 0.22, vol: 0.1 * vol, type: 'triangle' });
+    this.tone({ f: 1130, secs: 0.13, vol: 0.04 * vol, type: 'triangle' });
+  }
+  thud(vol: number): void {
+    this.tone({ f: 190, to: 85, secs: 0.1, vol: 0.22 * vol });
+    this.puff({ secs: 0.05, f: 400, vol: 0.1 * vol });
+  }
+  net(vol: number): void {
+    this.puff({ secs: 0.24, f: 2600, to: 1500, q: 0.7, vol: 0.13 * vol, attack: 0.03 });
+  }
+  /** Air hockey: the puck on a mallet or a rail. */
+  puck(vol: number): void {
+    this.tone({ f: 1500, to: 900, secs: 0.03, vol: 0.18 * vol, type: 'triangle' });
+    this.puff({ secs: 0.03, f: 2400, vol: 0.14 * vol });
+  }
   tick(vol: number): void {
     this.tone({ f: 1200, secs: 0.03, vol: 0.06 * vol });
   }

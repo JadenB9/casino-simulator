@@ -41,6 +41,24 @@ export const TABLES: readonly TableAt[] = [
   { id: 'table:2', x: -125, z: -86.3, long: 'x' },
 ];
 
+/** The arcade's machines: where each stands, its front toward -z (`ry` is its turn). */
+export interface MachineAt {
+  id: string;
+  x: number;
+  z: number;
+  ry: number;
+}
+export const MACHINES: readonly MachineAt[] = [
+  { id: 'hoop:1', x: -134.3, z: -59.45, ry: Math.PI },
+  { id: 'hoop:2', x: -133.2, z: -59.45, ry: Math.PI },
+  { id: 'pin:1', x: -131.7, z: -58.86, ry: Math.PI },
+  { id: 'pin:2', x: -130.5, z: -58.86, ry: Math.PI },
+  { id: 'cab:1', x: -128.9, z: -58.5, ry: Math.PI },
+  { id: 'cab:2', x: -127.7, z: -58.5, ry: Math.PI },
+  { id: 'cab:3', x: -126.5, z: -58.5, ry: Math.PI },
+  { id: 'air:1', x: -124.6, z: -61.7, ry: Math.PI / 2 },
+];
+
 /** A place to play at: which floor it's on, where (m) and how near you must be (m). */
 export interface PlayPlace {
   zone: ZoneId;
@@ -55,5 +73,7 @@ export function placeOfPlay(at: string): PlayPlace | null {
   if (lane) return { zone: 'lanes', x: LANES.foul + 3.5, z: laneZ(Number(lane[1]) - 1), reach: 7 };
   const table = TABLES.find((t) => t.id === at);
   if (table) return { zone: 'lanes', x: table.x, z: table.z, reach: 5 };
+  const machine = MACHINES.find((m) => m.id === at);
+  if (machine) return { zone: 'lanes', x: machine.x, z: machine.z, reach: 4 };
   return null;
 }

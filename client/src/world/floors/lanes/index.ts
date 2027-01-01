@@ -11,7 +11,7 @@ import { hdr } from '../../materials.ts';
 import type { Collider } from '../../collision.ts';
 import { LIFTS } from '../../../../../shared/src/lifts.ts';
 import { LANE, PINS } from '../../../../../shared/src/play/bowling.ts';
-import { LANES, TABLES, laneZ } from '../../../../../shared/src/play/places.ts';
+import { LANES, MACHINES, TABLES, laneZ } from '../../../../../shared/src/play/places.ts';
 import { Bank, bankSpan, panelTexture } from '../../city/bank.ts';
 import { Kit } from '../../city/kit.ts';
 import type { ZoneBuild } from '../../city/zone.ts';
@@ -23,6 +23,8 @@ import { RecordWall, canvas, finishFloor, textureOf, neon, own, signFonts, sky, 
 import { Monitors, carpetTexture, maskTexture, mapleTexture } from './art.ts';
 import { Billiards } from '../../play/billiards/index.ts';
 import { buildTable, TABLE_HALF } from '../../play/billiards/table.ts';
+import { Arcade, FOOT, buildMachines, type Cab } from '../../play/arcade/index.ts';
+import { machineOf } from '../../../../../shared/src/play/arcade.ts';
 import { Staff } from '../staff.ts';
 import { Bowling, ballGeometry, ballMaterial, BALLS, pinGeometry, pinMaterial } from './bowling.ts';
 
@@ -503,6 +505,28 @@ export function buildLanes(mats: Mats, col: Collider, quality: Quality): ZoneBui
   }
   for (const x of [-131, -125.2]) kit.prop('cue-rack', x, H.z0 + 0.05, 1.3, 0, 0.9);
 
+  // --- the arcade ------------------------------------------------------------------------------------------
+  const cabs: Cab[] = MACHINES.map((m) => ({ at: m.id, g: machineOf(m.id)!, x: m.x, z: m.z, ry: m.ry }));
+  const faces = buildMachines((g, l, m) => skin.add(g, l, m), cabs, high);
+  for (const c of cabs) {
+    const f = FOOT[c.g];
+    const s = Math.round(Math.sin(c.ry));
+    const k = Math.round(Math.cos(c.ry));
+    const xs = [-f.x * k + f.z0 * s, f.x * k + f.z1 * s].sort((p, q) => p - q);
+    const zs = [f.z0 * k - f.x * s, f.z1 * k + f.x * s].sort((p, q) => p - q);
+    kit.solid(c.x + xs[0]!, c.x + xs[1]!, c.z + zs[0]!, c.z + zs[1]!, f.h);
+    kit.shade(c.x + xs[0]! + 0.03, c.x + xs[1]! - 0.03, c.z + zs[0]! + 0.03, c.z + zs[1]! - 0.03, 0.8, c.g === 'pinball' || c.g === 'air');
+    const [lx, lz] = [c.x + s * (f.z1 + 0.25), c.z + k * (f.z1 + 0.25)];
+    kit.lamp({ x: lx, y: 1.75, z: lz, color: { runner: '#ff7ac0', pinball: '#ffb070', hoops: '#8fb8ff', air: '#9fe8ff' }[c.g], k: 0.8, reach: 2.6, in: 'hall' });
+  }
+  const boards3 = (['arcade', 'pinball', 'hoops'] as const).map((b, i) => {
+    const z = -65.0 + i * 1.72;
+    skin.box(steel, H.x0, H.x0 + 0.04, 1.43, 2.49, z - 0.83, z + 0.83);
+    const w = new RecordWall(b, { arcade: 'NEON RUNNER', pinball: 'HIGH ROLLER', hoops: 'LUCKY HOOPS' }[b], { arcade: PIN, pinball: GOLD, hoops: CYAN }[b], { x: H.x0 + 0.045, y: 1.96, z, ry: Math.PI / 2, w: 1.6 });
+    group.add(w.mesh);
+    return w;
+  });
+
   // --- who holds the records ----------------------------------------------------------------------------------
   const records = new RecordWall('bowl', 'TOP BOWLERS', PIN, { x: H.x1 - 0.045, y: 1.95, z: -89 + 0.55, ry: -Math.PI / 2, w: 2.3 });
   group.add(records.mesh);
@@ -535,12 +559,13 @@ export function buildLanes(mats: Mats, col: Collider, quality: Quality): ZoneBui
         { id: 'approach', name: 'The Line', about: 'Walk up to a lane and press E', area: { x0: F, x1: appr.x1, z0: N, z1: S }, tint: '#9a7a54' },
         { id: 'hall', name: 'Lobby', about: 'Shoes, snacks, and the elevators', area: { x0: appr.x1, x1: H.x1, z0: H.z0, z1: H.z1 }, tint: '#26305e' },
         { id: 'billiards', name: 'Billiards', proper: true, about: 'Two tables: practice, the house, or a friend', area: { x0: H.x0, x1: -122, z0: H.z0, z1: N }, tint: '#1a5a4c' },
-        { id: 'arcade', name: 'Arcade', about: 'Neon Runner and pinball', area: { x0: H.x0, x1: -122, z0: S, z1: H.z1 }, tint: '#5a2a78' },
+        { id: 'arcade', name: 'Arcade', about: 'Neon Runner, pinball, hoops and air hockey', area: { x0: H.x0, x1: -122, z0: S, z1: H.z1 }, tint: '#5a2a78' },
       ],
     },
     ceilingAt: (x) => (x < H.x0 ? H.low : top - 0.45),
     games: (host) => [
       new Bowling(host, group, monitors, quality, records),
+      new Arcade(host, group, cabs, faces, quality, boards3),
       new Billiards(host, group, TABLES.map((t) => ({ at: t.id, x: t.x, z: t.z, long: t.long })), quality),
       new Staff(
         host,
