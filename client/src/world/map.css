@@ -52,6 +52,9 @@
 .map-room:hover { opacity: 0.8; }
 .map-room.here { opacity: 0.78; }
 .map-room.on { opacity: 1; stroke: var(--accent-hi); stroke-width: 0.25; }
+/* a way round (the kart track): a line as wide as it is */
+.map-room.map-loop { stroke: var(--tint); stroke-width: var(--wide); pointer-events: stroke; }
+.map-room.map-loop.on { stroke: var(--accent-hi); }
 .map-stations rect { fill: rgba(255, 240, 210, 0.26); pointer-events: none; }
 /* v8: a game picked under Find a game: its tables or machines lit */
 .map-stations rect.on { fill: var(--led-hi); stroke: rgba(var(--scrim-rgb), 0.8); stroke-width: 0.08; }

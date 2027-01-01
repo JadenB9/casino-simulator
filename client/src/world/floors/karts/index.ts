@@ -777,7 +777,7 @@ export function buildKarts(mats: Mats, col: Collider, quality: Quality): ZoneBui
       size: 2.2,
       mark: 1.6,
       parts: [
-        ...trackParts(),
+        trackPart(),
         { id: 'tunnel', name: 'Tunnel', about: 'Flat out', area: { x0: TUNNEL.x0, x1: TUNNEL.x1, z0: TUNNEL.z0, z1: TUNNEL.z1 }, tint: '#5a6a22' },
         { id: 'pits', name: 'Pit Lane', about: 'Walk up to a kart and press E', area: { x0: U(61.65), x1: U(68.6), z0: V(18), z1: V(46) }, tint: '#4a505c' },
         { id: 'lobby', name: 'Lobby', about: 'Race control, the stand, and the elevators', area: { x0: U(68.75), x1: B.x1, z0: B.z0, z1: B.z1 }, tint: '#333944' },
@@ -794,15 +794,17 @@ export function buildKarts(mats: Mats, col: Collider, quality: Quality): ZoneBui
   });
 }
 
-/** The track as the map draws it: squares along it. */
-function trackParts() {
-  const out: { id: string; name: string; about: string; area: { x0: number; x1: number; z0: number; z1: number }; tint: string; plain: boolean }[] = [];
-  const n = Math.round(TRACK.length / 2.4);
-  for (let i = 0; i < n; i++) {
+/** The track as the map draws it. */
+function trackPart() {
+  const n = Math.round(TRACK.length / 2);
+  const line = Array.from({ length: n }, (_, i) => {
     const p = along(TRACK.line, (i * TRACK.length) / n);
-    out.push({ id: `track${i}`, name: '', about: '', area: { x0: p.x - 2.6, x1: p.x + 2.6, z0: p.z - 2.6, z1: p.z + 2.6 }, tint: '#5c626e', plain: true });
-  }
-  return out;
+    return [p.x, p.z] as [number, number];
+  });
+  const xs = line.map(([x]) => x);
+  const zs = line.map(([, z]) => z);
+  const area = { x0: Math.min(...xs) - 2.6, x1: Math.max(...xs) + 2.6, z0: Math.min(...zs) - 2.6, z1: Math.max(...zs) + 2.6 };
+  return { id: 'track', name: 'Track', about: `${Math.round(TRACK.length)} meters, thirteen corners and a tunnel`, area, tint: '#5c626e', way: { line, wide: 5.2, at: [U(20), V(40.6)] as [number, number] } };
 }
 
 /** Geometries with the same attributes as one. */

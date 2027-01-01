@@ -40,8 +40,6 @@ import type { Sheet } from '../ui/menu/sheet.ts';
 import type { Chat } from '../ui/chat/index.ts';
 import { isKey, keyFor, keyLabel, modified } from '../ui/keys.ts';
 
-/** Your furniture's own prompts come after everything there is to do with it (interact.ts ranks by distance). */
-const FURNISH_LAST = 1.7;
 const owns = (id: string) => (session.profile?.owned ?? []).includes(id);
 
 /** v7.4: the Residences desk's clerk, in a dark suit. */
@@ -318,7 +316,7 @@ export class V7 {
         const d = Math.hypot(p.x - at.x, p.z - at.z);
         if (d > at.reach) continue;
         const piece = this.d.world.city.homeInterior()?.furnished?.pieces.get(slot);
-        yield { key: `home:${slot}`, x: at.x, z: at.z, d: FURNISH_LAST + Math.max(0, d - at.reach * 0.5) * 0.2, label: piece ? `${SLOT_NAMES[slot]} · ${piece.name}` : `${SLOT_NAMES[slot]} · empty: furnish it`, any: true, use: () => this.openHome(slot) };
+        yield { key: `home:${slot}`, x: at.x, z: at.z, d: Math.max(0, d - at.reach * 0.5), label: piece ? `${SLOT_NAMES[slot]} · ${piece.name}` : `${SLOT_NAMES[slot]} · empty: furnish it`, any: true, last: true, use: () => this.openHome(slot) };
       }
     }
   }
