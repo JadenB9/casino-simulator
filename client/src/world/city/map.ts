@@ -10,12 +10,24 @@ import { GROUND, ROOF, SURFACE, VALET_STAND, type Area } from './plan.ts';
 
 const NS = 'http://www.w3.org/2000/svg';
 
-interface Part {
+/** A zone's plan as the map draws it. */
+export interface ZonePlan {
+  title: string;
+  view: Area;
+  parts: Part[];
+  /** How big its names are at most, and the mark for you (metres). */
+  size: number;
+  mark: number;
+}
+
+export interface Part {
   id: string;
   name: string;
   about: string;
   area: Area;
   tint: string;
+  /** A name of its own, said without "the" ("Hole 3"). */
+  proper?: boolean;
   /** Drawn but not named or clickable (a sidewalk, a lane). */
   plain?: boolean;
 }
@@ -79,12 +91,17 @@ function homeParts(): Part[] {
   ];
 }
 
-/** The map of a zone out of the casino. */
-export function zoneMap(zone: Exclude<ZoneId, 'casino'>): ZoneMapView {
-  const parts = zone === 'ground' ? groundParts() : zone === 'home' ? homeParts() : roofParts();
-  const view = zone === 'ground' ? { x0: GROUND.zone.x0, x1: 218, z0: -80, z1: 80 } : zone === 'home' ? { x0: -156, x1: -120, z0: 56, z1: 86 } : { x0: ROOF.deck.x0 - 2, x1: ROOF.pavilion.x1 + 1, z0: ROOF.deck.z0 - 2, z1: ROOF.deck.z1 + 2 };
-  const svg = svgEl('svg', { viewBox: `${view.x0} ${view.z0} ${view.x1 - view.x0} ${view.z1 - view.z0}`, role: 'img', 'aria-label': `${zone === 'ground' ? 'The ground floor' : 'The roof'}, north at the top` }, 'map-svg city-map');
-  const size = zone === 'ground' ? 2.6 : 1.1;
+function planOf(zone: Exclude<ZoneId, 'casino'>): ZonePlan {
+  if (zone === 'ground') return { title: 'Ground Floor', view: { x0: GROUND.zone.x0, x1: 218, z0: -80, z1: 80 }, parts: groundParts(), size: 2.6, mark: 2.2 };
+  if (zone === 'home') return { title: 'Apartment', view: { x0: -156, x1: -120, z0: 56, z1: 86 }, parts: homeParts(), size: 1.1, mark: 0.9 };
+  return { title: 'Sky Terrace', view: { x0: ROOF.deck.x0 - 2, x1: ROOF.pavilion.x1 + 1, z0: ROOF.deck.z0 - 2, z1: ROOF.deck.z1 + 2 }, parts: roofParts(), size: 1.1, mark: 0.9 };
+}
+
+/** The map of a zone out of the casino (`own`: a floor that brings its own plan, world/floors/). */
+export function zoneMap(zone: Exclude<ZoneId, 'casino'>, own?: ZonePlan): ZoneMapView {
+  const plan = own ?? planOf(zone);
+  const { parts, view, size } = plan;
+  const svg = svgEl('svg', { viewBox: `${view.x0} ${view.z0} ${view.x1 - view.x0} ${view.z1 - view.z0}`, role: 'img', 'aria-label': `${plan.title}, north at the top` }, 'map-svg city-map');
   const rects = new Map<string, SVGRectElement>();
   const caption = el('div', 'map-caption');
   const pick = (id: string) => {
@@ -134,19 +151,21 @@ export function zoneMap(zone: Exclude<ZoneId, 'casino'>): ZoneMapView {
     labels.append(t);
   }
   const you = svgEl('g', {}, 'map-you');
-  const s = zone === 'ground' ? 2.2 : 0.9;
+  const s = plan.mark;
   you.append(svgEl('circle', { r: 1.3 * s }, 'map-you-halo'), svgEl('circle', { r: 0.55 * s }), svgEl('path', { d: `M 0 ${1.6 * s} L ${-0.55 * s} ${0.45 * s} L ${0.55 * s} ${0.45 * s} Z` }));
   svg.append(areas, marks, labels, you);
   const body = el('div', 'city-map-body');
   body.append(svg, caption);
   pick('');
   return {
-    title: zone === 'ground' ? 'Ground Floor' : 'Sky Terrace',
+    title: plan.title,
     body,
     you,
     here(x, z) {
       const hit = [...parts].reverse().find((p) => x >= p.area.x0 && x <= p.area.x1 && z >= p.area.z0 && z <= p.area.z1);
-      return hit ? `You are ${hit.id === 'street' ? 'on' : 'at'} the ${hit.name.replace(/^The /, '')}` : '';
+      if (!hit) return '';
+      const named = hit.name.replace(/^The /, '');
+      return `You are ${hit.id === 'street' ? 'on' : 'at'} ${hit.proper ? '' : 'the '}${named}`;
     },
   };
 }

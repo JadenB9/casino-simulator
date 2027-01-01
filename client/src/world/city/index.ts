@@ -1,5 +1,6 @@
-// The city beyond the casino floor: the elevators and the two places they go (the ground floor
-// with the valet and the street, the roof terrace), and the switching between them.
+// The city beyond the casino floor: the elevators and the places they go (the ground floor with the
+// valet and the street, the roof terrace, the apartments, and the floors to play on: world/floors/),
+// and the switching between them.
 //
 // The world is one scene; the casino, the ground floor and the roof are patches of it far apart
 // (shared/src/zones.ts). Only the zone you're in is drawn: the casino's pieces are hidden while
@@ -31,11 +32,16 @@ import { buildRoof, SUN_DIR } from './roof.ts';
 import { openPanel, RideScreen, type PanelHandle } from './ride.ts';
 import { LiftSounds } from './sound.ts';
 import type { StreetLamps } from './lamps.ts';
-import type { ZoneBuild } from './zone.ts';
+import type { ZoneBuild, ZoneSky } from './zone.ts';
 import { lampsOff } from './street/lamplight.ts';
 import { captureStreet } from './street/mirror.ts';
 import type { Knock, RoadCar, Traffic } from './parking.ts';
 import { buildHome, type HomeBuild, type HomeInterior } from '../home/zone.ts';
+import type { ZonePlan } from './map.ts';
+import type { CharacterFactory } from '../contract.ts';
+import type { Person } from '../characters.ts';
+import type { FloorLife } from '../life/index.ts';
+import { PlayFloor, PlayHost } from '../play/index.ts';
 
 export { LIFTS } from '../../../../shared/src/lifts.ts';
 export { GROUND, ROOF, VALET_STAND, PICKUP, ENTRANCES, stalls } from './plan.ts';
@@ -66,9 +72,14 @@ export interface CityDeps {
 /** What the city needs of the floor once it's all built. */
 export interface CityFloor {
   player: Player;
+  characters: CharacterFactory;
+  /** Another player's body, if it is drawn. */
+  character(id: number): Person | undefined;
   interact: Interact;
   /** The light rig: out of the casino the zone's light replaces the rooms'. */
   lighting: Lighting;
+  /** The casino's life: its menus and your hand, its staff's way of speaking. */
+  life: FloorLife;
   /** The casino's own pieces, hidden while you're in another zone. */
   casino: THREE.Object3D[];
   /** Sit-anywhere: more seats (a zone's, once it's built), and getting up (the server moved you). */
@@ -84,7 +95,7 @@ type Ride =
   | { phase: 'arriving'; to: ZoneId; car: number; t: number };
 
 /** The zones' own light while you're out there: the hemisphere's sky, ground and strength, and the sun. */
-const LIGHT = {
+const LIGHT: Partial<Record<ZoneId, { outside: ZoneSky; inside: ZoneSky }>> = {
   ground: {
     outside: { sky: new THREE.Color('#34446e'), ground: new THREE.Color('#4a3422'), k: 0.78, sun: new THREE.Color('#8ea4d8'), sunK: 0.22, dir: new THREE.Vector3(0.35, 0.62, -0.7) },
     inside: { sky: new THREE.Color('#ffe6c8'), ground: new THREE.Color('#a07c5a'), k: 1.25, sun: new THREE.Color('#ffe2be'), sunK: 0.75, dir: new THREE.Vector3(-0.4, 0.8, 0.5) },
@@ -119,6 +130,11 @@ export class City {
   private readonly loading = new Map<ZoneId, Promise<void>>();
   private readonly mirrored = new Set<ZoneId>();
   private readonly ceilings = new Set<(x: number, z: number) => number | null>();
+  /** 2.2: the floors to play on, fetched once the casino is up (or for the first ride there). */
+  private floors: typeof import('../floors/index.ts') | null = null;
+  private floorsOn: Promise<void> | null = null;
+  /** 2.2: what there is to play where you are, and who is playing it. */
+  play: PlayFloor | null = null;
   private floor: CityFloor | null = null;
   private link: CityLink | null = null;
   private offLink: (() => void) | null = null;
@@ -182,6 +198,54 @@ export class City {
     this.floor = floor;
     this.sunWas = { color: floor.lighting.sun.color.clone(), pos: floor.lighting.sun.position.clone() };
     floor.interact.spots((p) => this.spots(p));
+    floor.player.ground = (x, z) => this.groundAt(x, z);
+    const send = (m: FloorClientMsg) => this.link?.send(m) ?? false;
+    const host = new PlayHost({
+      player: floor.player,
+      camera: this.deps.camera,
+      ui: this.deps.ui,
+      sfx: this.deps.sfx,
+      characters: floor.characters,
+      send,
+      me: () => this.link?.you?.id ?? 0,
+      character: (id) => floor.character(id),
+      nameOf: (id) => (id === this.link?.you?.id ? 'You' : (this.link?.players.get(id)?.info?.name ?? 'Someone')),
+      link: () => this.link !== null,
+      app: () => floor.life.app,
+      say: (root, text, role) => void floor.life.speech.say(root, text, role),
+    });
+    const play = new PlayFloor(host, send);
+    this.play = play;
+    floor.life.elsewhere = (o) => this.zone !== 'casino' && play.serve(o);
+    floor.interact.spots((p) => (this.ride || this.panel ? [] : play.spots(p)));
+    // the floors to play on come quietly once the casino's own things are in
+    setTimeout(() => void this.fetchFloors(), 8000);
+  }
+
+  /** 2.2: the code of the floors to play on. */
+  private fetchFloors(): Promise<void> {
+    return (this.floorsOn ??= import('../floors/index.ts').then(
+      (m) => void (this.floors = m),
+      (err) => {
+        this.floorsOn = null;
+        throw err;
+      },
+    ));
+  }
+
+  /** Whether a zone can be built right now, without waiting for its code. */
+  private canBuild(zone: ZoneId): boolean {
+    return zone === 'casino' || zone === 'ground' || zone === 'roof' || zone === 'home' || this.floors !== null;
+  }
+
+  /** 2.2: how high the ground is under a point (a pool's bottom). */
+  groundAt(x: number, z: number): number {
+    return this.zones.get(this.zone)?.groundAt?.(x, z) ?? 0;
+  }
+
+  /** 2.2: the plan of the floor you're on, if it brings its own. */
+  get planHere(): ZonePlan | undefined {
+    return this.zones.get(this.zone)?.plan;
   }
 
   /** The floor socket: rides go through it, and the server's moves (`tp`) come back on it. */
@@ -189,8 +253,10 @@ export class City {
     this.offLink?.();
     this.offLink = null;
     this.link = link;
+    this.play?.arrived(this.zone);
     if (!link) return;
     this.offLink = link.subscribe((m) => {
+      this.play?.hear(m);
       if (m.t === 'tp') this.moved(m.x / 100, m.z / 100, m.r);
       else if (m.t === 'lift.no') this.refused(m.msg);
       // v7.1: the apartment you're in (on arrival, and whenever its owner changes it)
@@ -277,6 +343,7 @@ export class City {
         pushOut(c, p);
       }
     this.step(dt);
+    this.play?.update(dt);
   }
 
   /** After the light rig's own update: out of the casino the zone's light replaces the rooms'. */
@@ -287,7 +354,8 @@ export class City {
     const z = this.zones.get(this.zone);
     const side = z?.light(f.player.position.x, f.player.position.z) ?? 'outside';
     if (side !== this.lightSide) this.lightSide = side;
-    const L = LIGHT[this.zone as 'ground' | 'roof' | 'home'][this.lightSide];
+    const L = (z?.sky ?? LIGHT[this.zone])?.[this.lightSide];
+    if (!L) return;
     const k = this.lightMix < 1 ? 1 : 1 - Math.exp(-dt * 3);
     this.lightMix = 1;
     l.hemi.color.lerp(this.hemiTo.sky.copy(L.sky), k);
@@ -317,6 +385,7 @@ export class City {
   }
 
   private async compile(zone: Exclude<ZoneId, 'casino'>): Promise<void> {
+    if (!this.canBuild(zone)) await this.fetchFloors();
     const z = this.build(zone);
     await Promise.race([this.loading.get(zone), new Promise((r) => setTimeout(r, LOAD_WAIT))]);
     // shown only while the shaders are asked for, not until they're done: a frame drawn in between
@@ -392,6 +461,7 @@ export class City {
 
   dispose(): void {
     this.offLink?.();
+    this.play?.dispose();
     this.panel?.close();
     if (this.ride?.phase === 'riding') this.ride.screen.cancel();
     this.ride = null;
@@ -410,14 +480,17 @@ export class City {
     const p = this.floor?.player.position;
     if (!p) return;
     const here = zoneOf(p.x * 100, p.z * 100) ?? 'casino';
-    if (here !== this.zone) this.enter(here);
+    if (here === this.zone) return;
+    // (put down on a floor whose code hasn't come yet: in the next frame or two)
+    if (!this.canBuild(here)) return void this.fetchFloors().catch(() => {});
+    this.enter(here);
   }
 
   private build(zone: Exclude<ZoneId, 'casino'>): ZoneBuild {
     const had = this.zones.get(zone);
     if (had) return had;
     const d = this.deps;
-    const z = zone === 'ground' ? buildGround(d.mats, d.col, this.quality) : zone === 'home' ? buildHome(d.mats, d.col, this.quality) : buildRoof(d.mats, d.col, this.quality);
+    const z = zone === 'ground' ? buildGround(d.mats, d.col, this.quality) : zone === 'home' ? buildHome(d.mats, d.col, this.quality) : zone === 'roof' ? buildRoof(d.mats, d.col, this.quality) : this.floors!.buildFloor(zone, d.mats, d.col, this.quality);
     z.group.visible = false;
     // v7: a car that reaches the walker knocks them down
     if (z.traffic) {
@@ -430,6 +503,7 @@ export class City {
     if (z.load) this.loading.set(zone, z.load(d.renderer).catch((err) => console.warn(`${zone}: its pictures failed to load`, err)));
     this.hearDoors(z.bank);
     this.floor?.addSeats(z.seats);
+    if (this.play && z.games) this.play.add(zone, z.games(this.play.host));
     return z;
   }
 
@@ -442,6 +516,7 @@ export class City {
     if (zone !== 'casino') this.build(zone);
     for (const [id, z] of this.zones) z.group.visible = id === zone;
     for (const o of f?.casino ?? []) o.visible = zone === 'casino';
+    this.play?.arrived(zone);
     this.casinoBank.group.visible = zone === 'casino';
     const cam = this.deps.camera;
     cam.far = zone === 'casino' ? this.nearFar : FAR_AWAY;
@@ -645,7 +720,8 @@ export class City {
     if (!f) return;
     this.panel?.close();
     const zone = zoneOf(x * 100, z * 100) ?? 'casino';
-    if (zone !== 'casino') this.build(zone);
+    this.play?.quit();
+    if (zone !== 'casino' && this.canBuild(zone)) this.build(zone);
     f.standUp();
     f.player.spawn(x, z, (r / 256) * Math.PI * 2);
     this.syncZone();

@@ -1,0 +1,17 @@
+// 2.2: each kind of thing to play, as the book (index.ts) asks for it. The rules themselves are in
+// shared/src/play/, where the clients draw from the same ones.
+
+import { freshLane, laneAct, laneLeave, type LaneCtx, type LaneState } from '../../../../shared/src/play/lanes.ts';
+import type { Act, Station } from './index.ts';
+
+const laneCtx = (c: Act<LaneState>): LaneCtx => ({ id: c.id, name: c.name, now: c.now, rnd: c.rnd, emit: c.emit, score: (id, pins) => c.score('bowl', id, pins) });
+
+const lanes: Station<LaneState> = {
+  fits: (at) => /^lane:[1-8]$/.test(at),
+  fresh: freshLane,
+  act: (c, m) => laneAct(c.s, m, laneCtx(c)),
+  left: (c) => laneLeave(c.s, laneCtx(c)),
+  idle: (s) => s.p.length === 0,
+};
+
+export const STATIONS: readonly Station[] = [lanes as Station];

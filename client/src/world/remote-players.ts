@@ -40,6 +40,10 @@ export interface RemotePlayersOptions {
    * it once their walk there has reached it.
    */
   seatFor?: (id: number) => SeatPose | null;
+  /** 2.2: where what they're playing puts them (the bowling approach, a slide), if they are. */
+  placeFor?: (id: number) => (SeatPose & { y: number; speed?: number }) | null;
+  /** 2.2: how high the ground is there (a pool's bottom); flat without it. */
+  groundAt?: (x: number, z: number) => number;
   /** Ground speed in m/s that reads as a full walk; slower motion blends toward idle. */
   walkSpeed?: number;
   /**
@@ -60,6 +64,7 @@ export interface RemotePlayersOptions {
 interface Drawn {
   ch: Character;
   x: number;
+  y: number;
   z: number;
   /** v8: the heading drawn (eased toward the snapshots', the short way round). */
   yaw: number;
@@ -184,6 +189,16 @@ export class RemotePlayers {
     const pose = p?.track.at(now) ?? null;
     const root = d.ch.root;
     const station = p?.info.at?.station;
+    const play = station ? null : (this.opts.placeFor?.(id) ?? null);
+    if (play) {
+      d.onFloor = false;
+      d.speed = play.speed ?? 0;
+      root.position.set(play.x, play.y, play.z);
+      root.rotation.y = play.yaw;
+      d.ch.setMotion(motionOf(d.speed));
+      d.ch.sit?.(play.sit ?? null, play.sit === undefined);
+      return true;
+    }
     const floorSeat = station ? null : (this.opts.seatFor?.(id) ?? null);
     if (floorSeat && (!pose || Math.hypot(pose.x / 100 - floorSeat.x, pose.z / 100 - floorSeat.z) < ARRIVED_M)) {
       d.onFloor = false;
@@ -234,7 +249,8 @@ export class RemotePlayers {
     d.z = z;
     d.yaw = yaw;
     d.onFloor = true;
-    root.position.set(x, 0, z);
+    d.y += ((this.opts.groundAt?.(x, z) ?? 0) - d.y) * (eased ? 1 - Math.exp(-dt * 9) : 1);
+    root.position.set(x, d.y, z);
     root.rotation.y = yaw;
     // Past a walking pace the blend leans toward the run cycle, as it does for your own character.
     d.ch.setMotion(motionOf(d.speed * (WALK_CYCLE / this.walkSpeed)));
@@ -284,7 +300,7 @@ export class RemotePlayers {
     showTitle(ch, p.info.look); // v6 feats6
     ch.root.visible = false; // until its first update places it
     this.group.add(ch.root);
-    this.drawn.set(p.info.id, { ch, x: 0, z: 0, yaw: 0, speed: 0, onFloor: false, placed: false, shown: false, rank: 0 });
+    this.drawn.set(p.info.id, { ch, x: 0, y: 0, z: 0, yaw: 0, speed: 0, onFloor: false, placed: false, shown: false, rank: 0 });
     this.order = [...this.drawn.keys()].sort((a, b) => a - b);
   }
 

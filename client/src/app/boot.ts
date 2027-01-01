@@ -486,6 +486,9 @@ class App {
       seatOf: (station, slot) => this.seatOf(station, slot),
       // a stool, a sofa: sitting anywhere (world/life/)
       seatFor: (id) => this.world.life.seatFor(id),
+      // 2.2: on the floors to play on: where a game has them, and the water they swim in
+      placeFor: (id) => this.world.city.play?.placed(id) ?? null,
+      groundAt: (x, z) => this.world.city.groundAt(x, z),
       // nobody in a room you can't see into, or behind you, is drawn or animated; in a crowd the
       // nearest are, and everyone's shadow is one draw
       inView: (x, z, id) => this.world.canSee(x, z, id),

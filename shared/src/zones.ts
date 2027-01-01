@@ -1,6 +1,7 @@
 // The places you can be. The casino floor is one zone; the elevator in the lobby goes down to the
 // ground floor (the valet lobby, the valet parking, the street, and across it the garage and the
-// jail) and up to the roof terrace. Each zone is its own patch of the same world, far enough apart
+// jail) and the kart track under it, and up past the bowling, the mini golf, the pool deck and the
+// apartments to the roof terrace. Each zone is its own patch of the same world, far enough apart
 // that one never shows in another, so positions stay plain (x, z) centimetres everywhere and the
 // floor's presence works unchanged. You walk inside a zone; only the server moves you between
 // zones (the elevator, being taken to jail, being let out), so a client can't walk through walls
@@ -12,7 +13,8 @@
 
 import { FLOOR_BOUNDS } from './protocol.ts';
 
-export type ZoneId = 'casino' | 'ground' | 'roof' | 'home';
+/** 2.2: 'lanes' (the bowling), 'golf', 'pool' (the pool deck) and 'karts' (the track in the basement). */
+export type ZoneId = 'casino' | 'ground' | 'roof' | 'home' | 'lanes' | 'golf' | 'pool' | 'karts';
 
 export interface Rect {
   minX: number;
@@ -26,9 +28,14 @@ export const ZONES: Record<ZoneId, Rect> = {
   // v7: out to the loop road round the jail's and the garage's block (x to 230 m, z to ±90 m)
   ground: { minX: 10_000, maxX: 23_000, minZ: -9_000, maxZ: 9_000 },
   roof: { minX: -16_000, maxX: -11_000, minZ: -2_000, maxZ: 2_000 },
-  // v7: the apartments' floor. One plan for everyone, each owner alone in their own (nobody else is
-  // drawn there), furnished from what they own.
+  // v7: the apartments' floor. One plan for every owner, furnished from what they own; anyone may
+  // visit, and only whoever is in the same apartment is drawn there.
   home: { minX: -16_000, maxX: -12_000, minZ: 5_000, maxZ: 9_000 },
+  // 2.2: the floors to play on
+  lanes: { minX: -16_000, maxX: -11_400, minZ: -9_400, maxZ: -5_400 },
+  golf: { minX: -22_600, maxX: -18_000, minZ: -2_200, maxZ: 2_200 },
+  pool: { minX: -23_000, maxX: -17_800, minZ: 4_800, maxZ: 9_400 },
+  karts: { minX: -26_400, maxX: -17_800, minZ: -12_000, maxZ: -5_400 },
 };
 
 /** Lots on the ground floor (inside ZONES.ground). */

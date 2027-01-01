@@ -36,6 +36,7 @@ import { getAccount } from '../db.ts';
 import { Invites } from './invites.ts'; // v6 invite6
 import { FloorRegulars } from './regulars.ts'; // 2.0
 import { cryptoRng } from '../../../shared/src/rng.ts';
+import { Play } from './play/index.ts'; // 2.2
 import { ZONES, inRect } from '../../../shared/src/zones.ts';
 import type { CasinoTable } from '../table/host.ts'; // v6 invite6
 import { Law, type HotReport, type StrikeResult } from '../law.ts'; // v6 law6
@@ -100,6 +101,7 @@ export class CasinoFloor extends DurableObject<Env> {
   readonly valet: Valet;
   readonly street: Street; // v7
   readonly tower: Tower; // v7.1
+  readonly play: Play; // 2.2: bowling, billiards, golf, karts, the pool deck (play/)
   /** v6 celebs6: celebrity visits and the gift box (celebs.ts) */
   readonly celebs: Celebs;
   /** v6 bot6: where walks end and when players are active, for fair play (fair.ts) */
@@ -148,6 +150,8 @@ export class CasinoFloor extends DurableObject<Env> {
     this.law = new Law(ctx, env, this.presence, (msg) => this.broadcast(msg), (id, msg) => this.sendTo(id, msg));
     this.valet = new Valet((msg) => this.broadcast(msg)); // v6 cars6
     this.tower = new Tower(ctx.storage.sql); // v7.1: the apartments
+    const playRng = cryptoRng();
+    this.play = new Play({ sql: ctx.storage.sql, rnd: () => playRng.next32() / 2 ** 32, standing: () => this.presence.sockets(), send: (ws, msg) => this.send(ws, msg) });
     // v7: driving and guns
     this.street = new Street({
       presence: this.presence,
@@ -357,7 +361,20 @@ export class CasinoFloor extends DurableObject<Env> {
         this.presence.setApt(att.accountId, apt);
         const info = apt !== null ? this.tower.info(apt) : null;
         if (info) this.send(ws, { t: 'apt', apt: info });
+        const now = this.presence.attOf(ws);
+        if (now) this.play.moved(now, Date.now());
       }
+    } else if (msg.t === 'play') {
+      // 2.2: a ball bowled, a shot at the billiard table, a putt ... (play/)
+      this.presence.touch(ws, Date.now());
+      const a = this.presence.attOf(ws);
+      if (a) this.play.onMessage(ws, a, msg.at, msg.m, Date.now());
+    } else if (msg.t === 'plays') {
+      const a = this.presence.attOf(ws);
+      if (a) this.play.greet(ws, a);
+    } else if (msg.t === 'records') {
+      const a = this.presence.attOf(ws);
+      if (a) this.play.records(ws, a, msg.board, Date.now());
     } else if (msg.t === 'jump') {
       // v7.1: a hop, for everyone to see (the emote's limit keeps it from being a flood)
       const id = this.presence.accountOf(ws);
@@ -417,6 +434,7 @@ export class CasinoFloor extends DurableObject<Env> {
           this.send(ws, { t: 'apt', apt: this.tower.info(a.accountId)! });
         } else this.presence.teleport(a.accountId, SPAWN.x, SPAWN.z, SPAWN.r);
       } else if (a && a.apt != null && zoneOf(a.x, a.z) !== 'home') this.presence.setApt(a.accountId, null);
+      if (a) this.play.moved(a, Date.now()); // 2.2: off the floor they were playing on
       if (id !== null) {
         this.law.afterMove(id, Date.now());
         void this.law.jailTick(id, Date.now()); // v7: the inmates
@@ -449,6 +467,7 @@ export class CasinoFloor extends DurableObject<Env> {
 
   private idleOut(ws: WebSocket): void {
     this.fairGone(ws); // v6 bot6
+    this.play.closing(ws); // 2.2
     try {
       ws.close(CLOSE.IDLE, 'away');
     } catch {
@@ -462,6 +481,7 @@ export class CasinoFloor extends DurableObject<Env> {
 
   async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
     this.fairGone(ws); // v6 bot6
+    this.play.closing(ws); // 2.2
     try {
       ws.close(code, reason);
     } catch {
@@ -474,6 +494,7 @@ export class CasinoFloor extends DurableObject<Env> {
 
   async webSocketError(ws: WebSocket): Promise<void> {
     this.fairGone(ws); // v6 bot6
+    this.play.closing(ws); // 2.2
     this.buckets.delete(ws);
     this.directory.unwatch(ws);
     this.presence.onClose(ws);
@@ -510,6 +531,7 @@ export class CasinoFloor extends DurableObject<Env> {
     this.wins.forget(accountId);
     this.fx.forget(accountId);
     this.tower.forget(accountId);
+    this.play.forget(accountId);
     await this.statues.refresh(this.env.DB, Date.now());
   }
 

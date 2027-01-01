@@ -427,6 +427,13 @@ export class Presence {
     return out;
   }
 
+  /** 2.2: every open socket and where its player is (the things to play tell the ones nearby). */
+  sockets(): { ws: WebSocket; att: FloorAtt }[] {
+    const out: { ws: WebSocket; att: FloorAtt }[] = [];
+    for (const [ws, w] of this.live) if (ws.readyState === WebSocket.OPEN) out.push({ ws, att: w.att });
+    return out;
+  }
+
   /**
    * One player's row of standing(), or null if they aren't on the floor. The law asks after every
    * move whether the mover is in the jail, and building everyone's rows to find one was most of

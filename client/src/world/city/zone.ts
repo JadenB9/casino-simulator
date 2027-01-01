@@ -7,6 +7,18 @@ import type { Seatable } from '../life-points.ts';
 import type { Bank } from './bank.ts';
 import type { RoadCar, Traffic } from './parking.ts';
 import type { StreetLamps } from './lamps.ts';
+import type { Game, PlayHost } from '../play/index.ts';
+import type { ZonePlan } from './map.ts';
+
+/** A zone's own light on people and the things without a light map: the hemisphere and the sun. */
+export interface ZoneSky {
+  sky: THREE.Color;
+  ground: THREE.Color;
+  k: number;
+  sun: THREE.Color;
+  sunK: number;
+  dir: THREE.Vector3;
+}
 
 export interface ZoneBuild {
   id: ZoneId;
@@ -22,6 +34,14 @@ export interface ZoneBuild {
   enter?(): void;
   /** Take what its wet ground and windows mirror, with `take` (from a point, how far it sees). */
   mirror?(take: (at: THREE.Vector3, far: number) => THREE.WebGLRenderTarget): void;
+  /** 2.2: its light, for a floor that brings its own (world/floors/). */
+  sky?: { outside: ZoneSky; inside: ZoneSky };
+  /** 2.2: the things to play on it (world/play/). */
+  games?(host: PlayHost): Game[];
+  /** 2.2: how high the ground is under a point (a pool's bottom, a step), metres; flat without it. */
+  groundAt?(x: number, z: number): number;
+  /** 2.2: its plan for the map. */
+  plan?: ZonePlan;
   /** Which light a point is in: under a roof ('inside') or the sky's ('outside'). */
   light(x: number, z: number): 'inside' | 'outside';
   /** The ceiling over a point, if something hangs over it (m), else null. */

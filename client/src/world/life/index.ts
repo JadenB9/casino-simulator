@@ -83,9 +83,12 @@ export class FloorLife {
   /** 2.1: the guests; they come once the floor is up (`invite`). */
   readonly guests: Guests;
   readonly grid: NavGrid;
-  private readonly speech: Speech;
+  readonly speech: Speech;
   private readonly trays = new Trays();
-  private app: LifeApp | null = null;
+  /** The app's side, once it's on (the floors to play on order from the same menu). */
+  app: LifeApp | null = null;
+  /** 2.2: an order paid for away from the casino: true when somebody there makes it. */
+  elsewhere: ((o: BarOrder) => boolean) | null = null;
   private desk: OrderDesk | null = null;
   private link: SeatLink | null = null;
   private readonly offs: (() => void)[] = [];
@@ -193,7 +196,7 @@ export class FloorLife {
   useBar(desk: OrderDesk | null): void {
     this.desk?.deliverWith(null);
     this.desk = desk;
-    desk?.deliverWith((o) => this.bartender.take(o));
+    desk?.deliverWith((o) => void (this.elsewhere?.(o) || this.bartender.take(o)));
     // Back on the floor (from away): what was paid for and never reached you is made and brought
     // now, unless a waiter still has it.
     for (const o of desk?.pending ?? []) if (!this.waiters.carrying(o.id)) this.bartender.retake(o);

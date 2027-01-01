@@ -336,6 +336,8 @@ export class Person implements Character {
    * on a ride, how it's done there (RideAct), chosen as it starts.
    */
   private act: { e: EmoteId | StaffGesture | LawGesture; t: number; fade: number; ride: RideAct; how: How } | null = null;
+  /** 2.2: a pose held while something is being played (a cue, a ball, swimming), given anew every frame, and how far into it the body is. */
+  private stance: { pose: Pose; k: number; on: boolean; secs: number } | null = null;
   /** v1.10: how much of the body the act has this frame, and (a knock) how far it leaves the arms to a drawn gun. */
   private actK = 0;
   private held: Pose['gun'] = undefined;
@@ -621,6 +623,54 @@ export class Person implements Character {
     if (this.prop && gestureOf(e)?.prop !== this.prop.id) this.dropProp();
   }
 
+  /**
+   * 2.2: hold a pose for as long as it's given (every frame, as it moves), eased into over `secs`;
+   * null lets go of it. An emote or a knock plays over it and goes back to it.
+   */
+  hold(pose: Pose | null, secs = 0.25): void {
+    if (pose) {
+      if (this.stance) Object.assign(this.stance, { pose, on: true, secs });
+      else this.stance = { pose, k: 0, on: true, secs };
+    } else if (this.stance) Object.assign(this.stance, { on: false, secs });
+  }
+
+  /** The held pose put on the body; what it does to the whole of it. */
+  private holdStance(dt: number): Whole | null {
+    const s = this.stance!;
+    s.k = stepToward(s.k, s.on ? 1 : 0, dt / Math.max(0.01, s.secs));
+    if (s.k <= 0 && !s.on) {
+      this.stance = null;
+      return null;
+    }
+    const seated = this.seatTop !== null;
+    const k = smooth(s.k);
+    const kl = seated ? 0 : k * (s.pose.legs ?? 1);
+    this.strike(s.pose, k, kl, seated, seated);
+    if (seated) return { y: 0, z: 0, flip: 0, spin: 0 };
+    return { y: (s.pose.hop ?? 0) * kl, z: (s.pose.glide ?? 0) * kl, flip: (s.pose.flip ?? 0) * kl, spin: (s.pose.spin ?? 0) * kl };
+  }
+
+  /** Put a pose on the body: `k` of it above the waist, `kl` of it below; `fixed`: nothing below the waist turns. */
+  private strike(pose: Pose, k: number, kl: number, seated: boolean, fixed: boolean): void {
+    const legs = !seated && kl > 0 && movesLegs(pose);
+    // the legs' lengths, from the pose the mixer gave them, before the hips move (a pose that says
+    // nothing about the feet leaves them where they stand: the knees take what the hips do)
+    const lens = legs && (pose.footR || pose.footL) ? this.legLengths() : null;
+    const body = this.bones.body;
+    if (legs && body && (pose.pelvis || pose.bodyAt)) {
+      const now = local(body, _w);
+      const to = pose.bodyAt ? _v.set(pose.bodyAt[0], pose.bodyAt[1] * this.model!.scale.y, pose.bodyAt[2]) : _v.fromArray(pose.pelvis!).add(now);
+      this.shift(body, to.lerpVectors(now, to, kl));
+    }
+    for (const key of BONE_ORDER) {
+      const turn = pose[key];
+      if (!turn || (fixed && (key === 'body' || key === 'hips')) || (lens && LEG_BONES.has(key))) continue;
+      this.turn(key, turn, key === 'body' || key === 'hips' ? kl : k);
+    }
+    if (lens) this.plant(pose, kl, lens);
+    if (pose.handR || pose.handL) this.hands(pose, k);
+  }
+
   /** Take up an emote's prop (in hand from the next frame). */
   private takeProp(id: PropId): void {
     this.dropProp();
@@ -865,7 +915,7 @@ export class Person implements Character {
     if (armed || this.brace > 0.01) this.bracePose(dt, !act && !riding && this.sitK === 0 && this.crouchK < 0.1);
     this.lookPose(dt);
     this.held = undefined;
-    const whole = this.act ? this.perform(dt, riding) : null;
+    const whole = this.act ? this.perform(dt, riding) : this.stance && !riding ? this.holdStance(dt) : null;
     if (armed) this.gunPose(dt, riding);
     if (!this.legsDone) this.tieLegs();
     this.detail(dt);
@@ -1132,24 +1182,9 @@ export class Person implements Character {
     }
     // ease into the pose and back out of it
     const k = this.actEase(act.t);
-    // the legs' lengths, from the pose the mixer gave them, before the hips move (a pose that says
-    // nothing about the feet leaves them where they stand: the knees take what the hips do)
-    const lens = legs && (pose.footR || pose.footL) ? this.legLengths() : null;
     const kl = k * ground;
-    const body = this.bones.body;
-    if (legs && body && (pose.pelvis || pose.bodyAt)) {
-      const now = local(body, _w);
-      const to = pose.bodyAt ? _v.set(pose.bodyAt[0], pose.bodyAt[1] * this.model.scale.y, pose.bodyAt[2]) : _v.fromArray(pose.pelvis!).add(now);
-      this.shift(body, to.lerpVectors(now, to, kl));
-    }
     this.held = pose.gun;
-    for (const key of BONE_ORDER) {
-      const turn = pose[key];
-      if (!turn || ((seated || deck) && (key === 'body' || key === 'hips')) || (lens && LEG_BONES.has(key))) continue;
-      this.turn(key, turn, key === 'body' || key === 'hips' ? kl : k);
-    }
-    if (lens) this.plant(pose, kl, lens);
-    if (pose.handR || pose.handL) this.hands(pose, k);
+    this.strike(pose, k, kl, seated, seated || deck);
     if (g.prop && this.prop?.id !== g.prop) this.takeProp(g.prop);
     if (seated) return { y: 0, z: 0, flip: 0, spin: 0 };
     if (deck) {
@@ -2074,7 +2109,8 @@ export class Person implements Character {
    */
   private rideOn(dt: number): boolean {
     const ride = this.ride;
-    const on = !!ride && this.seatTop === null && !!this.model;
+    // (2.2: nor while something is being played: a board stays by the lane)
+    const on = !!ride && this.seatTop === null && !!this.model && !this.stance;
     if (ride) ride.outer.visible = on;
     if (ride && on) {
       const p = this.root.position;

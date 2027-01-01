@@ -3,6 +3,7 @@
 // the stores, the roof, their apartment).
 
 import { zoneOf } from '../../../shared/src/zones.ts';
+import { floorOf } from '../../../shared/src/lifts.ts';
 import { JAIL } from '../../../shared/src/law/rules.ts';
 import { roomAt, type FloorPlan } from './layout.ts';
 import { GROUND } from './city/plan.ts';
@@ -21,7 +22,9 @@ export function whereIs(plan: FloorPlan, x: number, z: number, at: string | null
   }
   const zone = zoneOf(Math.round(x * 100), Math.round(z * 100)) ?? 'casino';
   if (zone === 'roof') return 'Sky Terrace';
-  if (zone === 'home') return 'At home';
+  // (somebody's apartment: whose, the list doesn't say)
+  if (zone === 'home') return 'In an apartment';
+  if (zone !== 'ground' && zone !== 'casino') return floorOf(zone).name;
   if (zone === 'ground') {
     if (inside(JAIL.inner, x, z)) return 'In the county jail';
     if (inside(JAIL.building, x, z)) return 'Visiting the jail';

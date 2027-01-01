@@ -7,7 +7,7 @@ import type { GameId } from '../../../../shared/src/engine.ts';
 import type { Invite, InviteSkip, LobbySummary } from '../../../../shared/src/protocol.ts';
 import { CATALOG } from '../../../../shared/src/games/catalog.ts';
 import { limitSpec, limitsLabel } from '../../../../shared/src/limits.ts';
-import { zoneOf } from '../../../../shared/src/zones.ts';
+import { zoneOf, type ZoneId } from '../../../../shared/src/zones.ts';
 
 // --- what a card says ----------------------------------------------------------------------------
 
@@ -101,8 +101,8 @@ export interface Ranked extends Candidate {
   /** Metres from you, when both positions are known and on the same floor. */
   metres: number | null;
   recent: boolean;
-  /** 'ground' or 'roof' when they've taken the elevator. */
-  away: 'ground' | 'roof' | null;
+  /** The floor they're on when they've taken the elevator. */
+  away: Exclude<ZoneId, 'casino'> | null;
 }
 
 /**
@@ -124,7 +124,7 @@ export function rankCandidates(
     if (exclude.has(p.id)) continue;
     if (q && !p.name.toLowerCase().includes(q)) continue;
     const zone = p.x !== null && p.z !== null ? zoneOf(p.x, p.z) : null;
-    const away = zone === 'ground' || zone === 'roof' ? zone : null;
+    const away = zone && zone !== 'casino' ? zone : null;
     const metres = me && p.x !== null && p.z !== null && !away ? Math.hypot(p.x / 100 - me.x, p.z / 100 - me.z) : null;
     out.push({ ...p, metres, recent: order.has(p.id), away });
   }

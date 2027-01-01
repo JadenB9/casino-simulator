@@ -19,6 +19,7 @@ import { Mannequins } from './mannequins.ts';
 import { Clocks } from './clocks.ts';
 import { ShowCars } from './showcar.ts';
 import { RoomVisibility } from './visibility.ts';
+import type { Person } from './characters.ts';
 import { MapOverlay, buildDirectories, type MapPerson } from './wayfinding.ts';
 import { PhotoMode } from './photo.ts';
 import { Bulletin } from './bulletin.ts';
@@ -363,7 +364,7 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
     you: () => ({ x: player.position.x, z: player.position.z, heading: player.heading }),
     canOpen: () => !interact.seated && player.isEnabled,
     // v6 city6: on the ground floor or the roof, its own map
-    elsewhere: () => (city.zone === 'casino' ? null : zoneMap(city.zone)),
+    elsewhere: () => (city.zone === 'casino' ? null : zoneMap(city.zone, city.planHere)),
     // v8: the way to a room or a game, on the casino's floor
     camera: engine.camera,
     route: () => (city.zone !== 'casino' ? 'off' : interact.seated || !player.isEnabled ? 'hide' : 'on'),
@@ -393,8 +394,11 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
   // v6 city6: the casino's own pieces (hidden while you're in another zone), sitting down out there
   city.attach({
     player,
+    characters,
+    character: (id) => remotes?.character(id) as Person | undefined,
     interact,
     lighting,
+    life,
     casino: [...staticMeshes.meshes, ...glowMeshes.meshes, ...grounding.meshes.meshes, ...(signs ? [signs.mesh] : []), ...directories.meshes, ...bulletin.meshes, ...lounge.meshes, ...clocks.meshes, showCars.group, furniture.group, props.group, stationRoot, staff.group, mannequins.group, life.crew.group],
     addSeats: (seats) => life.seating.add(seats),
     standUp: () => life.seating.stand({ send: false, walk: true }),

@@ -64,12 +64,12 @@ describe('the elevators', () => {
   });
 
   it('the panel lists the floors top to bottom, and the indicator reads them', () => {
-    expect(FLOORS.map((f) => f.zone)).toEqual(['roof', 'home', 'casino', 'ground']);
-    expect(new Set(FLOORS.map((f) => f.key)).size).toBe(4);
+    expect(FLOORS.map((f) => f.zone)).toEqual(['roof', 'home', 'pool', 'golf', 'lanes', 'casino', 'ground', 'karts']);
+    expect(new Set(FLOORS.map((f) => f.key)).size).toBe(FLOORS.length);
     for (let i = 1; i < FLOORS.length; i++) expect(FLOORS[i]!.level).toBeLessThan(FLOORS[i - 1]!.level);
     expect(floorOf('casino').key).toBe('C');
     expect(levelLabel(0)).toBe('G');
-    expect(levelLabel(-1)).toBe('G');
+    expect(levelLabel(-1)).toBe('B1');
     expect(levelLabel(2)).toBe('2');
     expect(levelLabel(17)).toBe('17');
     expect(levelLabel(floorOf('roof').level)).toBe('R');

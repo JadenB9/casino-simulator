@@ -13,6 +13,7 @@ import type { Look } from './look.ts';
 import type { FxEvent, Statue } from './items.ts';
 import type { ZoneId } from './zones.ts';
 import type { CarCall } from './valet.ts'; // v6 cars6
+import { parsePlay, type PlayClientMsg, type PlayServerMsg } from './play/protocol.ts'; // 2.2
 import { isSeatId } from './seats.ts';
 import { placeOk, type HomePlace, type HomeSlot } from './estate.ts';
 import type { TableLimits } from './limits.ts';
@@ -432,6 +433,7 @@ export type FloorClientMsg =
   // v1.1: the owner moves a piece (null: back to its own place)
   | { t: 'home.move'; slot: string; at: HomePlace | null }
   | InviteClientMsg // v6 invite6
+  | PlayClientMsg // 2.2: bowling, billiards, golf, karts, the pool deck (play/protocol.ts)
   // v6 law6: throw a punch, facing `r` (yaw byte); the server finds who it lands on
   | { t: 'punch'; r: number }
   // v7: get into a car you own (its id), or out of the one you're driving (null: left where you are)
@@ -471,6 +473,7 @@ export type FloorServerMsg =
   // v6: the server moved you (the elevator, jail, release): go there at once (cm, yaw byte)
   | { t: 'tp'; x: number; z: number; r: number }
   | InviteServerMsg // v6 invite6
+  | PlayServerMsg // 2.2
   // v6 cars6: a car called to the valet's curb (or sent back: until has passed); the ones at the curb after hello
   | ({ t: 'car' } & CarCall)
   | { t: 'cars'; list: CarCall[] }
@@ -509,6 +512,9 @@ export type FloorServerMsg =
 // (v6 city6: maxZ takes in the elevator car behind the lobby's street doors, to 17 m)
 export const FLOOR_BOUNDS = { minX: -3120, maxX: 3120, minZ: -4320, maxZ: 1700 } as const;
 
+/** Every floor the elevator goes to. */
+const ZONE_IDS = ['casino', 'ground', 'roof', 'home', 'lanes', 'golf', 'pool', 'karts'] as const satisfies readonly ZoneId[];
+
 /** v7: an item id on the wire (a car's, a gun's): short, plain. */
 function isShortId(x: unknown): x is string {
   return typeof x === 'string' && /^[a-z0-9-]{2,32}$/.test(x);
@@ -525,9 +531,13 @@ export function parseFloorMsg(raw: unknown, isGame: (g: unknown) => g is GameId)
       if (raw.game !== null && !isGame(raw.game)) return null;
       return { t: 'watch', game: raw.game as GameId | null };
     case 'lift':
-      if (raw.to !== 'casino' && raw.to !== 'ground' && raw.to !== 'roof' && raw.to !== 'home') return null;
+      if (!isOneOf(raw.to, ZONE_IDS)) return null;
       if (raw.apt !== undefined && (!isInt(raw.apt) || raw.apt <= 0)) return null;
       return raw.apt !== undefined ? { t: 'lift', to: raw.to, apt: raw.apt as number } : { t: 'lift', to: raw.to };
+    case 'play':
+    case 'plays':
+    case 'records':
+      return parsePlay(raw);
     case 'apts':
       return { t: 'apts' };
     case 'jump':
