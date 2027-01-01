@@ -35,32 +35,40 @@ export class LiftSounds {
     src.start(t);
   }
 
-  /** The ride: a low hum that swells and settles over `secs`. */
-  ride(secs: number): void {
+  /** The ride's hum: `pace` (0-1) every frame as the car goes, and `stop` when it's there. */
+  hum(): { pace(k: number): void; stop(): void } | null {
     const ctx = this.ctx();
-    if (!ctx) return;
-    const t = ctx.currentTime;
+    if (!ctx) return null;
     const o = ctx.createOscillator();
     o.type = 'sine';
-    o.frequency.setValueAtTime(58, t);
-    o.frequency.linearRampToValueAtTime(74, t + secs * 0.5);
-    o.frequency.linearRampToValueAtTime(60, t + secs);
+    o.frequency.value = 52;
     const src = ctx.createBufferSource();
-    src.buffer = noise(ctx, secs);
+    src.buffer = noise(ctx, 4);
+    src.loop = true;
     const low = ctx.createBiquadFilter();
     low.type = 'lowpass';
-    low.frequency.value = 340;
+    low.frequency.value = 180;
     const g = ctx.createGain();
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(0.07, t + 0.5);
-    g.gain.setValueAtTime(0.07, t + secs - 0.6);
-    g.gain.linearRampToValueAtTime(0, t + secs);
+    g.gain.value = 0;
     o.connect(g);
     src.connect(low).connect(g);
     g.connect(this.sfx!.out);
-    o.start(t);
-    src.start(t);
-    o.stop(t + secs + 0.05);
+    o.start();
+    src.start();
+    return {
+      pace: (k) => {
+        const t = ctx.currentTime;
+        g.gain.setTargetAtTime(0.07 * k, t, 0.08);
+        o.frequency.setTargetAtTime(52 + 24 * k, t, 0.1);
+        low.frequency.setTargetAtTime(180 + 260 * k, t, 0.1);
+      },
+      stop: () => {
+        const t = ctx.currentTime;
+        g.gain.setTargetAtTime(0, t, 0.08);
+        o.stop(t + 0.6);
+        src.stop(t + 0.6);
+      },
+    };
   }
 
   private ctx(): AudioContext | null {

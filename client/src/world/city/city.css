@@ -1,23 +1,24 @@
-/* The elevator: the car's button panel (a brushed steel plate beside the doors, as in the car),
-   and the ride's dark with the floor indicator counting. */
+/* The elevator: the car's button panel (a brushed steel plate, as the one beside the doors), and the
+   picture that covers the change from one floor's car to the other's. */
 
 .lift-panel {
   position: fixed;
-  right: max(16px, 6vw);
+  right: max(16px, 5vw);
   top: 50%;
   transform: translateY(-50%);
-  width: 236px;
-  padding: 16px 14px 14px;
-  border-radius: 4px;
-  color: #1a1b1e;
+  width: 318px;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 14px 12px 10px;
+  border-radius: 8px;
+  color: #17191d;
   background:
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.05) 0 1px, rgba(0, 0, 0, 0.035) 1px 2px),
-    linear-gradient(180deg, #b9bbc0, #9c9ea4);
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.05) 0 1px, rgba(0, 0, 0, 0.03) 1px 2px),
+    linear-gradient(180deg, #c3c6cc, #a3a6ad);
   box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.35),
-    inset 0 0 0 5px #7c7e84,
-    inset 0 0 0 6px rgba(255, 255, 255, 0.25),
-    0 18px 40px rgba(0, 0, 0, 0.55);
+    inset 0 0 0 1px rgba(255, 255, 255, 0.45),
+    0 0 0 1px rgba(8, 14, 28, 0.6),
+    0 18px 44px rgba(0, 0, 0, 0.55);
   z-index: 40;
   animation: lift-in 0.18s var(--ease) both;
   outline: none;
@@ -26,128 +27,110 @@
 @keyframes lift-in { from { opacity: 0; transform: translateY(-50%) translateX(12px); } }
 @keyframes lift-out { to { opacity: 0; transform: translateY(-50%) translateX(12px); } }
 
-.lift-head { display: flex; align-items: center; gap: 10px; margin: 0 4px 12px; }
+.lift-head { display: flex; align-items: center; gap: 11px; margin: 0 6px 9px; }
 .lift-display {
   flex: none;
-  width: 58px;
-  height: 40px;
+  min-width: 52px;
+  height: 36px;
   display: grid;
   place-items: center;
-  border-radius: 3px;
-  background: #070b13;
-  box-shadow: inset 0 0 0 2px #33425e, inset 0 2px 8px rgba(0, 0, 0, 0.8);
+  border-radius: 4px;
+  background: #050a16;
+  box-shadow: inset 0 0 0 2px #21365c;
 }
-.lift-display-floor { font-family: var(--meter); font-size: 22px; color: #ffa53a; text-shadow: 0 0 6px rgba(255, 150, 40, 0.55); }
-.lift-here { font-family: var(--ui); font-size: 15px; color: #2a2b2f; }
+.lift-display-floor { font: 700 25px/1 var(--brand); color: #eaf4ff; }
+.lift-here { font: 600 18px var(--ui); color: #17191d; }
 
-.lift-floors { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.lift-floors { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.lift-floors li { min-width: 0; }
 .lift-btn {
   width: 100%;
+  min-height: 48px;
   display: grid;
-  grid-template-columns: 44px 1fr;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
   grid-template-rows: auto auto;
-  column-gap: 10px;
+  column-gap: 11px;
+  align-content: center;
   align-items: center;
-  padding: 6px 8px;
+  padding: 4px 10px 4px 7px;
   border: 0;
-  border-radius: 3px;
+  border-radius: 6px;
   background: transparent;
   color: inherit;
   text-align: left;
   cursor: pointer;
   font: inherit;
 }
-.lift-btn:hover, .lift-btn:focus-visible { background: rgba(255, 255, 255, 0.22); outline: none; }
-.lift-btn:focus-visible { box-shadow: 0 0 0 2px var(--focus); }
+.lift-btn:hover { background: rgba(255, 255, 255, 0.28); }
+.lift-btn:focus-visible { outline: 2px solid #1d5fc4; outline-offset: -2px; background: rgba(255, 255, 255, 0.28); }
 .lift-key {
   grid-row: 1 / span 2;
-  width: 40px;
-  height: 40px;
+  width: 34px;
+  height: 34px;
+  margin: 2px;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  font-family: var(--ui);
-  font-size: 19px;
-  font-weight: 600;
-  color: #e8e9ec;
-  background: radial-gradient(circle at 50% 38%, #3a3b40, #202125 70%);
-  box-shadow: 0 0 0 3px #c9cbd0, 0 0 0 4px #6e7076, 0 2px 3px 4px rgba(0, 0, 0, 0.25);
+  font: 700 18px var(--ui);
+  color: #f2f5fa;
+  background: #23262c;
+  box-shadow: 0 0 0 2px #e4e6ea, 0 1px 3px 2px rgba(0, 0, 0, 0.28);
 }
-.lift-btn.here .lift-key, .lift-btn.lit .lift-key { box-shadow: 0 0 0 3px #ffb04a, 0 0 0 4px #7a4a1a, 0 0 12px 3px rgba(255, 160, 60, 0.55); color: #ffd9a0; }
+.lift-btn.here .lift-key { box-shadow: 0 0 0 2px #2b86ff, 0 0 8px 2px rgba(43, 134, 255, 0.55); }
+.lift-btn.lit .lift-key { background: #dff0ff; color: #0d2b55; box-shadow: 0 0 0 2px #2b86ff, 0 0 14px 4px rgba(43, 134, 255, 0.7); }
 .lift-btn.here { cursor: default; }
-.lift-name { font-family: var(--ui); font-size: 18px; font-weight: 600; color: #1c1d20; line-height: 1.05; }
-.lift-level { font-family: var(--ui); font-size: 14px; color: #4a4c52; }
-.lift-btn.here .lift-level::after { content: ' · here'; color: #7a4a1a; }
+.lift-name { font: 600 17px/1.15 var(--ui); color: #15171b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lift-about { grid-column: 2; font: 400 14px/1.2 var(--ui); color: #34373e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lift-btn.here .lift-about { color: #0c4496; font-weight: 600; }
+.lift-level { grid-column: 3; grid-row: 1 / span 2; min-width: 2ch; text-align: right; font: 600 17px var(--brand); color: #43464d; }
 
+.lift-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
 .lift-stay {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 12px 4px 0;
-  padding: 0;
+  min-height: 38px;
+  padding: 0 8px;
   border: 0;
+  border-radius: 6px;
   background: none;
-  color: #2a2b2f;
-  font-family: var(--ui);
-  font-size: 15px;
+  color: #24262b;
+  font: 500 15px var(--ui);
   cursor: pointer;
 }
-.lift-stay .kc { font-size: 11px; padding: 1px 5px; border-radius: 3px; border: 1px solid rgba(0, 0, 0, 0.35); color: #2a2b2f; }
-.lift-stay:hover { color: #000; }
+.lift-stay[hidden] { display: none; }
+.lift-stay .kc { font-size: 11px; padding: 1px 5px; border-radius: 3px; border: 1px solid rgba(0, 0, 0, 0.4); color: #24262b; }
+.lift-stay:hover { color: #000; background: rgba(255, 255, 255, 0.28); }
+.lift-stay:focus-visible { outline: 2px solid #1d5fc4; outline-offset: -2px; }
 /* v7.2: the apartments' page when the residents' list didn't come: its retry */
-.lift-note { padding: 10px 6px; font-family: var(--ui); font-size: 15px; line-height: 1.35; color: #2a2b2f; }
+.lift-note { padding: 10px 6px; font: 400 15px/1.35 var(--ui); color: #24262b; }
 .lift-retry { margin-left: 6px; padding: 4px 12px; font: 600 14px var(--ui); color: #1c1d20; background: rgba(255, 255, 255, 0.5); border: 1px solid rgba(0, 0, 0, 0.3); border-radius: 4px; cursor: pointer; }
 .lift-retry:hover { background: rgba(255, 255, 255, 0.8); }
-@media (pointer: coarse) { .lift-retry { min-height: 44px; } }
-
-/* the ride */
-.lift-ride {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 14px;
-  background: #04060a;
-  opacity: 0;
-  transition: opacity 0.38s ease;
-  z-index: 45;
-  pointer-events: none;
+@media (pointer: coarse) {
+  .lift-retry, .lift-stay { min-height: 44px; }
+  .lift-stay .kc { display: none; }
 }
-.lift-ride.dark { opacity: 1; }
-.lift-ride.leaving { transition-duration: 0.55s; }
-.lift-ride-display {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 14px 26px;
-  border-radius: 4px;
-  background: #070b13;
-  box-shadow: inset 0 0 0 3px #33425e, inset 0 0 0 5px #111a2b, 0 0 40px rgba(80, 140, 255, 0.08);
+/* a short screen (a phone on its side): two columns, the floors still top to bottom in each */
+@media (max-height: 560px) {
+  .lift-panel { width: min(590px, calc(100vw - 32px)); right: max(16px, env(safe-area-inset-right)); padding: 10px 12px 6px; }
+  .lift-head { margin-bottom: 5px; }
+  .lift-floors:not(.residents) { grid-template-rows: repeat(4, auto); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); column-gap: 8px; }
+  .lift-foot { margin-top: 2px; }
 }
-.lift-ride-floor {
-  min-width: 2.2ch;
-  text-align: right;
-  font-family: var(--meter);
-  font-size: 54px;
-  color: #ffa53a;
-  text-shadow: 0 0 10px rgba(255, 150, 40, 0.6);
-}
-.lift-ride-arrow { width: 0; height: 0; border-left: 16px solid transparent; border-right: 16px solid transparent; }
-.lift-ride-arrow.up { border-bottom: 24px solid #ffa53a; filter: drop-shadow(0 0 6px rgba(255, 150, 40, 0.6)); }
-.lift-ride-arrow.down { border-top: 24px solid #ffa53a; filter: drop-shadow(0 0 6px rgba(255, 150, 40, 0.6)); }
-.lift-ride-arrow.stopped { opacity: 0.2; filter: none; }
-.lift-ride-name { font-family: var(--display); font-size: 18px; color: rgba(214, 226, 248, 0.86); font-weight: 700; }
-
 @media (max-width: 520px) {
-  .lift-panel { right: 16px; left: 16px; width: auto; top: auto; bottom: 110px; transform: none; }
+  .lift-panel { right: 12px; left: 12px; width: auto; top: auto; bottom: max(14px, env(safe-area-inset-bottom)); transform: none; }
   @keyframes lift-in { from { opacity: 0; transform: translateY(12px); } }
   @keyframes lift-out { to { opacity: 0; transform: translateY(12px); } }
-  .lift-ride-floor { font-size: 42px; }
 }
-/* Reduce flashing & motion: the panel just appears, the dark comes at once */
+/* Reduce flashing & motion: the panel just appears */
 body.calm .lift-panel, body.calm .lift-panel.closing { animation: none; }
-body.calm .lift-ride { transition-duration: 0.12s; }
+
+/* the last picture of the car you got into, over the view while the other floor's first is drawn */
+.lift-dissolve { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: opacity 0.34s ease; }
+.lift-dissolve.going { opacity: 0; }
+/* nobody's name shows through the doors */
+#labels { transition: opacity 0.2s; }
+body.lift-shut #labels { opacity: 0; }
 
 /* the map out of the casino (map.ts) */
 .city-map-body .map-svg.city-map { max-height: 62vh; width: auto; max-width: 100%; margin: 0 auto; }

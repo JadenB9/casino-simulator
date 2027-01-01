@@ -793,6 +793,11 @@ export class Player {
     this.shrunk = bone;
   }
 
+  /** 2.2: the camera is at your eyes while the controls are lent out (riding the elevator): your head isn't in it. */
+  hideHead(on: boolean): void {
+    if (!this.enabled) this.shrinkHead(on);
+  }
+
   /** The view changed (F, or Settings): swing to it; the follow camera keeps to its own pitch range. */
   private viewChanged(): void {
     this.showing = null;

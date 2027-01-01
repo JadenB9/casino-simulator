@@ -3,6 +3,9 @@
 // them; behind each opening a car panelled in wood with a mirror, a brass rail and a lit ceiling;
 // and the doors, two panels to a car that part in the middle and slide into the piers.
 //
+// 2.2: each door has a frosted window the floors' light goes by behind, and the car a display over
+// its doors (liftface.ts).
+//
 // The static pieces go into the zone's Batch (for the casino, the floor's own, in the lobby's
 // room, so they cost no draw calls of their own and hide with the lobby); the door panels are one
 // instanced mesh for the bank, and the indicators and the cars' button panels one mesh with one
@@ -15,7 +18,10 @@ import type { GlowMerge } from '../lighting.ts';
 import type { Mats } from '../materials.ts';
 import type { Collider, Box } from '../collision.ts';
 import { GLOW } from '../lighting.ts';
-import { CAR_DEPTH_CM, CAR_DOOR_CM, CAR_PITCH_CM, carCentre, floorOf, type LiftBank } from '../../../../shared/src/lifts.ts';
+import { CAR_DEPTH_CM, CAR_DOOR_CM, CAR_PITCH_CM, carCentre, type LiftBank } from '../../../../shared/src/lifts.ts';
+import { LIVE_RATIO, PLATE, SIGN, glassMaterial, liveDisplay, paneGeometry } from './liftface.ts';
+
+export { panelTexture } from './liftface.ts';
 
 /** Metres: the pitch of the cars, their door openings, how deep they are. */
 export const PITCH = CAR_PITCH_CM / 100;
@@ -40,6 +46,9 @@ const OPEN_S = 0.7;
 const CLOSE_S = 1.3;
 /** A door the sensor opened stays open this long after nobody is there. */
 const DWELL_S = 1.6;
+/** A door's window: wide, high, its foot (m); the leaf's thickness. */
+const PANE = { w: 0.2, h: 1.3, y: 0.74 } as const;
+const LEAF = 0.035;
 
 export interface CarBox {
   /** The car's floor, world metres (a rect, axis-aligned since banks face along x or z). */
@@ -102,6 +111,7 @@ export class Bank implements Lift {
   private called: number[] = [];
   private readonly doorBoxes: Box[] = [];
   private readonly doors: THREE.InstancedMesh;
+  private readonly panes: THREE.InstancedMesh;
   private readonly local: THREE.Matrix4;
   private readonly centres: { x: number; z: number }[] = [];
   private readonly m = new THREE.Matrix4();
@@ -200,36 +210,48 @@ export class Bank implements Lift {
       const cc = carCentre(spec, i);
       this.centres.push({ x: cc.x / 100, z: cc.z / 100 });
     }
-    // the indicators over the doors (the floor's letter and the arrows) and each car's button
-    // panel inside, beside its door: one mesh, one canvas (panels(): top half the indicator,
-    // bottom half the car panel)
+    // the signs over the doors and each car's plate of buttons inside, beside its door: one mesh,
+    // one canvas (liftface.ts); over the doors inside, the display that counts
     const planes: THREE.BufferGeometry[] = [];
+    const live: THREE.BufferGeometry[] = [];
     for (let i = 0; i < N; i++) {
       const c = cx(i);
-      const ind = new THREE.PlaneGeometry(0.56, 0.2);
-      remapUv(ind, 0, 0.5, 1, 1);
+      const ind = new THREE.PlaneGeometry(SIGN.wide, SIGN.high);
+      remapUv(ind, SIGN.u, SIGN.v, 1, 1);
       ind.translate(c, DOOR_H + 0.3, 0.038);
       planes.push(ind);
-      const cop = new THREE.PlaneGeometry(0.25, 0.35);
-      remapUv(cop, 0, 0, 0.36, 0.5);
+      const cop = new THREE.PlaneGeometry(PLATE.wide, PLATE.high);
+      remapUv(cop, 0, 0, PLATE.u, 1);
       cop.rotateY(Math.PI);
-      cop.translate(c + DOOR_W / 2 + 0.2, 1.28, -FRONT - 0.006);
+      cop.translate(c - DOOR_W / 2 - 0.13, 1.32, -FRONT - 0.006);
       planes.push(cop);
+      const d = new THREE.PlaneGeometry(0.15 * LIVE_RATIO, 0.15);
+      d.rotateY(Math.PI);
+      d.translate(c, (DOOR_H + CAR_H) / 2, -FRONT - 0.006);
+      live.push(d);
     }
     const merged = mergePlanes(planes);
     merged.applyMatrix4(L);
-    const signs = new THREE.Mesh(merged, new THREE.MeshBasicMaterial({ map: panels, color: new THREE.Color(1, 1, 1).multiplyScalar(1.35) }));
+    const signs = new THREE.Mesh(merged, new THREE.MeshBasicMaterial({ map: panels, color: new THREE.Color(1, 1, 1).multiplyScalar(1.15) }));
+    (signs.material as THREE.Material).name = 'lift-signs';
     signs.name = 'lift-panels';
-    this.group.add(signs);
+    const display = new THREE.Mesh(mergePlanes(live).applyMatrix4(L), liveDisplay().material);
+    display.name = 'lift-live';
+    this.group.add(signs, display);
 
     // the doors: two brushed panels a car, parted from the middle
-    const panelGeo = new THREE.BoxGeometry(DOOR_W / 2 + 0.01, DOOR_H - 0.01, 0.035);
+    const panelGeo = new THREE.BoxGeometry(DOOR_W / 2 + 0.01, DOOR_H - 0.01, LEAF);
     this.doors = new THREE.InstancedMesh(panelGeo, mats.get(opts.door), N * 2);
     this.doors.name = 'lift-doors';
     this.doors.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.group.add(this.doors);
+    // the windows ride on the doors (the same places, so nothing more to move)
+    this.panes = new THREE.InstancedMesh(paneGeometry(PANE.w, PANE.h, PANE.y - DOOR_H / 2, LEAF, 'both', -DOOR_H / 2), glassMaterial(), N * 2);
+    this.panes.name = 'lift-glass';
+    this.panes.instanceMatrix = this.doors.instanceMatrix;
+    this.group.add(this.doors, this.panes);
     this.writeDoors();
     this.doors.computeBoundingSphere();
+    this.panes.boundingSphere = this.doors.boundingSphere;
 
     // what the walker and the camera bump into
     const wbox = (x0: number, x1: number, z0: number, z1: number, top: number, o: { walk?: boolean; cam?: boolean; bottom?: number } = {}) => {
@@ -359,6 +381,7 @@ export class Bank implements Lift {
 
   dispose(): void {
     this.doors.geometry.dispose();
+    this.panes.geometry.dispose();
     this.group.removeFromParent();
   }
 }
@@ -383,74 +406,4 @@ function mergePlanes(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
   out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   return out;
-}
-
-/**
- * The canvas behind the indicators and the car panels: the top half the indicator over the doors
- * (the floor's letter in amber segments, up and down arrows), the bottom-left a brushed plate
- * with the floors' buttons, this floor's ring lit.
- */
-export function panelTexture(zone: LiftBank['zone']): THREE.CanvasTexture {
-  const W = 512;
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = W;
-  const g = c.getContext('2d')!;
-  const here = floorOf(zone);
-  // indicator: dark glass, a bronze bezel, the letter
-  g.fillStyle = '#6a4a2a';
-  g.fillRect(0, 0, W, W / 2);
-  g.fillStyle = '#0a0706';
-  g.fillRect(8, 8, W - 16, W / 2 - 16);
-  g.fillStyle = '#ffa53a';
-  g.font = `700 ${Math.round(W * 0.26)}px DSEG7, ui-monospace, monospace`;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillText(here.key, W / 2, W / 4 + 4);
-  const arrow = (x: number, up: boolean, on: boolean) => {
-    g.fillStyle = on ? '#ffb04a' : '#3a2412';
-    g.beginPath();
-    const y = W / 4;
-    const s = up ? -1 : 1;
-    g.moveTo(x - 26, y - s * 16);
-    g.lineTo(x + 26, y - s * 16);
-    g.lineTo(x, y + s * 22);
-    g.closePath();
-    g.fill();
-  };
-  arrow(76, true, zone !== 'roof');
-  arrow(W - 76, false, zone !== 'ground');
-  // the car panel (bottom-left, 0.36 x 0.5 of the canvas: 184 x 256 px)
-  const px = 0;
-  const py = W / 2;
-  const pw = Math.round(W * 0.36);
-  const ph = W / 2;
-  g.fillStyle = '#9a9ca2';
-  g.fillRect(px, py, pw, ph);
-  for (let y = py; y < py + ph; y += 2) {
-    g.fillStyle = y % 4 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)';
-    g.fillRect(px, y, pw, 1);
-  }
-  g.strokeStyle = '#5a5c62';
-  g.lineWidth = 4;
-  g.strokeRect(px + 2, py + 2, pw - 4, ph - 4);
-  const floors = ['R', 'C', 'G'];
-  floors.forEach((k, i) => {
-    const bx = px + pw / 2;
-    const by = py + 60 + i * 64;
-    g.beginPath();
-    g.arc(bx, by, 22, 0, Math.PI * 2);
-    g.fillStyle = '#2a2b2e';
-    g.fill();
-    g.lineWidth = 4;
-    g.strokeStyle = k === here.key ? '#ffb04a' : '#c8cacf';
-    g.stroke();
-    g.fillStyle = '#e8e9ec';
-    g.font = '600 24px "Barlow Condensed", Arial, sans-serif';
-    g.fillText(k, bx, by + 1);
-  });
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
 }

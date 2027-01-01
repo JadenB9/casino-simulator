@@ -11,7 +11,7 @@ through `world.useFloor(link)` (app/boot.ts).
 (`ZONES`, centimetres). `world.zone` is the zone the walker stands in; only it is drawn:
 
 - In the casino nothing of the city exists until you first go there. `city.prepare(zone)` builds a
-  zone (ground.ts, roof.ts) and compiles its shaders; the ride does it behind the dark.
+  zone (ground.ts, roof.ts) and compiles its shaders; the ride does it once its doors are shut.
 - Out of the casino its own pieces (the building's batch and glows, signs, directories, furniture,
   props, stations, staff, mannequins, the floor's crew) are hidden, its doorway culling and its
   rooms' lights stand still, and the zone's light replaces the rooms' (`City.light`: the lobby's
@@ -36,14 +36,19 @@ for anyone at its doorway or in the car (a sensor), stays open a moment after, a
 nobody's there, or at once when that car is taking someone.
 
 - In front of a closed car: `E · Call the elevator` opens it. Walk in: `E · Choose a floor`
-  opens the car's panel (ride.ts): the floors top to bottom, this one lit; R, C or G (or 1-3, the
-  arrows and Enter), Esc keeps the doors open. Touch: the action button, then tap a floor.
-- The ride: the walker stands in the middle of the car facing the doors, the camera goes to the
-  car's back corner, the doors close, the floor socket is asked (`lift`), and the view goes dark
-  with the indicator counting the floors (DSEG7, the arrow the way you go). The server's `tp` puts
-  you in the other bank's car; when the count ends the dark lifts, the chime rings, the doors open
-  and you walk out. `lift.no` (not at the doors, at a table, held by security) reopens the doors
-  with the floor's words in a toast.
+  opens the car's panel (ride.ts): the floors top to bottom with what there is to do on each, this
+  one lit; their letters (or 1-8, the arrows and Enter) go. A phone on its side gets two columns.
+  In a car the camera looks over your shoulder instead of following you: there's no room behind you.
+- The ride (2.2) happens in the car, with no cut and no dark: you and the camera ease to your places
+  (the first free one, if others are in it), the doors close, the floor socket is asked (`lift`),
+  and the car sets off on its answer (travel.ts: gently off, past the storeys, and to a stop level
+  with one, however long the other floor takes to get ready). The frosted windows in the doors show
+  the floors' light go by, the display over them counts, the plate beside them has your button lit
+  (liftface.ts). At speed `tp` puts you in the other bank's car: a picture of the last frame lies
+  over the view and fades once the new floor's first frames are drawn (`Dissolve`). There, the chime
+  rings, the doors open, you're free, and the camera comes round behind you as you walk out.
+  `lift.no` (not at the doors, at a table, held by security) reopens the doors with the reason in
+  words.
 - `tp` outside a ride (security taking you to the jail, letting you go) moves you at once: off
   any seat, the camera behind you, the zone switched.
 - Sounds (sound.ts) are made on the game's audio context: the chime, the doors, the ride's hum.
