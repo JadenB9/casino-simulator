@@ -33,6 +33,7 @@ the way put right.
 - On a phone an invitation is half as tall, and makes room for the other notices.
 - On an iPhone the Hold'em table's menu no longer covers Leave, Plinko's outer bins no longer run into each
   other, and Tower's ladder and Rock Paper Scissors show their numbers and name whole.
+- The sign-in page links to the site's privacy page, and the icon on a phone's home screen has a background.
 - Smaller things: the top blinds, the buy-in amounts and the bingo hall's lists fit their boxes; the slot
   rows are lined on the inside; furniture you already have a better one of says so.
 

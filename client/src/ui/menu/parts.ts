@@ -112,7 +112,7 @@ export function siteLink(label: string, href: string, cls = ''): HTMLAnchorEleme
 /** What the chips are worth: on the login screen, and on the menu a returning player opens to. */
 export function playMoneyNote(): HTMLElement {
   const p = el('p', 'play-note', 'Play money only. Nothing here can be bought, cashed out or won. For adults. ');
-  p.append(siteLink('Terms', '/terms#casino'), ' · ', siteLink('Credits', '/credits#art'));
+  p.append(siteLink('Terms', '/terms#casino'), ' · ', siteLink('Privacy', '/privacy#apps'), ' · ', siteLink('Credits', '/credits#art'));
   return p;
 }
 
