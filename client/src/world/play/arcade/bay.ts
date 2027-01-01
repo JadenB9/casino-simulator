@@ -56,22 +56,24 @@ export const local = (m: THREE.Matrix4, x: number, y: number, z: number, out: TH
 const _c = new THREE.Vector3();
 const _n = new THREE.Vector3();
 const _u = new THREE.Vector3();
+const _r = new THREE.Vector3();
 const _to = new THREE.Vector3();
 
 /**
  * The camera square before something w by h (m) so that it fills what's free of the view: under the
  * heads-up line, over the controls. `c` its middle, `n` toward the eye, `u` up, in the machine's frame.
  */
-export function fill(cam: THREE.PerspectiveCamera, m: THREE.Matrix4, c: [number, number, number], n: [number, number, number], w: number, h: number, room: { top: number; bottom: number; k: number }): void {
+export function fill(cam: THREE.PerspectiveCamera, m: THREE.Matrix4, c: [number, number, number], n: [number, number, number], w: number, h: number, room: { top: number; bottom: number; left: number; right: number; k: number }): void {
   const H = innerHeight;
   const free = H - room.top - room.bottom;
-  const ppm = Math.min(free / h, (innerWidth - 20) / w);
+  const ppm = Math.min(free / h, (innerWidth - room.left - room.right - 20) / w);
   const d = H / (2 * Math.tan((cam.fov * Math.PI) / 360) * ppm);
   _c.set(...c).applyMatrix4(m);
   _n.set(...n).transformDirection(m);
   _u.set(0, 1, 0).addScaledVector(_n, -_n.y).normalize();
   // its middle goes where the free part's is
   _c.addScaledVector(_u, -(H / 2 - (room.top + free / 2)) / ppm);
+  _c.addScaledVector(_r.crossVectors(_u, _n), (room.right - room.left) / 2 / ppm);
   _to.copy(_c).addScaledVector(_n, d);
   cam.position.lerp(_to, room.k);
   _look.lerp(_c, room.k);
@@ -87,6 +89,9 @@ export function lookFrom(cam: THREE.PerspectiveCamera): void {
 export class Room {
   top = 60;
   bottom = 120;
+  /** On a phone held sideways the view goes between your balance and the menu. */
+  left = 0;
+  right = 0;
   k = 1;
   private t = 0;
   private age = 0;
@@ -96,7 +101,11 @@ export class Room {
   private look(): void {
     const r = this.st.card.getBoundingClientRect();
     this.bottom = Math.max(0, innerHeight - r.top) + 8;
-    this.top = innerHeight < 480 ? 8 : 62;
+    const menu = innerHeight < 480 ? document.querySelector('.hud-online')?.getBoundingClientRect().left : undefined;
+    const between = !!menu && menu > 380;
+    this.top = between ? 8 : 62;
+    this.left = between ? 128 : 0;
+    this.right = between ? innerWidth - menu : 0;
   }
   update(dt: number): this {
     this.age += dt;

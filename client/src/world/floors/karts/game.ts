@@ -331,6 +331,7 @@ export class Karts implements Game {
     m.lapAt = null;
     m.count = 99;
     this.done = null;
+    this.hud?.tell('You’re on the grid. Watch the lights.');
     this.place(0);
     this.ahead();
   }
