@@ -77,15 +77,51 @@ function runs(l: Line, side: 1 | -1, off: (s: number) => number, step: number, t
   return out.filter((e) => e.x.length > 1);
 }
 
+/**
+ * Between the track and the pit lane, from the pit wall's ends to where the two meet, an island
+ * fills the wedge: its outline (x, z), from the wall along the track, round its nose, and back
+ * along the pit lane.
+ */
+export function islands(): [number, number][][] {
+  return ([1, -1] as const).map((way) => {
+    const to = way > 0 ? PIT_WALL.z0 + 0.02 : PIT_WALL.z1 - 0.02;
+    const pit: [number, number][] = [];
+    let nose: { x: number; z: number; r: number; a: number } | null = null;
+    for (let s = way > 0 ? 0 : PITLANE.length; s > -1 && s < PITLANE.length + 1; s += way * 0.05) {
+      const p = along(PITLANE.line, s, -PITLANE.right(s));
+      const gap = project(TRACK.line, p.x, p.z).d - TRACK.half;
+      if (gap < 0.32) continue;
+      // (the way from its middle to the lane's edge)
+      nose ??= { x: p.x - (Math.cos(p.yaw) * gap) / 2, z: p.z + (Math.sin(p.yaw) * gap) / 2, r: gap / 2, a: Math.atan2(-Math.sin(p.yaw) * way, Math.cos(p.yaw)) };
+      if ((to - p.z) * way <= 0) {
+        pit.push([p.x, to]);
+        break;
+      }
+      const last = pit.at(-1);
+      if (!last || Math.hypot(last[0] - p.x, last[1] - p.z) > 0.3) pit.push([p.x, p.z]);
+    }
+    const n = nose!;
+    const edge = along(TRACK.line, 0, TRACK.half).x;
+    const round = Array.from({ length: 7 }, (_, i): [number, number] => {
+      // from facing the track, by way of its tip, to facing the lane
+      const a = -Math.PI + ((n.a + Math.PI) * i) / 6;
+      return [n.x + Math.cos(a) * n.r, n.z + Math.sin(a) * n.r * way];
+    });
+    round[0] = [edge, round[0]![1]];
+    return [[edge, to], ...round, ...pit.slice(1)];
+  });
+}
+/** Is a point in the wedge, or the wall between its ends? */
+const between = (x: number, z: number) => x > PIT_WALL.x0 - 0.6 && x < PIT_WALL.x1 + 0.6 && z > V(17.2) && z < V(46);
+
 /** Every barrier of the floor. The bays' side of the pit lane has a kerb in place of one. */
 export function barriers(step = 0.6): Edge[] {
-  const wall = (x: number, z: number) => x > PIT_WALL.x0 - 0.6 && x < PIT_WALL.x1 + 0.6 && z > PIT_WALL.z0 && z < PIT_WALL.z1;
   const bays = (s: number) => PITLANE.left(s) > 2.5;
   return joined([
-    ...runs(TRACK.line, 1, () => TRACK.half, step, true, (x, z) => inPit(x, z) || wall(x, z)),
+    ...runs(TRACK.line, 1, () => TRACK.half, step, true, (x, z) => inPit(x, z) || between(x, z)),
     ...runs(TRACK.line, -1, () => TRACK.half, step, true, () => false),
     ...runs(PITLANE.line, 1, (s) => PITLANE.left(s), step / 2, false, (x, z, s) => inTrack(x, z) || bays(s)),
-    ...runs(PITLANE.line, -1, (s) => PITLANE.right(s), step / 2, false, (x, z) => inTrack(x, z) || wall(x, z)),
+    ...runs(PITLANE.line, -1, (s) => PITLANE.right(s), step / 2, false, (x, z) => inTrack(x, z) || between(x, z)),
   ]);
 }
 

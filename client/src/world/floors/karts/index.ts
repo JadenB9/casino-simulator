@@ -23,7 +23,7 @@ import { RecordWall, finishFloor, neon, own, sky, tube, type NeonWord } from '..
 import { Karts } from './game.ts';
 import { Staff } from '../staff.ts';
 import { BOARDS, INK, LIME, LapBoard, ORANGE, WHITE, arrowTexture, boardTexture, rubberFloor, rubberTexture, trackTexture, wallTexture } from './art.ts';
-import { BENDS, HALL, LOBBY, PIT_WALL, THICK, TUNNEL, U, V, barriers, inPit, strip, swept, type Edge } from './shape.ts';
+import { BENDS, HALL, LOBBY, PIT_WALL, THICK, TUNNEL, U, V, barriers, inPit, islands, strip, swept, type Edge } from './shape.ts';
 import { Fleet, helmetGeometry, kartPaint, stackGeometry } from './kart.ts';
 
 const soot: Look = { of: 'plain', tint: '#0a0b0d', rough: 0.9 };
@@ -222,6 +222,51 @@ export function buildKarts(mats: Mats, col: Collider, quality: Quality): ZoneBui
     }
     kit.solid(W.x0, W.x1, W.z0, W.z1, W.height, { cam: false });
   }
+  // the islands at its ends, a light round them, a bright top
+  for (const line of islands()) {
+    const flat = (by: number) => {
+      // (drawn in by so much, toward the wall's middle line)
+      const s = new THREE.Shape();
+      line.forEach(([x, z], i) => {
+        const a = line[(i + line.length - 1) % line.length]!;
+        const b = line[(i + 1) % line.length]!;
+        const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        const way = line[0]![1] > line[4]![1] ? 1 : -1;
+        const end = i === 0 || i === line.length - 1;
+        const px = end ? x + (i ? -by : by) : x - ((b[1] - a[1]) / d) * by * way;
+        const pz = end ? z : z + ((b[0] - a[0]) / d) * by * way;
+        if (i) s.lineTo(px, -pz);
+        else s.moveTo(px, -pz);
+      });
+      return s;
+    };
+    const slab = (by: number, y0: number, y1: number, look: Look) => {
+      const g = new THREE.ExtrudeGeometry(flat(by), { depth: y1 - y0, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, y0, 0);
+      skin.add(g, look);
+      g.dispose();
+    };
+    slab(0, -0.02, 0.33, graphite);
+    slab(0.03, 0.33, 0.38, graphite);
+    slab(0, 0.38, 0.525, white);
+    slab(0.06, 0.525, 0.545, orangeV);
+    for (let i = 0; i + 1 < line.length; i++) {
+      const [ax, az] = line[i]!;
+      const [bx, bz] = line[i + 1]!;
+      const len = Math.hypot(bx - ax, bz - az);
+      const g = new THREE.BoxGeometry(0.012, 0.034, len + 0.004);
+      const way = line[0]![1] > line[4]![1] ? 1 : -1;
+      kit.glow.add(g, cool, put((ax + bx) / 2 + (-(bz - az) / len) * 0.02 * way, 0.355, (az + bz) / 2 + ((bx - ax) / len) * 0.02 * way, Math.atan2(bx - ax, bz - az)));
+      g.dispose();
+    }
+    // (walked round, not through)
+    const zs = line.map((p) => p[1]);
+    const z0 = Math.min(...zs);
+    const z1 = Math.max(...zs);
+    for (let z = z0; z < z1 - 0.01; z += 0.5) {
+      const near = line.filter((p) => p[1] > z - 0.3 && p[1] < z + 0.8).map((p) => p[0]);
+      if (near.length) kit.solid(line[0]![0], Math.max(line[0]![0] + 0.3, ...near), z, Math.min(z1, z + 0.5), 0.55, { cam: false });
+    }
+  }
   // the kerb at the back of the bays, each kart's place painted out, its number behind it
   {
     const x = U(68.55);
@@ -251,8 +296,8 @@ export function buildKarts(mats: Mats, col: Collider, quality: Quality): ZoneBui
     }
     const p = along(l, s, (a + b) / 2);
     col.box(p.x, p.z, a - b + 0.6, 0.3, p.yaw, 1.6, { cam: false });
-    for (const d of [a + 0.24, b - 0.24]) {
-      const q = along(l, s, d);
+    const tip = islands()[way > 0 ? 0 : 1]![4]!;
+    for (const q of [along(l, s, a + 0.24), { x: tip[0], z: tip[1] + way * 0.2 }]) {
       kit.cylinder('steel', q.x, q.z, 0.05, 0.5, 1.02, high ? 12 : 8);
       kit.light(way > 0 ? orange : lime, q.x, 1.09, q.z, 0.085, 0.13, 0.085);
     }
@@ -302,13 +347,14 @@ export function buildKarts(mats: Mats, col: Collider, quality: Quality): ZoneBui
   wall(HALL.x1, HALL.x1 + T, LOBBY.z0, LOBBY.z1, H, LOBBY.height);
   // (a hand's breadth inside the shell, so nothing shares a plane with it)
   const E = 0.012;
-  pane(HALL.x0, HALL.z0 + E, HALL.x1, HALL.z0 + E, 0, H, 4);
+  // (each starts where its ends cut through bars, never through the name or the track: those are 8-21 and 39-49 m along)
+  pane(HALL.x0, HALL.z0 + E, HALL.x1, HALL.z0 + E, 0, H, 22.4);
   pane(HALL.x1, HALL.z1 - E, TUNNEL.x1, HALL.z1 - E, 0, H, 0.4);
-  pane(TUNNEL.x0, HALL.z1 - E, HALL.x0, HALL.z1 - E, 0, H, 30);
+  pane(TUNNEL.x0, HALL.z1 - E, HALL.x0, HALL.z1 - E, 0, H, 32.4);
   pane(TUNNEL.x1, HALL.z1 - E, TUNNEL.x0, HALL.z1 - E, TUNNEL.height, H, 24.8);
-  pane(HALL.x0 + E, HALL.z1, HALL.x0 + E, HALL.z0, 0, H, 5.4);
-  pane(HALL.x1 - E, HALL.z0, HALL.x1 - E, LOBBY.z0, 0, H, 0);
-  pane(HALL.x1 - E, LOBBY.z1, HALL.x1 - E, HALL.z1, 0, H, 0);
+  pane(HALL.x0 + E, HALL.z1, HALL.x0 + E, HALL.z0, 0, H, 23);
+  pane(HALL.x1 - E, HALL.z0, HALL.x1 - E, LOBBY.z0, 0, H, 26.4);
+  pane(HALL.x1 - E, LOBBY.z1, HALL.x1 - E, HALL.z1, 0, H, 25.6);
   skin.box(soot, HALL.x0 - T, HALL.x1 + T, H, H + 0.1, HALL.z0 - T, HALL.z1 + T, 'Y');
   // a line of light where the walls meet the ceiling, and one low along them
   const around: [number, number, number, number][] = [
@@ -480,8 +526,6 @@ export function buildKarts(mats: Mats, col: Collider, quality: Quality): ZoneBui
       const p = along(line, s, b.way * (TRACK.half + THICK + 0.33));
       stack(p.x, p.z, 3);
     }
-    // and where the pit lane leaves the track
-    for (const [u, v] of [[61.05, 21.3], [61.05, 41.7]] as const) stacks.push({ x: U(u), z: V(v), c: LIME, a: 1, tall: 4 });
   }
   for (const tall of [3, 4]) {
     const list = stacks.filter((s) => s.tall === tall);
@@ -513,6 +557,10 @@ export function buildKarts(mats: Mats, col: Collider, quality: Quality): ZoneBui
       const k = n++ % BOARDS.length;
       for (let i = 0; i < u.count; i++) u.setY(i, 1 - (k + 1 - u.getY(i)) / BOARDS.length);
       parts.push(g);
+      const rear = new THREE.PlaneGeometry(4, 0.8).applyMatrix4(at.clone().multiply(put(0, 0, -0.038, Math.PI))).toNonIndexed();
+      const ru = rear.getAttribute('uv') as THREE.BufferAttribute;
+      for (let i = 0; i < ru.count; i++) ru.setY(i, 1 - (k + 1 - ru.getY(i)) / BOARDS.length);
+      parts.push(rear);
       const back = new THREE.BoxGeometry(4.06, 0.86, 0.03);
       skin.add(back, ink, put(p.x, 0.98, p.z, ry, -0.12).multiply(put(0, 0, -0.019)));
       back.dispose();
@@ -625,8 +673,8 @@ export function buildKarts(mats: Mats, col: Collider, quality: Quality): ZoneBui
     const g = merge([
       [U(68.75), B.x1, B.z0, B.z1],
       // (beside the bays, where the pit lane's barrier stands off from the lobby)
-      [B.x0, U(68.75), B.z0, BAYS.z0 - 1.7],
-      [B.x0, U(68.75), BAYS.z0 + 9 * BAYS.pitch + 1.7, B.z1],
+      [B.x0, U(68.75), B.z0, BAYS.z0 + 0.2],
+      [B.x0, U(68.75), BAYS.z0 + 9 * BAYS.pitch - 0.2, B.z1],
     ].map(([x0, x1, z0, z1]) => {
       const q = new THREE.PlaneGeometry(x1! - x0!, z1! - z0!).rotateX(-Math.PI / 2).translate((x0! + x1!) / 2, -0.008, (z0! + z1!) / 2);
       const u = q.getAttribute('uv') as THREE.BufferAttribute;
@@ -782,10 +830,10 @@ function lobby(kit: Kit, group: THREE.Group, high: boolean, c: Glows) {
   {
     const H = B.height;
     const E = 0.012;
-    c.pane(B.x0 + 0.2, B.z0 + E, B.x1, B.z0 + E, 0, H, 24.8);
+    c.pane(B.x0 + 0.2, B.z0 + E, B.x1, B.z0 + E, 0, H, 23.8);
     c.pane(B.x1 - E, B.z0, B.x1 - E, V(33) - bankSpan(LIFTS.karts.cars) / 2, 0, H, 24.8 + 20.9 - 17.2);
-    c.pane(B.x1 - E, V(33) + bankSpan(LIFTS.karts.cars) / 2, B.x1 - E, B.z1, 0, H, 0.9);
-    c.pane(B.x1, B.z1 - E, B.x0 + 0.2, B.z1 - E, 0, H, 24.8 + 2);
+    c.pane(B.x1 - E, V(33) + bankSpan(LIFTS.karts.cars) / 2, B.x1 - E, B.z1, 0, H, 4.5);
+    c.pane(B.x1, B.z1 - E, B.x0 + 0.2, B.z1 - E, 0, H, 22);
   }
 
   // the floor's stripes: from the elevators out to the karts, like a pit box

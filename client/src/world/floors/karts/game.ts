@@ -391,7 +391,9 @@ export class Karts implements Game {
   /** Nobody of that id drives any more: their body is their own again. */
   private drop(id: number): void {
     if (!this.drivers.delete(id)) return;
-    if (id > 0) this.host.body(id)?.hold(null);
+    const b = id > 0 ? this.host.body(id) : undefined;
+    b?.hold(null);
+    if (b) b.inKart = false;
   }
 
   left(): void {
@@ -963,6 +965,7 @@ export class Karts implements Game {
         let b = this.crew[k]!;
         if (!b) {
           b = this.crew[k] = this.host.characters.create(HOUSE_LOOKS[k]!, `${HOUSE_DRIVERS[k]!.name} (bot)`) as Person;
+          b.inKart = true;
           this.group.add(b.root);
         }
         d.body = b;
@@ -977,6 +980,7 @@ export class Karts implements Game {
         const b = this.host.body(u.who);
         d.body = b ?? null;
         if (b) {
+          b.inKart = true;
           b.hold(d.wheel.turn(u.steer, side), 0.01);
           if (u.who !== this.host.me) {
             b.root.position.set(u.x, 0, u.z);

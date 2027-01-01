@@ -42,6 +42,13 @@ describe('driving a kart', () => {
     expect(k.v).toBeLessThan(0.2);
   });
 
+  it('stays where it is between two frames of the same moment', () => {
+    const k = at(20);
+    const was = { ...k };
+    stepKart(k, { throttle: 1, steer: 1, hand: true }, 0);
+    expect(k).toEqual(was);
+  });
+
   it('never gets through a barrier, whatever hits it how', () => {
     const r = seededRng(11);
     const rnd = () => r.next32() / 2 ** 32;

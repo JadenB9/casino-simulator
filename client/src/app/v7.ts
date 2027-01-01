@@ -117,7 +117,7 @@ export class V7 {
       owned: () => session.profile?.owned ?? [],
       ui: d.ui,
       sfx: d.sfx,
-      free: () => d.free() && !this.driving.driving,
+      free: () => d.free() && !this.busy,
       character: d.character,
       knockNpc: (id) => d.law.knockNpc(id),
     });
@@ -483,9 +483,9 @@ export class V7 {
     return { object: copy, half: { x: s.footprint.width / 2, z: s.footprint.depth / 2 }, dispose() {} };
   }
 
-  /** Driving now: no punches, rides or tables meanwhile. */
+  /** Driving now (or in a kart, or at a game on the floors to play on): no punches, rides or tables meanwhile. */
   get busy(): boolean {
-    return this.driving.driving;
+    return this.driving.driving || !!this.d.world.city.play?.playing;
   }
 
   /** The HUD's online count: who's here, and where. */

@@ -88,6 +88,8 @@ const free = (d: number, left: number, right: number) => Math.max(d - left, -d -
  */
 export function stepKart(k: KartDrive, input: KartInput, dt: number, others: readonly { x: number; z: number; yaw: number; v: number; yields: boolean }[] = []): Knock {
   const out: Knock = { hard: 0, rub: false, side: 0, kart: false };
+  // (two frames in the same moment: nothing has happened yet)
+  if (!(dt > 1e-6)) return out;
   const n = Math.max(1, Math.ceil(Math.min(dt, 0.25) / STEP));
   const h = Math.min(dt, 0.25) / n;
   for (let i = 0; i < n; i++) {
