@@ -23,6 +23,8 @@ import { yawToByte } from '../../net/presence.ts';
 import { isTyping, overlayCount } from '../../ui/keyboard.ts';
 import { toast } from '../../ui/kit.ts';
 import { lerpAngle, smooth } from './rounds.ts';
+import { settle } from '../repose.ts';
+import type { Person } from '../characters.ts';
 
 /** What sitting needs from the floor socket (FloorLink fits). */
 export interface SeatLink {
@@ -34,6 +36,8 @@ export interface SeatLink {
 
 /** A seat's prompt shows within this of it (m). */
 const REACH = 1.2;
+/** … and by how much from a lounger, a ring or the tub, which are long or out on the water. */
+const REACH_LONG = 1.9;
 /** Seconds to get onto a seat, and off it. */
 const ON_S = 0.42;
 const OFF_S = 0.32;
@@ -127,10 +131,10 @@ export class Seating {
     const me = this.link?.you?.id ?? null;
     for (const s of this.seats) {
       const d = Math.hypot(s.x - p.x, s.z - p.z) - 0.35;
-      if (d > REACH) continue;
+      if (d > (s.repose ? REACH_LONG : REACH)) continue;
       const holder = this.book.holder(s.id);
       if ((holder !== null && holder !== me) || (s.station && busy.has(s.station)) || this.held(s.id)) continue;
-      out.push({ key: `sit:${s.id}`, x: s.x, z: s.z, d: Math.max(0, d), label: 'Sit', use: () => this.sit(s) });
+      out.push({ key: `sit:${s.id}`, x: s.x, z: s.z, d: Math.max(0, d), label: s.say ?? 'Sit', use: () => this.sit(s) });
     }
     return out;
   };
@@ -139,7 +143,7 @@ export class Seating {
   seatPoseOf(id: number): SeatPose | null {
     const seat = this.book.seatOf(id);
     const s = seat ? this.byId.get(seat) : undefined;
-    return s ? { x: s.x, z: s.z, yaw: s.yaw, sit: s.top } : null;
+    return s ? { x: s.x, z: s.z, yaw: s.yaw, sit: s.top, ...(s.y !== undefined && { y: s.y }), ...(s.repose && { repose: s.repose }) } : null;
   }
 
   /** v6 city6: more places to sit (the ground floor's and the roof's, added when first built). */
@@ -157,6 +161,7 @@ export class Seating {
     const holder = this.book.holder(s.id);
     if (holder !== null && holder !== me) return;
     this.mine = s;
+    this.player.seatY = s.y ?? null;
     this.claim(s);
     this.setAside(s.x, s.z);
     const p = this.player.position;
@@ -171,7 +176,9 @@ export class Seating {
     const s = this.mine;
     if (!s) return;
     this.mine = null;
+    this.player.seatY = null;
     this.character.sit?.(null, true);
+    if (s.repose) settle(this.character as Person, null);
     const me = this.link?.you?.id;
     if (me !== undefined) this.book.free(me);
     if (opts.send !== false) this.link?.send({ t: 'stand' });
@@ -202,7 +209,8 @@ export class Seating {
       this.player.heading = lerpAngle(g.fh, g.th, k);
       if (g.t >= g.dur) {
         this.glide = null;
-        if (g.sit && this.mine) this.character.sit?.(this.mine.top, true);
+        if (g.sit && this.mine?.repose) settle(this.character as Person, this.mine.repose, this.mine.top);
+        else if (g.sit && this.mine) this.character.sit?.(this.mine.top, true);
       }
     } else if (this.mine) {
       p.x = this.mine.x;

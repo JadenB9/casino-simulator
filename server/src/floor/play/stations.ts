@@ -4,6 +4,7 @@
 import { freshLane, laneAct, laneLeave, type LaneCtx, type LaneState } from '../../../../shared/src/play/lanes.ts';
 import { freshPool, poolAct, poolLeave, type PoolCtx, type PoolState } from '../../../../shared/src/play/pool.ts';
 import { arcadeAct, arcadeLeave, freshArcade, type ArcadeCtx, type ArcadeState } from '../../../../shared/src/play/arcade.ts';
+import { ballAct, boardAct, boardLeave, freshBall, freshBoard, freshSlide, slideAct, type BallState, type BoardState, type SlideState } from '../../../../shared/src/play/deck.ts';
 import type { Act, Station } from './index.ts';
 
 const laneCtx = (c: Act<LaneState>): LaneCtx => ({ id: c.id, name: c.name, now: c.now, rnd: c.rnd, emit: c.emit, score: (id, pins) => c.score('bowl', id, pins) });
@@ -38,4 +39,15 @@ const machines: Station<ArcadeState> = {
   idle: (s) => s.p === null,
 };
 
-export const STATIONS: readonly Station[] = [lanes as Station, tables as Station, machines as Station];
+/** The Pool Deck: the springboard, the water slide, the beach ball. */
+const board: Station<BoardState> = {
+  fits: (at) => at === 'board:1',
+  fresh: freshBoard,
+  act: (c, m) => boardAct(c.s, m, c),
+  left: (c) => boardLeave(c.s, c),
+  idle: (s) => s.p === null && s.last === null,
+};
+const slide: Station<SlideState> = { fits: (at) => at === 'slide:1', fresh: freshSlide, act: (c, m) => slideAct(c.s, m, c), idle: (s) => s.r.length === 0 };
+const ball: Station<BallState> = { fits: (at) => at === 'ball:1', fresh: freshBall, act: (c, m) => ballAct(c.s, m, c), idle: () => false };
+
+export const STATIONS: readonly Station[] = [lanes as Station, tables as Station, machines as Station, board as Station, slide as Station, ball as Station];

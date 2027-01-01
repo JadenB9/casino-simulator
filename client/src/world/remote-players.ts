@@ -15,6 +15,8 @@ import { serverNow } from '../net/clock.ts';
 import { SKIN_TONES, type Look } from '../../../shared/src/look.ts';
 import { titleOf } from '../../../shared/src/feats.ts';
 import type { EmoteId } from '../../../shared/src/protocol.ts';
+import { settle, type Repose } from './repose.ts';
+import type { Person } from './characters.ts';
 import './remote-players.css';
 
 /** Where a seated player is drawn: world metres, and rotation.y in radians. */
@@ -25,6 +27,8 @@ export interface SeatPose {
   yaw: number;
   /** The top of the chair or stool there, metres above the seat's floor; none: they stand. */
   sit?: number | null;
+  /** 2.2: laid back, afloat or soaking there (repose.ts). */
+  repose?: Repose;
 }
 
 export interface RemotePlayersOptions {
@@ -71,6 +75,8 @@ interface Drawn {
   speed: number;
   /** x/z hold last frame's drawn position (false after a seat or a hide). */
   onFloor: boolean;
+  /** 2.2: on a seat laid back or afloat (repose.ts), to let go of when they get up. */
+  reposed?: boolean;
   /** Placed this frame: standing, walking or sitting somewhere they can be drawn. */
   placed: boolean;
   /** Drawn this frame: placed, in view and among the nearest MAX_DRAWN. */
@@ -206,7 +212,10 @@ export class RemotePlayers {
       root.position.set(floorSeat.x, floorSeat.y ?? 0, floorSeat.z);
       root.rotation.y = floorSeat.yaw;
       d.ch.setMotion(0);
-      d.ch.sit?.(floorSeat.sit ?? null, true);
+      if (floorSeat.repose) {
+        settle(d.ch as Person, floorSeat.repose, floorSeat.sit ?? 0);
+        d.reposed = true;
+      } else d.ch.sit?.(floorSeat.sit ?? null, true);
       return true;
     }
     // Someone the snapshots show walking has stood up, even if the table hasn't said so yet.
@@ -225,6 +234,10 @@ export class RemotePlayers {
     }
     // (off a seat they get up over a moment, a floor seat's or a table's)
     d.ch.sit?.(null, true);
+    if (d.reposed) {
+      d.reposed = false;
+      settle(d.ch as Person, null);
+    }
     if (!pose) {
       d.onFloor = false;
       return false;

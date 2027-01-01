@@ -211,6 +211,7 @@ export class City {
       character: (id) => floor.character(id),
       nameOf: (id) => (id === this.link?.you?.id ? 'You' : (this.link?.players.get(id)?.info?.name ?? 'Someone')),
       link: () => this.link !== null,
+      others: () => this.link?.players.keys() ?? [],
       app: () => floor.life.app,
       say: (root, text, role) => void floor.life.speech.say(root, text, role),
     });

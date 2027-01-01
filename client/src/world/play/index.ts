@@ -76,6 +76,7 @@ export class PlayHost {
       character: (id: number) => Person | undefined;
       nameOf: (id: number) => string;
       link: () => boolean;
+      others: () => Iterable<number>;
       app: () => LifeApp | null;
       say: (root: THREE.Object3D, text: string, role: string) => void;
     },
@@ -120,6 +121,12 @@ export class PlayHost {
   /** The body drawn for a player, you included, if it is drawn. */
   body(id: number): Person | undefined {
     return id === this.me ? (this.d.player.character as Person) : this.d.character(id);
+  }
+
+  /** Everyone connected, you first; `body` says who of them is drawn. */
+  *everyone(): Iterable<number> {
+    yield this.me;
+    yield* this.d.others();
   }
 
   /** The app's menus and your hand (null on the dev floor). */

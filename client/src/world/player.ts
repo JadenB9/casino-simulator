@@ -411,8 +411,11 @@ export class Player {
   ground: ((x: number, z: number) => number) | null = null;
 
   /** Up and down with the ground, eased so an edge isn't a jolt. */
+  /** 2.2: on a seat with a floor of its own (a ring on the water): how high that is. */
+  seatY: number | null = null;
+
   private stepGround(dt: number): void {
-    const to = this.ground?.(this.position.x, this.position.z) ?? 0;
+    const to = this.seatY ?? this.ground?.(this.position.x, this.position.z) ?? 0;
     if (this.position.y === to) return;
     this.position.y += (to - this.position.y) * (1 - Math.exp(-dt * 9));
     if (Math.abs(this.position.y - to) < 0.002) this.position.y = to;

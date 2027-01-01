@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { connect, login, type Client } from './helpers.ts';
 import { LIFTS } from '../../shared/src/lifts.ts';
 import { LANES, laneZ } from '../../shared/src/play/places.ts';
+import { BOARD } from '../../shared/src/play/deck.ts';
 
 // The things to play on the new floors, through the real floor object: who may play where, what the
 // others on that floor hear of it, and the records.
@@ -73,6 +74,28 @@ describe('the things to play', () => {
     await a.c.next<any>((m) => m.t === 'tp');
     const gone = await b.c.next<any>((m) => m.t === 'play' && m.at === 'lane:3' && m.s.p.length === 0);
     expect(gone.id).toBe(a.id);
+    await bye(a, b);
+  });
+
+  it('a dive, a ride down the slide and a knock of the ball are seen by the others at the pool', async () => {
+    const a = await arrive('play_pool_a', cm(BOARD.x), cm(BOARD.stand.z1));
+    const b = await arrive('play_pool_b', cm(BOARD.x + 3), cm(BOARD.stand.z0));
+    await wait(40);
+    a.c.send({ t: 'play', at: 'board:1', m: { k: 'up' } });
+    await b.c.next<any>((m) => m.t === 'play' && m.at === 'board:1' && m.s.p?.id === a.id);
+    b.c.send({ t: 'play', at: 'board:1', m: { k: 'up' } });
+    expect((await b.c.next<any>((m) => m.t === 'play.no')).msg).toContain('play_pool_a');
+    a.c.send({ t: 'play', at: 'board:1', m: { k: 'dive', p: 800, d: 0, a: 300, b: 700 } });
+    const dive = await b.c.next<any>((m) => m.t === 'play' && m.ev.some((e: any) => e.k === 'dive'));
+    expect(dive.ev.find((e: any) => e.k === 'dive')).toMatchObject({ way: 'front', tucks: [300, 700], name: 'play_pool_a' });
+    expect(dive.s).toMatchObject({ p: null, last: { name: 'play_pool_a' } });
+    a.c.send({ t: 'records', board: 'dive' });
+    expect((await a.c.next<any>((m) => m.t === 'records' && m.board === 'dive' && m.you !== null)).you).toBe(dive.s.last.points);
+    b.c.send({ t: 'play', at: 'slide:1', m: { k: 'go' } });
+    const go = await a.c.next<any>((m) => m.t === 'play' && m.at === 'slide:1');
+    expect(go).toMatchObject({ id: b.id, ev: [{ k: 'go' }] });
+    a.c.send({ t: 'play', at: 'ball:1', m: { k: 'hit', x: -20600, z: 6600, y: 40, vx: 100, vz: 200, vy: 300 } });
+    expect((await b.c.next<any>((m) => m.t === 'play' && m.at === 'ball:1')).s).toMatchObject({ x: -20600, vz: 200 });
     await bye(a, b);
   });
 

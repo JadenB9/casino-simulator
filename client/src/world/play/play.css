@@ -41,6 +41,7 @@
 
 .play-power-sweet { position: absolute; top: 0; bottom: 0; background: rgba(255, 255, 255, 0.32); border-inline: 2px solid #fff; pointer-events: none; }
 .play-hold { flex: 1 1 0; height: 52px; touch-action: none; }
+.play-pick[aria-pressed='true'] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: rgba(var(--accent-rgb), 0.16); }
 .play-hold.held { filter: brightness(0.85); transform: translateY(1px); }
 
 /* billiards: who has what, and what is still up */
@@ -59,6 +60,7 @@
 
 @media (max-width: 640px) {
   .play-row { flex-wrap: wrap; gap: 8px 12px; }
+  .play-tip { white-space: normal; line-height: 1.25; }
   .play-slider { flex: 1 1 28%; }
   .play-slider .kc, .play-power .key, .play-row .key, .play-out .kc { display: none; }
   .play-power { flex: 1 1 100%; height: 52px; }

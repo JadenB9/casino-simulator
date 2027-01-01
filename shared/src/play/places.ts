@@ -4,6 +4,7 @@
 
 import type { ZoneId } from '../zones.ts';
 import { LANE } from './bowling.ts';
+import { BOARD, POOL, TOWER } from './deck.ts';
 
 /** Lucky Lanes: eight lanes running toward -x in four pairs, a ball return between the lanes of a pair. */
 export const LANES = {
@@ -75,5 +76,8 @@ export function placeOfPlay(at: string): PlayPlace | null {
   if (table) return { zone: 'lanes', x: table.x, z: table.z, reach: 5 };
   const machine = MACHINES.find((m) => m.id === at);
   if (machine) return { zone: 'lanes', x: machine.x, z: machine.z, reach: 4 };
+  if (at === 'slide:1') return { zone: 'pool', x: (TOWER.x0 + TOWER.x1) / 2, z: (TOWER.z0 + TOWER.z1) / 2, reach: 5 };
+  if (at === 'board:1') return { zone: 'pool', x: BOARD.x, z: 62, reach: 6 };
+  if (at === 'ball:1') return { zone: 'pool', x: (POOL.x0 + POOL.x1) / 2, z: (POOL.z0 + POOL.z1) / 2, reach: 15 };
   return null;
 }
