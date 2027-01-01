@@ -13,6 +13,14 @@ export interface Slider {
   set(v: number): void;
 }
 
+/** A spot on a ball to hit it at: x to the right, y up, each -1 to 1. */
+export interface Pad {
+  root: HTMLElement;
+  x: number;
+  y: number;
+  set(x: number, y: number): void;
+}
+
 /** A word to a key's place on the keyboard, for the hints. */
 const SAY: Record<string, string> = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Space: 'Space' };
 const say = (code: string) => SAY[code] ?? code.replace(/^Key|^Digit/, '');
@@ -95,6 +103,12 @@ export class Stage {
     for (const b of this.row.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input')) b.disabled = !on && b.dataset.always === undefined;
   }
 
+  /** Off with the controls, for others. */
+  clear(): void {
+    this.row.replaceChildren();
+    this.sliders.length = this.meters.length = this.pads.length = 0;
+  }
+
   button(label: string, code: string | null, use: () => void, cls = ''): HTMLButtonElement {
     const b = el('button', `btn ${cls}`.trim(), label);
     b.type = 'button';
@@ -158,12 +172,78 @@ export class Stage {
   }
   private readonly meters: PowerButton[] = [];
 
+  /** The cue ball's face: where to hit it. Keys: left, right, down, up. */
+  pad(label: string, keys: [string, string, string, string]): Pad {
+    const box = el('div', 'play-pad');
+    const ball = el('div', 'play-pad-ball');
+    const dot = el('i', '');
+    ball.append(dot);
+    box.append(el('span', 'play-pad-name', label), ball);
+    box.title = `${label} (${keys.map(say).join(' ')})`;
+    const p: Pad = {
+      root: box,
+      x: 0,
+      y: 0,
+      set(x, y) {
+        const d = Math.hypot(x, y);
+        const k = d > 1 ? 1 / d : 1;
+        p.x = x * k;
+        p.y = y * k;
+        dot.style.transform = `translate(${p.x * 17}px, ${-p.y * 17}px)`;
+      },
+    };
+    const at = (e: PointerEvent) => {
+      if (this.card.classList.contains('waiting')) return;
+      const r = ball.getBoundingClientRect();
+      p.set(((e.clientX - r.left) / r.width - 0.5) * 2.5, (0.5 - (e.clientY - r.top) / r.height) * 2.5);
+    };
+    ball.addEventListener('pointerdown', (e) => {
+      ball.setPointerCapture(e.pointerId);
+      at(e);
+    });
+    ball.addEventListener('pointermove', (e) => ball.hasPointerCapture(e.pointerId) && at(e));
+    ball.addEventListener('dblclick', () => p.set(0, 0));
+    this.row.append(box);
+    this.pads.push({ keys, p });
+    return p;
+  }
+  private readonly pads: { keys: [string, string, string, string]; p: Pad }[] = [];
+
+  /** A strip to drag along for small turns; `turn` hears each bit of the drag in css pixels. */
+  fine(label: string, turn: (px: number) => void): HTMLElement {
+    const box = el('div', 'play-fine');
+    const strip = el('div', 'play-fine-strip');
+    const name = el('span', 'play-slider-name');
+    name.append(el('span', 'kc', '←'), el('span', '', label), el('span', 'kc', '→'));
+    box.append(name, strip);
+    let x = 0;
+    let shift = 0;
+    strip.addEventListener('pointerdown', (e) => {
+      strip.setPointerCapture(e.pointerId);
+      x = e.clientX;
+    });
+    strip.addEventListener('pointermove', (e) => {
+      if (!strip.hasPointerCapture(e.pointerId) || this.card.classList.contains('waiting')) return;
+      const d = e.clientX - x;
+      x = e.clientX;
+      shift += d;
+      strip.style.backgroundPositionX = `${shift}px`;
+      turn(d);
+    });
+    this.row.append(box);
+    return box;
+  }
+
   update(dt: number): void {
     if (this.bigT > 0 && (this.bigT -= dt) <= 0) this.big.classList.remove('on');
     if (this.card.classList.contains('waiting')) return;
     for (const { keys, s, step } of this.sliders) {
       const d = (this.keys.has(keys[1]) ? 1 : 0) - (this.keys.has(keys[0]) ? 1 : 0);
       if (d) s.set(s.value + d * step * dt * (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') ? 0.25 : 1));
+    }
+    for (const { keys, p } of this.pads) {
+      const held = keys.map((k) => (this.keys.has(k) ? 1 : 0)) as [number, number, number, number];
+      if (held.some(Boolean)) p.set(p.x + (held[1] - held[0]) * dt * 1.4, p.y + (held[3] - held[2]) * dt * 1.4);
     }
     for (const m of this.meters) m.update(dt);
   }

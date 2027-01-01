@@ -31,6 +31,24 @@
 .play-sheet tr + tr th, .play-sheet tr + tr td { border-top: 1px solid var(--line); }
 .play-sheet td.now { background: rgba(var(--accent-rgb), 0.28); }
 
+/* where to hit the cue ball, a strip for small turns */
+.play-pad { flex: 0 0 auto; display: flex; align-items: center; gap: 9px; }
+.play-pad-name { font-size: 14px; color: var(--ink-2); }
+.play-pad-ball { position: relative; width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #fff 0 12%, #f0ece0 48%, #b9b3a4 100%); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); cursor: crosshair; touch-action: none; }
+.play-pad-ball i { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: #2a66d8; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85); pointer-events: none; }
+.play-fine { flex: 1 1 0; min-width: 0; display: grid; gap: 5px; }
+.play-fine-strip { height: 24px; border-radius: 6px; cursor: ew-resize; touch-action: none; border: 1px solid var(--line-strong); background: repeating-linear-gradient(90deg, var(--ink-3) 0 1px, transparent 1px 9px) 0 0 / 9px 100%; opacity: 0.8; }
+
+/* billiards: who has what, and what is still up */
+.pool-score { display: flex; gap: 8px; }
+.pool-side { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-radius: 9px; background: rgba(var(--shade-rgb), 0.84); border: 1px solid var(--line-strong); color: var(--ink); font-size: 14px; white-space: nowrap; }
+.pool-side.on { box-shadow: inset 0 -3px 0 var(--accent); }
+.pool-side small { color: var(--ink-2); font-size: 13px; }
+.pool-balls { display: inline-flex; gap: 3px; }
+.pool-balls i { width: 13px; height: 13px; border-radius: 50%; background: var(--ball); box-shadow: inset -1px -2px 3px rgba(0, 0, 0, 0.35), inset 1px 1px 2px rgba(255, 255, 255, 0.5); }
+.pool-balls i.stripe { background: linear-gradient(#f4f0e4 0 24%, var(--ball) 24% 76%, #f4f0e4 76%); }
+.pool-balls i.down { opacity: 0.16; }
+
 .play-best { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 12px; font-size: 14px; }
 
 @media (max-width: 640px) {
@@ -42,6 +60,9 @@
   .play-sheet td small { font-size: 10px; }
   .play-sheet th { max-width: 62px; padding: 3px 6px; }
   .play-top { top: calc(env(safe-area-inset-top) + 62px); }
+  .play-pad-name { display: none; }
+  .pool-score { flex-direction: column; gap: 4px; }
+  .pool-side { padding: 4px 10px; }
 }
 @media (pointer: coarse) { .play-slider input { height: 32px; } .play-slider .kc, .play-power .key, .play-row .key, .play-out .kc { display: none; } }
 @media (max-height: 480px) {

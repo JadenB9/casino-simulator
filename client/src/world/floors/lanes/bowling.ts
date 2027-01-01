@@ -728,7 +728,7 @@ export class Bowling implements Game {
 
   private controls(): void {
     const st = this.stage!;
-    st.row.replaceChildren();
+    st.clear();
     this.ended = '';
     this.stand = st.slider('Stand', ['KeyA', 'KeyD'], { min: -THROW.x, max: THROW.x, value: 0, step: 380 }, () => {});
     this.point = st.slider('Aim', ['ArrowLeft', 'ArrowRight'], { min: -THROW.a, max: THROW.a, value: 0, step: 46 }, () => {});
@@ -779,7 +779,7 @@ export class Bowling implements Game {
       const best = [...s.p].sort((a, b) => total(b.card) - total(a.card));
       const me = s.p.find((p) => p.id === this.host.me);
       const won = s.p.length > 1 && best[0]!.id === this.host.me;
-      st.row.replaceChildren();
+      st.clear();
       st.say(s.p.length > 1 ? (won ? `You win with ${total(me!.card)}!` : `${best[0]!.name} wins with ${total(best[0]!.card)}. You bowled ${me ? total(me.card) : 0}.`) : `You bowled ${me ? total(me.card) : 0}.`);
       st.button('Bowl again', 'Enter', () => this.host.send(`lane:${l.i + 1}`, { k: 'again' }), 'primary wide');
       st.button('Leave the lane', null, () => this.leave(), 'wide');

@@ -21,6 +21,8 @@ import { BAR_MENU, type BarItem } from '../../../../../shared/src/items.ts';
 import { DOLLAR } from '../../../../../shared/src/money.ts';
 import { RecordWall, canvas, finishFloor, textureOf, neon, own, signFonts, sky, tube, type NeonWord } from '../common.ts';
 import { Monitors, carpetTexture, maskTexture, mapleTexture } from './art.ts';
+import { Billiards } from '../../play/billiards/index.ts';
+import { buildTable, TABLE_HALF } from '../../play/billiards/table.ts';
 import { Staff } from '../staff.ts';
 import { Bowling, ballGeometry, ballMaterial, BALLS, pinGeometry, pinMaterial } from './bowling.ts';
 
@@ -484,6 +486,12 @@ export function buildLanes(mats: Mats, col: Collider, quality: Quality): ZoneBui
 
   // --- the billiard room: lamps over the tables, cues on the wall -------------------------------------------
   for (const t of TABLES) {
+    const at = new THREE.Matrix4().makeTranslation(t.x, 0, t.z);
+    if (t.long === 'z') at.multiply(new THREE.Matrix4().makeRotationY(-Math.PI / 2));
+    buildTable((g, l, m) => skin.add(g, l, m), at, { cloth: '#1c74a8', wood: { of: 'plain', tint: '#15131f', rough: 0.22 }, legs: { of: 'plain', tint: '#221a3a', rough: 0.4 }, trim: steel }, high);
+    const [hx, hz] = t.long === 'x' ? [TABLE_HALF.x, TABLE_HALF.y] : [TABLE_HALF.y, TABLE_HALF.x];
+    kit.solid(t.x - hx, t.x + hx, t.z - hz, t.z + hz, 0.82);
+    kit.shade(t.x - hx + 0.08, t.x + hx - 0.08, t.z - hz + 0.08, t.z + hz - 0.08, 0.7, true);
     for (const d of [-0.75, 0, 0.75]) {
       const x = t.x + d;
       skin.add(new THREE.CylinderGeometry(0.06, 0.24, 0.2, 24, 1, true), { of: 'plain', tint: '#0f6a5a', rough: 0.3 }, new THREE.Matrix4().makeTranslation(x, 2.06, t.z));
@@ -533,6 +541,7 @@ export function buildLanes(mats: Mats, col: Collider, quality: Quality): ZoneBui
     ceilingAt: (x) => (x < H.x0 ? H.low : top - 0.45),
     games: (host) => [
       new Bowling(host, group, monitors, quality, records),
+      new Billiards(host, group, TABLES.map((t) => ({ at: t.id, x: t.x, z: t.z, long: t.long })), quality),
       new Staff(
         host,
         group,
