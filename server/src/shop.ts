@@ -73,6 +73,7 @@ async function needs(db: D1Database, accountId: number, item: Sold): Promise<str
     return null;
   }
   const piece = homeItem(item.id)!;
+  if (piece.comes) return `${theName(piece.name, true)} comes with every apartment.`;
   if (tier < 1) return 'Home goods go in an apartment: buy The Residence first.';
   if ((piece.tier ?? 1) > tier) return `${theName(piece.name, true)} needs ${theName(APARTMENTS[(piece.tier ?? 1) - 1]!.name)}.`;
   return null;

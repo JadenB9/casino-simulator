@@ -18,6 +18,7 @@ import { isTyping, overlayCount } from '../ui/keyboard.ts';
 import { openOnline, type OnlineRow } from '../ui/hud/online.ts';
 import { whereIs } from '../world/where.ts';
 import { homeTier } from '../../../shared/src/estate.ts';
+import { LIFTS } from '../../../shared/src/lifts.ts';
 import type { AptInfo, FloorClientMsg } from '../../../shared/src/protocol.ts';
 import { session } from './session.ts';
 import * as api from '../net/api.ts';
@@ -29,7 +30,7 @@ import { GUNS } from '../../../shared/src/arms.ts';
 import { APARTMENTS, BUILT_IN, MOVABLE, SLOT_NAMES, STOWED, type HomePlace, type HomeSlot } from '../../../shared/src/estate.ts';
 import { RESIDENCES, STORES, type StoreId } from '../../../shared/src/stores.ts';
 import { gunLine, openStore, type StoreAction, type StoreRow } from '../ui/stores/store.ts';
-import { TABLET, placeOf } from '../world/home/plan.ts';
+import { TABLET, inTheWay, placeOf, roomOf } from '../world/home/plan.ts';
 import { SLOT_ORDER, isPokerTable, showPiece, slotItems, type Live } from '../world/home/furnish.ts';
 import { HOME_POKER, HomePoker } from '../world/home/poker.ts';
 import { Mover, type Carried } from '../world/home/mover.ts';
@@ -117,7 +118,7 @@ export class V7 {
       owned: () => session.profile?.owned ?? [],
       ui: d.ui,
       sfx: d.sfx,
-      free: () => d.free() && !this.driving.driving,
+      free: () => d.free() && !this.busy,
       character: d.character,
       knockNpc: (id) => d.law.knockNpc(id),
     });
@@ -247,15 +248,18 @@ export class V7 {
     if (home && apt) {
       if (apt.id !== this.aptShown) {
         this.aptShown = apt.id;
-        toast(apt.id === this.d.link()?.you?.id ? `Your apartment · floor ${apt.floor}` : `${apt.name}'s apartment · floor ${apt.floor}. Only ${apt.name} can change anything here.`);
+        toast(apt.id === this.d.link()?.you?.id ? `Your apartment · floor ${apt.floor}` : `${apt.name}’s apartment · floor ${apt.floor}. Make yourself at home: everything here works for guests too.`);
       }
       // (a piece being carried isn't drawn in its place meanwhile)
       const picks = { ...apt.picks } as Partial<Record<HomeSlot, string>>;
       if (this.moving) picks[this.moving] = STOWED;
-      home.set(apt.tier, new Set(apt.items), picks, apt.places);
+      if (home.set(apt.tier, new Set(apt.items), picks, apt.places, apt.id)) this.d.world.city.seatsAtHome();
     }
-    // the Poker Table where the games piece is, if that's the Poker Table (and it stays while someone's sitting at it)
-    if (this.d.world.seated?.id !== HOME_POKER) this.poker.set(this.d.world.zone === 'home' && home && apt && isPokerTable(home.furnished?.pieces.get('games')) ? placeOf('games', apt.places) : null);
+    // the card table where it stands (and it stays while you're sitting at it)
+    if (this.d.world.seated?.id === HOME_POKER) return;
+    const cards = this.d.world.zone === 'home' && apt ? home?.furnished?.stands.get('cards') : undefined;
+    if (cards) this.poker.dress(cards.style);
+    this.poker.set(cards?.at ?? null);
   }
 
   private aptShown = 0;
@@ -305,13 +309,14 @@ export class V7 {
       const t = Math.hypot(p.x - TABLET.x, p.z - TABLET.z);
       if (t < 1.4) yield { key: 'home:tablet', x: TABLET.x, z: TABLET.z, d: t, label: 'Home · upgrades and furniture', any: true, use: () => this.openHome(null) };
       const places = this.d.world.city.apt?.places;
+      const stands = this.d.world.city.homeInterior()?.furnished?.stands;
       for (const slot of SLOT_ORDER) {
-        const at = placeOf(slot, places);
+        const at = stands?.get(slot)?.at ?? placeOf(slot, places);
         if (!at.reach) continue;
         const d = Math.hypot(p.x - at.x, p.z - at.z);
         if (d > at.reach) continue;
         const piece = this.d.world.city.homeInterior()?.furnished?.pieces.get(slot);
-        yield { key: `home:${slot}`, x: at.x, z: at.z, d: Math.max(0, d - at.reach * 0.5), label: piece ? `${SLOT_NAMES[slot]} · ${piece.name}` : `${SLOT_NAMES[slot]} · empty: furnish it`, any: true, use: () => this.openHome(slot) };
+        yield { key: `home:${slot}`, x: at.x, z: at.z, d: Math.max(0, d - at.reach * 0.5), label: piece ? `${SLOT_NAMES[slot]} · ${piece.name}` : `${SLOT_NAMES[slot]} · empty: furnish it`, any: true, last: true, use: () => this.openHome(slot) };
       }
     }
   }
@@ -368,8 +373,8 @@ export class V7 {
               id: h.id,
               name: h.name,
               price: h.price,
-              about: h.about,
-              owned: owns(h.id),
+              about: h.comes ? `${h.about} Comes with the apartment.` : h.about,
+              owned: owns(h.id) || (!!h.comes && tier() > 0),
               locked: tier() < 1 ? 'Needs an apartment: buy The Residence first.' : (h.tier ?? 1) > tier() ? `Needs ${APARTMENTS[(h.tier ?? 1) - 1]!.name}.` : null,
               use: { label: 'Put it here', done: standing === h.id, run: () => this.pick(slot, h.id) },
             })),
@@ -465,6 +470,7 @@ export class V7 {
     return {
       object: group,
       half: { x: hx, z: hz },
+      ...this.roomFor(slot, style),
       dispose() {
         off();
         for (const fn of live.disposers) fn();
@@ -480,12 +486,20 @@ export class V7 {
     copy.name = 'home:carried-poker';
     // (the copy shares the model's geometry and materials: nothing of its own to let go)
     copy.add(s.model.clone());
-    return { object: copy, half: { x: s.footprint.width / 2, z: s.footprint.depth / 2 }, dispose() {} };
+    return { object: copy, half: { x: s.footprint.width / 2, z: s.footprint.depth / 2 }, ...this.roomFor('cards', 'house'), dispose() {} };
   }
 
-  /** Driving now: no punches, rides or tables meanwhile. */
+  /** 2.2: the floor a piece needs, and whether it's free of everything else in the apartment somewhere. */
+  private roomFor(slot: HomeSlot, style: string): Pick<Carried, 'room' | 'clear' | 'square'> {
+    const flat = this.d.world.city.homeInterior()?.furnished;
+    // (what goes with it goes out of its way: the chandelier over the table, the rug before the sofa)
+    const others = [...(flat?.stands ?? [])].filter(([s]) => s !== slot);
+    return { room: roomOf(slot, style) ?? [-0.3, 0.3, -0.3, 0.3], square: slot === 'games', clear: (at) => !inTheWay(slot, style, at, others, flat?.tier ?? 1) };
+  }
+
+  /** Driving now (or in a kart, or at a game on the floors to play on): no punches, rides or tables meanwhile. */
   get busy(): boolean {
-    return this.driving.driving;
+    return this.driving.driving || !!this.d.world.city.play?.playing;
   }
 
   /** The HUD's online count: who's here, and where. */
@@ -495,6 +509,9 @@ export class V7 {
       return;
     }
     const world = this.d.world;
+    // 2.2: whoever has an apartment can be visited
+    const homes = new Map<number, number>();
+    world.city.residents((list) => list.forEach((r) => homes.set(r.id, r.floor)));
     const name = (id: string) => world.stations.find((s) => s.id === id)?.name ?? null;
     this.online = openOnline({
       root: this.d.ui,
@@ -517,12 +534,26 @@ export class V7 {
             // (once the list is down, so the line it opens gets the keyboard)
             ...(chat ? { message: chat.panel.isBlocked(id) ? null : () => (this.online?.close(), chat.message(id, who)), more: () => chat.panel.playerItems(id, who) } : {}),
             where: jailed ? 'In the county jail' : p.info.car ? 'Driving' : whereIs(world.plan, at.x / 100, at.z / 100, p.info.at?.station ?? null, name),
-            ...(jailed && !you?.jailed ? { action: { label: 'Bail out', run: () => this.bail(id, p.info.name) } } : {}),
+            ...(jailed && !you?.jailed
+              ? { action: { label: 'Bail out', run: () => this.bail(id, p.info.name) } }
+              : homes.has(id) && !you?.jailed && you?.apt !== id
+                ? { action: { label: 'Visit home', run: () => this.visit(id, who, homes.get(id)!) } }
+                : {}),
           });
         }
         return rows;
       },
     });
+  }
+
+  /** 2.2: off to somebody's apartment: the way to the elevator, which offers it first. */
+  private visit(id: number, who: string, floor: number): void {
+    this.online?.close();
+    const world = this.d.world;
+    world.city.visit(id);
+    const lift = LIFTS[world.zone];
+    world.showWay({ name: 'the elevator', x: lift.arrive.x / 100, z: lift.arrive.z / 100 });
+    toast(`${who} lives on floor ${floor}. Take the elevator: their apartment is at the top of its list.`);
   }
 
   /** Pay the rest of someone's bail, after a yes (the floor charges it and lets them out). */

@@ -19,6 +19,7 @@ import { DEFAULT_LOOK, OUTFITS, type Body, type Look } from '../../../shared/src
 import { createWorld, type FloorWorld } from './index.ts';
 import { checkLayout } from './layout.ts';
 import { LIFTS } from '../../../shared/src/lifts.ts';
+import type { ZoneId } from '../../../shared/src/zones.ts';
 import { fxDev } from './fx/dev.ts';
 import { graphicsPrefs, setGraphicsPref } from '../render/graphics.ts';
 
@@ -103,9 +104,10 @@ export async function runDevFloor(params: URLSearchParams): Promise<FloorWorld> 
     ui.append(el('div', 'panel world-help', 'WASD or arrows to walk · Ctrl to run · click to look with the mouse, Esc to let go · or drag to look · E to sit'));
   }
 
-  // v6 city6: &zone=ground|roof starts out of the elevator there (no server: the ride is local)
-  const zone = params.get('zone');
-  if (zone === 'ground' || zone === 'roof') {
+  // v6 city6: &zone=ground|roof|lanes ... starts out of the elevator there (no server: the ride is local)
+  const zone = params.get('zone') as ZoneId | null;
+  if (zone && zone !== 'casino' && zone in LIFTS) {
+    await world.city.prepare(zone);
     const a = LIFTS[zone].arrive;
     world.teleport(a.x / 100, a.z / 100, (a.r / 256) * Math.PI * 2);
   }

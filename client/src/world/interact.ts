@@ -47,6 +47,8 @@ export interface Spot {
   label: string;
   /** Offered whichever way the player faces (the seat they're sitting on). */
   any?: boolean;
+  /** Only when there's nothing else here to do (your furniture's own sheet, after sitting on it). */
+  last?: boolean;
   use(): void;
 }
 
@@ -237,7 +239,7 @@ export class Interact {
       if (!any && len > 0.5 && (dx * fx + dz * fz) / len < FACING && (dx * cx + dz * cz) / len < FACING) return;
       if (!best || rank(t) < rank(best)) best = t;
     };
-    const rank = (t: Target) => (t.kind === 'spot' ? t.d + STATION_FIRST : t.d);
+    const rank = (t: Target) => (t.kind === 'spot' ? t.d + STATION_FIRST + (t.spot.last ? REACH : 0) : t.d);
     for (const s of this.stations) {
       const a = s.anchor.position;
       const c = Math.cos(s.yaw);

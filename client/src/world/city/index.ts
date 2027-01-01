@@ -1,5 +1,6 @@
-// The city beyond the casino floor: the elevators and the two places they go (the ground floor
-// with the valet and the street, the roof terrace), and the switching between them.
+// The city beyond the casino floor: the elevators and the places they go (the ground floor with the
+// valet and the street, the roof terrace, the apartments, and the floors to play on: world/floors/),
+// and the switching between them.
 //
 // The world is one scene; the casino, the ground floor and the roof are patches of it far apart
 // (shared/src/zones.ts). Only the zone you're in is drawn: the casino's pieces are hidden while
@@ -28,14 +29,22 @@ import { EntranceLift, type Doorway } from './entrance.ts';
 import { defineCityMats } from './kit.ts';
 import { buildGround } from './ground.ts';
 import { buildRoof, SUN_DIR } from './roof.ts';
-import { openPanel, RideScreen, type PanelHandle } from './ride.ts';
+import { Dissolve, freePlace, openPanel, ridePose, type PanelHandle } from './ride.ts';
 import { LiftSounds } from './sound.ts';
+import { letGo } from './letgo.ts';
+import { displayAt, displayGoing, glassAt, pressed } from './liftface.ts';
+import { FAST, STOREY, Travel } from './travel.ts';
 import type { StreetLamps } from './lamps.ts';
-import type { ZoneBuild } from './zone.ts';
+import type { ZoneBuild, ZoneSky } from './zone.ts';
 import { lampsOff } from './street/lamplight.ts';
 import { captureStreet } from './street/mirror.ts';
 import type { Knock, RoadCar, Traffic } from './parking.ts';
 import { buildHome, type HomeBuild, type HomeInterior } from '../home/zone.ts';
+import type { ZonePlan } from './map.ts';
+import type { CharacterFactory } from '../contract.ts';
+import type { Person } from '../characters.ts';
+import type { FloorLife } from '../life/index.ts';
+import { PlayFloor, PlayHost, type Seen } from '../play/index.ts';
 
 export { LIFTS } from '../../../../shared/src/lifts.ts';
 export { GROUND, ROOF, VALET_STAND, PICKUP, ENTRANCES, stalls } from './plan.ts';
@@ -44,7 +53,7 @@ export { GROUND, ROOF, VALET_STAND, PICKUP, ENTRANCES, stalls } from './plan.ts'
 export interface CityLink {
   send(msg: FloorClientMsg): boolean;
   subscribe(fn: (msg: FloorServerMsg) => void): () => void;
-  readonly players: ReadonlyMap<number, { last: { x: number; z: number } | null; info?: { apt?: number | null; name?: string } }>;
+  readonly players: ReadonlyMap<number, Seen & { last: { x: number; z: number } | null; info?: { apt?: number | null; name?: string } }>;
   readonly you?: { id: number; apt?: number | null } | null;
 }
 
@@ -66,25 +75,62 @@ export interface CityDeps {
 /** What the city needs of the floor once it's all built. */
 export interface CityFloor {
   player: Player;
+  characters: CharacterFactory;
+  /** Another player's body, if it is drawn. */
+  character(id: number): Person | undefined;
   interact: Interact;
   /** The light rig: out of the casino the zone's light replaces the rooms'. */
   lighting: Lighting;
+  /** The casino's life: its menus and your hand, its staff's way of speaking. */
+  life: FloorLife;
   /** The casino's own pieces, hidden while you're in another zone. */
   casino: THREE.Object3D[];
   /** Sit-anywhere: more seats (a zone's, once it's built), and getting up (the server moved you). */
   addSeats(seats: Seatable[]): void;
+  /** 2.2: the seats whose ids start with `prefix` are these now (an apartment's, as it's furnished). */
+  swapSeats(prefix: string, seats: readonly Seatable[]): void;
   standUp(): void;
   /** At a table (the elevator won't go, and a move from the server waits for the app). */
   seated(): boolean;
 }
 
-type Ride =
-  | { phase: 'closing'; to: ZoneId; car: number; t: number }
-  | { phase: 'riding'; from: ZoneId; to: ZoneId; t: number; screen: RideScreen; tp: { x: number; z: number; r: number } | null; building: boolean; ready: boolean; placed: boolean }
-  | { phase: 'arriving'; to: ZoneId; car: number; t: number };
+/** 2.2: a ride, all of it in the car: the doors shut, it travels (the floors change on the way), they open. */
+interface Ride {
+  phase: 'closing' | 'moving' | 'opening';
+  from: ZoneId;
+  to: ZoneId;
+  car: number;
+  /** Seconds in this phase. */
+  t: number;
+  /** You and the camera ease to your places in the car from where they were (0-1). */
+  settled: number;
+  was: { x: number; z: number; yaw: number; cam: THREE.Vector3; look: THREE.Quaternion };
+  travel: Travel;
+  hum: ReturnType<LiftSounds['hum']>;
+  asked: boolean;
+  tp: { x: number; z: number; r: number } | null;
+  ready: boolean;
+  placed: boolean;
+  /** Which of the car's places is yours (someone may be in it already). */
+  place: number;
+}
+
+/** Easing to your place in the car; the camera easing back behind you after the doors open (s). */
+const SETTLE_S = 0.8;
+const BACK_S = 0.95;
+/** Your hands are your own again this long after the doors start to open. */
+const FREE_S = 0.35;
+const ease = (k: number) => k * k * (3 - 2 * k);
+/** Your eyes' height, standing in the car (through your own eyes). */
+const EYES_Y = 1.62;
+const _at = { x: 0, z: 0 };
+const _to = new THREE.Vector3();
+const _turn = new THREE.Quaternion();
+/** (a camera's way of looking: an Object3D's own is the other way round) */
+const _look = new THREE.PerspectiveCamera();
 
 /** The zones' own light while you're out there: the hemisphere's sky, ground and strength, and the sun. */
-const LIGHT = {
+const LIGHT: Partial<Record<ZoneId, { outside: ZoneSky; inside: ZoneSky }>> = {
   ground: {
     outside: { sky: new THREE.Color('#34446e'), ground: new THREE.Color('#4a3422'), k: 0.78, sun: new THREE.Color('#8ea4d8'), sunK: 0.22, dir: new THREE.Vector3(0.35, 0.62, -0.7) },
     inside: { sky: new THREE.Color('#ffe6c8'), ground: new THREE.Color('#a07c5a'), k: 1.25, sun: new THREE.Color('#ffe2be'), sunK: 0.75, dir: new THREE.Vector3(-0.4, 0.8, 0.5) },
@@ -118,7 +164,13 @@ export class City {
   /** Each zone's own pictures and pieces on their way, and the zones whose reflections are taken. */
   private readonly loading = new Map<ZoneId, Promise<void>>();
   private readonly mirrored = new Set<ZoneId>();
+  private readonly compiled = new Set<ZoneId>();
   private readonly ceilings = new Set<(x: number, z: number) => number | null>();
+  /** 2.2: the floors to play on, fetched once the casino is up (or for the first ride there). */
+  private floors: typeof import('../floors/index.ts') | null = null;
+  private floorsOn: Promise<void> | null = null;
+  /** 2.2: what there is to play where you are, and who is playing it. */
+  play: PlayFloor | null = null;
   private floor: CityFloor | null = null;
   private link: CityLink | null = null;
   private offLink: (() => void) | null = null;
@@ -171,6 +223,7 @@ export class City {
     batch.room = 'lobby';
     glow.room = 'lobby';
     this.casinoBank = new EntranceLift(LIFTS.casino, deps.door, batch, glow, deps.mats, deps.col, panelTexture('casino'), deps.quality);
+    this.atFloor('casino');
     batch.room = room;
     glow.room = glowRoom;
     deps.root.add(this.casinoBank.group);
@@ -182,6 +235,55 @@ export class City {
     this.floor = floor;
     this.sunWas = { color: floor.lighting.sun.color.clone(), pos: floor.lighting.sun.position.clone() };
     floor.interact.spots((p) => this.spots(p));
+    floor.player.ground = (x, z) => this.groundAt(x, z);
+    const send = (m: FloorClientMsg) => this.link?.send(m) ?? false;
+    const host = new PlayHost({
+      player: floor.player,
+      camera: this.deps.camera,
+      ui: this.deps.ui,
+      sfx: this.deps.sfx,
+      characters: floor.characters,
+      send,
+      me: () => this.link?.you?.id ?? 0,
+      character: (id) => floor.character(id),
+      others: () => this.link?.players,
+      nameOf: (id) => (id === this.link?.you?.id ? 'You' : (this.link?.players.get(id)?.info?.name ?? 'Someone')),
+      link: () => this.link !== null,
+      app: () => floor.life.app,
+      say: (root, text, role) => void floor.life.speech.say(root, text, role),
+    });
+    const play = new PlayFloor(host, send);
+    this.play = play;
+    floor.life.elsewhere = (o) => this.zone !== 'casino' && play.serve(o);
+    floor.interact.spots((p) => (this.ride || this.panel ? [] : play.spots(p)));
+    // the floors to play on come quietly once the casino's own things are in
+    setTimeout(() => void this.fetchFloors(), 8000);
+  }
+
+  /** 2.2: the code of the floors to play on. */
+  private fetchFloors(): Promise<void> {
+    return (this.floorsOn ??= import('../floors/index.ts').then(
+      (m) => void (this.floors = m),
+      (err) => {
+        this.floorsOn = null;
+        throw err;
+      },
+    ));
+  }
+
+  /** Whether a zone can be built right now, without waiting for its code. */
+  private canBuild(zone: ZoneId): boolean {
+    return zone === 'casino' || zone === 'ground' || zone === 'roof' || zone === 'home' || this.floors !== null;
+  }
+
+  /** 2.2: how high the ground is under a point (a pool's bottom). */
+  groundAt(x: number, z: number): number {
+    return this.zones.get(this.zone)?.groundAt?.(x, z) ?? 0;
+  }
+
+  /** 2.2: the plan of the floor you're on, if it brings its own. */
+  get planHere(): ZonePlan | undefined {
+    return this.zones.get(this.zone)?.plan;
   }
 
   /** The floor socket: rides go through it, and the server's moves (`tp`) come back on it. */
@@ -189,8 +291,10 @@ export class City {
     this.offLink?.();
     this.offLink = null;
     this.link = link;
+    this.play?.arrived(this.zone);
     if (!link) return;
     this.offLink = link.subscribe((m) => {
+      this.play?.hear(m);
       if (m.t === 'tp') this.moved(m.x / 100, m.z / 100, m.r);
       else if (m.t === 'lift.no') this.refused(m.msg);
       // v7.1: the apartment you're in (on arrival, and whenever its owner changes it)
@@ -232,15 +336,15 @@ export class City {
    * Whether someone at (x, z) could be seen from the camera: in the zone you're in and in view.
    * In the casino the floor's own doorway culling says the rest (`inCasino`).
    */
+  /** Whether somebody at (cm) is on the floor you're on; in the apartments, in the same one as you (v7.1). */
+  private isHere(at: { x: number; z: number }, apt: number | null | undefined): boolean {
+    if ((zoneOf(at.x, at.z) ?? 'casino') !== this.zone) return false;
+    return this.zone !== 'home' || (apt != null && apt === (this.link?.you?.apt ?? this.apt?.id));
+  }
+
   sees(x: number, z: number, inCasino: (x: number, z: number) => boolean, id?: number): boolean {
-    const zone = zoneOf(x * 100, z * 100) ?? 'casino';
-    if (zone !== this.zone) return false;
-    // v7.1: in the apartments, only whoever is in the same one as you
-    if (zone === 'home') {
-      const theirs = id !== undefined ? this.link?.players.get(id)?.info?.apt : undefined;
-      if (theirs == null || theirs !== (this.link?.you?.apt ?? this.apt?.id)) return false;
-    }
-    if (zone === 'casino') return inCasino(x, z);
+    if (!this.isHere({ x: x * 100, z: z * 100 }, id !== undefined ? this.link?.players.get(id)?.info?.apt : null)) return false;
+    if (this.zone === 'casino') return inCasino(x, z);
     const b = this.body;
     b.min.set(x - 0.45, 0, z - 0.45);
     b.max.set(x + 0.45, 2.7, z + 0.45);
@@ -259,10 +363,7 @@ export class City {
     // everyone in this zone, you first: the doors' sensors, the traffic
     this.people.length = 0;
     this.people.push({ x: p.x, z: p.z });
-    for (const r of this.link?.players.values() ?? []) {
-      if (!r.last) continue;
-      if ((zoneOf(r.last.x, r.last.z) ?? 'casino') === this.zone) this.people.push({ x: r.last.x / 100, z: r.last.z / 100 });
-    }
+    for (const r of this.link?.players.values() ?? []) if (r.last && this.isHere(r.last, r.info?.apt)) this.people.push({ x: r.last.x / 100, z: r.last.z / 100 });
     this.bank.update(dt, this.people);
     const z = this.zones.get(this.zone);
     const me = !this.ride && f.player.isEnabled && this.onFoot() ? this.people[0]! : null;
@@ -277,6 +378,8 @@ export class City {
         pushOut(c, p);
       }
     this.step(dt);
+    this.shoulder(dt);
+    this.play?.update(dt);
   }
 
   /** After the light rig's own update: out of the casino the zone's light replaces the rooms'. */
@@ -287,7 +390,8 @@ export class City {
     const z = this.zones.get(this.zone);
     const side = z?.light(f.player.position.x, f.player.position.z) ?? 'outside';
     if (side !== this.lightSide) this.lightSide = side;
-    const L = LIGHT[this.zone as 'ground' | 'roof' | 'home'][this.lightSide];
+    const L = (z?.sky ?? LIGHT[this.zone])?.[this.lightSide];
+    if (!L) return;
     const k = this.lightMix < 1 ? 1 : 1 - Math.exp(-dt * 3);
     this.lightMix = 1;
     l.hemi.color.lerp(this.hemiTo.sky.copy(L.sky), k);
@@ -305,7 +409,7 @@ export class City {
     for (const z of this.zones.values()) z.setQuality(q);
   }
 
-  /** Build a zone now if it isn't yet (the ride does it behind the dark), and compile its shaders. */
+  /** Build a zone now if it isn't yet (a ride does it as the doors close), and compile its shaders. */
   prepare(zone: ZoneId): Promise<void> {
     if (zone === 'casino') return Promise.resolve();
     let p = this.preparing.get(zone);
@@ -317,6 +421,7 @@ export class City {
   }
 
   private async compile(zone: Exclude<ZoneId, 'casino'>): Promise<void> {
+    if (!this.canBuild(zone)) await this.fetchFloors();
     const z = this.build(zone);
     await Promise.race([this.loading.get(zone), new Promise((r) => setTimeout(r, LOAD_WAIT))]);
     // shown only while the shaders are asked for, not until they're done: a frame drawn in between
@@ -330,7 +435,9 @@ export class City {
     } catch {
       /* compiled when first drawn instead */
     }
-    this.reflect(zone, z);
+    // (what its glass mirrors is taken as you come in: a ride covers that with a picture)
+    this.compiled.add(zone);
+    if (this.zone === zone) this.reflect(zone, z);
     z.group.visible = shown || this.zone === zone;
   }
 
@@ -392,9 +499,12 @@ export class City {
 
   dispose(): void {
     this.offLink?.();
+    this.play?.dispose();
     this.panel?.close();
-    if (this.ride?.phase === 'riding') this.ride.screen.cancel();
+    this.ride?.hum?.stop();
+    document.body.classList.remove('lift-shut');
     this.ride = null;
+    this.dissolve?.drop();
     for (const z of this.zones.values()) z.dispose();
     this.zones.clear();
     lampsOff();
@@ -410,14 +520,17 @@ export class City {
     const p = this.floor?.player.position;
     if (!p) return;
     const here = zoneOf(p.x * 100, p.z * 100) ?? 'casino';
-    if (here !== this.zone) this.enter(here);
+    if (here === this.zone) return;
+    // (put down on a floor whose code hasn't come yet: in the next frame or two)
+    if (!this.canBuild(here)) return void this.fetchFloors().catch(() => {});
+    this.enter(here);
   }
 
   private build(zone: Exclude<ZoneId, 'casino'>): ZoneBuild {
     const had = this.zones.get(zone);
     if (had) return had;
     const d = this.deps;
-    const z = zone === 'ground' ? buildGround(d.mats, d.col, this.quality) : zone === 'home' ? buildHome(d.mats, d.col, this.quality) : buildRoof(d.mats, d.col, this.quality);
+    const z = zone === 'ground' ? buildGround(d.mats, d.col, this.quality) : zone === 'home' ? buildHome(d.mats, d.col, this.quality) : zone === 'roof' ? buildRoof(d.mats, d.col, this.quality) : this.floors!.buildFloor(zone, d.mats, d.col, this.quality);
     z.group.visible = false;
     // v7: a car that reaches the walker knocks them down
     if (z.traffic) {
@@ -430,23 +543,31 @@ export class City {
     if (z.load) this.loading.set(zone, z.load(d.renderer).catch((err) => console.warn(`${zone}: its pictures failed to load`, err)));
     this.hearDoors(z.bank);
     this.floor?.addSeats(z.seats);
+    if (this.play && z.games) this.play.add(zone, z.games(this.play.host));
     return z;
   }
 
   /** You're in another zone now: draw it and nothing else. */
   private enter(zone: ZoneId): void {
     const f = this.floor;
+    const left = this.zones.get(this.zone);
     this.zone = zone;
     // a panel still open in the zone you left goes with it
     this.panel?.close();
     if (zone !== 'casino') this.build(zone);
     for (const [id, z] of this.zones) z.group.visible = id === zone;
     for (const o of f?.casino ?? []) o.visible = zone === 'casino';
+    this.play?.arrived(zone);
     this.casinoBank.group.visible = zone === 'casino';
     const cam = this.deps.camera;
     cam.far = zone === 'casino' ? this.nearFar : FAR_AWAY;
     cam.updateProjectionMatrix();
+    const here = this.zones.get(zone);
+    if (here && this.compiled.has(zone)) this.reflect(zone, here);
     this.lightZone();
+    if (!this.ride) this.atFloor(zone);
+    // (a phone hasn't the memory for every floor at once)
+    if (left && this.quality === 'low') letGo(left.group, this.deps.scene, new Set([...this.zones.values()].filter((z) => z !== here).map((z) => z.group)));
     const l = f?.lighting;
     if (!l) return;
     if (zone === 'casino') {
@@ -499,17 +620,35 @@ export class City {
       },
       () => true,
       // v7.1: the apartments: choose whose floor
-      (done) => {
-        this.onApts = (list) => {
-          this.onApts = null;
-          done(list, this.link?.you?.id ?? null);
-        };
-        if (!this.link?.send({ t: 'apts' })) done([], null);
-      },
+      (done) => this.residents((list) => done(list, this.link?.you?.id ?? null)),
       (apt) => (this.aptWanted = apt),
       () => (this.homeTier() > 0 ? (this.link?.you?.id ?? null) : null),
+      {
+        in: this.zone === 'home' ? (this.apt?.id ?? null) : null,
+        first: this.visiting,
+        there: (apt) => [...(this.link?.players.values() ?? [])].filter((r) => r.info?.apt === apt).length,
+      },
     );
+    this.visiting = null;
   }
+
+  /** v7.1: who lives in the tower, and on which floors. */
+  residents(done: (list: { id: number; name: string; floor: number }[]) => void): void {
+    this.onApts = (list) => {
+      this.onApts = null;
+      this.floorsOfApts.clear();
+      for (const r of list) this.floorsOfApts.set(r.id, r.floor);
+      done(list);
+    };
+    if (!this.link?.send({ t: 'apts' })) done([]);
+  }
+  private readonly floorsOfApts = new Map<number, number>();
+
+  /** 2.2: off to somebody's apartment: the next elevator you take offers it first. */
+  visit(apt: number): void {
+    this.visiting = apt;
+  }
+  private visiting: number | null = null;
 
   /** v7: how far your apartment is done (0: none) (the app sets it). */
   homeTier: () => number = () => 0;
@@ -520,132 +659,258 @@ export class City {
   /** The tower's list, when asked for (the panel's second page). */
   private onApts: ((list: { id: number; name: string; floor: number }[]) => void) | null = null;
 
+  /** The cars' display and glass as they stand at a floor. */
+  private atFloor(zone: ZoneId): void {
+    displayAt(zone, zone === 'home' ? this.apt?.floor : undefined);
+    glassAt(0, 0, zone, zone, 0);
+  }
+
   private start(to: ZoneId, car: number): void {
     const f = this.floor;
-    if (!f) return;
-    // the walker stops, turns to face the doors in the middle of the car, and the camera stands
-    // at the car's back
+    if (!f || this.ride) return;
+    const from = this.zone;
+    const p = f.player.position;
+    const cam = this.deps.camera;
+    // (2.2: from one apartment straight to another: by their own floors)
+    const next = from === 'home' && to === 'home';
+    const here = this.apt?.floor ?? floorOf('home').level;
+    const [a, b] = next ? [here, this.floorsOfApts.get(this.aptWanted ?? -1) ?? here + 1] : [floorOf(from).level, floorOf(to).level];
     f.player.setEnabled(false);
-    const c = this.bank.centre(car);
-    f.player.spawn(c.x, c.z, this.bank.yaw);
+    this.back = null;
     this.bank.held = car;
     this.sounds.doors();
-    this.ride = { phase: 'closing', to, car, t: 0 };
+    pressed(from, to);
+    displayGoing(a, to, Math.sign(b - a), next);
+    const ride: Ride = {
+      phase: 'closing',
+      from,
+      to,
+      car,
+      t: 0,
+      settled: 0,
+      was: { x: p.x, z: p.z, yaw: f.player.heading, cam: cam.position.clone(), look: cam.quaternion.clone() },
+      travel: new Travel(a, b),
+      hum: null,
+      asked: false,
+      tp: null,
+      ready: false,
+      placed: false,
+      place: this.place(car),
+    };
+    this.ride = ride;
     this.lastRide = null;
-    this.placeRideCamera(this.bank, car);
+    // (the code of the floors to play on, if it hasn't come yet)
+    if (!this.canBuild(to)) void this.fetchFloors().catch(() => {});
+  }
+
+  /** The place in a car that nobody here has taken. */
+  private place(car: number): number {
+    const others = [...(this.link?.players.values() ?? [])].filter((r) => r.last && this.isHere(r.last, r.info?.apt)).map((r) => ({ x: r.last!.x / 100, z: r.last!.z / 100 }));
+    return freePlace(this.bank, car, this.floor!.player.view === 'first' ? EYES_Y : null, this.deps.camera, others);
   }
 
   private step(dt: number): void {
+    this.dissolve = this.dissolve?.update() ? this.dissolve : null;
     const r = this.ride;
-    if (!r) return;
+    if (!r) return this.stepBack(dt);
     const f = this.floor!;
     r.t += dt;
     if (r.phase === 'closing') {
-      this.placeRideCamera(this.bank, r.car);
-      if (!this.bank.isShut(r.car) && r.t < 3) return;
-      // shut: ask the floor, and ride while it answers
-      const screen = new RideScreen(this.deps.ui, this.zone, r.to);
-      this.sounds.ride(screen.secs + 0.6);
-      this.ride = { phase: 'riding', from: this.zone, to: r.to, t: 0, screen, tp: null, building: false, ready: false, placed: false };
-      if (this.link) {
-        const apt = r.to === 'home' ? (this.aptWanted ?? this.link.you?.id ?? undefined) : undefined;
-        this.aptWanted = apt ?? null;
-        if (!this.link.send(apt ? { t: 'lift', to: r.to, apt } : { t: 'lift', to: r.to })) this.refused('The elevator can’t reach the floor right now. Try again.');
-      } else {
-        // the dev floor, with no server: the car goes where the server would send it
-        const a = LIFTS[r.to].arrive;
-        (this.ride as Extract<Ride, { phase: 'riding' }>).tp = { x: a.x / 100, z: a.z / 100, r: a.r };
+      if (!r.asked && (this.bank.isShut(r.car) || r.t > 3)) {
+        // shut: ask the floor; the car sets off on its answer
+        r.asked = true;
+        // the other floor is built (the first time) while nothing in the car moves, and made ready on the way
+        void this.prepare(r.to).then(() => (r.ready = true));
+        document.body.classList.add('lift-shut');
+        if (!this.link) {
+          // the dev floor, with no server: the car goes where the server would send it
+          const a = LIFTS[r.to].arrive;
+          r.tp = { x: a.x / 100, z: a.z / 100, r: a.r };
+        } else {
+          const apt = r.to === 'home' ? (this.aptWanted ?? this.link.you?.id ?? undefined) : undefined;
+          this.aptWanted = apt ?? null;
+          if (!this.link.send(apt ? { t: 'lift', to: r.to, apt } : { t: 'lift', to: r.to })) return this.refused('The elevator can’t reach the floor right now. Try again.');
+        }
       }
-      return;
-    }
-    if (r.phase === 'riding') {
-      const counted = r.screen.update(dt);
-      // once it's dark: build the other zone (the first time) and compile it, out of sight
-      if (!r.building && r.t > 0.42) {
-        r.building = true;
-        void this.prepare(r.to).then(() => {
-          if (this.ride === r) r.ready = true;
-        });
-      }
-      // dark enough: the move happens out of sight
-      if (r.tp && r.ready && !r.placed && r.t > 0.4) {
-        r.placed = true;
-        f.player.spawn(r.tp.x, r.tp.z, (r.tp.r / 256) * Math.PI * 2);
-        this.syncZone();
-        const car = Math.max(0, this.bank.carAt(r.tp.x, r.tp.z, 0.1));
-        this.bank.shut(car);
-        this.bank.held = car;
-        this.placeRideCamera(this.bank, car);
-      }
-      if (!r.tp && r.t > 6) {
-        this.refused('The elevator didn’t come. Try again.');
-        return;
-      }
-      if (r.placed) this.placeRideCamera(this.bank, Math.max(0, this.bank.held));
-      if (counted && r.placed) {
-        r.screen.finish();
-        this.sounds.chime(floorOf(r.to).level < floorOf(r.from).level);
-        this.ride = { phase: 'arriving', to: r.to, car: Math.max(0, this.bank.held), t: 0 };
+      if (r.tp && r.settled >= 1) {
+        r.phase = 'moving';
+        r.hum = this.sounds.hum();
+      } else if (r.t > 8) return this.refused('The elevator didn’t come. Try again.');
+    } else if (r.phase === 'moving') {
+      const v = r.travel;
+      v.update(dt, r.placed);
+      displayGoing(v.level, r.to, v.dir, r.from === r.to);
+      glassAt(v.rise, v.v, r.from, r.to, v.done);
+      r.hum?.pace(v.v / FAST);
+      // at speed: the floors change places, under a picture of the car as it is
+      if (!r.placed && r.ready && v.pos > 0.4 * STOREY) this.swap(r);
+      if (v.there) {
+        r.hum?.stop();
+        this.sounds.chime(v.dir < 0);
+        this.sounds.doors();
+        this.atFloor(r.to);
+        this.bank.held = -1;
+        this.bank.call(r.car);
+        document.body.classList.remove('lift-shut');
+        r.phase = 'opening';
+        r.t = 0;
         this.lastRide = { to: r.to, ok: true };
       }
-      return;
     }
-    // arriving: the dark lifts on the car, then the doors open and you're free to walk out
-    this.placeRideCamera(this.bank, r.car);
-    if (r.t > 0.45 && this.bank.held === r.car) {
-      this.bank.held = -1;
-      this.sounds.doors();
-    }
-    if (r.t > 1.2) {
+    this.inCar(r, dt);
+    if (r.phase === 'opening' && r.t >= FREE_S) {
+      const cam = this.deps.camera;
+      this.back = { t: 0, cam: cam.position.clone(), look: cam.quaternion.clone() };
       this.ride = null;
       f.player.setEnabled(true);
     }
   }
 
-  /** The camera at the back corner of the car, looking over your shoulder at the doors. */
-  private placeRideCamera(bank: Lift, car: number): void {
-    const c = bank.centre(car);
-    const w = bank.doorway(car);
-    const nx = w.x - c.x;
-    const nz = w.z - c.z;
-    const len = Math.hypot(nx, nz) || 1;
-    const ux = nx / len;
-    const uz = nz / len;
+  /** You and the camera in the car: easing to your places, then still but for a dip as it sets off and stops. */
+  private inCar(r: Ride, dt: number): void {
+    const me = this.floor!.player;
     const cam = this.deps.camera;
-    cam.position.set(c.x - ux * 0.62 - uz * 0.38, 1.95, c.z - uz * 0.62 + ux * 0.38);
-    cam.lookAt(w.x, 1.3, w.z);
+    const yaw = this.bank.yaw;
+    const before = r.settled;
+    r.settled = Math.min(1, r.settled + dt / SETTLE_S);
+    const k = ease(r.settled);
+    const eyes = me.view === 'first' ? EYES_Y : null;
+    ridePose(this.bank, r.car, eyes, _at, cam, r.place);
+    if (before < 1) {
+      const w = r.was;
+      me.spawn(w.x + (_at.x - w.x) * k, w.z + (_at.z - w.z) * k, w.yaw + Math.atan2(Math.sin(yaw - w.yaw), Math.cos(yaw - w.yaw)) * k);
+      // (a step or two over, if you weren't there already)
+      const far = Math.hypot(_at.x - w.x, _at.z - w.z);
+      me.character.setMotion(r.settled < 1 && far > 0.12 ? Math.min(1.3, (far * 1.5) / SETTLE_S) * Math.sin(k * Math.PI) : 0);
+      cam.position.lerpVectors(w.cam, _to.copy(cam.position), k);
+      cam.quaternion.slerpQuaternions(w.look, _turn.copy(cam.quaternion), k);
+    }
+    me.hideHead(eyes !== null);
+    if (!calm()) cam.position.y -= r.travel.push * r.travel.dir * 0.022;
+  }
+
+  /** The floors change places mid-ride: you're in the other one's car, which goes on as this one did. */
+  private swap(r: Ride): void {
+    const { renderer, scene, camera } = this.deps;
+    const me = this.floor!.player;
+    this.dissolve?.drop();
+    this.dissolve = new Dissolve(renderer.domElement, () => {
+      renderer.setRenderTarget(null);
+      renderer.render(scene, camera);
+    });
+    r.placed = true;
+    pressed(r.from, null);
+    me.spawn(r.tp!.x, r.tp!.z, (r.tp!.r / 256) * Math.PI * 2);
+    this.bank.held = -1;
+    this.syncZone();
+    r.car = Math.max(0, this.bank.carAt(r.tp!.x, r.tp!.z, 0.1));
+    this.bank.shut(r.car);
+    this.bank.held = r.car;
+    r.place = this.place(r.car);
+    ridePose(this.bank, r.car, me.view === 'first' ? EYES_Y : null, _at, camera, r.place);
+    me.spawn(_at.x, _at.z, this.bank.yaw);
+  }
+
+  /** The doors are open and you walk: the camera comes round behind you from where it stood in the car. */
+  private back: { t: number; cam: THREE.Vector3; look: THREE.Quaternion } | null = null;
+  private dissolve: Dissolve | null = null;
+
+  /** How much the camera looks over your shoulder rather than follows you: in a car there's no room behind you (0-1). */
+  private over = 0;
+
+  private shoulder(dt: number): void {
+    const f = this.floor!;
+    const me = f.player;
+    const p = me.position;
+    const i = this.ride ? 1 : me.view === 'third' && me.isEnabled && !me.inCar && !me.down ? this.bank.carAt(p.x, p.z, 0) : -1;
+    if (this.ride) this.over = 1;
+    else this.over += ((i >= 0 ? 1 : 0) - this.over) * (1 - Math.exp(-dt * 7));
+    if (this.ride || this.over < 0.004) return;
+    const yaw = me.camYaw;
+    const fx = -Math.sin(yaw);
+    const fz = -Math.cos(yaw);
+    const side = 0.44 * Math.min(1, 0.42 + this.deps.camera.aspect * 0.45);
+    _to.set(p.x - fx * 0.74 - fz * side, 1.74, p.z - fz * 0.74 + fx * side);
+    // (kept inside the car while you are)
+    const c = this.bank.cars[i >= 0 ? i : this.bank.nearest(p.x, p.z).car];
+    if (c) {
+      _to.x = Math.min(c.x1 - 0.14, Math.max(c.x0 + 0.14, _to.x));
+      _to.z = Math.min(c.z1 - 0.14, Math.max(c.z0 + 0.14, _to.z));
+    }
+    const cam = this.deps.camera;
+    const k = ease(this.over);
+    _look.position.copy(_to);
+    _look.lookAt(_to.x + fx, _to.y - Math.tan(me.camPitch - 0.2), _to.z + fz);
+    cam.position.lerp(_to, k);
+    cam.quaternion.slerp(_look.quaternion, k);
+    // (a ride just over: from where the camera stood in it)
+    const b = this.back;
+    if (b) {
+      const q = ease(Math.min(1, b.t));
+      cam.position.lerpVectors(b.cam, _to.copy(cam.position), q);
+      cam.quaternion.slerpQuaternions(b.look, _turn.copy(cam.quaternion), q);
+    }
+  }
+
+  private stepBack(dt: number): void {
+    const b = this.back;
+    if (!b) return;
+    const f = this.floor;
+    b.t += dt / BACK_S;
+    // (at a table, in a car: the camera is somebody else's)
+    if (b.t >= 1 || !f?.player.isEnabled || f.player.inCar) {
+      this.back = null;
+      return;
+    }
   }
 
   private refused(msg: string): void {
     const r = this.ride;
-    if (!r || r.phase !== 'riding' || r.placed) {
+    if (!r || r.placed) {
       // (a ride asked for some other way, a script's)
       if (!r) toast(msg);
       return;
     }
-    r.screen.cancel();
-    this.bank.held = -1;
-    this.ride = null;
-    this.floor?.player.setEnabled(true);
     this.lastRide = { to: r.to, ok: false, msg };
+    this.endRide();
+    this.bank.call(r.car);
     toast(msg);
   }
 
+  /** A ride that isn't going: the doors open again where you are, and you're free. */
+  private endRide(): void {
+    const r = this.ride;
+    if (!r) return;
+    r.hum?.stop();
+    document.body.classList.remove('lift-shut');
+    pressed(r.from, null);
+    this.bank.held = -1;
+    this.ride = null;
+    this.atFloor(this.zone);
+    const cam = this.deps.camera;
+    this.back = { t: 0, cam: cam.position.clone(), look: cam.quaternion.clone() };
+    this.floor?.player.setEnabled(true);
+  }
+
   /**
-   * The server moved you: the lift's answer (the ride shows it when it's dark), or the law taking
+   * The server moved you: the lift's answer (the ride shows it on the way), or the law taking
    * you away or letting you go, which happens at once.
    */
   private moved(x: number, z: number, r: number): void {
     const ride = this.ride;
-    if (ride?.phase === 'riding' && !ride.placed) {
+    if (ride?.asked && !ride.placed) {
       ride.tp = { x, z, r };
       return;
     }
+    // (anywhere else it's the law: the ride is off)
+    this.endRide();
+    this.back = null;
     const f = this.floor;
     if (!f) return;
     this.panel?.close();
     const zone = zoneOf(x * 100, z * 100) ?? 'casino';
-    if (zone !== 'casino') this.build(zone);
+    this.play?.quit();
+    if (zone !== 'casino' && this.canBuild(zone)) this.build(zone);
     f.standUp();
     f.player.spawn(x, z, (r / 256) * Math.PI * 2);
     this.syncZone();
@@ -664,6 +929,11 @@ export class City {
   /** v1.1: the materials the zones are built from (a piece carried about your apartment is built from them). */
   get mats(): Mats {
     return this.deps.mats;
+  }
+
+  /** 2.2: where you can sit in the apartment, as it stands now. */
+  seatsAtHome(): void {
+    this.floor?.swapSeats('apt', this.homeInterior()?.seats ?? []);
   }
 
   /** v7: your apartment's interior, once its floor is built (the app furnishes it). */
@@ -689,7 +959,8 @@ export class City {
   private hearDoors(bank: Lift): void {
     bank.onDoor = (car, opening) => {
       const f = this.floor;
-      if (!f || bank !== this.bank) return;
+      // (a ride has its own sounds)
+      if (!f || bank !== this.bank || this.ride) return;
       // only the doors you're by make a sound
       const w = bank.doorway(car);
       if (Math.hypot(w.x - f.player.position.x, w.z - f.player.position.z) > 6) return;

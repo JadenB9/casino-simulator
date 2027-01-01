@@ -5,3 +5,20 @@
 .touch-ui .home-move { bottom: auto; top: calc(var(--below-hud) + 2px); flex-wrap: wrap; justify-content: center; }
 .touch-ui .home-move-hint { display: none; }
 .touch-ui .home-move .btn { height: 44px; padding: 0 16px; font-size: 15px; }
+
+/* 2.2: the piano's keys to play on, at the foot of the view */
+.home-keys-row { flex-wrap: nowrap; align-items: stretch; }
+.home-keys { position: relative; flex: 1 1 0; min-width: 0; height: 112px; border-radius: 4px 4px 8px 8px; background: #14110f; border: 1px solid #000; touch-action: none; overflow: hidden; }
+.home-key { position: absolute; top: 3px; bottom: 3px; padding: 0; border: 0; border-radius: 0 0 5px 5px; background: linear-gradient(#dcd7cb, #fbf9f3 26%, #f4f0e6 88%, #d8d2c3); box-shadow: inset 0 0 0 0.5px rgba(40, 30, 20, 0.5), inset 0 -5px 0 rgba(120, 105, 80, 0.3); display: flex; align-items: flex-end; justify-content: center; cursor: pointer; touch-action: none; }
+.home-key.dark { bottom: 40%; z-index: 1; border-radius: 0 0 4px 4px; background: linear-gradient(#0b0a0a, #2b2827 82%, #464240 88%, #151313); box-shadow: 0 3px 5px rgba(0, 0, 0, 0.5); }
+.home-key .kc { margin-bottom: 9px; background: none; border: 0; box-shadow: none; padding: 0; min-width: 0; height: auto; font-size: 12px; line-height: 1; color: #6d6353; }
+.home-key.dark .kc { color: #b9b0a4; margin-bottom: 11px; }
+.home-key.hit { animation: home-key 0.28s ease-out; }
+@keyframes home-key { from { filter: brightness(0.72); transform: translateY(2px); } }
+.home-keys-row .play-pick { flex: none; align-self: center; }
+/* the telescope's round view */
+.home-scope { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 46%, transparent 0, transparent 37.5vmin, rgba(0, 0, 0, 0.75) 39vmin, #020203 41.5vmin); }
+.home-scoped .play-card { z-index: 1; }
+@media (pointer: coarse) { .home-key .kc { display: none; } }
+@media (max-width: 720px) { .home-keys-row { flex-direction: column; } .home-keys { flex: none; height: 124px; } .home-keys-row .play-pick { align-self: stretch; } }
+@media (max-height: 480px) { .home-keys { height: 92px; } }

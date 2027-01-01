@@ -19,7 +19,8 @@ import { Mannequins } from './mannequins.ts';
 import { Clocks } from './clocks.ts';
 import { ShowCars } from './showcar.ts';
 import { RoomVisibility } from './visibility.ts';
-import { MapOverlay, buildDirectories, type MapPerson } from './wayfinding.ts';
+import type { Person } from './characters.ts';
+import { MapOverlay, buildDirectories, type Destination, type MapPerson } from './wayfinding.ts';
 import { PhotoMode } from './photo.ts';
 import { Bulletin } from './bulletin.ts';
 import { buildRoom } from './room.ts';
@@ -183,6 +184,8 @@ export interface FloorWorld extends World {
   readonly map: MapOverlay;
   /** v8: photo mode (P on the floor): the UI hidden, the camera round you, a PNG saved. */
   readonly photo: PhotoMode;
+  /** v8: the line on the floor to somewhere in the casino; false when there's no way (or you're not in it). */
+  showWay(to: Destination): boolean;
   /** The procedural furniture: every table's chairs and stools, the lounges' chairs, and the rest. */
   readonly furniture: Furniture;
   /**
@@ -363,7 +366,7 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
     you: () => ({ x: player.position.x, z: player.position.z, heading: player.heading }),
     canOpen: () => !interact.seated && player.isEnabled,
     // v6 city6: on the ground floor or the roof, its own map
-    elsewhere: () => (city.zone === 'casino' ? null : zoneMap(city.zone)),
+    elsewhere: () => (city.zone === 'casino' ? null : zoneMap(city.zone, city.planHere)),
     // v8: the way to a room or a game, on the casino's floor
     camera: engine.camera,
     route: () => (city.zone !== 'casino' ? 'off' : interact.seated || !player.isEnabled ? 'hide' : 'on'),
@@ -393,10 +396,14 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
   // v6 city6: the casino's own pieces (hidden while you're in another zone), sitting down out there
   city.attach({
     player,
+    characters,
+    character: (id) => remotes?.character(id) as Person | undefined,
     interact,
     lighting,
+    life,
     casino: [...staticMeshes.meshes, ...glowMeshes.meshes, ...grounding.meshes.meshes, ...(signs ? [signs.mesh] : []), ...directories.meshes, ...bulletin.meshes, ...lounge.meshes, ...clocks.meshes, showCars.group, furniture.group, props.group, stationRoot, staff.group, mannequins.group, life.crew.group],
     addSeats: (seats) => life.seating.add(seats),
+    swapSeats: (prefix, seats) => life.seating.swap(prefix, seats),
     standUp: () => life.seating.stand({ send: false, walk: true }),
     seated: () => interact.seated !== null,
   });
@@ -502,6 +509,7 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
       furniture.showChairs();
       return interact.exit();
     },
+    showWay: (to) => city.zone === 'casino' && map.go(to),
     enter: (s, seat = null) => {
       const ws = stations.find((x) => x.id === s.id);
       if (!ws) return;
@@ -569,12 +577,14 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
       life.update(dt, home ? visibility.visible : NO_ROOMS, sees);
       emotes.update(dt);
       const f = world.focus;
-      if (home) lighting.setFocus(f && f.zone !== 'slots' && f.zone !== 'parlour' && f.game !== 'videopoker' ? focusAt.copy(f.anchor.position) : null);
+      // (2.2: the apartments' card table has a lamp of its own too)
+      const lamplit = home || city.zone === 'home';
+      if (lamplit) lighting.setFocus(f && f.zone !== 'slots' && f.zone !== 'parlour' && f.game !== 'videopoker' ? focusAt.copy(f.anchor.position) : null);
       // the shop's effects: before the lights settle, since they tint them and borrow the focus spot
       fx.update(dt, { here: visibility.room, visible: everything ? allRooms : home ? visibility.visible : NO_ROOMS }, interact.seated !== null);
       // at a table (not a machine) the focus spot is its lamp, and casts its shadows
       const sat = interact.seated;
-      const table = sat && home && sat.zone !== 'slots' && sat.zone !== 'parlour' && sat.zone !== 'online' && sat.game !== 'videopoker' && !UPRIGHT.has(sat.game) ? sat.anchor : null;
+      const table = sat && lamplit && sat.zone !== 'slots' && sat.zone !== 'parlour' && sat.zone !== 'online' && sat.game !== 'videopoker' && !UPRIGHT.has(sat.game) ? sat.anchor : null;
       lighting.sitAt(table);
       lighting.update(dt);
       tableLight.update(dt, table);

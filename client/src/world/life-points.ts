@@ -10,6 +10,7 @@ import { BAR_TOP, type FloorPlan, type PlacedFurniture } from './layout.ts';
 import { FURNITURE, BAR_STOOL } from './furniture-spec.ts';
 import { ROUTES } from './rooms.ts';
 import { PC_SEAT, SEAT_TOP as PC_SEAT_TOP } from '../games/online/pc.ts';
+import type { Repose } from './repose.ts';
 
 export interface Seatable {
   /** Stable and unique, at most 40 characters of [a-z0-9._:-]; it goes over the wire. */
@@ -23,6 +24,12 @@ export interface Seatable {
   top: number;
   room: string;
   kind: 'chair' | 'stool' | 'sofa' | 'bench';
+  /** 2.2: laid back, afloat or up to the chest rather than sitting upright (repose.ts). */
+  repose?: Repose;
+  /** 2.2: how high the floor under it is, where that isn't the ground there (a ring on the water). */
+  y?: number;
+  /** 2.2: what E says, when it isn't "Sit". */
+  say?: string;
   /** An online lounge desk's chair: its PC station, which is only free while nobody plays it. */
   station?: string;
 }

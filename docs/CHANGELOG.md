@@ -3,6 +3,45 @@
 What changed in each numbered release of the casino. Older releases are described by their
 merge commits in the site repo.
 
+## 2.2 (2027-01-01)
+
+Four more floors to ride to, apartments with the door open, and an elevator you ride.
+
+### Four floors to play on
+Nothing on them costs a chip or pays one. Everybody on a floor sees everybody else's game, most of them
+can be played together, and the best scores of all time and of the day hang on the wall.
+- **Lucky Lanes** (level L): eight bowling lanes with real pin action, on your own, against the house or
+  with friends on the next lanes; two tables of eight-ball, alone, against the house or each other; an
+  arcade with Neon Runner, High Roller pinball, Lucky Hoops and air hockey; and a snack bar.
+- **Pool Deck** (level P): a pool you swim in, a slide that swings out over the street, a springboard with
+  judges, a hot tub, rings to float in, loungers, cabanas and a tiki bar, at night over the city.
+- **Lucky Links** (level M): nine holes of mini golf round a volcano, each with a casino's trick in it.
+  Take your own round, or walk it with others.
+- **The Speedway** (level B): electric karts on a 283 meter indoor track with a tunnel. Free laps, or
+  three against friends and up to three house drivers, on easy, medium or hard.
+- Each floor has a plan on the map and its own sounds, and three of them a counter where you order.
+
+### Apartments
+- Anyone can visit anyone. Pick "Visit home" beside a name in the list of who's online, or choose whose
+  door to go to in the elevator. You see it as its owner has it, and everything works for guests.
+- There's a card table in every one from the first day: deal Hold'em with whoever is over, and with bots.
+- Things do what they look like they do: play the piano, put a record on, change the channel,
+  look at the city through the telescope, feed the fish, lie down, get in the pool and the hot tub. The
+  billiard table, the arcade machines, and the new air hockey table and hoops machine play as they do
+  at Lucky Lanes.
+- A new apartment comes with its furniture. Pieces never stand in each other: one you carry only goes
+  down where it has room, and the floor plan leaves every one a place of its own.
+
+### The elevator
+- You ride it now, with no black screen in between: the doors shut, the car sets off, the floors go by
+  behind the glass while the numbers count, and the doors open on where you're going.
+- It no longer refuses a ride over a table seat kept from a dropped connection.
+
+### On a phone
+- A floor you've left gives back its graphics memory: 335 MB of pictures after a tour of every floor,
+  where keeping them all would be 532.
+- Every new game has buttons for your thumbs, either way up.
+
 ## 2.1 (2026-12-31)
 
 A house with guests in it, a color for every room, and something on the walls.

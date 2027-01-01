@@ -4,6 +4,7 @@
 // ("Invited", "Away", "Not taking invites") and in one line under the list. Keys: type to search,
 // ↑ ↓ to move, Space to tick, Enter to send, Esc to close.
 
+import { floorOf } from '../../../../shared/src/lifts.ts';
 import type { GameId } from '../../../../shared/src/engine.ts';
 import { INVITE_MAX_TO, INVITE_MS, type InviteServerMsg, type InviteSkip } from '../../../../shared/src/protocol.ts';
 import { el } from '../kit.ts';
@@ -325,6 +326,8 @@ export class InvitePicker {
 function where(r: ReturnType<typeof rankCandidates>[number], stationName: (id: string) => string | null): string {
   if (r.away === 'ground') return 'Downstairs';
   if (r.away === 'roof') return 'On the roof';
+  if (r.away === 'home') return 'In an apartment';
+  if (r.away) return `At ${floorOf(r.away).name}`;
   const at = r.station ? stationName(r.station) : null;
   if (at) return `At ${at}`;
   if (r.metres === null) return 'On the floor';

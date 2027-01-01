@@ -57,7 +57,7 @@ export function carCentre(b: LiftBank, i: number): { x: number; z: number } {
 }
 
 /**
- * The three banks. The casino's stands against the lobby's south wall east of the street doors
+ * The banks. The casino's stands against the lobby's south wall east of the street doors
  * (its cars' back in front of the wall's wainscot and rail), its doors facing north into the lobby; the valet lobby's in its back (west) wall, facing the glass doors to the drive; the
  * terrace's in the stair-and-lift pavilion at its east end, facing west over the city.
  */
@@ -67,24 +67,44 @@ export const LIFTS: Record<ZoneId, LiftBank> = {
   roof: bank('roof', -11_300, 0, 192, 2),
   // v7: the apartment's private elevator, in its entry hall's west wall, facing into the flat
   home: bank('home', -15_400, 7_000, 64, 1),
+  // 2.2: each at the head of its floor, looking over what there is to do
+  lanes: bank('lanes', -11_700, -7_400, 192, 2),
+  golf: bank('golf', -18_300, 0, 192, 2),
+  pool: bank('pool', -18_200, 7_100, 192, 2),
+  karts: bank('karts', -18_100, -8_700, 192, 2),
 };
 
 /** The floors on the elevator's panel, top to bottom, with the numbers its indicator counts through. */
-export const FLOORS: { zone: ZoneId; key: string; name: string; level: number }[] = [
-  { zone: 'roof', key: 'R', name: 'Sky Terrace', level: 38 },
+export interface FloorStop {
+  zone: ZoneId;
+  /** The letter on its button. */
+  key: string;
+  name: string;
+  level: number;
+  /** What there is to do, in a few words. */
+  about: string;
+}
+
+export const FLOORS: FloorStop[] = [
+  { zone: 'roof', key: 'R', name: 'Sky Terrace', level: 38, about: 'The sunset over the city' },
   // v7.1: the apartments: every owner's floor, anyone may visit (the panel lists them)
-  { zone: 'home', key: 'A', name: 'Apartments', level: 31 },
-  { zone: 'casino', key: 'C', name: 'Casino', level: 2 },
-  { zone: 'ground', key: 'G', name: 'Valet & Street', level: 0 },
+  { zone: 'home', key: 'A', name: 'Apartments', level: 31, about: 'Your place, or a visit' },
+  { zone: 'pool', key: 'P', name: 'Pool Deck', level: 24, about: 'Swim, slide and dive' },
+  { zone: 'golf', key: 'M', name: 'Lucky Links', level: 12, about: 'Nine holes of mini golf' },
+  { zone: 'lanes', key: 'L', name: 'Lucky Lanes', level: 6, about: 'Bowling, billiards, arcade' },
+  { zone: 'casino', key: 'C', name: 'Casino', level: 2, about: 'The tables and the slots' },
+  { zone: 'ground', key: 'G', name: 'Valet & Street', level: 0, about: 'Cars, stores, the jail' },
+  { zone: 'karts', key: 'B', name: 'The Speedway', level: -1, about: 'Go-karts under the street' },
 ];
 
-export function floorOf(zone: ZoneId): { zone: ZoneId; key: string; name: string; level: number } {
+export function floorOf(zone: ZoneId): FloorStop {
   return FLOORS.find((f) => f.zone === zone)!;
 }
 
-/** What the indicator shows at a level: G for the ground floor, R at the top, else the number. */
+/** What the indicator shows at a level: G for the ground floor, B1 under it, R at the top, else the number. */
 export function levelLabel(level: number): string {
-  if (level <= 0) return 'G';
+  if (level < 0) return `B${-level}`;
+  if (level === 0) return 'G';
   if (level >= FLOORS[0]!.level) return 'R';
   return String(level);
 }
@@ -95,17 +115,18 @@ export function atLift(zone: ZoneId, x: number, z: number): boolean {
   return inRect(ZONES[zone], x, z) && Math.hypot(x - b.x, z - b.z) <= LIFT_REACH_CM;
 }
 
-export type LiftRefusal = 'here' | 'table' | 'held' | 'far' | 'nohome';
+export type LiftRefusal = 'here' | 'held' | 'far' | 'nohome';
 
 /** Why the floor won't send someone to `to`, or null to go (server/src/floor/lift.ts says it in words). */
 // (v7.4: a car out isn't a refusal: the floor sends it home as you ride, server/src/floor/lift.ts)
-export function liftRefusal(p: { x: number; z: number; at: unknown; confine?: unknown; home?: number }, to: ZoneId): LiftRefusal | null {
+// (2.2: from one apartment straight to another: `apt` the one you're in, `want` the one you're off to)
+export function liftRefusal(p: { x: number; z: number; confine?: unknown; home?: number; apt?: number | null; want?: number | null }, to: ZoneId): LiftRefusal | null {
   if (p.confine) return 'held';
-  if (p.at) return 'table';
   // v7.1: the apartments' floor: to someone's apartment (your own by default); there must be one
   if (to === 'home' && !(p.home && p.home > 0)) return 'nohome';
   const zone = (Object.keys(ZONES) as ZoneId[]).find((id) => inRect(ZONES[id], p.x, p.z)) ?? null;
-  if (zone === to) return 'here';
+  const next = to === 'home' && p.apt != null && p.want != null && p.apt !== p.want;
+  if (zone === to && !next) return 'here';
   if (!zone || !atLift(zone, p.x, p.z)) return 'far';
   return null;
 }

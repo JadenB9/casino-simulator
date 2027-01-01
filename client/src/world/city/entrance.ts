@@ -17,6 +17,7 @@ import { MODEL_BASE } from '../characters.ts';
 import { modelBytes } from '../../render/model-bytes.ts';
 import { carCentre, type LiftBank } from '../../../../shared/src/lifts.ts';
 import type { CarBox, Lift } from './bank.ts';
+import { LIVE_RATIO, PLATE, glassMaterial, liveDisplay, paneGeometry } from './liftface.ts';
 
 /** The doorway (from the floor plan): its middle along x, its width and height, the wall's line. */
 export interface Doorway {
@@ -70,6 +71,7 @@ export class EntranceLift implements Lift {
   private dwell = 0;
   private called = 0;
   private readonly leaves: THREE.Object3D[] = [];
+  private readonly panes: THREE.Mesh[] = [];
   private readonly doorBox: Box | null;
   private readonly centreAt: { x: number; z: number };
 
@@ -101,14 +103,26 @@ export class EntranceLift implements Lift {
     for (const s of [-1, 1]) box('steel', door.x + s * 0.98 - 0.02, door.x + s * 0.98 + 0.02, 0.9, 0.94, z1 - 0.05, z1);
     glow.add(new THREE.BoxGeometry(door.width - 0.8, 0.012, CAR_D - 0.6), GLOW.soft, { x: door.x, y: CAR_H - 0.006, z: (z0 + z1) / 2 });
     // the car's floor panel, on the wall's inside beside the door
-    const cop = new THREE.PlaneGeometry(0.25, 0.35);
+    const cop = new THREE.PlaneGeometry(PLATE.wide, PLATE.high);
     const uv = cop.getAttribute('uv') as THREE.BufferAttribute;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.36, uv.getY(i) * 0.5);
-    const copMesh = new THREE.Mesh(cop, new THREE.MeshBasicMaterial({ map: panels, color: new THREE.Color(1, 1, 1).multiplyScalar(1.35) }));
-    copMesh.position.set(door.x + door.width / 2 - 0.02 + 0.0, 1.28, z0 + 0.006);
-    copMesh.position.x = x1 - SIDE - 0.2;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * PLATE.u, uv.getY(i));
+    const copMesh = new THREE.Mesh(cop, new THREE.MeshBasicMaterial({ map: panels, color: new THREE.Color(1, 1, 1).multiplyScalar(1.15) }));
+    // (on the side wall, by the doors: the doors themselves are as wide as the car)
+    copMesh.position.set(x1 - SIDE - 0.006, 1.34, z0 + 0.34);
+    copMesh.rotation.y = -Math.PI / 2;
     copMesh.name = 'lift-panel';
     this.group.add(copMesh);
+    // 2.2: the display that counts, in a steel case hung from the ceiling in front of the doors (they
+    // go up nearly as high as the car)
+    const dw = 0.62;
+    const dh = dw / LIVE_RATIO;
+    const dy = 2.36;
+    box('steel', door.x - dw / 2 - 0.025, door.x + dw / 2 + 0.025, dy - dh / 2 - 0.022, dy + dh / 2 + 0.022, z0 + 0.14, z0 + 0.19);
+    for (const s of [-1, 1]) box('steel', door.x + s * dw * 0.36 - 0.008, door.x + s * dw * 0.36 + 0.008, dy + dh / 2 + 0.02, CAR_H, z0 + 0.157, z0 + 0.173);
+    const display = new THREE.Mesh(new THREE.PlaneGeometry(dw, dh), liveDisplay().material);
+    display.position.set(door.x, dy, z0 + 0.194);
+    display.name = 'lift-live';
+    this.group.add(display);
     // what the walker and the camera bump into: the car's walls, and the doors while shut (the
     // plan's own box in the doorway, which kept the street doors closed, now follows the leaves)
     col.box(x0 + SIDE / 2, (z0 + z1) / 2, SIDE, CAR_D + 0.1, 0, CAR_H);
@@ -202,6 +216,16 @@ export class EntranceLift implements Lift {
         mesh.userData.source = p.mat;
         leaf.add(mesh);
       }
+      // 2.2: on the car's side a frosted window in each, for the floors' light to go by behind (the
+      // lobby's side stays as it was); `face` is how deep the leaf's panel is there
+      const half = this.door.width / 2;
+      const pane = new THREE.Mesh(paneGeometry(0.3, 1.5, 0.72, 0, 'car'), glassMaterial());
+      pane.position.set(side * half * 0.5, 0, faceOf(leaf, side * half * 0.5, 0.15));
+      pane.rotation.y = Math.PI;
+      pane.name = 'lift-glass';
+      pane.visible = false;
+      this.panes.push(pane);
+      leaf.add(pane);
       leaf.userData.side = side;
       this.leaves.push(leaf);
       this.group.add(leaf);
@@ -271,7 +295,14 @@ export class EntranceLift implements Lift {
   update(dt: number, people: Iterable<{ x: number; z: number }>): void {
     const w = this.doorway();
     let near = false;
-    for (const p of people) if (this.carAt(p.x, p.z, 0.05) >= 0 || Math.hypot(w.x - p.x, w.z - p.z) < SENSE) near = true;
+    let you = true;
+    for (const p of people) {
+      const inCar = this.carAt(p.x, p.z, 0.05) >= 0;
+      if (inCar || Math.hypot(w.x - p.x, w.z - p.z) < SENSE) near = true;
+      // (you come first; from the lobby nobody sees the windows, and they cost nothing)
+      if (you) for (const g of this.panes) g.visible = inCar;
+      you = false;
+    }
     this.called = Math.max(0, this.called - dt);
     this.dwell = near || this.called > 0 ? DWELL_S : Math.max(0, this.dwell - dt);
     const want = this.held === 0 ? 0 : this.dwell > 0 ? 1 : 0;
@@ -300,4 +331,16 @@ export class EntranceLift implements Lift {
     for (const m of this.lambert.values()) m.dispose();
     this.group.removeFromParent();
   }
+}
+
+/** How far out (z) a leaf's panel comes round (x, between half a metre and two up), `r` either side: where a window sits on it. */
+function faceOf(leaf: THREE.Object3D, x: number, r: number): number {
+  let z = 0;
+  for (const o of leaf.children) {
+    const pos = (o as THREE.Mesh).geometry?.getAttribute('position');
+    const nor = (o as THREE.Mesh).geometry?.getAttribute('normal');
+    if (!pos || !nor) continue;
+    for (let i = 0; i < pos.count; i++) if (Math.abs(pos.getX(i) - x) < r && pos.getY(i) > 0.5 && pos.getY(i) < 2.3 && nor.getZ(i) > 0.5) z = Math.max(z, pos.getZ(i));
+  }
+  return z;
 }

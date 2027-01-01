@@ -12,7 +12,7 @@ import type { GameId } from '../../../../shared/src/engine.ts';
 import type { LobbySummary } from '../../../../shared/src/protocol.ts';
 import { CATALOG, type GameInfo } from '../../../../shared/src/games/catalog.ts';
 import { tableConfig } from '../../../../shared/src/table-configs.ts';
-import { applyLimits, hasLimitChoice, limitSpec, limitsDetail, limitsLabel } from '../../../../shared/src/limits.ts';
+import { applyLimits, hasLimitChoice, limitSpec, limitsDetail, limitsLabel, type TableLimits } from '../../../../shared/src/limits.ts';
 import { ApiError, createTable as apiCreateTable, joinByPin as apiJoinByPin } from '../../net/api.ts';
 import type { TableTarget } from '../../app/table-session.ts';
 import { calm } from '../../app/comfort.ts';
@@ -22,7 +22,7 @@ import { back, crown, forward, lock, party, seat, unlock } from './icons.ts';
 import { LimitsPicker } from './limits.ts';
 import { botsNote, companyNote, soloNote } from './notes.ts';
 import { setCompany, wantsCompany } from './company.ts';
-import { botsJoinSolo } from '../../../../shared/src/bots/play.ts';
+import { botsJoinSolo, botsPlay } from '../../../../shared/src/bots/play.ts';
 import { stakeOf, stakesOf } from './table-model.ts';
 import './lobby.css';
 
@@ -37,6 +37,8 @@ export interface TableFlowOpts {
   prefer?: string;
   /** v7.2: a table in the High Limit Salon (its custom limits go higher). */
   salon?: boolean;
+  /** 2.2: an apartment's own table, with nobody at it: there's only a game to start, for whoever is over. */
+  home?: (limits: TableLimits | undefined, bots: boolean) => Promise<TableChoice>;
   /** The two server calls, replaceable in tests. */
   api?: { createTable: typeof apiCreateTable; joinByPin: typeof apiJoinByPin };
 }
@@ -110,7 +112,7 @@ class TableFlow {
     this.api = opts.api ?? { createTable: apiCreateTable, joinByPin: apiJoinByPin };
     this.picker = hasLimitChoice(opts.game) ? new LimitsPicker(opts.game, opts.variant ?? '', { prefer: opts.prefer, salon: opts.salon }) : null;
     this.picker?.onChange(() => this.limitsChanged());
-    this.company = botsJoinSolo(opts.game) ? wantsCompany() : null;
+    this.company = (opts.home ? botsPlay(opts.game) : botsJoinSolo(opts.game)) ? wantsCompany() : null;
     this.box.setAttribute('role', 'dialog');
     this.box.setAttribute('aria-label', `${this.info.name}: how do you want to play?`);
     // focus can rest on the panel itself (a touch screen's list step), without a ring
@@ -118,7 +120,7 @@ class TableFlow {
     this.box.append(this.header(), this.body, this.foot);
     (opts.root ?? document.getElementById('ui')!).append(this.box);
     // Listen from the start, so the Multiplayer row can already say how many tables are open.
-    if (opts.floor && this.info.multiplayer) {
+    if (opts.floor && this.info.multiplayer && !opts.home) {
       this.watch = new LobbyWatch(opts.floor, opts.game);
       this.watch.on((list) => (this.step === 'choose' ? this.renderCount() : this.renderList(this.sameVariant(list))));
     }
@@ -171,7 +173,7 @@ class TableFlow {
   private limitsChanged(): void {
     const ok = !this.picker || this.picker.value !== null;
     if (this.soloAside && this.picker) this.soloAside.textContent = this.picker.label;
-    if (this.soloBtn) this.soloBtn.disabled = !ok;
+    if (this.soloBtn) this.soloBtn.disabled = !ok || this.busy;
     for (const b of this.body.querySelectorAll<HTMLButtonElement>('.lobby-actions .btn')) b.disabled = this.busy || !ok;
   }
 
@@ -179,8 +181,26 @@ class TableFlow {
   private sitSolo(): void {
     const limits = this.picker?.value;
     if (this.picker && !limits) return;
+    if (this.opts.home) return void this.startHome(limits ?? undefined);
     this.picker?.commit();
     this.finish({ kind: 'solo', ...(limits ? { limits } : {}), ...(this.company ? { bots: true } : {}) });
+  }
+
+  /** 2.2: a game at an apartment's table. */
+  private async startHome(limits: TableLimits | undefined): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    this.limitsChanged();
+    this.setError('');
+    try {
+      const made = await this.opts.home!(limits, this.company === true);
+      this.picker?.commit();
+      this.finish(made);
+    } catch (err) {
+      this.busy = false;
+      this.limitsChanged();
+      this.setError(errorText(err, "Couldn't start the game. Try again."));
+    }
   }
 
   /** 2.0: who sits at a table of your own: bots, or nobody. */
@@ -197,7 +217,7 @@ class TableFlow {
       seg.append(b);
     }
     const words = el('span', 'lobby-company-text');
-    words.append(el('span', 'lobby-company-title', 'Bots at your table'), el('span', 'lobby-company-note', botsNote(this.opts.game)));
+    words.append(el('span', 'lobby-company-title', 'Bots at your table'), el('span', 'lobby-company-note', this.opts.home ? 'Three regulars come over. They play with house chips.' : botsNote(this.opts.game)));
     row.append(words, seg);
     return row;
   }
@@ -210,9 +230,10 @@ class TableFlow {
 
   private companyChanged(): void {
     if (this.company === null) return;
+    const home = !!this.opts.home;
     for (const b of this.companyBox?.querySelectorAll<HTMLButtonElement>('button') ?? []) b.setAttribute('aria-pressed', String(b.dataset.on === String(this.company)));
     const note = this.soloBtn?.querySelector('.lobby-choice-note');
-    if (note) note.textContent = this.company ? companyNote(this.opts.game) : soloNote(this.opts.game);
+    if (note && !home) note.textContent = this.company ? companyNote(this.opts.game) : soloNote(this.opts.game);
   }
 
   // --- step 1: alone or with others -----------------------------------------------------------
@@ -220,10 +241,13 @@ class TableFlow {
   private showChoose(): void {
     this.listEl = this.filterEl = this.countEl = this.pinInput = this.errorEl = null;
     this.found = null;
+    const home = !!this.opts.home;
     const online = !this.info.multiplayer;
     this.soloAside = this.picker ? el('span', 'lobby-choice-aside lobby-choice-limits') : null;
     const solo = online
       ? this.choice('S', 'Play', 'At this computer, on your own.', seat(), () => this.sitSolo(), this.soloAside)
+      : home
+      ? this.choice('S', 'Start a game', 'Anyone in the apartment can sit down at it with you.', party(), () => this.sitSolo(), this.soloAside)
       : this.choice('S', 'Single player', soloNote(this.opts.game), seat(), () => this.sitSolo(), this.soloAside);
     // the way most people sit down, and what Enter does from here
     solo.classList.add('main');
@@ -231,15 +255,15 @@ class TableFlow {
     const choices = el('div', 'lobby-choices');
     choices.append(solo);
     this.liveCount = null;
-    if (!online) {
+    if (!online && !home) {
       this.liveCount = el('span', 'lobby-choice-aside');
       const multi = this.choice('M', 'Multiplayer', 'Sit down with other players at a shared table.', party(), () => this.showBrowse(), this.liveCount, forward());
       choices.append(multi);
     }
     const keys: [string, string][] = [['Esc', 'Walk away']];
     if (this.picker) keys.push(['← →', 'Limits']);
-    keys.push(['S', online ? 'Play' : 'Alone']);
-    if (!online) keys.push(['M', 'With others']);
+    keys.push(['S', online ? 'Play' : home ? 'Start' : 'Alone']);
+    if (!online && !home) keys.push(['M', 'With others']);
     if (this.company !== null) keys.push(['B', 'Bots']);
     this.keys(...keys);
     const parts: HTMLElement[] = [];
@@ -252,6 +276,12 @@ class TableFlow {
     this.companyBox = this.company === null ? null : this.companyRow();
     if (this.companyBox) choices.append(this.companyBox);
     this.companyChanged();
+    if (home) {
+      this.errorEl = el('p', 'lobby-error');
+      this.errorEl.setAttribute('role', 'alert');
+      this.errorEl.hidden = true;
+      choices.append(this.errorEl);
+    }
     this.swap('choose', [...parts, choices]);
     this.renderCount();
     this.limitsChanged();
@@ -599,7 +629,7 @@ class TableFlow {
       this.joinFound();
     } else if (this.step === 'choose' && !typing && (e.key === 's' || e.key === 'S')) {
       this.sitSolo();
-    } else if (this.step === 'choose' && !typing && this.info.multiplayer && (e.key === 'm' || e.key === 'M')) {
+    } else if (this.step === 'choose' && !typing && this.info.multiplayer && !this.opts.home && (e.key === 'm' || e.key === 'M')) {
       this.showBrowse();
     } else if (this.step === 'choose' && !typing && this.company !== null && (e.key === 'b' || e.key === 'B')) {
       this.pickCompany(!this.company);

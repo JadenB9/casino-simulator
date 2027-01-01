@@ -45,6 +45,15 @@ function standing(tier: number, owned: string[]): Map<string, string[]> {
   return out;
 }
 
+/** How many things drawn by code a piece has (wear.ts). */
+function worn(tier: number, item: { id: string; slot?: string }): number {
+  const flat = new Flat({ quality: 'high' } as never, new Collider());
+  flat.set(tier, new Set([item.id]), { [item.slot!]: item.id });
+  const n = (flat as unknown as { parts: Map<string, { at: { worn: unknown[] } }> }).parts.get(item.slot!)!.at.worn.length;
+  flat.dispose();
+  return n;
+}
+
 const triangles = (pack: HomePack, name: string) => (pack.pieces.get(name) ?? []).reduce((n, p) => n + pack.meshes[p.mesh]!.reduce((m, part) => m + part.idx.length / 3, 0), 0);
 
 function surfaces(pack: HomePack, name: string): Surface[] {
@@ -65,6 +74,11 @@ describe("the apartments' pack", () => {
   it('has something to draw for every piece, in both qualities', () => {
     for (const item of HOME_ITEMS) {
       if (isPokerTable(item)) continue; // (home/poker.ts draws that one)
+      // (2.2: the floors' own machines, drawn by code: play/arcade/)
+      if (['arcade', 'pinball', 'hoops', 'air'].includes(item.slot!)) {
+        expect(worn(3, item), item.id).toBeGreaterThan(0);
+        continue;
+      }
       const flat = standing(3, [item.id]);
       // (a kitchen's units come with the rooms)
       const names = [...(flat.get(item.slot!) ?? []), ...flat.get('rooms')!.filter((n) => n.startsWith(`${item.slot}-`) && n !== 'kitchen-old')];

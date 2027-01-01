@@ -10,14 +10,28 @@ import { GROUND, ROOF, SURFACE, VALET_STAND, type Area } from './plan.ts';
 
 const NS = 'http://www.w3.org/2000/svg';
 
-interface Part {
+/** A zone's plan as the map draws it. */
+export interface ZonePlan {
+  title: string;
+  view: Area;
+  parts: Part[];
+  /** How big its names are at most, and the mark for you (metres). */
+  size: number;
+  mark: number;
+}
+
+export interface Part {
   id: string;
   name: string;
   about: string;
   area: Area;
   tint: string;
+  /** A name of its own, said without "the" ("Hole 3"). */
+  proper?: boolean;
   /** Drawn but not named or clickable (a sidewalk, a lane). */
   plain?: boolean;
+  /** A way round instead of a room (the kart track): its middle line, closed, how wide, and where its name goes. */
+  way?: { line: readonly (readonly [number, number])[]; wide: number; at: readonly [number, number] };
 }
 
 export interface ZoneMapView {
@@ -71,7 +85,7 @@ function roofParts(): Part[] {
 function homeParts(): Part[] {
   return [
     { id: 'living', name: 'Living Room', about: 'Sofa, television, piano, the city', area: { x0: -146, x1: -130, z0: 74, z1: 84 }, tint: '#5a4a38' },
-    { id: 'games', name: 'Games Corner', about: 'Pool table, arcade, the gun wall', area: { x0: -154, x1: -146, z0: 74, z1: 84 }, tint: '#3a4a3a' },
+    { id: 'games', name: 'Games Corner', about: 'Billiards, air hockey, the arcade, hoops', area: { x0: -154, x1: -146, z0: 74, z1: 84 }, tint: '#3a4a3a' },
     { id: 'dining', name: 'Kitchen & Dining', about: 'The kitchen along the glass, the table under the chandelier', area: { x0: -143, x1: -130, z0: 58, z1: 74 }, tint: '#4a4238' },
     { id: 'bedroom', name: 'Bedroom', about: 'The bed and the safe', area: { x0: -154, x1: -143, z0: 58, z1: 65.8 }, tint: '#3a3448' },
     { id: 'hall', name: 'Elevator', about: 'Back down to the casino and the street', area: { x0: -154, x1: -150, z0: 66, z1: 74 }, tint: '#6d6456' },
@@ -79,13 +93,18 @@ function homeParts(): Part[] {
   ];
 }
 
-/** The map of a zone out of the casino. */
-export function zoneMap(zone: Exclude<ZoneId, 'casino'>): ZoneMapView {
-  const parts = zone === 'ground' ? groundParts() : zone === 'home' ? homeParts() : roofParts();
-  const view = zone === 'ground' ? { x0: GROUND.zone.x0, x1: 218, z0: -80, z1: 80 } : zone === 'home' ? { x0: -156, x1: -120, z0: 56, z1: 86 } : { x0: ROOF.deck.x0 - 2, x1: ROOF.pavilion.x1 + 1, z0: ROOF.deck.z0 - 2, z1: ROOF.deck.z1 + 2 };
-  const svg = svgEl('svg', { viewBox: `${view.x0} ${view.z0} ${view.x1 - view.x0} ${view.z1 - view.z0}`, role: 'img', 'aria-label': `${zone === 'ground' ? 'The ground floor' : 'The roof'}, north at the top` }, 'map-svg city-map');
-  const size = zone === 'ground' ? 2.6 : 1.1;
-  const rects = new Map<string, SVGRectElement>();
+function planOf(zone: Exclude<ZoneId, 'casino'>): ZonePlan {
+  if (zone === 'ground') return { title: 'Ground Floor', view: { x0: GROUND.zone.x0, x1: 218, z0: -80, z1: 80 }, parts: groundParts(), size: 2.6, mark: 2.2 };
+  if (zone === 'home') return { title: 'Apartment', view: { x0: -156, x1: -120, z0: 56, z1: 86 }, parts: homeParts(), size: 1.1, mark: 0.9 };
+  return { title: 'Sky Terrace', view: { x0: ROOF.deck.x0 - 2, x1: ROOF.pavilion.x1 + 1, z0: ROOF.deck.z0 - 2, z1: ROOF.deck.z1 + 2 }, parts: roofParts(), size: 1.1, mark: 0.9 };
+}
+
+/** The map of a zone out of the casino (`own`: a floor that brings its own plan, world/floors/). */
+export function zoneMap(zone: Exclude<ZoneId, 'casino'>, own?: ZonePlan): ZoneMapView {
+  const plan = own ?? planOf(zone);
+  const { parts, view, size } = plan;
+  const svg = svgEl('svg', { viewBox: `${view.x0} ${view.z0} ${view.x1 - view.x0} ${view.z1 - view.z0}`, role: 'img', 'aria-label': `${plan.title}, north at the top` }, 'map-svg city-map');
+  const rects = new Map<string, SVGElement>();
   const caption = el('div', 'map-caption');
   const pick = (id: string) => {
     const p = parts.find((q) => q.id === id);
@@ -100,7 +119,13 @@ export function zoneMap(zone: Exclude<ZoneId, 'casino'>): ZoneMapView {
   const areas = svgEl('g');
   for (const p of parts) {
     const a = p.area;
-    const r = svgEl('rect', { x: a.x0, y: a.z0, width: a.x1 - a.x0, height: a.z1 - a.z0, fill: p.tint }, 'map-room');
+    const r = p.way
+      ? svgEl('path', { d: `M${p.way.line.map(([x, z]) => `${x.toFixed(2)} ${z.toFixed(2)}`).join('L')}Z`, fill: 'none', 'stroke-linejoin': 'round' }, 'map-room map-loop')
+      : svgEl('rect', { x: a.x0, y: a.z0, width: a.x1 - a.x0, height: a.z1 - a.z0, fill: p.tint }, 'map-room');
+    if (p.way) {
+      r.style.setProperty('--tint', p.tint);
+      r.style.setProperty('--wide', String(p.way.wide));
+    }
     r.addEventListener('click', () => pick(p.id));
     areas.append(r);
     rects.set(p.id, r);
@@ -127,26 +152,29 @@ export function zoneMap(zone: Exclude<ZoneId, 'casino'>): ZoneMapView {
     const a = p.area;
     const w = a.x1 - a.x0;
     const h = a.z1 - a.z0;
-    const vertical = h > w * 2.2;
-    const t = svgEl('text', { x: (a.x0 + a.x1) / 2, y: (a.z0 + a.z1) / 2, 'font-size': Math.min(size, (vertical ? h : w) / 7).toFixed(2), 'text-anchor': 'middle', 'dominant-baseline': 'middle' });
+    const vertical = !p.way && h > w * 2.2;
+    const t = svgEl('text', { x: p.way ? p.way.at[0] : (a.x0 + a.x1) / 2, y: p.way ? p.way.at[1] : (a.z0 + a.z1) / 2, 'font-size': Math.min(size, (vertical ? h : w) / 7).toFixed(2), 'text-anchor': 'middle', 'dominant-baseline': 'middle' });
     if (vertical) t.setAttribute('transform', `rotate(-90 ${(a.x0 + a.x1) / 2} ${(a.z0 + a.z1) / 2})`);
     t.textContent = p.name.toUpperCase();
     labels.append(t);
   }
   const you = svgEl('g', {}, 'map-you');
-  const s = zone === 'ground' ? 2.2 : 0.9;
+  const s = plan.mark;
   you.append(svgEl('circle', { r: 1.3 * s }, 'map-you-halo'), svgEl('circle', { r: 0.55 * s }), svgEl('path', { d: `M 0 ${1.6 * s} L ${-0.55 * s} ${0.45 * s} L ${0.55 * s} ${0.45 * s} Z` }));
   svg.append(areas, marks, labels, you);
   const body = el('div', 'city-map-body');
   body.append(svg, caption);
   pick('');
   return {
-    title: zone === 'ground' ? 'Ground Floor' : 'Sky Terrace',
+    title: plan.title,
     body,
     you,
     here(x, z) {
-      const hit = [...parts].reverse().find((p) => x >= p.area.x0 && x <= p.area.x1 && z >= p.area.z0 && z <= p.area.z1);
-      return hit ? `You are ${hit.id === 'street' ? 'on' : 'at'} the ${hit.name.replace(/^The /, '')}` : '';
+      const on = (p: Part) => (p.way ? p.way.line.some(([a, b]) => Math.hypot(a - x, b - z) < p.way!.wide * 0.6) : x >= p.area.x0 && x <= p.area.x1 && z >= p.area.z0 && z <= p.area.z1);
+      const hit = [...parts].reverse().find((p) => p.name && on(p));
+      if (!hit) return '';
+      const named = hit.name.replace(/^The /, '');
+      return `You are ${hit.id === 'street' ? 'on' : 'at'} ${hit.proper ? '' : 'the '}${named}`;
     },
   };
 }

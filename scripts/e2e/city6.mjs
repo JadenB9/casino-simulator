@@ -2,7 +2,7 @@
 // The elevators, the ground floor and the roof, as a player meets them:
 //   dev    (dev floor, no server) each zone from its natural views on High and Low with its draw
 //          calls; a ride from the casino's lobby to the roof and back played through (the doors
-//          close, the dark counts the floors, the doors open on the other zone)
+//          close, the car travels, the doors open on the other zone)
 //   zfight (dev floor) every face of both zones and the casino's elevator through zfight.ts: no two
 //          differently dressed faces in one plane where anyone can look (props' own models listed)
 //   camera (dev floor) the follow camera from behind the walker at every place people stop out
@@ -185,7 +185,7 @@ if (checks.includes('dev')) {
     await p.waitForTimeout(900);
     await shot(p, `${quality}-ride-closing`);
     await p.waitForTimeout(1500);
-    await shot(p, `${quality}-ride-dark`);
+    await shot(p, `${quality}-ride-going`);
     await ridden(p);
     const back = await where(p);
     ok(back.zone === 'casino' && back.last?.ok === true, `${quality}: the ride ends in the casino (${back.x.toFixed(2)}, ${back.z.toFixed(2)})`);
@@ -210,7 +210,7 @@ if (checks.includes('dev')) {
 
 if (checks.includes('zfight')) {
   const { p, ctx, errors } = await devFloor('high');
-  for (const zone of ['ground', 'roof', 'casino', 'home']) {
+  for (const zone of (process.env.ZONES ?? 'ground,roof,casino,home,lanes,pool,golf,karts').split(',')) {
     const r = await p.evaluate(async (zone) => {
       const Z = await import('/casino/src/world/zfight.ts');
       const { THREE, world, engine } = window.casino;
@@ -334,7 +334,8 @@ if (checks.includes('camera')) {
       ['lot-aisle', 116, 25.5, E],
       ['stack-rows', 143.8, 18, Math.PI],
       ['ground-lifts', 107.2, 0, -E],
-      ['roof-arrival', -115.2, 0, -E],
+      // (the doors shut behind you, and the camera stays this side of them)
+      ['roof-arrival', -115.7, 0, -E],
       ['roof-bar', -123.2, -9.3, Math.PI],
       ['roof-rail', -145.6, 0, -E],
     ];
@@ -484,7 +485,8 @@ if (checks.includes('game')) {
   await A.keyboard.press('KeyG');
   await A.waitForTimeout(1000);
   await shot(A, 'game-closing');
-  await A.waitForSelector('.lift-ride.dark', { timeout: 5000 });
+  // 2.2: no dark: the doors shut, and the car goes with you in it
+  await A.waitForFunction(() => document.body.classList.contains('lift-shut'), null, { timeout: 5000 });
   await A.waitForTimeout(700);
   await shot(A, 'game-riding');
   await ridden(A);

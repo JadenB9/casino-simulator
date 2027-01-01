@@ -36,6 +36,7 @@ import { getAccount } from '../db.ts';
 import { Invites } from './invites.ts'; // v6 invite6
 import { FloorRegulars } from './regulars.ts'; // 2.0
 import { cryptoRng } from '../../../shared/src/rng.ts';
+import { Play } from './play/index.ts'; // 2.2
 import { ZONES, inRect } from '../../../shared/src/zones.ts';
 import type { CasinoTable } from '../table/host.ts'; // v6 invite6
 import { Law, type HotReport, type StrikeResult } from '../law.ts'; // v6 law6
@@ -100,6 +101,7 @@ export class CasinoFloor extends DurableObject<Env> {
   readonly valet: Valet;
   readonly street: Street; // v7
   readonly tower: Tower; // v7.1
+  readonly play: Play; // 2.2: bowling, billiards, golf, karts, the pool deck (play/)
   /** v6 celebs6: celebrity visits and the gift box (celebs.ts) */
   readonly celebs: Celebs;
   /** v6 bot6: where walks end and when players are active, for fair play (fair.ts) */
@@ -148,6 +150,16 @@ export class CasinoFloor extends DurableObject<Env> {
     this.law = new Law(ctx, env, this.presence, (msg) => this.broadcast(msg), (id, msg) => this.sendTo(id, msg));
     this.valet = new Valet((msg) => this.broadcast(msg)); // v6 cars6
     this.tower = new Tower(ctx.storage.sql); // v7.1: the apartments
+    const playRng = cryptoRng();
+    this.play = new Play({
+      sql: ctx.storage.sql,
+      rnd: () => playRng.next32() / 2 ** 32,
+      standing: () => this.presence.sockets(),
+      send: (ws, msg) => this.send(ws, msg),
+      car: (id, car) => this.presence.setKart(id, car),
+      put: (id, x, z, r) => this.presence.put(id, x, z, r),
+      stand: (id, x, z, r) => void this.presence.teleport(id, x, z, r),
+    });
     // v7: driving and guns
     this.street = new Street({
       presence: this.presence,
@@ -351,13 +363,26 @@ export class CasinoFloor extends DurableObject<Env> {
       const att = ws.deserializeAttachment() as FloorAtt | null;
       // v7.1: the apartments: someone's floor in the tower (your own if you name none)
       const apt = msg.to === 'home' && att ? (msg.apt ?? att.accountId) : null;
-      const no = att ? ride(this.presence, att, msg.to, apt !== null && this.tower.has(apt)) : null;
+      const no = att ? ride(this.presence, att, msg.to, apt !== null && this.tower.has(apt), apt) : null;
       if (no) this.send(ws, { t: 'lift.no', to: msg.to, msg: no });
       else if (att) {
         this.presence.setApt(att.accountId, apt);
         const info = apt !== null ? this.tower.info(apt) : null;
         if (info) this.send(ws, { t: 'apt', apt: info });
+        const now = this.presence.attOf(ws);
+        if (now) this.play.moved(now, Date.now());
       }
+    } else if (msg.t === 'play') {
+      // 2.2: a ball bowled, a shot at the billiard table, a putt ... (play/)
+      this.presence.touch(ws, Date.now());
+      const a = this.presence.attOf(ws);
+      if (a) this.play.onMessage(ws, a, msg.at, msg.m, Date.now());
+    } else if (msg.t === 'plays') {
+      const a = this.presence.attOf(ws);
+      if (a) this.play.greet(ws, a);
+    } else if (msg.t === 'records') {
+      const a = this.presence.attOf(ws);
+      if (a) this.play.records(ws, a, msg.board, Date.now());
     } else if (msg.t === 'jump') {
       // v7.1: a hop, for everyone to see (the emote's limit keeps it from being a flood)
       const id = this.presence.accountOf(ws);
@@ -417,6 +442,7 @@ export class CasinoFloor extends DurableObject<Env> {
           this.send(ws, { t: 'apt', apt: this.tower.info(a.accountId)! });
         } else this.presence.teleport(a.accountId, SPAWN.x, SPAWN.z, SPAWN.r);
       } else if (a && a.apt != null && zoneOf(a.x, a.z) !== 'home') this.presence.setApt(a.accountId, null);
+      if (a) this.play.moved(a, Date.now()); // 2.2: off the floor they were playing on
       if (id !== null) {
         this.law.afterMove(id, Date.now());
         void this.law.jailTick(id, Date.now()); // v7: the inmates
@@ -449,6 +475,7 @@ export class CasinoFloor extends DurableObject<Env> {
 
   private idleOut(ws: WebSocket): void {
     this.fairGone(ws); // v6 bot6
+    this.play.closing(ws); // 2.2
     try {
       ws.close(CLOSE.IDLE, 'away');
     } catch {
@@ -462,6 +489,7 @@ export class CasinoFloor extends DurableObject<Env> {
 
   async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
     this.fairGone(ws); // v6 bot6
+    this.play.closing(ws); // 2.2
     try {
       ws.close(code, reason);
     } catch {
@@ -474,6 +502,7 @@ export class CasinoFloor extends DurableObject<Env> {
 
   async webSocketError(ws: WebSocket): Promise<void> {
     this.fairGone(ws); // v6 bot6
+    this.play.closing(ws); // 2.2
     this.buckets.delete(ws);
     this.directory.unwatch(ws);
     this.presence.onClose(ws);
@@ -510,6 +539,7 @@ export class CasinoFloor extends DurableObject<Env> {
     this.wins.forget(accountId);
     this.fx.forget(accountId);
     this.tower.forget(accountId);
+    this.play.forget(accountId);
     await this.statues.refresh(this.env.DB, Date.now());
   }
 
@@ -560,6 +590,26 @@ export class CasinoFloor extends DurableObject<Env> {
   /** Reserve a new lobby id (and a PIN if private). The Worker then initializes the table. */
   createLobby(p: { game: GameId; visibility: 'public' | 'private'; accountId: number; ip: string }): { tableId: string; pin: string | null } | { error: 'RATE_LIMITED' } {
     return this.directory.createLobby(p, Date.now());
+  }
+
+  /**
+   * 2.2: the card table of the apartment this player is in: the game going on there, or with `make`
+   * a new one (private: its PIN is for whoever is in the apartment, and this is where they get it).
+   * `gone`: a table the Worker was told of and found closed. `apt` alone: nobody is playing there.
+   */
+  homeTable(p: { accountId: number; ip: string; make: boolean; gone?: string }): { apt: number; tableId?: string; pin?: string } | { error: 'ELSEWHERE' | 'RATE_LIMITED' } {
+    const now = Date.now();
+    const apt = this.presence.aptOf(p.accountId);
+    if (apt === null || !this.tower.has(apt)) return { error: 'ELSEWHERE' };
+    if (p.gone) this.tower.dropTable(apt, p.gone, now);
+    const had = this.tower.tableOf(apt);
+    const pin = had ? this.directory.pinOf(had) : null;
+    if (had && pin) return { apt, tableId: had, pin };
+    if (!p.make) return { apt };
+    const made = this.directory.createLobby({ game: 'holdem', visibility: 'private', accountId: p.accountId, ip: p.ip }, now);
+    if ('error' in made) return made;
+    this.tower.setTable(apt, made.tableId, now);
+    return { apt, tableId: made.tableId, pin: made.pin! };
   }
 
   joinByPin(p: { pin: string; accountId: number; ip: string }): { tableId: string; game: GameId } | { error: 'BAD_PIN' | 'RATE_LIMITED' } {

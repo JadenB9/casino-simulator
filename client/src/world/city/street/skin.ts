@@ -110,7 +110,9 @@ export class Skin {
   quad(l: Look, a: V3, b: V3, c: V3, e: V3, uv?: readonly (readonly [number, number])[], lits?: readonly (readonly [number, number, number])[]): void {
     const d = dress(l);
     const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-    const [vx, vy, vz] = [e[0] - a[0], e[1] - a[1], e[2] - a[2]];
+    // (a and e in one place, as in the middle of a disc: the side across from a will do)
+    const w = a[0] === e[0] && a[1] === e[1] && a[2] === e[2] ? c : e;
+    const [vx, vy, vz] = [w[0] - a[0], w[1] - a[1], w[2] - a[2]];
     let n: V3 = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
     const len = Math.hypot(...n) || 1;
     n = [n[0] / len, n[1] / len, n[2] / len];

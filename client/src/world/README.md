@@ -610,6 +610,23 @@ comes within 40 m of the furniture store's showroom, never at the door.
 - `/casino/src/world/dev-home.html?quality=high|low&tier=1|2|3&items=sofa-velvet,bed-round` shows a
   flat on its own, without a server.
 
+## The floors to play on (2.2)
+
+`floors/` has Lucky Lanes, the Pool Deck, Lucky Links and The Speedway, a chunk of their own that is
+fetched a few seconds after the casino is in. Each builds with the city's kit and hands
+`finishFloor` (floors/common.ts) its light, its plan for the map, where the ground is and its games.
+
+A game (`play/index.ts`, `Game`) is the client's half: it draws its stations, offers E, and plays what
+the floor says happened. It never decides anything: the rules are in `shared/src/play/`, run by
+the server and by the client to draw the same ball. While you play, `PlayHost.take` has the walk and the
+camera, and `play/stage.ts` has the card with the controls, the same for keys, mouse and thumbs.
+`play/arcade` and `play/billiards` are also in the apartments (`home/play.ts`).
+
+To add one: its rules in `shared/src/play/<name>.ts` with tests, its station in
+`server/src/floor/play/stations.ts`, a `Game`, and a line in the floor's `games`.
+
+On the Low tier `city/letgo.ts` gives back the graphics memory of the floor you just left.
+
 ## Dev floor
 `/casino/src/world/dev-floor.html` (or `/casino/?dev=floor` once main.ts routes it): walk with
 WASD/arrows, Shift runs, click to look with the mouse (Esc lets go) or drag, wheel to zoom, E to

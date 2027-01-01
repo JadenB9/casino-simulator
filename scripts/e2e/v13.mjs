@@ -81,7 +81,7 @@ try {
     const p0 = await a.page.evaluate(() => ({ ...window.casino.world.player.position }));
     for (const m of mods) await a.page.keyboard.down(m);
     await a.page.keyboard.down('KeyW');
-    await a.page.waitForTimeout(1000);
+    await a.page.waitForTimeout(400);
     await a.page.keyboard.up('KeyW');
     for (const m of mods) await a.page.keyboard.up(m);
     const p1 = await a.page.evaluate(() => ({ ...window.casino.world.player.position }));
@@ -89,7 +89,7 @@ try {
   };
   const plain = await walk([]);
   const ran = await walk(['ControlLeft']);
-  check(ran > plain * 1.4, `Ctrl held runs (${ran.toFixed(2)} m in a second, walking ${plain.toFixed(2)} m)`);
+  check(ran > plain * 1.4, `Ctrl held runs (${ran.toFixed(2)} m in 0.4 s, walking ${plain.toFixed(2)} m)`);
   await a.page.keyboard.press('ShiftLeft');
   await a.page.waitForTimeout(400);
   const crouched = await b.page.evaluate((id) => !!window.casino.app.link.players.get(id)?.info.crouch, a.id);

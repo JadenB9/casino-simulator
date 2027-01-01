@@ -19,11 +19,17 @@ import { Flat, type Furnished } from './furnish.ts';
 import { homeMaps, shine } from './look.ts';
 import { loadHome } from './pack.ts';
 import { Stage } from './stage.ts';
+import { HomePlay } from './play.ts';
+import { seatsOf } from './seats.ts';
+import type { Seatable } from '../life-points.ts';
 
 /** What the app does with the apartment once it's built: furnish it for its owner. */
 export interface HomeInterior {
   /** Your step (1-3), what you own, your picks per slot and where you moved pieces: the flat is rebuilt to match. */
-  set(tier: number, owned: ReadonlySet<string>, picks: Partial<Record<HomeSlot, string>>, places?: Partial<Record<HomeSlot, HomePlace>>): void;
+  /** 2.2: `apt`, whose it is: its seats and its games are that apartment's own. True when anything changed. */
+  set(tier: number, owned: ReadonlySet<string>, picks: Partial<Record<HomeSlot, string>>, places?: Partial<Record<HomeSlot, HomePlace>>, apt?: number): boolean;
+  /** 2.2: where you can sit in it, as it stands. */
+  readonly seats: Seatable[];
   /** What stands in each slot now. */
   readonly furnished: Furnished | null;
   /** The terrace door is open (the Penthouse step). */
@@ -138,6 +144,9 @@ export function buildHome(mats: Mats, col: Collider, quality: Quality): HomeBuil
   group.add(flat.group);
   let tier = 0;
   let key = '';
+  let seats: Seatable[] = [];
+  /** 2.2: the billiard table, the machines, the piano (play.ts). */
+  let play: HomePlay | null = null;
   let gone = false;
   /** Fetch a quality's pieces and dress the flat in them. */
   const dress = async (q: Quality): Promise<void> => {
@@ -151,15 +160,21 @@ export function buildHome(mats: Mats, col: Collider, quality: Quality): HomeBuil
   const fetchPieces = (q: Quality) => (dressing = dress(q).catch((err) => console.warn('no apartment pieces', err)));
   fetchPieces(quality);
   const home: HomeInterior = {
-    set(t, owned, picks, places = {}) {
-      const k = `${t}|${[...owned].sort().join(',')}|${JSON.stringify(picks)}|${JSON.stringify(places)}`;
-      if (k === key) return;
+    set(t, owned, picks, places = {}, apt = 0) {
+      const k = `${apt}|${mats.quality}|${t}|${[...owned].sort().join(',')}|${JSON.stringify(picks)}|${JSON.stringify(places)}`;
+      if (k === key) return false;
       key = k;
       tier = t;
       flat.set(t, owned, picks, places);
+      play?.furnish(apt, flat, mats.quality);
+      seats = seatsOf(apt, flat.stands, t);
       // (v7.4: the terrace door stands open for every owner: the balcony is theirs from the first step)
       terraceDoor.walk = false;
       doorGlass.visible = false;
+      return true;
+    },
+    get seats() {
+      return seats;
     },
     get furnished() {
       return tier ? flat : null;
@@ -174,6 +189,11 @@ export function buildHome(mats: Mats, col: Collider, quality: Quality): HomeBuil
     group,
     bank,
     seats: [],
+    games(host) {
+      play = new HomePlay(host, group);
+      if (tier) key = '';
+      return [play];
+    },
     get ready() {
       return dressing;
     },

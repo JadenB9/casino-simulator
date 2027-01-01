@@ -422,12 +422,24 @@ function drawLiftDoor(w: number, h: number, seed: number): HTMLCanvasElement {
   g.strokeStyle = 'rgba(255,250,240,0.35)';
   g.lineWidth = 1;
   g.strokeRect(m + 2, m + 2, w - 2 * m, h - 2 * m - 60);
-  // the etched deco panel: a fan over stepped chevrons, in bronze
+  // the etching, in bronze: stepped lines round the window (bank.ts puts the glass in), a fan under it
   const cx = w / 2;
-  const top = h * 0.3;
   g.strokeStyle = 'rgba(122,86,40,0.75)';
   g.lineWidth = 2;
-  for (let r = 18; r <= 54; r += 12) {
+  for (const [k, drop] of [[58, 40], [68, 30]] as const) {
+    g.beginPath();
+    g.moveTo(cx - k, 352 + drop);
+    g.lineTo(cx - k, 66);
+    g.lineTo(cx - k + 14, 66);
+    g.lineTo(cx - k + 14, 40 - (k - 58));
+    g.lineTo(cx + k - 14, 40 - (k - 58));
+    g.lineTo(cx + k - 14, 66);
+    g.lineTo(cx + k, 66);
+    g.lineTo(cx + k, 352 + drop);
+    g.stroke();
+  }
+  const top = 436;
+  for (let r = 16; r <= 52; r += 12) {
     g.beginPath();
     g.arc(cx, top, r, Math.PI, Math.PI * 2);
     g.stroke();
@@ -435,21 +447,9 @@ function drawLiftDoor(w: number, h: number, seed: number): HTMLCanvasElement {
   for (let k = -3; k <= 3; k++) {
     g.beginPath();
     g.moveTo(cx, top);
-    g.lineTo(cx + Math.sin((k / 3.5) * (Math.PI / 2)) * 56, top - Math.cos((k / 3.5) * (Math.PI / 2)) * 56);
+    g.lineTo(cx + Math.sin((k / 3.5) * (Math.PI / 2)) * 54, top - Math.cos((k / 3.5) * (Math.PI / 2)) * 54);
     g.stroke();
   }
-  for (let i = 0; i < 6; i++) {
-    const y = top + 22 + i * 22;
-    g.beginPath();
-    g.moveTo(cx - 50 + i * 4, y);
-    g.lineTo(cx, y + 14);
-    g.lineTo(cx + 50 - i * 4, y);
-    g.stroke();
-  }
-  g.beginPath();
-  g.moveTo(cx, top + 150);
-  g.lineTo(cx, h * 0.78);
-  g.stroke();
   // the kick plate
   g.fillStyle = 'rgba(60,50,38,0.45)';
   g.fillRect(0, h - 44, w, 44);

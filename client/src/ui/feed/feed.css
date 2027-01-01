@@ -19,6 +19,8 @@ body.calm .bigwin-toast.out { transform: none; }
 
 /* a sheet or a dialog is open: the passing notices wait (theirs is the layer under it) */
 .notice-stack.covered > .bigwin-toast, .notice-stack.covered > .celeb-notices { display: none; }
+/* and so they do at a game on the floors to play on and in a kart, whose score is where they'd be */
+body:has(.play-stage, .kart-hud) .notice-stack > :is(.bigwin-toast, .celeb-notices) { display: none; }
 /* the celebrities' notices (world/celebs/news.ts) take their turn in the same column */
 .notice-stack > .celeb-notices { position: static; transform: none; max-width: 100%; }
 

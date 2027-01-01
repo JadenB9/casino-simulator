@@ -22,6 +22,7 @@ import { PROTOCOL_VERSION } from '../../../shared/src/protocol.ts';
 import { ZONES, clampTo, zoneOf, type Rect } from '../../../shared/src/zones.ts';
 import type { Look } from '../../../shared/src/look.ts';
 import { SEAT_KEEP_CM, SEAT_REACH_CM, SeatBook } from '../../../shared/src/seats.ts';
+import { MAX_KART_BANK, MAX_KART_SPEED, kartNo } from '../../../shared/src/play/karts.ts';
 
 /** Snapshots go out at most this often (rows carry their own age, so a coarser flush costs no smoothness). */
 export const FLUSH_MS = 100;
@@ -97,7 +98,12 @@ interface Walker {
   moving: boolean;
   /** cm this player may still move before the speed check starts clamping. */
   bank: number;
+  /** 2.2: their kart was just set down here (cm): until they say so themselves, or this moment, what they send is from before. */
+  held?: { x: number; z: number; until: number };
 }
+/** 2.2: how long that is (ms), and how near they must say they are (cm). */
+const HELD_MS = 1500;
+const HELD_CM = 600;
 
 export class Presence {
   private readonly sql: SqlStorage;
@@ -173,6 +179,10 @@ export class Presence {
     const a = w.att;
     const now = Date.now();
     const placing = a.fresh === true;
+    if (w.held) {
+      if (now < w.held.until && Math.hypot(msg.x - w.held.x, msg.z - w.held.z) > HELD_CM) return;
+      w.held = undefined;
+    }
     // v6 city6: the first position on a connection may be in any zone (a dropped connection on the
     // roof comes back on the roof, not clamped to the casino's wall); the jail still holds.
     let { x, z } = clampTo(placing ? (a.confine ?? ZONES[zoneOf(msg.x, msg.z) ?? zoneOf(a.x, a.z) ?? 'casino']) : bounds(a), msg.x, msg.z);
@@ -195,8 +205,11 @@ export class Presence {
       // Presence carries no money, so the only checks are the floor bounds and a speed limit:
       // allowance accrues at MAX_SPEED up to MAX_BANK, and a move beyond it stops short on its line.
       // (v7: a driven car, on the ground floor only, goes faster)
-      const driving = !!a.car && zoneOf(a.x, a.z) === 'ground';
-      w.bank = Math.min(driving ? MAX_DRIVE_BANK : MAX_BANK, w.bank + ((driving ? MAX_DRIVE_SPEED : MAX_SPEED) * Math.max(0, now - a.t)) / 1000);
+      // (2.2: and a kart, on its own floor only)
+      const zone = a.car ? zoneOf(a.x, a.z) : null;
+      const kart = kartNo(a.car) > 0;
+      const [speed, bank] = kart && zone === 'karts' ? [MAX_KART_SPEED, MAX_KART_BANK] : a.car && !kart && zone === 'ground' ? [MAX_DRIVE_SPEED, MAX_DRIVE_BANK] : [MAX_SPEED, MAX_BANK];
+      w.bank = Math.min(bank, w.bank + (speed * Math.max(0, now - a.t)) / 1000);
       const dx = x - a.x;
       const dz = z - a.z;
       const dist = Math.hypot(dx, dz);
@@ -388,6 +401,32 @@ export class Presence {
     if (this.update(accountId, (a) => ((a.car = car), (a.parked = parked)))) this.broadcast({ t: 'player', id: accountId, car, parked });
   }
 
+  /** 2.2: into a kart (the gun put away, off a seat), or out of it; a street car is none of its business. */
+  setKart(accountId: number, car: string | null): void {
+    const a = this.walkerOf(accountId)?.att;
+    if (!a || (car === null && !kartNo(a.car)) || a.car === car) return;
+    if (car && a.gun) this.setGun(accountId, null);
+    this.setCar(accountId, car, a.parked ?? null);
+  }
+
+  /** 2.2: a player's kart set down somewhere (the grid): they're told by the track, not with a `tp`, and keep the kart. */
+  put(accountId: number, x: number, z: number, r: number): void {
+    const now = Date.now();
+    for (const [ws, w] of this.live) {
+      const a = w.att;
+      if (a.accountId !== accountId || ws.readyState !== WebSocket.OPEN) continue;
+      if (a.seat) this.unseat(ws, a);
+      Object.assign(a, { x, z, r, t: now });
+      w.bank = MAX_KART_BANK;
+      w.held = { x, z, until: now + HELD_MS };
+      w.moving = false;
+      this.save(ws, a);
+      this.remember(a);
+      this.dirty.add(ws);
+    }
+    this.flush(now);
+  }
+
   /** v7.1: into someone's apartment (their account id), or out of the apartments (null). */
   setApt(accountId: number, apt: number | null): void {
     if (this.update(accountId, (a) => (a.apt = apt))) this.broadcast({ t: 'player', id: accountId, apt });
@@ -404,6 +443,11 @@ export class Presence {
   }
 
   /** v6: where a player on the floor stands now (cm), and their name; null if they aren't here. */
+  /** 2.2: whose apartment they're in (its owner's id), or null. */
+  aptOf(accountId: number): number | null {
+    return this.walkerOf(accountId)?.att.apt ?? null;
+  }
+
   whereIs(accountId: number): { x: number; z: number; name: string } | null {
     const w = this.walkerOf(accountId);
     return w ? { x: w.att.x, z: w.att.z, name: w.att.name } : null;
@@ -424,6 +468,13 @@ export class Presence {
       seen.add(a.accountId);
       out.push(standingRow(a));
     }
+    return out;
+  }
+
+  /** 2.2: every open socket and where its player is (the things to play tell the ones nearby). */
+  sockets(): { ws: WebSocket; att: FloorAtt }[] {
+    const out: { ws: WebSocket; att: FloorAtt }[] = [];
+    for (const [ws, w] of this.live) if (ws.readyState === WebSocket.OPEN) out.push({ ws, att: w.att });
     return out;
   }
 

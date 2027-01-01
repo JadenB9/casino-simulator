@@ -16,7 +16,7 @@ const gpu = process.env.GPU !== '0';
 const browser = await chromium.launch(gpu ? { channel: 'chromium', args: ['--ignore-gpu-blocklist'] } : { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 let failed = 0;
 const ok = (c, what) => (c ? console.log(`ok   ${what}`) : (failed++, console.log(`FAIL ${what}`)));
-const sql = (command) => execFileSync('node_modules/.bin/wrangler', ['d1', 'execute', 'DB', '--local', '-c', 'server/wrangler.toml', '--command', command], { stdio: 'pipe', env: { ...process.env, CI: '1' } });
+const sql = (command) => execFileSync(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'd1', 'execute', 'DB', '--local', '-c', 'server/wrangler.toml', '--command', command], { stdio: 'pipe', env: { ...process.env, CI: '1' } });
 
 const ITEMS = ['apt-residence', 'apt-grand', 'sofa-chesterfield', 'games-poker', 'lamp-arc', 'books-library', 'desk-exec', 'grill-outdoor', 'plant-bonsai', 'rug-silk', 'dining-glass', 'bed-platform', 'arcade-pinball', 'tv-85', 'compact-9'];
 
@@ -83,7 +83,7 @@ p = await login(ctx);
 await rideHome(p);
 await p.evaluate(() => {
   const l = window.casino.app.link;
-  for (const s of ['sofa', 'lamp', 'games']) {
+  for (const s of ['sofa', 'lamp', 'cards']) {
     l.send({ t: 'home.move', slot: s, at: null });
   }
   l.send({ t: 'home.pick', slot: 'lamp', item: 'lamp-arc' });
@@ -91,7 +91,7 @@ await p.evaluate(() => {
 await p.waitForTimeout(1500);
 const pieces = () => p.evaluate(() => Object.fromEntries([...window.casino.world.city.homeInterior().furnished.pieces].map(([k, v]) => [k, v?.id ?? null])));
 const have = await pieces();
-for (const [slot, it] of Object.entries({ sofa: 'sofa-chesterfield', lamp: 'lamp-arc', books: 'books-library', desk: 'desk-exec', grill: 'grill-outdoor', plant: 'plant-bonsai', rug: 'rug-silk', dining: 'dining-glass', bed: 'bed-platform', arcade: 'arcade-pinball', games: 'games-poker' })) ok(have[slot] === it, `${slot}: ${it} stands (${have[slot]})`);
+for (const [slot, it] of Object.entries({ sofa: 'sofa-chesterfield', lamp: 'lamp-arc', books: 'books-library', desk: 'desk-exec', grill: 'grill-outdoor', plant: 'plant-bonsai', rug: 'rug-silk', dining: 'dining-glass', bed: 'bed-platform', pinball: 'arcade-pinball', cards: 'games-poker' })) ok(have[slot] === it, `${slot}: ${it} stands (${have[slot]})`);
 
 // every corner, to look at (from where you'd stand, toward what's there)
 const toward = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);
@@ -107,16 +107,16 @@ for (const [name, x, z, tx, tz] of [
   await p.screenshot({ path: `${out}/home11-${name}.png` });
 }
 
-// the Poker Table: a Hold'em station where the games piece stands
+// the Poker Table: a Hold'em station where the card table stands
 const poker = await p.evaluate(() => {
   const s = window.casino.world.stations.find((x) => x.id === 'apt-poker');
   return s && { x: s.anchor.position.x, z: s.anchor.position.z, visible: s.anchor.visible };
 });
-ok(poker && poker.visible && Math.abs(poker.x + 149.6) < 0.01 && Math.abs(poker.z - 79.6) < 0.01, `the Poker Table stands in the games corner (${JSON.stringify(poker)})`);
+ok(poker && poker.visible && Math.abs(poker.x + 144.4) < 0.01 && Math.abs(poker.z - 72.6) < 0.01, `the Poker Table stands between the kitchen and the sofa (${JSON.stringify(poker)})`);
 
 // carrying the Poker Table: a copy is carried, the station itself put away; Esc puts it back
-await stand(p, -146.6, 79.6, -Math.PI / 2);
-await p.evaluate(() => window.casino.app.v7.startMove('games'));
+await stand(p, -144.4, 75.2, Math.PI);
+await p.evaluate(() => window.casino.app.v7.startMove('cards'));
 await p.waitForTimeout(900);
 const carried = await p.evaluate(() => ({ station: window.casino.world.stations.find((x) => x.id === 'apt-poker').anchor.visible, copy: !!window.casino.engine.scene.getObjectByName('home:carried-poker') }));
 ok(carried.copy && !carried.station, `the Poker Table is carried as a copy, the station put away (${JSON.stringify(carried)})`);
@@ -174,7 +174,7 @@ const kept = await p.evaluate(() => ({ sofa: window.casino.world.city.apt.places
 ok(kept.sofa && kept.sofa.r === 192 && kept.lamp === null, `after a reload the sofa is still moved and the lamp still away (${JSON.stringify(kept)})`);
 
 // E at the Poker Table: the Hold'em table flow, then a table of your own
-await stand(p, -147.2, 79.6, -Math.PI / 2);
+await stand(p, -144.4, 75.2, Math.PI);
 await p.keyboard.press('KeyE');
 const flow = await p.waitForSelector('.lobby-choice, .lobby-sheet, .lobby', { timeout: 8000 }).catch(() => null);
 ok(!!flow, 'E at the Poker Table opens the table flow');

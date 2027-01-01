@@ -12,7 +12,7 @@ import { button, el } from '../../ui/kit.ts';
 import { yawToByte } from '../../net/presence.ts';
 import { isKey, keyLabel } from '../../ui/keys.ts';
 import { isTyping, overlayCount } from '../../ui/keyboard.ts';
-import { APT, BATH, BEDROOM, TABLET, TERRACE } from './plan.ts';
+import { APT, CLEAR, TERRACE, type Room } from './plan.ts';
 import './home.css';
 import type { HomePlace } from '../../../../shared/src/estate.ts';
 
@@ -20,6 +20,11 @@ import type { HomePlace } from '../../../../shared/src/estate.ts';
 export interface Carried {
   object: THREE.Object3D;
   half: { x: number; z: number };
+  /** 2.2: all the floor it needs, in its own frame (the chairs, the cues), and whether that is free somewhere. */
+  room: Room;
+  clear(at: { x: number; z: number; yaw: number }): boolean;
+  /** It stands square to the walls only (the billiard table). */
+  square?: boolean;
   dispose(): void;
 }
 
@@ -34,16 +39,7 @@ export interface MoverDeps {
   onFrame: (fn: (dt: number) => void) => () => void;
 }
 
-/** Floor kept clear for the doors, the elevator and the home tablet (from x0, x1, z0, z1). */
-const CLEAR = (
-  [
-    [APT.x0, APT.x0 + 2.6, 68.3, 71.7], // the elevator's doors and a step out of them
-    [BEDROOM.door.x0 - 0.2, BEDROOM.door.x1 + 0.2, BEDROOM.z1 - 0.9, BEDROOM.z1 + 0.9],
-    [BATH.door.x0 - 0.2, BATH.door.x1 + 0.2, BATH.z0 - 1.0, BATH.z0 + 0.4],
-    [APT.x1 - 1.2, APT.x1 + 1.2, TERRACE.door.z0, TERRACE.door.z1],
-    [TABLET.x - 0.7, TABLET.x + 0.7, TABLET.z - 1.0, TABLET.z],
-  ] as const
-).map(([x0, x1, z0, z1]) => corners((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, 0));
+const KEPT = CLEAR.map(([x0, x1, z0, z1]) => corners((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, 0));
 
 /** Whether a piece of half-size (hx, hz) fits at (x, z) turned `yaw`, against what `col` holds. */
 export function fits(col: Collider, x: number, z: number, hx: number, hz: number, yaw: number): boolean {
@@ -51,7 +47,7 @@ export function fits(col: Collider, x: number, z: number, hx: number, hz: number
   const inRect = (x0: number, x1: number, z0: number, z1: number) => rect.every(([cx, cz]) => cx >= x0 && cx <= x1 && cz >= z0 && cz <= z1);
   const m = 0.05;
   if (!inRect(APT.x0 + m, APT.x1 - m, APT.z0 + m, APT.z1 - m) && !inRect(TERRACE.x0 + 0.2, TERRACE.x1 - 0.15, TERRACE.z0 + 0.15, TERRACE.z1 - 0.15)) return false;
-  if (CLEAR.some((c) => overlaps(rect, c))) return false;
+  if (KEPT.some((c) => overlaps(rect, c))) return false;
   const reach = Math.hypot(hx, hz);
   for (const b of col.boxes) {
     // only what stands on the floor and stops a walker (not a lintel over a door, not the walk-through
@@ -110,7 +106,8 @@ export class Mover {
     this.done = done;
     this.turn = 0;
     this.d.scene.add(carried.object);
-    this.patch.scale.set(carried.half.x * 2 + 0.1, carried.half.z * 2 + 0.1, 1);
+    const r = carried.room;
+    this.patch.scale.set(r[1] - r[0] + 0.06, r[3] - r[2] + 0.06, 1);
     this.patch.visible = true;
     this.hint.textContent = `Walk to carry it · ${keyLabel('turn')} turns it · click sets it down · Esc puts it back`;
     this.bar.hidden = false;
@@ -123,7 +120,7 @@ export class Mover {
   }
 
   private rotate(dir: number): void {
-    if (this.carried) this.turn += dir * STEP;
+    if (this.carried) this.turn += dir * STEP * (this.carried.square ? 2 : 1);
   }
 
   private setDown(): void {
@@ -154,16 +151,18 @@ export class Mover {
     if (!c) return;
     const p = this.d.player();
     // a step ahead of you, clear of your feet, facing you
-    const ahead = Math.max(c.half.x, c.half.z) + 0.75;
+    const ahead = Math.max(c.half.x, c.half.z, ...c.room.map(Math.abs)) + 0.6;
     this.x = p.x + Math.sin(p.heading) * ahead;
     this.z = p.z + Math.cos(p.heading) * ahead;
     // (turned with you in steps of a sixteenth of a turn, so it sits square as you walk it about)
     const facing = Math.round((p.heading + Math.PI) / (STEP / 2)) * (STEP / 2);
     this.yaw = facing + this.turn;
+    if (c.square) this.yaw = Math.round(this.yaw / (Math.PI / 2)) * (Math.PI / 2);
     c.object.position.set(this.x, 0, this.z);
     c.object.rotation.y = this.yaw;
-    this.ok = fits(this.d.collider, this.x, this.z, c.half.x, c.half.z, this.yaw);
-    this.patch.position.set(this.x, 0.03, this.z);
+    this.ok = fits(this.d.collider, this.x, this.z, c.half.x, c.half.z, this.yaw) && c.clear({ x: this.x, z: this.z, yaw: this.yaw });
+    const [mx, mz] = [(c.room[0] + c.room[1]) / 2, (c.room[2] + c.room[3]) / 2];
+    this.patch.position.set(this.x + mx * Math.cos(this.yaw) + mz * Math.sin(this.yaw), 0.03, this.z - mx * Math.sin(this.yaw) + mz * Math.cos(this.yaw));
     this.patch.rotation.z = this.yaw;
     if (this.ok !== this.shownOk) {
       this.shownOk = this.ok;

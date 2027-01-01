@@ -40,7 +40,7 @@ const RADIUS = 0.3;
 const WALK = 2.2;
 const RUN = 5;
 /** A factor on walking and running speed from outside the walker (an espresso at the bar, consumables/); 1 = none. */
-export const paceBoost = { k: 1, /** v7.4: drunk, 0-1: the walk weaves */ stagger: 0, /** v7.4: crouched: a slow creep, no running */ crouch: false, /** v7.4: aiming down a gun: a steady walk, no running */ aim: false };
+export const paceBoost = { k: 1, /** v7.4: drunk, 0-1: the walk weaves */ stagger: 0, /** v7.4: crouched: a slow creep, no running */ crouch: false, /** v7.4: aiming down a gun: a steady walk, no running */ aim: false, /** 2.2: in the water: swimming */ swim: false };
 /** Nothing the walker does goes faster than this (m/s): the floor server allows 9. */
 const MAX_PACE = 8.5;
 /** v7: how long a knock keeps you down (the 'knock' gesture is on the ground about this long). */
@@ -407,6 +407,20 @@ export class Player {
     (this.character.gesture as ((e: string, from?: number) => void) | undefined)?.('knock', Math.atan2(dx, dz));
   }
 
+  /** 2.2: how high the ground is under a point (a pool's bottom, a step up); the floor is flat without it. */
+  ground: ((x: number, z: number) => number) | null = null;
+
+  /** Up and down with the ground, eased so an edge isn't a jolt. */
+  /** 2.2: on a seat with a floor of its own (a ring on the water): how high that is. */
+  seatY: number | null = null;
+
+  private stepGround(dt: number): void {
+    const to = this.seatY ?? this.ground?.(this.position.x, this.position.z) ?? 0;
+    if (this.position.y === to) return;
+    this.position.y += (to - this.position.y) * (1 - Math.exp(-dt * 9));
+    if (Math.abs(this.position.y - to) < 0.002) this.position.y = to;
+  }
+
   /** v7: the body faces where the camera looks (a gun drawn: you aim where you look). */
   faceLook = false;
 
@@ -470,8 +484,8 @@ export class Player {
     // v6 looks6: on a ride, its own speeds; it gets going and rolls to a stop more slowly
     const ride = ridePace(this.character);
     // v6 dine6: an espresso's quicker pace, on foot only (a ride keeps its own speeds)
-    const slow = !ride && (paceBoost.crouch || paceBoost.aim);
-    const boost = ride ? 1 : paceBoost.crouch ? 0.45 : paceBoost.aim ? 0.5 : paceBoost.k;
+    const slow = !ride && (paceBoost.crouch || paceBoost.aim || paceBoost.swim);
+    const boost = ride ? 1 : paceBoost.crouch ? 0.45 : paceBoost.aim ? 0.5 : paceBoost.swim ? (run ? 1.05 : 0.68) : paceBoost.k;
     const speed = len > 0 ? Math.min(MAX_PACE, (run && !slow ? (ride?.run ?? RUN) : (ride?.walk ?? WALK) * pace) * boost) : 0;
     if (len > 0) {
       mx /= len;
@@ -511,6 +525,7 @@ export class Player {
       if (!this.locked && this.mouse.view === 'third' && this.clock - this.manualAt > RECENTER_AFTER && iz >= 0) this.camYaw = turn(this.camYaw, this.heading + Math.PI, 1 - Math.exp(-dt * 1.4));
     }
     this.speed = moved;
+    this.stepGround(dt);
     // (the character plays its walk and run at the cadence that keeps its feet planted at this speed)
     this.character.setMotion(motionOf(moved));
     this.syncCharacter();
@@ -776,6 +791,11 @@ export class Player {
     this.shrunk?.scale.setScalar(1);
     bone?.scale.setScalar(SHRUNK);
     this.shrunk = bone;
+  }
+
+  /** 2.2: the camera is at your eyes while the controls are lent out (riding the elevator): your head isn't in it. */
+  hideHead(on: boolean): void {
+    if (!this.enabled) this.shrinkHead(on);
   }
 
   /** The view changed (F, or Settings): swing to it; the follow camera keeps to its own pitch range. */

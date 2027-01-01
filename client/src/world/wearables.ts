@@ -2286,6 +2286,8 @@ const HAT_ROOM: Record<string, { band: (female: boolean) => number; crown: numbe
   'cowboy-hat': { band: (f) => (f ? 0.104 : 0.1), crown: 0.084 },
   'gold-crown': { band: (f) => (f ? 0.102 : 0.098), crown: 0.06, lower: 0.004 },
   'imperial-crown': { band: (f) => (f ? 0.102 : 0.098), crown: 0.1, lower: 0.006 },
+  // (2.2: the karts' helmet, down to the chin: floors/karts/kart.ts)
+  helmet: { band: () => 0.118, crown: 0.235, lower: 0.15 },
 };
 
 /** How to tuck the hair under one hat on one model. */
@@ -2368,9 +2370,9 @@ export class Wearables {
    * What the look puts on the person's own materials (people/materials.ts): special clothes' cloth
    * on the body's; the hair tucked under a hat and the lips parted over a grill on the head's.
    */
-  cut(look: Look, tpl: TemplateLike): { body: Patch[]; head: Patch[] } {
+  cut(look: Look, tpl: TemplateLike, helmet = false): { body: Patch[]; head: Patch[] } {
     const out = { body: [] as Patch[], head: [] as Patch[] };
-    const hat = itemOfKind(look.hat, 'hat') ? look.hat! : null;
+    const hat = helmet ? 'helmet' : itemOfKind(look.hat, 'hat') ? look.hat! : null;
     const grill = itemOfKind(look.grill, 'grill');
     if (!look.clothes && !hat && !grill) return out;
     const fit = fitFor(tpl, look.body === 'f');

@@ -245,7 +245,7 @@ export function mountHoldem(ctx: TableViewCtx): TableView {
     n = count;
     while (seats.length < count) seats.push(makeSeat());
     if (!felt) {
-      felt = holdemFelt(v?.blinds ?? { sb: 500, bb: 1000 }, count);
+      felt = holdemFelt(v?.blinds ?? { sb: 500, bb: 1000 }, count, stage.anchor.userData.cloth as string | undefined);
       stage.addFelt(felt, TOP_Y + 0.0004);
     }
   }
