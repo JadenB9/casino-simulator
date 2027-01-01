@@ -31,6 +31,7 @@ import { buildGround } from './ground.ts';
 import { buildRoof, SUN_DIR } from './roof.ts';
 import { Dissolve, freePlace, openPanel, ridePose, type PanelHandle } from './ride.ts';
 import { LiftSounds } from './sound.ts';
+import { letGo } from './letgo.ts';
 import { displayAt, displayGoing, glassAt, pressed } from './liftface.ts';
 import { FAST, STOREY, Travel } from './travel.ts';
 import type { StreetLamps } from './lamps.ts';
@@ -549,6 +550,7 @@ export class City {
   /** You're in another zone now: draw it and nothing else. */
   private enter(zone: ZoneId): void {
     const f = this.floor;
+    const left = this.zones.get(this.zone);
     this.zone = zone;
     // a panel still open in the zone you left goes with it
     this.panel?.close();
@@ -564,6 +566,8 @@ export class City {
     if (here && this.compiled.has(zone)) this.reflect(zone, here);
     this.lightZone();
     if (!this.ride) this.atFloor(zone);
+    // (a phone hasn't the memory for every floor at once)
+    if (left && this.quality === 'low') letGo(left.group, this.deps.scene, new Set([...this.zones.values()].filter((z) => z !== here).map((z) => z.group)));
     const l = f?.lighting;
     if (!l) return;
     if (zone === 'casino') {
