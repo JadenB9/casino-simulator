@@ -532,11 +532,6 @@ export function buildLanes(mats: Mats, col: Collider, quality: Quality): ZoneBui
   group.add(records.mesh);
   skin.box(steel, H.x1 - 0.04, H.x1, 1.2, 2.7, -89.63, -87.27);
 
-  const back = new THREE.Mesh(pinGeometry(high), pinMaterial(quality));
-  back.visible = false;
-  void back;
-  void PINS;
-
   return finishFloor({
     id: 'lanes',
     kit,

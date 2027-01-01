@@ -25,6 +25,20 @@ interface News {
 /** Newest first. */
 export const NEWS: readonly News[] = [
   {
+    title: 'Four new floors',
+    where: 'Casino 2.2, by elevator',
+    short: 'Bowling and an arcade, a pool deck, mini golf and go-karts, all free to play',
+    long: () =>
+      `Take the elevator. Lucky Lanes has eight bowling lanes, billiards, pinball, hoops and air hockey. The Pool Deck has a slide out over the street, a springboard with judges and a tiki bar. Lucky Links is nine holes of mini golf round a volcano. The Speedway is go-karts: free laps, or a race against friends and the house drivers. It's all free, you can play most of it together, and the best scores hang on the walls. Press ${keyLabel('map')} on any floor for its map.`,
+  },
+  {
+    title: 'Come on over',
+    where: 'Apartments, by elevator',
+    short: 'Visit anyone\u2019s apartment, and play poker at their card table',
+    long: () =>
+      `Every apartment is open to visitors: pick Visit home beside a name in the list of who's online, or choose whose door to go to in the elevator. There's a card table in each one for a game of Hold'em, and things work for guests too: the piano, the jukebox, the television, the telescope, the pool, the games. If you have an apartment, it comes with its furniture now.`,
+  },
+  {
     title: 'A house with guests',
     where: 'Casino 2.1',
     short: 'Guests in every room, a pianist, a concierge, and a new look for the walls',

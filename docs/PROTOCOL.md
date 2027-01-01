@@ -490,6 +490,26 @@ type Visit = { id: number; celeb: CelebId; start: number; seed: number };   // i
 type GiftBox = { id: number; x: number; z: number; until: number };         // metres; id = when it was left
 ```
 
+### Things to play (2.2)
+
+Bowling, billiards, mini golf, karts, the pool deck, the arcade, and what's in an apartment share one
+envelope (`shared/src/play/protocol.ts`). The floor (`server/src/floor/play/`) checks a move, works out
+what happens with the rules in `shared/src/play/`, and tells everyone on that floor, or in that
+apartment. Nothing here touches money.
+
+| From the client | Fields |
+|---|---|
+| `play` | `at` (a station: `lane:3`, `golf:<account>`), `m: { k, ... }` (a verb, and a few numbers or short words) |
+| `plays` | (what everything on this floor is up to; asked on arriving) |
+| `records` | `board` (`bowl`, `golf`, `kart`, `arcade`, `pinball`, `dive`, `hoops`) |
+
+| From the floor | Fields |
+|---|---|
+| `play` | `at, id, ev: { k, at, ... }[], s` (what player `id` made happen and when, and the station after it) |
+| `plays` | `list: { at, s }[]` |
+| `play.no` | `at, msg` (not now, in words) |
+| `records` | `board, best, today, you` |
+
 ### Invites
 
 A player at a lobby table asks others over (`server/src/floor/invites.ts`), on the floor's socket.

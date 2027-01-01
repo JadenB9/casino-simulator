@@ -155,7 +155,7 @@ export const HOME_ITEMS: readonly HomeItem[] = [
   { id: 'games-air', kind: 'home', slot: 'air', name: 'Air Hockey Table', price: 12_000 * DOLLAR, about: 'Full size, lit rails, and the house across from you.', style: 'air' },
   { id: 'arcade-pinball', kind: 'home', slot: 'pinball', name: 'Pinball Machine', price: 14_000 * DOLLAR, about: 'High Roller: bumpers, drop targets and a lit backglass.', style: 'pinball' },
   // 2.2:
-  { id: 'hoops-machine', kind: 'home', slot: 'hoops', name: 'Hoops Machine', price: 18_000 * DOLLAR, about: 'Lucky Hoops: a minute on the clock and a rack of basketballs.', style: 'hoops' },
+  { id: 'hoops-machine', kind: 'home', slot: 'hoops', name: 'Hoops Machine', price: 18_000 * DOLLAR, about: 'Lucky Hoops: 45 seconds on the clock and a rack of basketballs.', style: 'hoops' },
   // v1.1: new places to fill
   { id: 'lamp-arc', kind: 'home', slot: 'lamp', name: 'Arc Floor Lamp', price: 3_200 * DOLLAR, about: 'A steel arc over the sofa on a marble foot.', style: 'arc', comes: true },
   { id: 'lamp-crystal', kind: 'home', slot: 'lamp', name: 'Crystal Floor Lamp', price: 28_000 * DOLLAR, about: 'Tiers of cut crystal on a gilt stem.', style: 'crystal' },

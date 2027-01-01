@@ -47,7 +47,7 @@ nobody's there, or at once when that car is taking someone.
   (liftface.ts). At speed `tp` puts you in the other bank's car: a picture of the last frame lies
   over the view and fades once the new floor's first frames are drawn (`Dissolve`). There, the chime
   rings, the doors open, you're free, and the camera comes round behind you as you walk out.
-  `lift.no` (not at the doors, at a table, held by security) reopens the doors with the reason in
+  `lift.no` (not at the doors, held by security, nobody's home) reopens the doors with the reason in
   words.
 - `tp` outside a ride (security taking you to the jail, letting you go) moves you at once: off
   any seat, the camera behind you, the zone switched.

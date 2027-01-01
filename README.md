@@ -25,6 +25,12 @@ its own profile.
   stand and parking, the street, and across it your garage and the jail) and up to a roof terrace
   facing a city skyline at sunset. Only the server moves you between floors
   (`shared/src/zones.ts`).
+- **Floors to play on.** Lucky Lanes (bowling, billiards, an arcade), the Pool Deck (a slide, a
+  springboard, a hot tub), Lucky Links (nine holes of mini golf) and The Speedway (go-karts). They
+  are free, they're played with whoever else is there, and the best scores hang on the walls. The
+  rules are in `shared/src/play/`, and the floor object is the referee.
+- **Apartments.** Buy one, furnish it, and anyone can come up to visit: every game in it works for
+  guests, and there's a card table for Hold'em.
 - **People who work there.** A dealer at every table, bankers at the teller windows who greet you
   by name, a bartender, a shopkeeper, waiters who carry your order across the floor to you, a
   valet, four security guards on patrol and a pit boss. Seven celebrities drop in every 20 to 40

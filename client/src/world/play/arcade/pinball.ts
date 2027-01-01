@@ -388,8 +388,6 @@ export class Pinball {
       this.launch();
     }
     for (const i of [0, 1] as const) {
-      const [dx] = this.way(0);
-      void dx;
       const off = (this.x - PIVOT[i][0]) * (i ? -1 : 1);
       const over = off > 0.018 && off < FLIP.len + 0.016 && this.y < FLIP.y + 0.03 && this.y > FLIP.y - 0.06 && this.vy < 0.2;
       this.flip(i, over || (this.press[i]! && this.angle[i]! < FLIP.up - 0.02));
