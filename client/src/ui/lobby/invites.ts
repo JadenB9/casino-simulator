@@ -448,7 +448,7 @@ export class InviteHub {
   }
 
   private card(inv: Invite, newest: boolean): HTMLElement {
-    const c = el('article', 'inv-card panel');
+    const c = el('article', inv.from.id < 0 ? 'inv-card panel bot' : 'inv-card panel');
     c.dataset.invite = inv.id;
     c.setAttribute('aria-label', inviteSentence(inv));
     const top = el('div', 'inv-card-top');
