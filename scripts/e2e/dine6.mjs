@@ -70,6 +70,8 @@ async function enterAs(name, phone = false) {
 async function order(p, name, walk = false) {
   // (an order still in hand from an earlier run doesn't count)
   const prev = await p.evaluate(() => window.casino.session.profile?.look.held?.order ?? null);
+  // (put down first: with a full hand the next one waits its turn)
+  if (prev) await p.evaluate(() => window.casino.app.bar.drop());
   await p.evaluate(() => window.casino.app.openBarMenu());
   await p.waitForSelector('.dine-sheet .bar-item');
   await p.click(`.bar-order[aria-label^="Order ${name},"]`);
@@ -249,16 +251,25 @@ if (checks.includes('drinks')) {
   check(pace > 1.1 && pace <= 1.3, `an espresso quickens your pace (${pace})`);
   const speed = async () => {
     await tp(a, [0, 4, Math.PI]);
-    await a.p.keyboard.down('ShiftLeft');
+    await a.p.keyboard.down('ControlLeft');
     await a.p.keyboard.down('KeyW');
-    await a.p.waitForTimeout(1200);
-    const s = await a.p.evaluate(() => {
-      const w = window.casino.world;
-      const x0 = w.player.position.clone();
-      return new Promise((res) => setTimeout(() => res(w.player.position.distanceTo(x0) / 0.5), 500));
+    // the quickest third of a second of a second and a half (something may stand further on)
+    const s = await a.p.evaluate(async () => {
+      const at = window.casino.world.player.position;
+      const seen = [];
+      for (const t0 = performance.now(); performance.now() - t0 < 1500; ) {
+        await new Promise((r) => requestAnimationFrame(r));
+        seen.push([performance.now(), at.x, at.z]);
+      }
+      let best = 0;
+      for (const [t, x, z] of seen) {
+        const e = seen.find((q) => q[0] >= t + 330);
+        if (e) best = Math.max(best, Math.hypot(e[1] - x, e[2] - z) / ((e[0] - t) / 1000));
+      }
+      return best;
     });
     await a.p.keyboard.up('KeyW');
-    await a.p.keyboard.up('ShiftLeft');
+    await a.p.keyboard.up('ControlLeft');
     return s;
   };
   const fast = await speed();

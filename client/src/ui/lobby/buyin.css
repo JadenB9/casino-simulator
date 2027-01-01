@@ -25,8 +25,8 @@
 .buyin-slider::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: #fff; }
 .buyin-ends { display: flex; justify-content: space-between; margin-top: 2px; font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 
-.modal .buyin-quick { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; }
-.modal .buyin-quick .btn.buyin-pick { flex: 1 1 auto; height: 32px; padding: 0 10px; font-size: 15px; text-transform: none; font-variant-numeric: tabular-nums; }
+.modal .buyin-quick { display: flex; gap: 6px; margin: 12px 0 0; }
+.modal .buyin-quick .btn.buyin-pick { flex: 1 1 auto; min-width: 0; height: 32px; padding: 0 4px; font-size: 14px; white-space: nowrap; text-transform: none; font-variant-numeric: tabular-nums; }
 .buyin-pick[aria-pressed='true'] { border-color: var(--accent-hi); background: rgba(var(--accent-rgb), 0.16); color: var(--accent-hi); }
 
 .modal p.buyin-why { margin: 8px 0 0; font-size: 14px; color: var(--lose); }

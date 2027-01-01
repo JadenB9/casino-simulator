@@ -105,8 +105,21 @@
 }
 @media (max-width: 640px) {
   .inv-cards { top: calc(var(--below-party) + 8px); left: 10px; right: 10px; width: auto; }
+  :root:has(.inv-cards:not([hidden]) .inv-card) .celeb-stack { visibility: hidden; }
   /* under an open party panel with little room left: the newest card, in short (invites.ts) */
   .inv-cards.squeeze .inv-card + .inv-card, .inv-cards.squeeze .inv-card-detail, .inv-cards.squeeze .inv-dnd { display: none; }
+}
+@media (max-width: 640px), (max-height: 480px) {
+  /* 2.2.1: half as tall on a phone, either way up, so you still see where you're walking: the detail on one line, and Do
+     not disturb as its bell beside the buttons */
+  .inv-card { display: grid; grid-template-columns: auto minmax(0, 1fr); padding: 6px 10px 10px 12px; }
+  .inv-card > * { grid-column: 1 / -1; }
+  .inv-card-top .inv-close { display: none; }
+  .inv-card-line { margin-top: 2px; font-size: 16px; }
+  .inv-card-detail { display: block; overflow: hidden; margin-top: 1px; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+  .inv-card-actions { grid-column: 2; grid-row: 4; margin-top: 8px; }
+  .inv-card > .inv-dnd { grid-column: 1; grid-row: 4; justify-content: center; width: 44px; margin: 8px 8px 0 0; padding: 0; border: 1px solid var(--line-strong); border-radius: 6px; font-size: 0; gap: 0; }
+  .inv-card > .inv-dnd .lb-icon { width: 18px; height: 18px; }
 }
 /* Reduce flashing & motion (app/comfort.ts): cards and the picker appear where they stand. */
 body.calm .inv-card, body.calm .inv-picker { animation: none; }

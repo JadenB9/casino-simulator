@@ -8,6 +8,7 @@ import { describe, it, expect } from 'vitest';
 import { env } from 'cloudflare:workers';
 import { runInDurableObject } from 'cloudflare:test';
 import type { CasinoFloor } from '../src/floor/index.ts';
+import { Valet } from '../src/floor/valet.ts';
 import { DOLLAR, STARTING_BALANCE } from '../../shared/src/money.ts';
 import { CARS, carItem } from '../../shared/src/items.ts';
 import { CURB, CURB_MS, CALLS_PER_MIN, VALET_STAND } from '../../shared/src/valet.ts';
@@ -191,6 +192,31 @@ describe('the valet (POST /shop/valet)', () => {
     expect(got.call.slot).toBe(slots[1]);
     for (const p of players) await valet(p, null);
     for (const x of clients) x.ws.close(1000, 'bye');
+  });
+
+  it('2.2.1: remembers the curb after the floor has slept, so a car driven off leaves it for everyone', async () => {
+    const p = await player('c6sleep');
+    await win(p.id, 500_000 * DOLLAR);
+    expect((await buy(p, ROADSTER.id)).status).toBe(200);
+    const c = await onFloor(p, STAND);
+    expect((await valet(p, ROADSTER.id)).status).toBe(200);
+    const told = await runInDurableObject(floor(), (_f: CasinoFloor, state) => {
+      // (what waking makes: the same storage, nothing in memory)
+      const sent: any[] = [];
+      const woken = new Valet((m) => sent.push(m), state.storage.sql);
+      woken.take(p.id, ROADSTER.id, Date.now());
+      return sent;
+    });
+    expect(told).toHaveLength(1);
+    expect(told[0]).toMatchObject({ t: 'car', id: p.id, car: ROADSTER.id, taken: true });
+    const after = await runInDurableObject(floor(), (_f: CasinoFloor, state) => {
+      const sent: any[] = [];
+      new Valet(() => undefined, state.storage.sql).greet({ send: (s: string) => sent.push(JSON.parse(s)) } as unknown as WebSocket, Date.now());
+      return sent.flatMap((m) => m.list.map((x: any) => x.id));
+    });
+    expect(after).not.toContain(p.id);
+    await valet(p, null);
+    c.ws.close(1000, 'bye');
   });
 
   it('limits how often you can call', async () => {

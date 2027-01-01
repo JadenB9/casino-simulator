@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { BETTING_CHIPS, formatMoney, type Cents, type ChipSpec } from '../../../shared/src/money.ts';
 import { REFILL_BELOW, REFILL_TO } from '../../../shared/src/bank.ts';
 import { holdKeyboard } from './keyboard.ts';
-import { pushNotice } from './feed/stack.ts';
+import { noticeStack, pushNotice } from './feed/stack.ts';
 import { remember } from './feed/history.ts';
 import { chipTrayCanvases } from '../table/chips.ts';
 import type { TableStage } from '../table/stage.ts';
@@ -36,6 +36,8 @@ export function button(label: string, onClick: () => void, opts: { cls?: string;
 export function toast(msg: string, kind: 'info' | 'err' = 'info', ms = 3200): void {
   const t = el('div', `toast panel ${kind === 'err' ? 'err' : ''}`.trim(), msg);
   t.setAttribute('role', kind === 'err' ? 'alert' : 'status');
+  // (2.2.1: the same words again take the place of the note still up, not a place under it)
+  for (const old of noticeStack().querySelectorAll('.toast')) if (old.textContent === msg) old.remove();
   pushNotice(t, ms);
   remember({ kind, text: msg });
 }

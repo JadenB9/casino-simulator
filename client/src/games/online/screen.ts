@@ -94,7 +94,8 @@ export class OnlineScreen {
     brand.append(el('span', 'os-brand-mark', 'HOUSE'), el('span', 'os-brand-sub', 'ORIGINALS'));
     const stack = el('div', 'os-stack');
     stack.append(el('span', 'os-stack-label', 'Chips'), this.stack);
-    top.append(brand, el('div', 'os-title', title), stack);
+    // (a long name takes the brand's room on a phone: "Rock Paper Scissors")
+    top.append(brand, el('div', title.length > 14 ? 'os-title long' : 'os-title', title), stack);
     this.main.append(this.head);
     this.view.append(this.main);
     this.stage.append(this.view);

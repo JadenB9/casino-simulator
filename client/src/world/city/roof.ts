@@ -1,7 +1,8 @@
 // The sky terrace (plan.ts ROOF): a teak deck on top of the tower behind a glass railing, facing
 // west into the sunset. The elevators come up into a stone pavilion at its east end under a flat
 // roof; loungers line the railing, two groups of sofas sit round fire tables under strings of
-// bulbs, a small bar stands on the north side, palms and planters along the south. Past the
+// bulbs, a small bar stands on the north side, palms and planters along the south, and a stone walk
+// runs out to the telescope round a tree with a bench about it (roof-garden.ts). Past the
 // railing: the city going off into the evening haze (street/blocks.ts, facade.ts), the streets far
 // below, the sun a hand's width over the horizon.
 
@@ -17,6 +18,9 @@ import { LIFTS } from '../../../../shared/src/lifts.ts';
 import { Bank, panelTexture } from './bank.ts';
 import { Kit } from './kit.ts';
 import { ROOF } from './plan.ts';
+import { RoofGuests, RoofScope, TAKEN } from './roof-company.ts';
+import { SCOPE, roofGarden } from './roof-garden.ts';
+import { Staff } from '../floors/staff.ts';
 import { Beacons, cityBelow, rng, skyDome } from './sky.ts';
 import { cityFar, tower } from './street/blocks.ts';
 import { facades, type Block } from './street/facade.ts';
@@ -143,7 +147,8 @@ export function buildRoof(mats: Mats, col: Collider, quality: Quality): ZoneBuil
     if (i % 3 === 0) kit.batch.add(new THREE.CylinderGeometry(0.075, 0.075, 0.46, 14).rotateX(Math.PI / 2), kit.mat('enamel'), { x: x - 0.78, y: 0.5, z });
     kit.solid(x - 1.0, x + 1.05, z - 0.4, z + 0.4, 0.9);
     kit.shade(x - 1.0, x + 1.05, z - 0.38, z + 0.38, 0.6, true);
-    kit.seat({ id: `roof.lounger.${i + 1}`, x: x + 0.28, z, yaw: -Math.PI / 2, top: 0.42, kind: 'chair' });
+    // (laid back with the feet to the sun, as on the pool deck)
+    kit.seat({ id: `roof.lounger.${i + 1}`, x: x + 0.12, z, yaw: -Math.PI / 2, top: 0.34, kind: 'bench', repose: 'lounge', say: 'Lie down' });
     // a side table between pairs
     if (i % 2 === 0 && loungers[i + 1] !== undefined) {
       const tz = (z + loungers[i + 1]!) / 2;
@@ -154,10 +159,11 @@ export function buildRoof(mats: Mats, col: Collider, quality: Quality): ZoneBuil
     }
   });
   // a coin telescope on the prow, looking west
-  const tx = D.x0 + 1.2;
-  kit.pieces.put('telescope', { x: tx, z: 0 });
-  kit.post(tx, 0, 0.24, 1.4);
-  kit.shadeRound(tx, 0, 0.22, 1.2);
+  kit.pieces.put('telescope', { x: SCOPE.x, z: SCOPE.z });
+  kit.post(SCOPE.x, SCOPE.z, 0.24, 1.4);
+  kit.shadeRound(SCOPE.x, SCOPE.z, 0.22, 1.2);
+
+  roofGarden(kit, high, TAKEN);
 
   // --- two sofa groups round fire tables, under strings of bulbs ---------------------------------------
   const sofa = FURNITURE.sofa;
@@ -172,7 +178,8 @@ export function buildRoof(mats: Mats, col: Collider, quality: Quality): ZoneBuil
       kit.shade(gx - sofa.w / 2, gx + sofa.w / 2, cz - sofa.d / 2, cz + sofa.d / 2, sofa.h, true);
       sofa.seats!.forEach((s, k) => {
         const lx = side < 0 ? s.x : -s.x;
-        kit.seat({ id: `roof.sofa.${gi + 1}${side < 0 ? 'a' : 'b'}.${k + 1}`, x: gx + lx, z: cz + (side < 0 ? s.z : -s.z), yaw, top: sofa.top!, kind: 'sofa' });
+        const id = `roof.sofa.${gi + 1}${side < 0 ? 'a' : 'b'}.${k + 1}`;
+        if (!TAKEN.has(id)) kit.seat({ id, x: gx + lx, z: cz + (side < 0 ? s.z : -s.z), yaw, top: sofa.top!, kind: 'sofa' });
       });
     }
     // the fire table: a stone table with glass guards round the burner, flames standing in it
@@ -226,6 +233,9 @@ export function buildRoof(mats: Mats, col: Collider, quality: Quality): ZoneBuil
   string(posts[2], posts[3]);
   string(posts[0], posts[3]);
   string(posts[1], posts[2]);
+  // (and on from the near posts to the roof over the arrivals, over the café tables and the bar)
+  string(posts[1], [C.x0 + 0.5, C.z0 + 0.5]);
+  string(posts[3], [C.x0 + 0.5, C.z1 - 0.5]);
 
   // --- the bar, on the north side ------------------------------------------------------------------------
   const bar = { x0: -127.4, x1: -119.4, z0: D.z0 + 2.7, z1: D.z0 + 3.5 };
@@ -382,6 +392,12 @@ export function buildRoof(mats: Mats, col: Collider, quality: Quality): ZoneBuil
     bank,
     seats: kit.seats,
     ready,
+    games: (host) => [
+      new RoofGuests(host, group, quality),
+      new RoofScope(host),
+      // the bar's keeper, who pours what's on the menu as the ones downstairs do
+      new Staff(host, group, col, [{ role: 'bartender', as: 'Sky bar', x: (bar.x0 + bar.x1) / 2, z: (bb.z1 + bar.z0) / 2, yaw: 0, serve: { label: 'Order a drink', x: (bar.x0 + bar.x1) / 2, z: bar.z1 + 0.95, r: 1.7 } }], 'roof-staff', 47),
+    ],
     load(r) {
       renderer = r;
       return dress(quality);

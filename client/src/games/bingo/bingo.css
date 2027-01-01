@@ -71,7 +71,8 @@
 .bg-toggle { height: 28px; padding: 0 9px; font-size: 13px; flex: 1; }
 .bg-toggle[aria-pressed='true'] { border-color: var(--accent-hi); color: var(--accent-hi); }
 
-.bg-hall { position: fixed; top: calc(var(--below-party) + 300px); right: 16px; width: 262px; max-height: calc(var(--screen-h) - var(--below-party) - 560px); overflow: hidden; padding: 10px 14px; display: grid; gap: 4px; align-content: start; }
+/* (right under the calls, however many rows they take: view.ts measures them) */
+.bg-hall { position: fixed; top: calc(var(--below-party) + var(--bg-calls-h, 290px) + 10px); right: 16px; width: 262px; max-height: max(92px, calc(var(--screen-h) - var(--below-party) - var(--bg-calls-h, 290px) - 270px)); overflow: hidden; padding: 10px 14px; display: grid; gap: 4px; align-content: start; }
 .bg-hall-head { display: grid; gap: 1px; font-family: var(--display); font-size: 15px; color: var(--ink-hi); margin-bottom: 4px; font-weight: 700; }
 .bg-hall-row { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; color: var(--ink-2); }
 .bg-hall-row.you .name { color: var(--accent-hi); }

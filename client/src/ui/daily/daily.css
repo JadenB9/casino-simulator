@@ -60,6 +60,9 @@
   .daily-week { gap: 4px; }
   .daily-day { min-height: 76px; padding: 9px 1px 7px; gap: 4px; border-radius: 6px; }
   .daily-day-label { font-size: 10px; }
+  /* ("Tomorrow" is wider than its box here; the line under the week says it in full) */
+  .daily-day.tomorrow .daily-day-label { font-size: 0; }
+  .daily-day.tomorrow .daily-day-label::after { content: 'Next'; font-size: 10px; }
   .daily-day-amount { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .daily-day-short { display: block; font-size: 14px; }
   .daily-day.today .daily-day-short { font-size: 15px; }

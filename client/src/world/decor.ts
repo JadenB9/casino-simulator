@@ -140,6 +140,8 @@ export function buildDecor(plan: FloorPlan, stations: WorldStation[], b: Batch, 
       const p = at(e * (L / 2 + 0.13), 0.0782, 0);
       out.props.push({ kind: 'slot-end', x: p.x, y: p.y, z: p.z, ry: bank.yaw + (e * Math.PI) / 2, size: 1.86, room });
       for (const side of [-1, 1]) box(e * (L / 2 + 0.236), 1.008, side * (Dp / 2 - 0.066), 0.016, 1.6, 0.014, led2);
+      // 2.2.1: its back, beside the last machine, in leather too (it was a bare black slab)
+      for (const side of [-1, 1]) box(e * (L / 2 + 0.024), 0.97, side * (Dp / 4 + 0.02), 0.01, 1.62, Dp / 2 - 0.16, m.get('velvet'), 0.9);
     }
     // topper: a sign box on a chrome mast above the spine
     const mast = at(0, 1.9, 0);

@@ -562,7 +562,7 @@ if (checks.includes('game')) {
     await travelTo(A, seat.x + 0.9, seat.z + 0.5, -Math.PI / 2);
     await A.waitForTimeout(500);
     const pr = await where(A);
-    ok(/Sit/.test(pr.prompt), `by the lounger: "${pr.prompt.trim()}"`);
+    ok(/Lie down/.test(pr.prompt), `by the lounger: "${pr.prompt.trim()}"`);
     await A.keyboard.press('KeyE');
     await A.waitForTimeout(1600);
     await shot(A, 'game-roof-sitting');

@@ -18,6 +18,8 @@ import { modelBytes } from '../../render/model-bytes.ts';
 import { carCentre, type LiftBank } from '../../../../shared/src/lifts.ts';
 import type { CarBox, Lift } from './bank.ts';
 import { LIVE_RATIO, PLATE, glassMaterial, liveDisplay, paneGeometry } from './liftface.ts';
+import { BOARD_SIZE, STRIP_SIZE, signPlanes, signTexture } from './entrance-signs.ts';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /** The doorway (from the floor plan): its middle along x, its width and height, the wall's line. */
 export interface Doorway {
@@ -73,6 +75,8 @@ export class EntranceLift implements Lift {
   private readonly leaves: THREE.Object3D[] = [];
   private readonly panes: THREE.Mesh[] = [];
   private readonly doorBox: Box | null;
+  /** 2.2.1: the strip over the doors and the floors' board, as one piece. */
+  private readonly names: THREE.BufferGeometry;
   private readonly centreAt: { x: number; z: number };
 
   constructor(
@@ -123,6 +127,23 @@ export class EntranceLift implements Lift {
     display.position.set(door.x, dy, z0 + 0.194);
     display.name = 'lift-live';
     this.group.add(display);
+    // 2.2.1: on the lobby's side, what it is: a lit strip over the doors, the floors on a board beside
+    // them (brass round each), and the call plate with its two buttons across from it
+    const face = door.z - WALL;
+    const signs = signPlanes();
+    const sy = door.height + 0.21;
+    const bx = door.x - door.width / 2 - 0.56;
+    const by = 1.68;
+    const turn = new THREE.Matrix4().makeRotationY(Math.PI);
+    signs.strip.applyMatrix4(turn).translate(door.x, sy, face - 0.032);
+    signs.board.applyMatrix4(turn).translate(bx, by, face - 0.032);
+    this.names = mergeGeometries([signs.strip, signs.board]);
+    const rim = (x: number, y: number, w: number, h: number) => box('brass', x - w / 2 - 0.018, x + w / 2 + 0.018, y - h / 2 - 0.018, y + h / 2 + 0.018, face - 0.028, face);
+    rim(door.x, sy, STRIP_SIZE.w, STRIP_SIZE.h);
+    rim(bx, by, BOARD_SIZE.w, BOARD_SIZE.h);
+    const px = door.x + door.width / 2 + 0.4;
+    box('brass', px - 0.06, px + 0.06, 1.14, 1.42, face - 0.014, face);
+    for (const y of [1.34, 1.22]) glow.add(new THREE.CylinderGeometry(0.024, 0.024, 0.014, 16).rotateX(Math.PI / 2), GLOW.warm, { x: px, y, z: face - 0.018 });
     // what the walker and the camera bump into: the car's walls, and the doors while shut (the
     // plan's own box in the doorway, which kept the street doors closed, now follows the leaves)
     col.box(x0 + SIDE / 2, (z0 + z1) / 2, SIDE, CAR_D + 0.1, 0, CAR_H);
@@ -137,6 +158,10 @@ export class EntranceLift implements Lift {
 
   /** The two leaves of the street doors' model, split at their seam; resolves when they stand. */
   async load(): Promise<void> {
+    // (the signs are drawn here, not in the constructor: the unit tests build the doors without a page)
+    const named = new THREE.Mesh(this.names, new THREE.MeshBasicMaterial({ map: signTexture(), color: new THREE.Color().setScalar(1.15) }));
+    named.name = 'lift-names';
+    this.group.add(named);
     const loader = new GLTFLoader();
     const gltf = await loader.parseAsync(await modelBytes(MODEL_BASE + 'door.glb'), MODEL_BASE);
     gltf.scene.updateMatrixWorld(true);

@@ -202,7 +202,7 @@
 @media (max-width: 640px) {
   .party { top: var(--below-hud); left: 10px; right: 10px; }
   :root:has(.party:not([hidden])) { --below-party: calc(var(--below-hud) + 54px); }
-  .lobby { max-height: calc(var(--screen-h) - 100px); }
+  .lobby { max-height: calc(var(--screen-h) - var(--below-hud) + 8px - 72px); }
 }
 /* A phone on its side: the panel uses the height, its list gets shorter, and the party panel
    sits under the one-row HUD. */
@@ -228,7 +228,8 @@
 .lim-buyin { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lim-buyin.short { color: var(--lose); }
 .lim-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 7px; }
-.lim-grid.blinds { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+/* (as wide as each needs: "$100K/$200K" is half as long again as "$1/$2") */
+.lim-grid.blinds { grid-template-columns: repeat(5, minmax(max-content, 1fr)); }
 .lim-opt { position: relative; display: grid; align-content: center; justify-items: center; gap: 1px; height: 48px; padding: 0 4px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--btn-flat); cursor: pointer; transition: border-color 0.15s, background-color 0.15s; }
 /* the picked one's tick, a small blue badge on its corner (clear of the words, however narrow) */
 .lim-opt .lb-tick { position: absolute; top: -5px; right: -5px; width: 15px; height: 15px; padding: 2px; border-radius: 50%; background: var(--accent); color: #fff; opacity: 0; transform: scale(0.6); transition: opacity 0.15s, transform 0.15s var(--ease); }
@@ -240,7 +241,8 @@
 .lim-opt-name { font-size: 13px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
 .lim-grid.blinds .lim-opt-name { font-size: 16px; text-transform: none; color: var(--ink); font-variant-numeric: tabular-nums; }
 /* fourteen stakes up to $100K/$200K: a size every label fits, and Custom's "Any blinds" as a note */
-.lim-grid.blinds .lim-opt-name { font-size: 14px; letter-spacing: 0; }
+.lim-grid.blinds .lim-opt-name { font-size: 13px; letter-spacing: -0.01em; }
+.lim-grid.blinds .lim-opt { padding: 0 2px; }
 .lim-grid.blinds .lim-opt-range { font-size: 11px; color: var(--ink-3); }
 .lim-opt-range { font-size: 15px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 560px) {

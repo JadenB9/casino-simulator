@@ -22,7 +22,7 @@
 .play-big.win { color: #ffe27a; }
 
 /* a score sheet: names down, frames across */
-.play-sheet { border-collapse: separate; border-spacing: 0; background: rgba(var(--shade-rgb), 0.84); border: 1px solid var(--line-strong); border-radius: 9px; overflow: hidden; font-size: 13px; font-variant-numeric: tabular-nums; }
+.play-sheet { border-collapse: separate; border-spacing: 0; background: rgba(var(--shade-rgb), 0.95); border: 1px solid var(--line-strong); border-radius: 9px; overflow: hidden; font-size: 13px; font-variant-numeric: tabular-nums; }
 .play-sheet th { font-weight: 600; text-align: left; padding: 3px 10px; color: var(--ink-2); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .play-sheet td { min-width: 34px; padding: 2px 4px; text-align: center; border-left: 1px solid var(--line); color: var(--ink); line-height: 1.25; }
 .play-sheet td small { display: block; color: var(--ink-3); font-size: 11px; letter-spacing: 0.08em; min-height: 13px; }
@@ -46,7 +46,7 @@
 
 /* billiards: who has what, and what is still up */
 .pool-score { display: flex; gap: 8px; }
-.pool-side { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-radius: 9px; background: rgba(var(--shade-rgb), 0.84); border: 1px solid var(--line-strong); color: var(--ink); font-size: 14px; white-space: nowrap; }
+.pool-side { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-radius: 9px; background: rgba(var(--shade-rgb), 0.95); border: 1px solid var(--line-strong); color: var(--ink); font-size: 14px; white-space: nowrap; }
 .pool-side.on { box-shadow: inset 0 -3px 0 var(--accent); }
 .pool-side small { color: var(--ink-2); font-size: 13px; }
 .pool-balls { display: inline-flex; gap: 3px; }
@@ -56,7 +56,7 @@
 
 .air-goals { font-size: 20px; min-width: 20px; text-align: right; }
 /* a word of advice under the sheet */
-.play-note { padding: 4px 12px; border-radius: 9px; background: rgba(var(--shade-rgb), 0.84); color: var(--ink); font-size: 14px; }
+.play-note { padding: 4px 12px; border-radius: 9px; background: rgba(var(--shade-rgb), 0.95); color: var(--ink); font-size: 14px; }
 .play-note:empty { display: none; }
 
 /* (the floor's thumb controls are for walking) */
@@ -92,3 +92,7 @@
   .play-top.links .play-sheet td small { font-size: 10px; }
   .play-top.links .play-sheet th { max-width: 62px; padding: 3px 6px; }
 }
+
+/* Looking through a telescope (scope.ts): the round of its glass, black past it. */
+.play-scope { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 46%, transparent 0, transparent 37.5vmin, rgba(0, 0, 0, 0.75) 39vmin, #020203 41.5vmin); }
+.play-scoped .play-card { z-index: 1; }

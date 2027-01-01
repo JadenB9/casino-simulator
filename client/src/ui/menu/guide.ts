@@ -1,6 +1,6 @@
-// The first time a new player is out on the floor: four coach marks, one at a time, for the
+// The first time a new player is out on the floor: five coach marks, one at a time, for the
 // things nobody should have to guess: walking (WASD or the stick), sitting down at a table (E, or
-// the button), the map, and the HUD's tools. Each moves on by itself when the player does the
+// the button), the map, the elevator to the other floors, and the HUD's tools. Each moves on by itself when the player does the
 // thing (or after a while), any of them can be skipped, and the tour is shown once per browser.
 //
 // It never gets in the way: it holds no keys and takes no clicks but its own buttons' (with the
@@ -79,6 +79,13 @@ const MARKS: readonly Mark[] = [
     target: () => document.querySelector<HTMLElement>('.hud .map-btn, .hud [aria-label^="Map"]'),
     done: ['map'],
     ms: 12_000,
+  },
+  // (2.2.1: nobody had a way to know that the lobby's doors lead on)
+  {
+    title: 'More floors',
+    icon: 'door',
+    text: () => 'The doors in the lobby, under the Casino Simulator sign, are an elevator: bowling, mini golf, a pool deck and go-karts, all free, then apartments, the roof and the street.',
+    ms: 15_000,
   },
   {
     title: 'Everything else',

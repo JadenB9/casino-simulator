@@ -59,6 +59,8 @@ export class UnlockCards {
       this.box = el('div', 'ft-cards pass');
       this.box.setAttribute('role', 'status');
       this.box.setAttribute('aria-live', 'polite');
+      // (a passing card: the table or the screen in view doesn't make room for it, table/fit.ts)
+      this.box.dataset.fit = 'ignore';
       this.root.append(this.box);
     }
     const card = el('button', `ft-card panel ${f.kind}`);

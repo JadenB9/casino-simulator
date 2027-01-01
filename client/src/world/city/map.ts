@@ -6,7 +6,7 @@ import { STORES } from '../../../../shared/src/stores.ts';
 import { el } from '../../ui/kit.ts';
 import type { ZoneId } from '../../../../shared/src/zones.ts';
 import { LIFTS } from '../../../../shared/src/lifts.ts';
-import { GROUND, ROOF, SURFACE, VALET_STAND, type Area } from './plan.ts';
+import { GROUND, ROOF, ROOF_TREE as TREE, SURFACE, VALET_STAND, type Area } from './plan.ts';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -55,11 +55,11 @@ function groundParts(): Part[] {
   return [
     // v7: the loop road round the jail's and the garage's block (loop.ts)
     { id: 'street', name: 'The Street', about: 'Four lanes, crosswalks to the stores and the jail', area: { x0: G.walkWest.x0, x1: G.walkEast.x1, z0: -78.5, z1: 78.5 }, tint: '#2a2a30' },
-    { id: 'road-n', name: 'Loop Road', about: 'Round the block: drive it, mind the traffic', area: { x0: G.walkWest.x0, x1: 216.5, z0: 62.5, z1: 78.5 }, tint: '#2a2a30' },
-    { id: 'road-s', name: 'Loop Road', about: 'Round the block: drive it, mind the traffic', area: { x0: G.walkWest.x0, x1: 216.5, z0: -78.5, z1: -62.5 }, tint: '#2a2a30' },
-    { id: 'road-e', name: 'Loop Road', about: 'Round the block: drive it, mind the traffic', area: { x0: 200.5, x1: 216.5, z0: -78.5, z1: 78.5 }, tint: '#2a2a30' },
-    { id: 'guns', name: 'Ace Arms', about: 'Guns and a shooting range', area: STORES.guns.room, tint: '#5a2222' },
-    { id: 'homes', name: 'Maison Home', about: 'Furniture for your apartment', area: STORES.homes.room, tint: '#2e5a44' },
+    { id: 'road-n', name: 'Loop Road', proper: true, about: 'Round the block: drive it, mind the traffic', area: { x0: G.walkWest.x0, x1: 216.5, z0: 62.5, z1: 78.5 }, tint: '#2a2a30' },
+    { id: 'road-s', name: 'Loop Road', proper: true, about: 'Round the block: drive it, mind the traffic', area: { x0: G.walkWest.x0, x1: 216.5, z0: -78.5, z1: -62.5 }, tint: '#2a2a30' },
+    { id: 'road-e', name: 'Loop Road', proper: true, about: 'Round the block: drive it, mind the traffic', area: { x0: 200.5, x1: 216.5, z0: -78.5, z1: 78.5 }, tint: '#2a2a30' },
+    { id: 'guns', name: 'Ace Arms', proper: true, about: 'Guns and a shooting range', area: STORES.guns.room, tint: '#5a2222' },
+    { id: 'homes', name: 'Maison Home', proper: true, about: 'Furniture for your apartment', area: STORES.homes.room, tint: '#2e5a44' },
     { id: 'hall', name: 'Valet Lobby', about: 'The elevators, the concierge, the doors to the drive', area: G.building, tint: '#6d6456' },
     { id: 'drive', name: 'Porte-Cochere', about: 'The valet stand, where cars pull up', area: { x0: G.curb.x0, x1: G.drive.x1, z0: G.canopy.z0, z1: G.canopy.z1 }, tint: '#7a6230' },
     { id: 'plaza', name: 'The Plaza', about: 'Palms, the name in stone, the walk to the crosswalk', area: G.plaza, tint: '#4a4a3a' },
@@ -77,7 +77,10 @@ function roofParts(): Part[] {
   return [
     { id: 'deck', name: 'Sky Terrace', about: 'Loungers on the rail, sofas round the fires, the sunset', area: D, tint: '#6a4424' },
     { id: 'pavilion', name: 'Elevators', about: 'Down to the casino and the street', area: { x0: ROOF.canopy.x0, x1: ROOF.pavilion.x1, z0: ROOF.canopy.z0, z1: ROOF.canopy.z1 }, tint: '#6d6456' },
-    { id: 'bar', name: 'The Bar', about: 'A counter on the north rail', area: { x0: -127.8, x1: -119, z0: D.z0, z1: D.z0 + 4.1 }, tint: '#1d5856' },
+    { id: 'bar', name: 'Sky Bar', about: 'A drink on the north rail, poured while you wait', area: { x0: -127.8, x1: -119, z0: D.z0, z1: D.z0 + 4.1 }, tint: '#1d5856' },
+    { id: 'tree', name: 'The Tree', about: 'A round bench under the lights', area: { x0: TREE.x - 2.4, x1: TREE.x + 2.4, z0: -2.4, z1: 2.4 }, tint: '#33563a' },
+    { id: 'tables', name: 'Café Tables', about: 'A candle each, and the evening', area: { x0: -126.4, x1: -115.8, z0: 7.3, z1: D.z1 }, tint: '#6b3f4a' },
+    { id: 'scope', name: 'Telescope', about: 'The city, up close', area: { x0: D.x0, x1: D.x0 + 3, z0: -1.5, z1: 1.5 }, tint: '#3d4f6a' },
   ];
 }
 
@@ -174,7 +177,7 @@ export function zoneMap(zone: Exclude<ZoneId, 'casino'>, own?: ZonePlan): ZoneMa
       const hit = [...parts].reverse().find((p) => p.name && on(p));
       if (!hit) return '';
       const named = hit.name.replace(/^The /, '');
-      return `You are ${hit.id === 'street' ? 'on' : 'at'} ${hit.proper ? '' : 'the '}${named}`;
+      return `You are ${hit.id === 'street' || hit.id.startsWith('road') ? 'on' : 'at'} ${hit.proper ? '' : 'the '}${named}`;
     },
   };
 }

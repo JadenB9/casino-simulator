@@ -276,6 +276,7 @@ export class Billiards implements Game {
     this.spots_.instanceMatrix.needsUpdate = true;
     this.cues.instanceMatrix.needsUpdate = true;
     if (this.mine) this.playing(this.mine, dt, now);
+    this.ask();
   }
 
   private advance(t: Table, now: number): void {
@@ -498,8 +499,11 @@ export class Billiards implements Game {
     if (a && at) {
       const back = POOL.r + 0.012 + Math.max(-0.16, a.draw * 0.26);
       const nose = Math.min(a.dx ? Math.abs(((a.dx > 0 ? -POOL.L : POOL.L) - a.x) / a.dx) : 9, a.dy ? Math.abs(((a.dy > 0 ? -POOL.W : POOL.W) - a.y) / a.dy) : 9);
-      const lift = clamp(Math.atan2(0.042, Math.max(0.03, nose - 0.01)), 0.07, 0.62);
-      t.world(a.x - a.dx * back * Math.cos(lift), a.y - a.dy * back * Math.cos(lift), _p, CLOTH_Y + POOL.r + back * Math.sin(lift));
+      // (2.2.1: by a cushion the ball is struck high and the cue only a little steeper; lifted over the
+      // rail on its middle it stood nearly on end, in front of the aim)
+      const near = clamp(1 - (nose - 0.03) / 0.25, 0, 1);
+      const lift = 0.07 + 0.09 * near;
+      t.world(a.x - a.dx * back * Math.cos(lift), a.y - a.dy * back * Math.cos(lift), _p, CLOTH_Y + POOL.r + 0.017 * near + back * Math.sin(lift));
       _q.setFromAxisAngle(Y, t.yaw(a.dx, a.dy));
       _r.setFromAxisAngle(_a.set(1, 0, 0), lift);
       // (an extension on the butt for a ball too far off to reach)
@@ -553,6 +557,9 @@ export class Billiards implements Game {
     return out;
   }
 
+  /** The card that asks for practice or a game, its table, and who was there when it was last drawn. */
+  private asking: { t: Table; st: Stage; who: string | null } | null = null;
+
   private join(t: Table, h: number): void {
     if (this.host.send(t.t.at, { k: 'join', h })) this.joining = this.host.now() + 4000;
   }
@@ -565,12 +572,37 @@ export class Billiards implements Game {
       if (!this.mine) this.host.free(this);
     });
     this.stage = st;
-    st.say('Practice, or a game?');
+    this.asking = { t, st, who: null };
+    this.ask();
+  }
+
+  /** What there is to choose; 2.2.1: asked again when somebody starts at the table meanwhile. */
+  private ask(): void {
+    const a = this.asking;
+    if (!a) return;
+    const { t, st } = a;
+    if (this.stage !== st || this.mine) {
+      this.asking = null;
+      return;
+    }
+    const there = t.s?.p.filter((q) => q.id !== this.host.me) ?? [];
+    const who = there.map((q) => q.name).join(' and ');
+    if (who === a.who) return;
+    a.who = who;
+    st.clear();
+    st.live(true);
     const go = (n: number) => {
       st.live(false);
       this.join(t, n);
       setTimeout(() => this.stage === st && !this.mine && st.leave(), 4200);
     };
+    if (there.length > 1) return st.say(`${who} are playing here.`);
+    if (who) {
+      st.say(`${who} has just started here.`);
+      st.button(`Play ${who}`, 'Digit1', () => go(0), 'primary wide');
+      return;
+    }
+    st.say('Practice, or a game?');
     st.button('Practice alone', 'Digit1', () => go(0), 'wide');
     st.button(`Play ${HOUSE_SHOOTER.name}`, 'Digit2', () => go(1), 'primary wide');
   }
@@ -758,7 +790,9 @@ export class Billiards implements Game {
       if (this.mode !== 'wait') this.controls(t, 'wait');
       st.live(false);
       const who = s.p[t.turn];
-      st.say(t.cur && !t.cur.end ? '' : who && who.id !== this.host.me ? `${who.name}’s shot` : '');
+      // (while the balls roll it's still the shot of whoever played it)
+      const shot = t.cur && !t.cur.end ? t.s?.p.find((q) => q.id === t.cur!.e.by) : who;
+      st.say(shot && shot.id !== this.host.me ? `${shot.name}’s shot` : '');
     }
     this.scores(t);
     this.marks(t, mine && this.mode === 'aim');
@@ -841,15 +875,23 @@ export class Billiards implements Game {
     col.needsUpdate = true;
   }
 
+  /** Which end you watch the other's shot from: -1 the head, 1 the foot. */
+  private end: -1 | 1 = -1;
+
   private camera(t: Table, dt: number, now: number): void {
     const cam = this.host.camera;
     const tall = cam.aspect < 0.8;
     const c = t.cur;
     let quick = 7;
     const over = (k: number) => {
-      // from behind the head of the table, high enough to see it all
-      t.world(-POOL.L - (tall ? 1.15 : 0.72) * k, 0, _p, CLOTH_Y + (tall ? 1.5 : 1.12) * k);
-      t.world(tall ? 0.1 : 0.16, 0, _a, CLOTH_Y - 0.1);
+      // from behind the head of the table, high enough to see it all; 2.2.1: or its foot, when the
+      // other player is standing at the head (their hair was all you saw of their shot)
+      const back = POOL.L + (tall ? 1.15 : 0.72) * k;
+      const taken = (end: number) => t.bodies.some((b) => b.id !== this.host.me && Math.hypot(b.x - end * back, b.y) < 1.2);
+      if (this.mode === 'place') this.end = -1;
+      else if (taken(this.end) && !taken(-this.end)) this.end = this.end === 1 ? -1 : 1;
+      t.world(this.end * back, 0, _p, CLOTH_Y + (tall ? 1.5 : 1.12) * k);
+      t.world(-this.end * (tall ? 0.1 : 0.16), 0, _a, CLOTH_Y - 0.1);
     };
     if (this.mode === 'aim' && !c) {
       const [x, y] = this.cueAt(t);

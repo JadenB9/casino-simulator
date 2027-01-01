@@ -339,6 +339,7 @@ export class Bowling implements Game {
     this.balls.instanceMatrix.needsUpdate = true;
     this.sweeps.instanceMatrix.needsUpdate = true;
     if (this.mine) this.playing(dt, now);
+    this.ask();
   }
 
   /** A lane nobody has: the house's own game, by the clock. */
@@ -688,6 +689,9 @@ export class Bowling implements Game {
     return out;
   }
 
+  /** The card that asks who bowls, its lane, and who was there when it was last drawn. */
+  private asking: { l: Lane; st: Stage; who: string | null } | null = null;
+
   private join(l: Lane, rivals: number): void {
     if (this.host.send(`lane:${l.i + 1}`, { k: 'join', h: rivals })) this.joining = this.host.now() + 4000;
   }
@@ -701,12 +705,35 @@ export class Bowling implements Game {
       if (!this.mine) this.host.free(this);
     });
     this.stage = st;
-    st.say('Ten frames. Who’s bowling?');
+    this.asking = { l, st, who: null };
+    this.ask();
+  }
+
+  /** What there is to choose; 2.2.1: asked again when somebody starts on the lane meanwhile. */
+  private ask(): void {
+    const a = this.asking;
+    if (!a) return;
+    const { l, st } = a;
+    if (this.stage !== st || this.mine) {
+      this.asking = null;
+      return;
+    }
+    const who = l.house < 0 ? (l.s?.p.find((q) => q.id > 0 && q.id !== this.host.me)?.name ?? '') : '';
+    if (who === a.who) return;
+    a.who = who;
+    st.clear();
+    st.live(true);
     const go = (n: number) => {
       st.live(false);
       this.join(l, n);
       setTimeout(() => this.stage === st && !this.mine && st.leave(), 4200);
     };
+    if (who) {
+      st.say(`${who} has just started here.`);
+      st.button(`Bowl with ${who}`, 'Digit1', () => go(0), 'primary wide');
+      return;
+    }
+    st.say('Ten frames. Who’s bowling?');
     st.button('On my own', 'Digit1', () => go(0), 'wide');
     st.button('Against one', 'Digit2', () => go(1), 'primary wide');
     st.button('Against two', 'Digit3', () => go(2), 'wide');

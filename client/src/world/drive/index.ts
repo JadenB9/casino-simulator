@@ -113,6 +113,16 @@ interface Drawn {
 interface RemoteBody {
   root: THREE.Object3D;
   sit?: (top: number | null) => void;
+  /** The floor under them, set after they've been posed (characters.ts). */
+  floorAt?: (y: number) => void;
+}
+
+/** Put a driver over their seat (`at`: where their feet's floor is, cars/specs.ts seated()). */
+function seatAt(ch: RemoteBody, at: THREE.Vector3): void {
+  ch.root.position.x = at.x;
+  ch.root.position.z = at.z;
+  if (ch.floorAt) ch.floorAt(at.y);
+  else ch.root.position.y = at.y;
 }
 
 interface Parked extends Drawn {
@@ -386,7 +396,7 @@ export class Driving {
     w.walker.speed = Math.abs(m.s.v);
     const ch = w.player.character;
     m.rig.root.updateMatrixWorld(true);
-    ch.root.position.copy(this._v.copy(m.seat).applyMatrix4(m.rig.root.matrixWorld));
+    seatAt(ch as RemoteBody, this._v.copy(m.seat).applyMatrix4(m.rig.root.matrixWorld));
     ch.root.rotation.y = m.s.yaw;
     ch.root.visible = m.shown && this.view === 'chase';
     m.rig.lookOut(this.view === 'seat');
@@ -570,7 +580,7 @@ export class Driving {
       if (ch) {
         const spec = CAR_SPECS[p.info.car]!;
         d.rig.root.updateMatrixWorld(true);
-        ch.root.position.copy(this._v.set(...seated(spec)).applyMatrix4(d.rig.root.matrixWorld));
+        seatAt(ch, this._v.set(...seated(spec)).applyMatrix4(d.rig.root.matrixWorld));
         ch.root.rotation.y = d.yaw;
         ch.root.visible = onGround && driverSeen(spec);
         ch.sit?.(CUSHION);

@@ -69,7 +69,8 @@ towers behind them, a night sky with a moon, red beacons on the tallest towers (
 
 ## The roof (roof.ts)
 
-A teak deck behind a glass rail, the elevators in a granite pavilion under a flat roof at its
+A teak deck behind a glass rail (its middle, the walk, the tree and the café tables: roof-garden.ts; the
+guests, the telescope: roof-company.ts), the elevators in a granite pavilion under a flat roof at its
 east end. Loungers along the west rail, a coin telescope on the prow, two sofa groups round fire
 tables under strings of bulbs, a bar with stools on the north side, planters along the south. The
 sun sits low in the west-south-west (`SUN_DIR`); the sky dome paints its glow and the clouds, the

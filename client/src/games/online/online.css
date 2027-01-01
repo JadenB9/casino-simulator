@@ -382,6 +382,8 @@
 .os-screen.flat .os-brand-mark { font-size: 16px; }
 .os-screen.flat .os-brand-sub { display: none; }
 .os-screen.flat .os-title { font-size: 16px; }
+.os-screen.flat.upright .os-brand:has(+ .os-title.long) { display: none; }
+.os-screen.flat.upright .os-title.long { grid-column: 1 / 3; }
 .os-screen.flat .os-stack { gap: 8px; padding: 3px 4px 3px 10px; }
 .os-screen.flat .os-stack-label { display: none; }
 .os-screen.flat .os-stack-value { font-size: 19px; }

@@ -148,7 +148,7 @@ export class CasinoFloor extends DurableObject<Env> {
       ask: (id, from, game, now) => this.invites.fromBot(id, from, game, now),
     });
     this.law = new Law(ctx, env, this.presence, (msg) => this.broadcast(msg), (id, msg) => this.sendTo(id, msg));
-    this.valet = new Valet((msg) => this.broadcast(msg)); // v6 cars6
+    this.valet = new Valet((msg) => this.broadcast(msg), ctx.storage.sql); // v6 cars6
     this.tower = new Tower(ctx.storage.sql); // v7.1: the apartments
     const playRng = cryptoRng();
     this.play = new Play({

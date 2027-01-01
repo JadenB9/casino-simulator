@@ -125,10 +125,11 @@ export class Kit {
   /**
    * v7: a curved slab lying on the ground: the part of a ring between radii r0 and r1 round
    * (cx, cz), from angle a0 to a1 (a point is at cx + cos a * r, cz + sin a * r), from y0 up to y1,
-   * its top and both curved sides (a sidewalk, a curb round a corner). World-projected UVs.
+   * its top and both curved sides (a sidewalk, a curb round a corner). World-projected UVs; `step`:
+   * how long each straight bit of its outer edge is (m).
    */
-  sector(mat: string, cx: number, cz: number, r0: number, r1: number, a0: number, a1: number, y0: number, y1: number, uv = 2.4): void {
-    const seg = Math.max(6, Math.ceil((Math.abs(a1 - a0) * r1) / 1.2));
+  sector(mat: string, cx: number, cz: number, r0: number, r1: number, a0: number, a1: number, y0: number, y1: number, uv = 2.4, step = 1.2): void {
+    const seg = Math.max(6, Math.ceil((Math.abs(a1 - a0) * r1) / step));
     const pos: number[] = [];
     const nor: number[] = [];
     const at = (r: number, a: number, y: number) => [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r];

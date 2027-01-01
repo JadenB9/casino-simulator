@@ -519,7 +519,7 @@ export function buildRoom(plan: FloorPlan, b: Batch, m: Mats, glow: GlowMerge): 
       }
     }
     // chandeliers in the raised middle: the lobby's one grand one, one over each salon table
-    if (r.id === 'lobby') chandeliers.push({ x: (inner.x0 + inner.x1) / 2, y: s.ceiling - 0.02, z: (inner.z0 + inner.z1) / 2, size: 2.1, room: r.id });
+    if (r.id === 'lobby') chandeliers.push({ x: (inner.x0 + inner.x1) / 2, y: s.ceiling - 0.02, z: (inner.z0 + inner.z1) / 2, size: 1.85, room: r.id });
     if (r.id === 'salon') for (const st of plan.stations.filter((q) => q.room === 'salon')) chandeliers.push({ x: st.x, y: s.ceiling - 0.02, z: st.z + 0.3, size: 1.25, room: r.id });
   }
 

@@ -16,9 +16,6 @@
 .home-key.hit { animation: home-key 0.28s ease-out; }
 @keyframes home-key { from { filter: brightness(0.72); transform: translateY(2px); } }
 .home-keys-row .play-pick { flex: none; align-self: center; }
-/* the telescope's round view */
-.home-scope { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 46%, transparent 0, transparent 37.5vmin, rgba(0, 0, 0, 0.75) 39vmin, #020203 41.5vmin); }
-.home-scoped .play-card { z-index: 1; }
 @media (pointer: coarse) { .home-key .kc { display: none; } }
 @media (max-width: 720px) { .home-keys-row { flex-direction: column; } .home-keys { flex: none; height: 124px; } .home-keys-row .play-pick { align-self: stretch; } }
 @media (max-height: 480px) { .home-keys { height: 92px; } }

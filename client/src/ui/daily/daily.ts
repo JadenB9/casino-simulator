@@ -21,7 +21,7 @@ export interface DailyDeps {
   before?: Element | null;
   api: DailyApi;
   /** The balance after a claim (session.balance). */
-  money(m: { balance: number; inPlay: number; rev: number }): void;
+  money(m: { balance: number; inPlay: number; rev: number; amount: number }): void;
   sfx?: Sfx | null;
 }
 

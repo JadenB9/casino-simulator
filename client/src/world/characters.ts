@@ -1923,6 +1923,17 @@ export class Person implements Character {
   }
 
   /**
+   * 2.2.1: the floor under it is at `y` now, told after this frame's pose was made (the seat of a car
+   * moves once everyone has been updated): the root goes there less what it's dropped onto its seat.
+   * Set on the root itself, a driver sat half a metre over the cushion.
+   */
+  floorAt(y: number): void {
+    const drop = Number.isNaN(this.rootSet) ? 0 : this.rootFloor - this.rootSet;
+    this.rootFloor = y;
+    this.rootSet = this.root.position.y = y - drop;
+  }
+
+  /**
    * The sitting pose (see sit()), `k` of the way into it (v8: eased as you sit and get up); returns
    * how far the character drops (root units). The sitting clip has the body, arms and head; here
    * the hips go over the seat, whatever its height, and the feet onto the floor under the knees (a

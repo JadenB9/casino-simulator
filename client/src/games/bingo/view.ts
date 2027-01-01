@@ -182,6 +182,9 @@ export function mountBingo(ctx: TableViewCtx): TableView {
   const results = el('div', 'bg-results panel');
   results.hidden = true;
   ctx.ui.append(calls, hallList, cardsRow, buy, results);
+  // the hall's list stands under the calls, whose height changes as the balls take a second row
+  const callsSize = new ResizeObserver(() => hallList.style.setProperty('--bg-calls-h', `${Math.ceil(calls.offsetHeight)}px`));
+  callsSize.observe(calls);
 
   // --- controls
 
@@ -343,7 +346,8 @@ export function mountBingo(ctx: TableViewCtx): TableView {
     const rows = members
       .filter((m) => m.seat !== null && m.status !== 'watching')
       .map((m) => ({ m, p: v?.players[m.seat!], r: v?.results[m.seat!] }))
-      .sort((a, b) => (a.p?.best ?? 99) - (b.p?.best ?? 99) || (b.p?.won ?? 0) - (a.p?.won ?? 0));
+      // (you first: a long list runs out of room at its foot)
+      .sort((a, b) => Number(b.m.seat === mySeat) - Number(a.m.seat === mySeat) || (a.p?.best ?? 99) - (b.p?.best ?? 99) || (b.p?.won ?? 0) - (a.p?.won ?? 0));
     const head = el('div', 'bg-hall-head');
     head.append(el('span', '', 'In the hall'), el('span', 'label', `${rows.length} playing · ${rows.reduce((n, x) => n + (x.p?.cards ?? 0), 0)} cards`));
     hallList.replaceChildren(
@@ -632,6 +636,7 @@ export function mountBingo(ctx: TableViewCtx): TableView {
       offTips();
       if (tipShown) ctx.kit.tip(null);
       voice.dispose();
+      callsSize.disconnect();
       for (const n of [calls, hallList, cardsRow, buy, results]) n.remove();
       riser.removeFromParent();
       (riser.material as THREE.Material).dispose();
