@@ -230,7 +230,9 @@ export class Obstacles {
       }
       f.skin.quad(teal, f.p(...pts[0]!, h), f.p(...pts[1]!, h), f.p(...pts[2]!, h), f.p(...pts[3]!, h));
     }
-    f.solid(-0.95, 0.95, 3.5, 4.2, 1);
+    f.solid(-0.95, 0.95, 3.5, 4.2, 1, { cam: false });
+    // (a camera sees past it on both sides, and over it)
+    f.solid(l.x2 - l.half, l.x + l.half, yc - 0.3, yc + 0.3, l.r * 2 + 0.03, { walk: false });
     // (round the sides of the raised green, not over them)
     for (const x of [-1, 1]) f.solid(x - 0.08, x + 0.08, 5.5, 9.5, 0.6, { cam: false });
     f.solid(-0.9, 0.9, 9.92, 10.1, 0.6, { cam: false });

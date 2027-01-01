@@ -172,13 +172,18 @@ export function buildGolf(mats: Mats, col: Collider, quality: Quality): ZoneBuil
     const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
     const [nx, nz] = [(q[1] - p[1]) / len, -(q[0] - p[0]) / len];
     const at = (o: readonly [number, number], d: number, y: number): V3 => [o[0] - nx * d, y, o[1] - nz * d];
-    const mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] as const;
-    const gate = mid[1] > WALK.z0 && mid[1] < WALK.z1;
     // (the shore runs clockwise seen from above: the land is on the left of it)
     skin.quad(sandstone, at(q, 0, WATER - 0.06), at(p, 0, WATER - 0.06), at(p, 0, 0.07), at(q, 0, 0.07));
     skin.quad(sandstone, at(p, 0, 0.07), at(p, -0.24, 0.07), at(q, -0.24, 0.07), at(q, 0, 0.07));
     skin.quad(sandstone, at(p, -0.24, 0), at(q, -0.24, 0), at(q, -0.24, 0.07), at(p, -0.24, 0.07));
-    if (!gate) col.box(mid[0] + nx * 0.1, mid[1] + nz * 0.1, len + 0.1, 0.4, Math.atan2(-(q[1] - p[1]), q[0] - p[0]), 0.5, { cam: false });
+    // (walkers stay out of it, but for the boardwalk's two ends: cut off square beside them)
+    const cuts = [0, ...[WALK.z0, WALK.z1].map((z) => (z - p[1]) / (q[1] - p[1])).filter((t) => t > 0 && t < 1).sort((a, b) => a - b), 1];
+    for (let k = 0; k < cuts.length - 1; k++) {
+      const t = (cuts[k]! + cuts[k + 1]!) / 2;
+      const [x, z] = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+      if (z > WALK.z0 && z < WALK.z1) continue;
+      col.box(x + nx * 0.1, z + nz * 0.1, len * (cuts[k + 1]! - cuts[k]!) + (cuts.length > 2 ? 0 : 0.1), 0.4, Math.atan2(-(q[1] - p[1]), q[0] - p[0]), 0.5, { cam: false });
+    }
   });
   for (let i = 0; i < 46; i++) {
     const [x, z] = lagoon[Math.floor((i / 46) * lagoon.length)]!;
@@ -337,9 +342,9 @@ export function buildGolf(mats: Mats, col: Collider, quality: Quality): ZoneBuil
     plant(kit, x0, x1, z0, z1, seed, high, { keep: keep(...no) });
     kit.solid(x0 - 0.05, x1 + 0.05, z0 - 0.05, z1 + 0.05, 0.4, { cam: false });
   };
-  mid(-206.4, -203.9, 6.3, 9.2, 21, [-205.1, 7.8, 0.5]);
-  mid(-213.5, -211, 5.6, 8.9, 22, [-212.3, 7.3, 0.5]);
-  mid(-206.5, -206.05, -1.4, 4.2, 23);
+  mid(-206.4, -203.9, 6.3, 9.2, 21, [-205.1, 7.8, 0.5], [-204.15, 8.95, 0.12]);
+  mid(-213.5, -211, 5.6, 8.9, 22, [-212.3, 7.3, 0.5], [-213.25, 8.6, 0.12]);
+  mid(-206.5, -206.05, -1.4, 4.2, 23, [-206.28, 4.02, 0.1]);
   mid(-213.4, -207.2, -3.1, -1.62, 24, [-210.6, -2.3, 0.45]);
   kit.solid(R.x0, -185.4, R.z0, -14.9, 0.5, { cam: false });
   kit.solid(R.x0, -218.75, R.z0, R.z1, 0.5, { cam: false });
@@ -347,7 +352,7 @@ export function buildGolf(mats: Mats, col: Collider, quality: Quality): ZoneBuil
   kit.solid(-185.4, R.x1, R.z0, -2.9, 0.5, { cam: false });
   // palms where there is room for them, standing in the beds
   for (const [x, z, s] of [
-    [-213.2, -14.9, 3.1], [-209.2, -14.95, 2.7], [-197.9, -14.95, 3.2], [-184.8, -15, 3], [-218.85, -5, 3], [-218.85, 8.8, 3.3], [-206, 15, 3], [-198.6, 15.05, 3.2], [-192.2, 15, 2.8], [-184, -12.2, 3.3], [-184.1, -8.2, 2.8], [-184, -4.2, 3.2], [-205.1, 7.8, 2.9], [-212.3, 7.3, 2.8], [-210.6, -2.3, 2.7],
+    [-213.2, -14.9, 3.1], [-197.9, -14.95, 3.2], [-184.8, -15, 3], [-218.85, -5, 3], [-218.85, 8.8, 3.3], [-206, 15, 3], [-192.2, 15, 2.8], [-184, -12.2, 3.3], [-184, -4.2, 3.2], [-205.1, 7.8, 2.9], [-212.3, 7.3, 2.8], [-210.6, -2.3, 2.7],
   ] as const) {
     kit.prop('palm', x, z, s, x * 1.7 + z);
     kit.post(x, z, 0.14, 2);
@@ -494,9 +499,9 @@ export function buildGolf(mats: Mats, col: Collider, quality: Quality): ZoneBuil
       kit.glow.add(new THREE.SphereGeometry(0.014, 8, 6).scale(1, 1.8, 1), hdr('#ffc070', 3), { x: gx + k * 0.24, y: 0.535, z: gz });
     }
     kit.lamp({ x: gx, y: 0.9, z: gz, color: '#ffa860', k: 1.6, reach: 3.5, in: 'hall' });
-    skin.box({ of: 'plain', tint: '#0f5f5e', rough: 0.95 }, gx - 2.1, gx + 2.1, 0, 0.0035, gz - 2.15, gz + 2.15, 'y');
-    skin.box({ of: 'plain', tint: '#efdcc0', rough: 0.95 }, gx - 1.95, gx + 1.95, 0, 0.007, gz - 2, gz + 2, 'y');
-    for (let k = -5; k <= 5; k++) skin.box({ of: 'plain', tint: k % 2 ? '#e2604e' : '#3a9a8e', rough: 0.95 }, gx - 1.94, gx + 1.94, 0, 0.0105, gz + k * 0.36 - 0.03, gz + k * 0.36 + 0.03, 'y');
+    skin.box({ of: 'plain', tint: '#0f5f5e', rough: 0.95 }, gx - 2.1, gx + 2.1, 0, 0.0022, gz - 2.15, gz + 2.15, 'y');
+    skin.box({ of: 'plain', tint: '#efdcc0', rough: 0.95 }, gx - 1.95, gx + 1.95, 0, 0.0046, gz - 2, gz + 2, 'y');
+    for (let k = -5; k <= 5; k++) skin.box({ of: 'plain', tint: k % 2 ? '#e2604e' : '#3a9a8e', rough: 0.95 }, gx - 1.94, gx + 1.94, 0, 0.007, gz + k * 0.36 - 0.03, gz + k * 0.36 + 0.03, 'y');
   }
   // things a player would know, out of scale: a ball on its tee in the corner, dice, chips
   {
@@ -519,8 +524,9 @@ export function buildGolf(mats: Mats, col: Collider, quality: Quality): ZoneBuil
   }
 
   // --- light: strings of bulbs over the paths, lanterns over the plaza and the water --------------------------------------------------
+  // (against a curb or in a bed, never in the way: a path is 1.3 m clear all along)
   const poles = {
-    a: [-190.9, -9.75], b: [-198.9, -9.75], c: [-206.9, -9.75], d: [-192.9, -14.75], e: [-205.1, -14.5], f: [-214.9, -10.9], g: [-218.75, -10.4], h: [-218.75, 0.45], i: [-214.9, 0.1], j: [-214.9, 10.9], k: [-218.75, 11.2], l: [-205, 14.55], m: [-204.3, 10.9], n: [-196.9, 10.6], o: [-193.3, 14.6], p: [-191.9, 6.1], q: [-200, 6.35], r: [-206.9, 4.9],
+    a: [-190.9, -9.75], b: [-198.9, -9.75], c: [-206.9, -9.75], d: [-192.9, -14.75], e: [-205.1, -14.5], f: [-214.9, -12.03], g: [-218.75, -10.4], h: [-218.75, 0.45], i: [-215.48, -1.2], j: [-213.25, 8.6], k: [-218.75, 11.2], l: [-205, 14.55], m: [-204.15, 8.95], n: [-196.9, 9.78], o: [-193.3, 14.6], p: [-191.9, 6.1], q: [-200, 7.24], r: [-206.28, 4.02],
   } as const;
   const H = 3.35;
   for (const p of Object.values(poles)) pole(kit, p[0], p[1], H);
@@ -729,9 +735,12 @@ function clubhouse(kit: Kit, high: boolean, quality: Quality, group: THREE.Group
       skin.add(g, { of: 'plain', tint: balls[(i + j * 3) % 8]!, rough: 0.25 }, new THREE.Matrix4().makeTranslation(bx.x0 + (i + 0.5) * bx.s + d, 1.305 + j * bx.s + 0.038, bz - 0.1));
       g.dispose();
     }
-  for (let i = 0; i < 3; i++) kit.prop(['trophy', 'bouquet', 'trophy'][i] as 'trophy', C.x0 + 0.55 + i * 0.32, bz - 0.28, [0.34, 0.3, 0.28][i]!, Math.PI, 0.96);
-  kit.prop('urn', C.x1 - 0.75, bz - 0.28, 0.44, Math.PI, 0.96);
-  kit.prop('popcorn', C.x1 - 1.6, bz - 0.28, 0.7, Math.PI, 0.96);
+  // (each of these is a few draw calls for a thing a hand wide: a phone goes without)
+  if (high) {
+    for (let i = 0; i < 3; i++) kit.prop(['trophy', 'bouquet', 'trophy'][i] as 'trophy', C.x0 + 0.55 + i * 0.32, bz - 0.28, [0.34, 0.3, 0.28][i]!, Math.PI, 0.96);
+    kit.prop('urn', C.x1 - 0.75, bz - 0.28, 0.44, Math.PI, 0.96);
+    kit.prop('popcorn', C.x1 - 1.6, bz - 0.28, 0.7, Math.PI, 0.96);
+  }
   {
     // what there is to eat, the course by the door, and the post on the plaza that points the way: one sheet
     const post: V3 = [-189.35, 0, -1.9];
@@ -767,8 +776,8 @@ function clubhouse(kit: Kit, high: boolean, quality: Quality, group: THREE.Group
     kit.batch.add(new THREE.CylinderGeometry(0.1, 0.1, 0.3, 24, 1, true), kit.mat('glass'), { x, y: 1.22, z: k.z0 + 0.16 });
     skin.add(new THREE.CylinderGeometry(0.104, 0.104, 0.02, 24), coral, new THREE.Matrix4().makeTranslation(x, 1.38, k.z0 + 0.16));
   }
-  kit.prop('napkins', k.x1 - 0.5, k.z0 + 0.12, 0.15, 0.3, 1.07);
-  kit.prop('squeeze', k.x1 - 0.8, k.z0 + 0.1, 0.19, 0, 1.07);
+  if (high) kit.prop('napkins', k.x1 - 0.5, k.z0 + 0.12, 0.15, 0.3, 1.07);
+  if (high) kit.prop('squeeze', k.x1 - 0.8, k.z0 + 0.1, 0.19, 0, 1.07);
   // stools along it
   for (let i = 0; i < 4; i++) {
     const x = k.x0 + 1.5 + i * 0.95;

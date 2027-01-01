@@ -9,7 +9,7 @@ import { hdr } from '../../materials.ts';
 import type { Kit } from '../../city/kit.ts';
 import type { Look, Skin } from '../../city/street/skin.ts';
 import { own } from '../common.ts';
-import { ACCENT, SIGN, TURF_M, signsTexture, turfTexture } from './art.ts';
+import { ACCENT, SIGN, TURF_M, sandTexture, signsTexture, turfTexture } from './art.ts';
 
 /** The turf lies this high over the paths; the curb stands this high over the turf, and is this wide. */
 export const TURF = 0.03;
@@ -128,6 +128,9 @@ class Sheet {
   }
 }
 
+/** The sand, and its dry rim. */
+const WHITE = new THREE.Color(1, 1, 1);
+const PALE = new THREE.Color(1.1, 1.08, 1.04);
 /** Every other green a little bluer. */
 const TINTS = [new THREE.Color(1.02, 1.05, 0.98), new THREE.Color(0.86, 1.04, 1.16)];
 
@@ -141,6 +144,7 @@ export function layTurf(kit: Kit, quality: Quality): Turf {
   const high = quality === 'high';
   const skin = kit.skin!;
   const sheet = new Sheet();
+  const bunkers = new Sheet();
   const shade: number[] = [];
   const shadeA: number[] = [];
   const signs: { pos: number[]; uv: number[] } = { pos: [], uv: [] };
@@ -275,7 +279,7 @@ export function layTurf(kit: Kit, quality: Quality): Turf {
         // a thread of light under its foot
         const [pa, pb] = [v(3, t0, 0), v(3, t1, 0)];
         const long = Math.hypot(pb[0] - pa[0], pb[2] - pa[2]);
-        if (long > 0.05) kit.light(glow, (pa[0] + pb[0]) / 2, 0.011, (pa[2] + pb[2]) / 2, long, 0.01, 0.014, Math.atan2(-(pb[2] - pa[2]), pb[0] - pa[0]));
+        if (long > 0.05) kit.light(glow, (pa[0] + pb[0]) / 2, 0.011, (pa[2] + pb[2]) / 2, long - 0.008, 0.01, 0.014, Math.atan2(-(pb[2] - pa[2]), pb[0] - pa[0]));
       }
     }
 
@@ -304,11 +308,14 @@ export function layTurf(kit: Kit, quality: Quality): Turf {
     // --- sand, the cup and its flag, the tee ------------------------------------------------------------------------
     for (const s of h.sand ?? []) {
       const seg = high ? 32 : 20;
-      const sand: Look = { of: 'concrete', tint: '#f6dcae', rough: 0.9 };
-      const at = (r: number, k: number) => f.p(s.x + Math.cos((k / seg) * Math.PI * 2) * s.rx * r, s.y + Math.sin((k / seg) * Math.PI * 2) * s.ry * r, r > 0.99 ? 0.0005 : -0.012);
+      const at = (r: number, k: number): Pt => [s.x + Math.cos((k / seg) * Math.PI * 2) * s.rx * r, s.y + Math.sin((k / seg) * Math.PI * 2) * s.ry * r];
+      // (a hair below the turf in its middle, level with it all round)
+      const put = (p: Pt, r: number) => bunkers.put(f.p(p[0], p[1], r > 0.99 ? 0.0005 : -0.004), [0, 1, 0], p[0] / 0.8, p[1] / 0.8, r > 0.99 ? PALE : WHITE);
       for (let k = 0; k < seg; k++) {
-        skin.quad(sand, at(0.9, k), at(1, k), at(1, k + 1), at(0.9, k + 1));
-        skin.quad(sand, f.p(s.x, s.y, -0.012), at(0.9, k), at(0.9, k + 1), f.p(s.x, s.y, -0.012));
+        const [a, b, c, d] = [at(0.88, k), at(1, k), at(1, k + 1), at(0.88, k + 1)];
+        const turned = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) < 0;
+        for (const [p, r] of (turned ? [[a, 0], [c, 1], [b, 1], [a, 0], [d, 0], [c, 1]] : [[a, 0], [b, 1], [c, 1], [a, 0], [c, 1], [d, 0]]) as [Pt, number][]) put(p, r);
+        for (const p of turned ? [[s.x, s.y] as Pt, d, a] : [[s.x, s.y] as Pt, a, d]) put(p, 0);
       }
     }
     const [cx, cy] = h.cup;
@@ -363,6 +370,7 @@ export function layTurf(kit: Kit, quality: Quality): Turf {
   });
 
   const green = turfTexture(high ? 1024 : 512);
+  const grain = sandTexture(high ? 512 : 256);
   const sign = signsTexture(high ? 1 : 0.5);
   return {
     bed(outline, y, tint) {
@@ -377,6 +385,8 @@ export function layTurf(kit: Kit, quality: Quality): Turf {
     build(group) {
       const turf = new THREE.Mesh(sheet.geometry(), own(new THREE.MeshLambertMaterial({ map: green, vertexColors: true }), 'turf'));
       turf.name = 'golf:turf';
+      const sand = new THREE.Mesh(bunkers.geometry(), own(new THREE.MeshLambertMaterial({ map: grain, vertexColors: true }), 'sand'));
+      sand.name = 'golf:sand';
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(shade, 3));
       g.setAttribute('color', new THREE.Float32BufferAttribute(shadeA, 4));
@@ -389,11 +399,11 @@ export function layTurf(kit: Kit, quality: Quality): Turf {
       s.computeVertexNormals();
       const boards = new THREE.Mesh(s, own(new THREE.MeshLambertMaterial({ map: sign, emissive: '#ffffff', emissiveMap: sign, emissiveIntensity: 0.34 }), 'signs'));
       boards.name = 'golf:signs';
-      for (const m of [turf, dim, boards]) {
+      for (const m of [turf, sand, dim, boards]) {
         m.matrixAutoUpdate = false;
         group.add(m);
       }
-      return [green, sign];
+      return [green, grain, sign];
     },
   };
 }
@@ -406,7 +416,7 @@ function tubeIn(f: Frame, x: number, y: number, r: number, top: number, down: nu
   for (let k = 0; k < n; k++) {
     f.skin.quad(inside, at(k + 1, r, top - 0.03), at(k, r, top - 0.03), at(k, r, top + 0.001), at(k + 1, r, top + 0.001));
     f.skin.quad(dark, at(k + 1, r, top - down), at(k, r, top - down), at(k, r, top - 0.03), at(k + 1, r, top - 0.03));
-    f.skin.quad(look, at(k, r, top + 0.0015), at(k, r + 0.007, top + 0.0015), at(k + 1, r + 0.007, top + 0.0015), at(k + 1, r, top + 0.0015));
+    f.skin.quad(look, at(k, r, top + 0.0026), at(k, r + 0.007, top + 0.0026), at(k + 1, r + 0.007, top + 0.0026), at(k + 1, r, top + 0.0026));
     f.skin.quad(dark, f.p(x, y, top - down), at(k, r, top - down), at(k + 1, r, top - down), f.p(x, y, top - down));
   }
 }

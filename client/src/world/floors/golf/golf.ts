@@ -176,6 +176,8 @@ export class Golf implements Game {
   private joining = 0;
   private sent = 0;
   private ended = false;
+  /** Whether you could putt a frame ago. */
+  private could = false;
   private drawn = '';
   /** What the aim slider counts from: a putt's first direction (the hole's frame), and for which lie. */
   private readonly base = { x: 0, y: 1, key: '' };
@@ -518,10 +520,11 @@ export class Golf implements Game {
     if (me && !c && !p.over) p.stand = null;
     p.stand ??= this.stance(p.h, p.x, p.y, p.ax, p.ay, me ? this.side : 0);
     if (me) this.side = p.stand.side;
-    const s = p.stand;
+    const wait = me ? 0 : this.behindWhom(p);
+    const s = wait ? this.aside(p, p.stand, wait) : p.stand;
     p.pose = 'none';
     let pose = null;
-    if (c && beat < 3.4) {
+    if (c && beat < 3.4 && !wait) {
       p.bx += (s.x - p.bx) * Math.min(1, dt * 14);
       p.bz += (s.z - p.bz) * Math.min(1, dt * 14);
       p.yaw = turnTo(p.yaw, s.yaw, 1 - Math.exp(-dt * 16));
@@ -548,8 +551,10 @@ export class Golf implements Game {
         p.bx += dx * Math.min(1, dt * 8);
         p.bz += dz * Math.min(1, dt * 8);
         p.yaw = turnTo(p.yaw, s.yaw, 1 - Math.exp(-dt * 10));
-        pose = address(this.clock + p.id, s.side);
-        p.pose = 'address';
+        if (!wait) {
+          pose = address(this.clock + p.id, s.side);
+          p.pose = 'address';
+        }
       }
     }
     // (up a step takes a moment)
@@ -562,6 +567,26 @@ export class Golf implements Game {
     }
     body.hold(pose, p.pose === 'putt' ? 0.08 : 0.25);
   }
+
+  /** How many stand where this one would, and came first as you see it (you, then by number). */
+  private behindWhom(p: Play): number {
+    const s = p.stand!;
+    let n = 0;
+    for (const q of this.plays.values()) {
+      if (q === p || !q.stand || q.h !== p.h || q.over) continue;
+      if ((q === this.mine || q.id < p.id) && Math.hypot(q.stand.x - s.x, q.stand.z - s.z) < 0.55) n++;
+    }
+    return n;
+  }
+
+  /** A step back from a ball somebody else stands over, one further along for each who waits. */
+  private aside(p: Play, s: Stand, n: number): Stand {
+    const a = way(p.h, p.ax, p.ay);
+    const at = { x: s.x + a.z * s.side * 0.85 - a.x * 0.7 * (n - 1), z: s.z - a.x * s.side * 0.85 - a.z * 0.7 * (n - 1) };
+    this.col.resolve(at, 0.25);
+    return { ...s, ...at };
+  }
+
   /** The side of the ball you stand on now. */
   private side: 1 | -1 | 0 = 0;
 
@@ -728,6 +753,7 @@ export class Golf implements Game {
     this.stage = st;
     this.sheet = el('div', 'play-sheet-box');
     this.note = el('div', 'play-note');
+    st.top.classList.add('links');
     st.top.append(this.sheet, this.note);
     this.drawn = '';
     this.controls();
@@ -739,6 +765,9 @@ export class Golf implements Game {
     this.base.key = '';
     this.turn = st.slider('Aim', ['ArrowLeft', 'ArrowRight'], { min: -180, max: 180, value: 0, step: 38 }, () => {});
     this.power = st.power('Hold to putt', (k) => this.putt(k), 1.5);
+    // (not before they stand to the ball)
+    st.live(false);
+    this.could = false;
     st.onDrag = (dx) => this.turn?.set(this.turn.value + dx * 0.11);
   }
 
@@ -782,6 +811,9 @@ export class Golf implements Game {
         p.ay = this.base.y * c - this.base.x * s;
       }
       st.live(on);
+      // (Space held a moment too soon, while the feet were still moving: it counts from now)
+      if (on && !this.could && st.keys.has('Space')) this.power?.press();
+      this.could = on;
       const h = HOLES[p.h]!;
       st.title(`Hole ${p.h + 1} · ${h.name}`);
       st.say(p.cur ? (p.cur.sim.end ? '' : 'There it goes…') : on ? `Stroke ${p.n + 1} · Par ${h.par}` : 'On the way to the ball…');
@@ -858,7 +890,9 @@ export class Golf implements Game {
       const w = way(p.h, p.ax, p.ay);
       const s = p.stand?.side ?? 1;
       this.behind(b, w.x, w.z, tall, s, _p);
-      _a.set(b.x + w.x * (tall ? 1 : 1.5), b.y + 0.12, b.z + w.z * (tall ? 1 : 1.5));
+      // (on a phone held sideways the card takes the foot of the view: looking further down lifts the ball over it)
+      const ahead = innerHeight < 480 ? 0.3 : tall ? 1 : 1.5;
+      _a.set(b.x + w.x * ahead, b.y + 0.12, b.z + w.z * ahead);
       if (p.over) quick = 1.5;
     } else {
       const key = `${c!.e.h}|${c!.e.n}|${c!.e.p.t}`;
@@ -882,9 +916,11 @@ export class Golf implements Game {
         _b.subVectors(b, cam.at);
         const d = _b.length();
         cam.lost = this.col.raycast(cam.at, _b.divideScalar(d), d) < d - 0.25 ? cam.lost + dt : 0;
-        if (cam.lost > 0.12) {
+        if (cam.lost > 0.3) {
           const v = Math.hypot(sim.vx, sim.vy);
-          const w = v > 0.2 ? way(p.h, sim.vx / v, sim.vy / v) : way(p.h, p.ax, p.ay);
+          let w = v > 0.2 ? way(p.h, sim.vx / v, sim.vy / v) : { x: cam.dir.x, z: cam.dir.z };
+          // (rolling back toward you: still looked at from your side)
+          if (w.x * cam.dir.x + w.z * cam.dir.z < -0.3) w = { x: cam.dir.x, z: cam.dir.z };
           this.behind(b, w.x, w.z, tall, 1, _p);
           cam.at.copy(_p);
           cam.to.copy(b);
@@ -913,12 +949,22 @@ export class Golf implements Game {
   /** Behind a ball about to go that way, a little to the side away from who stands over it, clear of what's there. */
   private behind(b: THREE.Vector3, ax: number, az: number, tall: boolean, side: number, out: THREE.Vector3): void {
     const [back, up] = tall ? [2.6, 1.6] : [2.2, 1.32];
-    out.set(b.x - ax * back - az * 0.16 * side, b.y + up, b.z - az * back + ax * 0.16 * side);
     _b.set(b.x, b.y + 0.4, b.z);
-    _z.subVectors(out, _b);
-    const d = _z.length();
-    const free = this.col.raycast(_b, _z.divideScalar(d), d + 0.2);
-    if (free < d + 0.2) out.copy(_b).addScaledVector(_z, Math.max(0.35, free - 0.2));
+    let most = -1;
+    // (something in the way: from higher up, and only if that's no use either from nearer)
+    for (const [far, high] of HIGHER) {
+      _x.set(b.x - ax * back * far - az * 0.16 * side, b.y + up * high, b.z - az * back * far + ax * 0.16 * side);
+      _z.subVectors(_x, _b);
+      const d = _z.length();
+      const free = this.col.raycast(_b, _z.divideScalar(d), d + 0.2);
+      if (free >= d + 0.2) {
+        out.copy(_x);
+        return;
+      }
+      if (free <= most) continue;
+      most = free;
+      out.copy(_b).addScaledVector(_z, Math.max(0.35, free - 0.2));
+    }
   }
 
   /** The card: the pars, you, whoever else is out. */
@@ -998,6 +1044,8 @@ export class Golf implements Game {
   }
 }
 
+/** Where the camera may stand behind a ball: how far back and how high, of what it would like. */
+const HIGHER = [[1, 1], [0.72, 1.4], [0.4, 1.7]] as const;
 /** Points along the line on the turf. */
 const RIBBON = 44;
 

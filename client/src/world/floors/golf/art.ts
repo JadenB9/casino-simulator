@@ -63,6 +63,31 @@ export function turfTexture(size: number): THREE.CanvasTexture {
   return textureOf(c, true);
 }
 
+/** Raked sand: fine grains, and the rake's grooves running across it. */
+export function sandTexture(size: number): THREE.CanvasTexture {
+  const [c, g] = canvas(size, size);
+  const rnd = rng(0x5a7d);
+  g.fillStyle = '#e3c48d';
+  g.fillRect(0, 0, size, size);
+  const k = size / 512;
+  // (a whole number of waves and grooves, so it repeats)
+  const grooves = 16;
+  for (let i = 0; i < grooves; i++)
+    for (const [off, color, wide] of [[0.5, 'rgba(146,104,56,0.34)', 9], [0.78, 'rgba(255,238,200,0.42)', 7]] as const) {
+      g.strokeStyle = color;
+      g.lineWidth = wide * k;
+      g.beginPath();
+      for (let x = 0; x <= 32; x++) g.lineTo((x / 32) * size, ((i + off) / grooves) * size + Math.sin((x / 32) * Math.PI * 4) * 5 * k);
+      g.stroke();
+    }
+  for (let i = 0; i < 26_000 * k * k; i++) {
+    g.fillStyle = ['rgba(255,244,214,0.5)', 'rgba(150,108,62,0.34)', 'rgba(232,160,120,0.4)'][Math.floor(rnd() * 2.25)]!;
+    const r = (0.7 + rnd() * 1.1) * k;
+    g.fillRect(rnd() * size, rnd() * size, r, r);
+  }
+  return textureOf(c, true);
+}
+
 /** Cream terrazzo with chips of coral, teal and shell, a thin brass joint every 1.2 m. */
 export function terrazzoTexture(size: number): THREE.CanvasTexture {
   const [c, g] = canvas(size, size);

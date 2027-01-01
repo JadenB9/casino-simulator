@@ -35,6 +35,9 @@
 .play-note { padding: 4px 12px; border-radius: 9px; background: rgba(var(--shade-rgb), 0.84); color: var(--ink); font-size: 14px; }
 .play-note:empty { display: none; }
 
+/* (the floor's thumb controls are for walking) */
+:root:has(.play-stage) :is(.touch-layer, .touch-act, .touch-caption, .touch-ride, .law-punch, .arms-touch) { display: none; }
+
 .play-best { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 12px; font-size: 14px; }
 
 @media (max-width: 640px) {
@@ -53,4 +56,9 @@
   .play-head { margin-bottom: 4px; }
   .play-top { top: calc(env(safe-area-inset-top) + 8px); }
   .play-power { height: 42px; }
+  /* golf: small and to the left, under the balance, clear of the menu and the ball */
+  .play-top.links { left: calc(env(safe-area-inset-left) + 12px); top: calc(env(safe-area-inset-top) + 62px); transform: none; align-items: flex-start; }
+  .play-top.links .play-sheet td { min-width: 0; padding: 2px 5px; font-size: 12px; }
+  .play-top.links .play-sheet td small { font-size: 10px; }
+  .play-top.links .play-sheet th { max-width: 62px; padding: 3px 6px; }
 }
