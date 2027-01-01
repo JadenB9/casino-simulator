@@ -158,8 +158,8 @@ function drawBoard(): HTMLCanvasElement {
   g.font = '600 24px "Cinzel", Georgia, serif';
   g.fillStyle = '#e0c68e';
   g.fillText('IN THE CASINO AND ACROSS THE STREET', W / 2, 132);
-  // (the newest are on the board; the list has them all)
-  const shown = NEWS.slice(0, 14);
+  // (the newest are on the board, as many as leave each its two lines; the list has them all)
+  const shown = NEWS.slice(0, 9);
   const rows = shown.length;
   const top = 160;
   const rowH = (H - top - 60) / rows;
@@ -173,20 +173,20 @@ function drawBoard(): HTMLCanvasElement {
     g.fillRect(-W / 2 + 40, -rowH / 2 + 4, W - 80, rowH - 8);
     g.fillStyle = '#b3261e';
     g.beginPath();
-    g.arc(-W / 2 + 58, -rowH / 2 + 16, 6, 0, Math.PI * 2);
+    g.arc(-W / 2 + 59, -rowH / 2 + 24, 7, 0, Math.PI * 2);
     g.fill();
     g.textAlign = 'left';
     g.fillStyle = '#23180f';
-    g.font = '600 25px "Cinzel", Georgia, serif';
-    g.fillText(n.title.toUpperCase(), -W / 2 + 76, -rowH / 2 + 30);
+    g.font = '600 28px "Cinzel", Georgia, serif';
+    g.fillText(n.title.toUpperCase(), -W / 2 + 76, -rowH / 2 + 35);
     g.textAlign = 'right';
     g.font = 'italic 18px Georgia, serif';
     g.fillStyle = '#6a5440';
-    g.fillText(n.where, W / 2 - 54, -rowH / 2 + 29);
+    g.fillText(n.where, W / 2 - 54, -rowH / 2 + 34);
     g.textAlign = 'left';
-    g.font = '21px Georgia, serif';
+    g.font = '23px Georgia, serif';
     g.fillStyle = '#3a2c20';
-    g.fillText(n.short, -W / 2 + 76, -rowH / 2 + 56, W - 140);
+    g.fillText(n.short, -W / 2 + 76, -rowH / 2 + 66, W - 130);
     g.restore();
   });
   g.textAlign = 'center';
