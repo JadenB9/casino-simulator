@@ -6,8 +6,11 @@
 // where the owner has moved each piece to.
 
 import type { AptInfo } from '../../../shared/src/protocol.ts';
-import { BUILT_IN, HOME_ITEMS, MOVABLE, STOWED, homeItem, placeOk, type HomePlace, type HomeSlot } from '../../../shared/src/estate.ts';
+import { BUILT_IN, HOME_ITEMS, MOVABLE, STOWED, hasPiece, homeItem, placeOk, type HomePlace, type HomeSlot } from '../../../shared/src/estate.ts';
 import { gunItem } from '../../../shared/src/arms.ts';
+
+/** 2.2: an apartment's table just made isn't forgotten for this long, whoever finds it not there yet. */
+const TABLE_NEW_MS = 8000;
 
 /** The first owner's floor; each later owner's is the next one up. */
 export const FIRST_FLOOR = 31;
@@ -28,6 +31,8 @@ export class Tower {
     // v1.1: where moved pieces stand (a tower from before has the column added)
     const cols = sql.exec<{ name: string }>(`PRAGMA table_info(apartments)`).toArray();
     if (!cols.some((c) => c.name === 'places')) sql.exec(`ALTER TABLE apartments ADD COLUMN places TEXT NOT NULL DEFAULT '{}'`);
+    // 2.2: the game going on at each apartment's card table
+    sql.exec(`CREATE TABLE IF NOT EXISTS apartment_tables (account_id INTEGER PRIMARY KEY, table_id TEXT NOT NULL, made_at INTEGER NOT NULL)`);
   }
 
   /** An owner as they are now (connect, purchase): their floor kept, or the next one for a new owner. */
@@ -54,6 +59,19 @@ export class Tower {
   /** A deleted account's apartment goes; the others keep their floors. */
   forget(id: number): void {
     this.sql.exec(`DELETE FROM apartments WHERE account_id = ?1`, id);
+    this.sql.exec(`DELETE FROM apartment_tables WHERE account_id = ?1`, id);
+  }
+
+  /** 2.2: the table an apartment's card game is at, if there is one (it may have closed since). */
+  tableOf(id: number): string | null {
+    return this.sql.exec<{ table_id: string }>(`SELECT table_id FROM apartment_tables WHERE account_id = ?1`, id).toArray()[0]?.table_id ?? null;
+  }
+  setTable(id: number, tableId: string, now: number): void {
+    this.sql.exec(`INSERT OR REPLACE INTO apartment_tables (account_id, table_id, made_at) VALUES (?1, ?2, ?3)`, id, tableId, now);
+  }
+  /** That table turned out to be closed (one just made is only not open yet). */
+  dropTable(id: number, tableId: string, now: number): void {
+    this.sql.exec(`DELETE FROM apartment_tables WHERE account_id = ?1 AND table_id = ?2 AND made_at < ?3`, id, tableId, now - TABLE_NEW_MS);
   }
 
   has(id: number): boolean {
@@ -96,7 +114,7 @@ export class Tower {
       picks[slot] = STOWED;
     } else {
       const h = homeItem(item);
-      if (!h || h.slot !== slot || !(JSON.parse(r.items) as string[]).includes(item)) return false;
+      if (!h || h.slot !== slot || !hasPiece(h, new Set(JSON.parse(r.items) as string[]))) return false;
       picks[slot] = item;
     }
     this.sql.exec(`UPDATE apartments SET picks = ?2 WHERE account_id = ?1`, id, JSON.stringify(picks));

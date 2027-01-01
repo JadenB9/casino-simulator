@@ -161,8 +161,8 @@ export class Piano {
     this.out.connect(tone).connect(to);
   }
 
-  /** Every frame it's in earshot: the next bar is put down shortly before it's due. */
-  update(): void {
+  /** Draw the strings, a little a frame; true once they all are. */
+  warm(): boolean {
     this.strings ??= new Map();
     const missing = DRAWN.find((k) => !this.strings!.has(k));
     if (missing !== undefined) {
@@ -172,8 +172,19 @@ export class Piano {
         this.strings.set(missing, step.value);
         this.drawing = null;
       }
-      return;
+      return false;
     }
+    return true;
+  }
+
+  /** 2.2: a key struck now, or `wait` seconds from now (somebody playing it: home/things.ts). */
+  strike(key: number, wait = 0, vel = 0.62): void {
+    if (this.strings?.size === DRAWN.length) this.play({ at: 0, key, vel, len: 1.1 }, this.ctx.currentTime + Math.max(0, wait));
+  }
+
+  /** Every frame it's in earshot: the next bar is put down shortly before it's due. */
+  update(): void {
+    if (!this.warm()) return;
     const t = this.now() + 0.35;
     const bar = Math.floor(t / BAR_S);
     if (bar === this.bar) return;

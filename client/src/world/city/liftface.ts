@@ -190,13 +190,14 @@ let live: Live | null = null;
 export const liveDisplay = (): Live => (live ??= new Live());
 
 /** The display as it stands at a floor. */
-export function displayAt(zone: ZoneId): void {
+export function displayAt(zone: ZoneId, floor?: number): void {
   const f = floorOf(zone);
-  liveDisplay().show(f.key, f.name, 0);
+  // (2.2: in the apartments, whose floor it is by its number)
+  liveDisplay().show(floor === undefined ? f.key : String(floor), f.name, 0);
 }
 /** … and on the way to one. */
-export function displayGoing(level: number, to: ZoneId, dir: number): void {
-  liveDisplay().show(levelLabel(level), floorOf(to).name, dir);
+export function displayGoing(level: number, to: ZoneId, dir: number, apartments = false): void {
+  liveDisplay().show(apartments ? String(level) : levelLabel(level), floorOf(to).name, dir);
 }
 
 // --- the plate with the buttons, and the sign over the doors outside ----------------------------------

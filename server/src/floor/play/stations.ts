@@ -5,6 +5,7 @@ import { freshLane, laneAct, laneLeave, type LaneCtx, type LaneState } from '../
 import { freshPool, poolAct, poolLeave, type PoolCtx, type PoolState } from '../../../../shared/src/play/pool.ts';
 import { arcadeAct, arcadeLeave, freshArcade, type ArcadeCtx, type ArcadeState } from '../../../../shared/src/play/arcade.ts';
 import { ballAct, boardAct, boardLeave, freshBall, freshBoard, freshSlide, slideAct, type BallState, type BoardState, type SlideState } from '../../../../shared/src/play/deck.ts';
+import { freshMusic, freshPiano, freshTank, freshTv, musicAct, pianoAct, pianoLeave, tankAct, tvAct, type MusicState, type PianoState, type TankState, type TvState } from '../../../../shared/src/play/home.ts';
 import type { Act, Station } from './index.ts';
 
 const laneCtx = (c: Act<LaneState>): LaneCtx => ({ id: c.id, name: c.name, now: c.now, rnd: c.rnd, emit: c.emit, score: (id, pins) => c.score('bowl', id, pins) });
@@ -30,9 +31,9 @@ const tables: Station<PoolState> = {
 
 const arcadeCtx = (c: Act<ArcadeState>): ArcadeCtx => ({ id: c.id, name: c.name, now: c.now, emit: c.emit, score: c.score });
 
-/** The arcade's machines, and the one in an apartment. */
+/** The arcade's machines, and the ones in an apartment. */
 const machines: Station<ArcadeState> = {
-  fits: (at) => /^(cab|pin|hoop|air):[1-3]$/.test(at) || /^apt:\d+:(arcade|air)$/.test(at),
+  fits: (at) => /^(cab|pin|hoop|air):[1-3]$/.test(at) || /^apt:\d+:(cab|pin|hoop|air)$/.test(at),
   fresh: freshArcade,
   act: (c, m) => arcadeAct(c.s, m, arcadeCtx(c)),
   left: (c) => arcadeLeave(c.s, arcadeCtx(c)),
@@ -50,4 +51,11 @@ const board: Station<BoardState> = {
 const slide: Station<SlideState> = { fits: (at) => at === 'slide:1', fresh: freshSlide, act: (c, m) => slideAct(c.s, m, c), idle: (s) => s.r.length === 0 };
 const ball: Station<BallState> = { fits: (at) => at === 'ball:1', fresh: freshBall, act: (c, m) => ballAct(c.s, m, c), idle: () => false };
 
-export const STATIONS: readonly Station[] = [lanes as Station, tables as Station, machines as Station, board as Station, slide as Station, ball as Station];
+/** In an apartment: the television, the jukebox, the piano, the aquarium. */
+const thing = (name: string) => (at: string) => at.startsWith('apt:') && at.endsWith(`:${name}`);
+const tv: Station<TvState> = { fits: thing('tv'), fresh: freshTv, act: (c, m) => tvAct(c.s, m), idle: (s) => s.c === 1 };
+const music: Station<MusicState> = { fits: thing('music'), fresh: freshMusic, act: (c, m) => musicAct(c.s, m, c), idle: (s) => s.t === 0 };
+const piano: Station<PianoState> = { fits: thing('piano'), fresh: freshPiano, act: (c, m) => pianoAct(c.s, m, c), left: (c) => pianoLeave(c.s, c), idle: (s) => s.p === null };
+const tank: Station<TankState> = { fits: thing('tank'), fresh: freshTank, act: (c, m) => tankAct(c.s, m, c), idle: () => false };
+
+export const STATIONS: readonly Station[] = [lanes as Station, tables as Station, machines as Station, board as Station, slide as Station, ball as Station, tv as Station, music as Station, piano as Station, tank as Station];

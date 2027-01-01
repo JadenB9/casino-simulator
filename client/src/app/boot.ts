@@ -37,7 +37,8 @@ import { mountDaily, dailyApi, type DailyHandle } from '../ui/daily/index.ts'; /
 // v6 bank6: the bank's calls and its transfer notices
 import * as bankApi from '../ui/bank/api.ts';
 import { bankNotices } from '../ui/bank/notices.ts';
-import { CLOSE, type Member, type Profile } from '../../../shared/src/protocol.ts';
+import { CLOSE, type HomeTableResponse, type Member, type Profile } from '../../../shared/src/protocol.ts';
+import { HOME_POKER } from '../world/home/poker.ts';
 // v6 dine6: drinking and eating what the bar brings
 import { Diner } from '../world/consumables/diner.ts';
 import { mountLaw, type Law } from '../world/law/index.ts'; // v6 law6
@@ -827,7 +828,7 @@ class App {
     // the table you had when the picture went, held for you (app/picture.ts)
     const kept = this.backTo?.station === station.id ? this.backTo.choice : null;
     this.backTo = null;
-    const choice = jailed ?? this.invites?.claim(station) ?? kept ?? await openTableFlow({
+    const choice = jailed ?? this.invites?.claim(station) ?? kept ?? await (station.id === HOME_POKER ? this.homeTable(station) : openTableFlow({
       game: station.game,
       variant: station.variant,
       floor: this.link,
@@ -836,7 +837,7 @@ class App {
       prefer: station.tier === 'high' ? HIGH_TIER : undefined,
       // v7.2: the High Limit Salon's tables take custom limits to $1 trillion (the server checks you're there)
       salon: station.id.startsWith('vip-'),
-    });
+    }));
     if (!choice) {
       await this.world.exitTable();
       return;
@@ -844,6 +845,33 @@ class App {
     // loaded behind the login long before anyone gets here; a failure still opens the table
     await Promise.all([loadCards().catch(() => {}), view]);
     this.openTable(station, choice);
+  }
+
+  /** 2.2: an apartment's card table: the game going on there, or the blinds for a new one. */
+  private async homeTable(station: WorldStation): Promise<TableChoice | null> {
+    const at = (r: HomeTableResponse): TableChoice | null => (r.tableId ? { kind: 'lobby', tableId: r.tableId, pin: r.pin } : null);
+    try {
+      const on = await api.homeTable();
+      const game = at(on);
+      if (game) {
+        const n = on.lobby?.players ?? 0;
+        if (n) toast(`You pull up a chair: ${n === 1 ? 'one player is' : `${n} players are`} at the table.`);
+        return game;
+      }
+    } catch (err) {
+      toast(err instanceof Error && err.message ? err.message : 'The table isn’t ready. Try again in a moment.', 'err');
+      return null;
+    }
+    return openTableFlow({
+      game: station.game,
+      variant: station.variant,
+      root: this.ui,
+      home: async (limits, bots) => {
+        const made = at(await api.homeTable({ limits, bots }));
+        if (!made) throw new Error('no table');
+        return made;
+      },
+    });
   }
 
   private openTable(station: WorldStation, choice: TableChoice): void {

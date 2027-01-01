@@ -2,7 +2,7 @@
 // verifies tokens, answers the account HTTP API, and forwards WebSocket upgrades to the right
 // Durable Object with headers only it can set.
 
-import { CLOSE, PROTOCOL_VERSION, type CreateTableResponse, type JoinByPinResponse, type LoanResponse, type LoginResponse, type MeResponse, type StatsResponse, type TicketResponse } from '../../shared/src/protocol.ts';
+import { CLOSE, PROTOCOL_VERSION, type CreateTableResponse, type HomeTableResponse, type JoinByPinResponse, type LoanResponse, type LoginResponse, type MeResponse, type StatsResponse, type TicketResponse } from '../../shared/src/protocol.ts';
 import { isValidName } from '../../shared/src/names.ts';
 import { PASSWORD_MAX, PASSWORD_MIN, isValidPassword } from '../../shared/src/password.ts';
 import { parseLook, lookFromJson } from '../../shared/src/look.ts';
@@ -19,6 +19,8 @@ import { accountLives, bumpRate, deleteAccount, escrowsOf, getAccount, loadProfi
 import { carItem, isFreeEmote, emoteItem } from '../../shared/src/items.ts';
 import { gunItem } from '../../shared/src/arms.ts'; // v7
 import { homeItem, homeTier } from '../../shared/src/estate.ts'; // v7
+import { REGULARS, botId } from '../../shared/src/bots/who.ts'; // 2.2
+import { tableBots } from './floor/regulars.ts';
 import { featsOf } from './feats.ts';
 import type { FeatsResponse } from '../../shared/src/feats.ts';
 import { refillCounted, takeLoan } from './transfer.ts';
@@ -208,12 +210,13 @@ async function handleApi(request: Request, env: Env, route: string, cors: Record
   }
 
   // v6 law6: an inmate plays only the jail's own tables (see handleSocket)
-  if ((route === 'tables' || route === 'tables/join') && request.method === 'POST' && (await jailOf(env.DB, claims.a))) {
+  const opens = request.method === 'POST' && (route === 'tables' || route === 'tables/join' || route === 'tables/home');
+  if (opens && (await jailOf(env.DB, claims.a))) {
     return fail(403, 'NOT_ELIGIBLE', IN_JAIL, cors);
   }
 
   // v6 bot6: no new lobbies while a Quick check waits (opening one is a pause: a due one is asked)
-  if ((route === 'tables' || route === 'tables/join') && request.method === 'POST') {
+  if (opens) {
     const fair = await fairOf(env.DB, claims.a);
     if (fair.state === 'due') await pause(env.DB, claims.a, now);
     if (fair.state !== 'ok') return pausedFail(cors);
@@ -234,6 +237,30 @@ async function handleApi(request: Request, env: Env, route: string, cors: Record
     if ('error' in made) return fail(429, 'RATE_LIMITED', 'Slow down a little.', cors);
     await table(env, made.tableId).init({ name: made.tableId, game, variant, mode: 'multi', visibility, pin: made.pin, limits });
     return json({ tableId: made.tableId, ...(made.pin ? { pin: made.pin } : {}) } satisfies CreateTableResponse, 201, cors);
+  }
+
+  // 2.2: the card table in the apartment you're in: the game going on there; with limits, a new one
+  // if there is none (`bots`: three of the regulars come over for it)
+  if (route === 'tables/home' && request.method === 'POST') {
+    const body = (await readJson(request)) as { limits?: unknown; bots?: unknown } | null;
+    const asked = body?.limits === undefined ? null : parseLimits(body.limits);
+    if (body?.limits !== undefined && !asked) return fail(400, 'BAD_REQUEST', 'Limits are a minimum and a maximum in cents.', cors);
+    let gone: string | undefined;
+    for (let tries = 0; tries < 3; tries++) {
+      const at = await floor(env).homeTable({ accountId: claims.a, ip, make: !!asked, gone });
+      if ('error' in at) return at.error === 'ELSEWHERE' ? fail(403, 'NOT_ELIGIBLE', 'That table is in an apartment: take the elevator up first.', cors) : fail(429, 'RATE_LIMITED', 'Slow down a little.', cors);
+      if (!at.tableId) return json({} satisfies HomeTableResponse, 200, cors);
+      const t = table(env, at.tableId);
+      // (a table that's open already stays as it is: two people starting one end up at the same)
+      if (asked) {
+        const host = botId(at.apt % REGULARS.length);
+        await t.init({ name: at.tableId, game: 'holdem', variant: variantOf('holdem', null), mode: 'multi', visibility: 'private', pin: at.pin!, limits: clampLimits('holdem', asked, false), ...(body?.bots === true ? { hosts: tableBots(host, 'holdem') } : {}) });
+      }
+      const lobby = await t.summary().catch(() => null);
+      if (lobby) return json({ tableId: at.tableId, pin: at.pin!, lobby } satisfies HomeTableResponse, 200, cors);
+      gone = at.tableId;
+    }
+    return asked ? fail(409, 'BUSY', 'That table is only just being set up. Try again in a moment.', cors) : json({} satisfies HomeTableResponse, 200, cors);
   }
 
   if (route === 'tables/join' && request.method === 'POST') {

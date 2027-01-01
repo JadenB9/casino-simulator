@@ -169,6 +169,10 @@ interface Swimmer {
 
 const BUBBLES = 26;
 
+/** Seconds the food lasts, and how many flakes of it. */
+const FED_S = 9;
+const FLAKES = 22;
+
 export class Tank {
   readonly group = new THREE.Group();
   private readonly mesh: THREE.BatchedMesh;
@@ -230,7 +234,44 @@ export class Tank {
     this.update(0);
   }
 
+  /** 2.2: a pinch of food on the water: the fish come up for it (the sharks don't). */
+  feed(): void {
+    this.fed = FED_S;
+    if (!this.flakes) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(FLAKES * 3), 3));
+      const m = new THREE.PointsMaterial({ color: '#f0a860', size: 0.014, transparent: true });
+      m.name = 'home:fish-food';
+      this.flakes = new THREE.Points(g, m);
+      this.flakes.frustumCulled = false;
+      this.group.add(this.flakes);
+    }
+  }
+  private fed = 0;
+  private hungry = 0;
+  private flakes: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial> | null = null;
+
+  /** The flakes sinking, each at its own pace, gone as they're eaten. */
+  private sprinkle(): void {
+    const f = this.flakes;
+    if (!f) return;
+    f.visible = this.fed > 0;
+    if (!f.visible) return;
+    const p = f.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const t = FED_S - this.fed;
+    for (let i = 0; i < FLAKES; i++) {
+      const a = i * 2.399;
+      const sink = Math.max(0, t - 0.25 * (i % 5)) * (0.035 + 0.02 * ((i * 7) % 5) * 0.25);
+      p.setXYZ(i, Math.min(this.w / 2 - 0.15, 0.1 + 0.035 * i) * Math.sin(a) * 0.55 + 0.02 * Math.sin(t * 2 + i), this.h * 0.97 - sink * (t > 0 ? 1 : 0), Math.cos(a) * 0.14);
+    }
+    p.needsUpdate = true;
+    f.material.opacity = Math.min(1, this.fed / 2);
+  }
+
   update(dt: number, calm = false): void {
+    this.fed = Math.max(0, this.fed - dt);
+    this.hungry += ((this.fed > 1.5 ? 1 : 0) - this.hungry) * (1 - Math.exp(-dt * 0.9));
+    this.sprinkle();
     this.time.value += dt * (calm ? 0.35 : 1);
     const t = this.time.value;
     const deep = 0.24;
@@ -239,7 +280,8 @@ export class Tank {
       const reach = Math.max(0.05, this.w / 2 - 0.12 - f.len * 0.3);
       const x = Math.sin(u) * reach * f.ax;
       const z = Math.sin(u * 2) * deep * f.az;
-      const y = this.h * (f.y + f.ay * Math.sin(u * 1.37 + f.phase));
+      const up = f.len < 1 ? this.hungry * 0.8 : 0;
+      const y = this.h * (f.y + (0.84 - f.y) * up + f.ay * Math.sin(u * 1.37 + f.phase));
       const dx = Math.cos(u) * reach * f.ax;
       // (what it swims across the tank counts for more than the tank's depth allows: it's drawn shallow)
       const dz = 2 * Math.cos(u * 2) * Math.max(deep, f.len * 0.6) * f.az;

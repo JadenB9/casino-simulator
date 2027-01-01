@@ -29,6 +29,8 @@ export function openPanel(
   choose?: (apt: number) => void,
   /** v7.2: your own id if you own an apartment (its button shows before the list comes), else null. */
   own: () => number | null = () => null,
+  /** 2.2: the apartment you're in, the one you're off to visit (its page opens first), and how many are in one. */
+  apts: { in: number | null; first: number | null; there: (apt: number) => number } = { in: null, first: null, there: () => 0 },
 ): PanelHandle {
   // v7: "Your Apartment" is on an owner's panel only
   const floors = FLOORS.filter((f) => f.zone === here || shows(f.zone));
@@ -60,7 +62,7 @@ export function openPanel(
     const b = el('button', 'lift-btn');
     b.type = 'button';
     b.dataset.zone = f.zone;
-    b.append(el('span', 'lift-key', f.key), el('span', 'lift-name', f.name), el('span', 'lift-about', f.zone === here ? 'You’re here' : f.about), el('span', 'lift-level', levelLabel(f.level) === f.key ? '' : levelLabel(f.level)));
+    b.append(el('span', 'lift-key', f.key), el('span', 'lift-name', f.name), el('span', 'lift-about', f.zone !== here ? f.about : here === 'home' && residents ? 'You’re on one. Visit another' : 'You’re here'), el('span', 'lift-level', levelLabel(f.level) === f.key ? '' : levelLabel(f.level)));
     if (f.zone === here) {
       b.classList.add('here');
       b.setAttribute('aria-current', 'true');
@@ -92,12 +94,22 @@ export function openPanel(
   });
   // v7.1: the apartments: a second page, the residents' floors (yours first). v7.2: yours is there
   // at once (you needn't wait for the list), and a list that doesn't come says so, with a retry.
+  const aboutApt = (id: number, mine: boolean) => {
+    const n = apts.there(id);
+    return n ? `${n === 1 ? 'Somebody is' : `${n} people are`} there now` : mine ? 'Your own floor' : 'Anyone can walk in';
+  };
   const residentButton = (r: { id: number; name: string; floor: number | null }, me: number | null, pick: (apt: number) => void) => {
     const li = el('li');
     const rb = el('button', 'lift-btn');
     rb.type = 'button';
-    rb.append(el('span', 'lift-key', r.floor === null ? '★' : String(r.floor)), el('span', 'lift-name', r.id === me ? 'Your apartment' : `${r.name}’s apartment`), el('span', 'lift-about', r.id === me ? 'Your own floor' : 'Ring and walk in'));
+    rb.append(el('span', 'lift-key', r.floor === null ? '★' : String(r.floor)), el('span', 'lift-name', r.id === me ? 'Your apartment' : `${r.name}’s apartment`), el('span', 'lift-about', r.id === apts.in ? 'You’re here' : aboutApt(r.id, r.id === me)));
+    rb.dataset.apt = String(r.id);
+    if (r.id === apts.in) {
+      rb.classList.add('here');
+      rb.setAttribute('aria-current', 'true');
+    }
     rb.addEventListener('click', () => {
+      if (r.id === apts.in) return;
       pick(r.id);
       rb.classList.add('lit');
       setTimeout(() => close('home'), 180);
@@ -133,7 +145,9 @@ export function openPanel(
         return;
       }
       list.replaceChildren(...ordered.map((r) => residentButton(r, you, pick)));
-      (list.querySelector('.lift-btn') as HTMLButtonElement | null)?.focus();
+      const go = list.querySelector<HTMLButtonElement>(`[data-apt="${apts.first}"]`) ?? list.querySelector<HTMLButtonElement>('.lift-btn:not(.here)');
+      go?.focus();
+      go?.scrollIntoView?.({ block: 'nearest' });
     });
   }
   const stay = el('button', 'lift-stay');
@@ -171,6 +185,8 @@ export function openPanel(
   const first = buttons.find((b) => b.dataset.zone !== here);
   if (first) first.dataset.autofocus = '';
   focusFirst(root);
+  // (2.2: on your way to visit somebody: the residents' page, them first)
+  if (apts.first !== null && residents && choose) showResidents(residents, choose);
   return { close: () => close(null) };
 }
 

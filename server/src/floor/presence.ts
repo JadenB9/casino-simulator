@@ -404,6 +404,11 @@ export class Presence {
   }
 
   /** v6: where a player on the floor stands now (cm), and their name; null if they aren't here. */
+  /** 2.2: whose apartment they're in (its owner's id), or null. */
+  aptOf(accountId: number): number | null {
+    return this.walkerOf(accountId)?.att.apt ?? null;
+  }
+
   whereIs(accountId: number): { x: number; z: number; name: string } | null {
     const w = this.walkerOf(accountId);
     return w ? { x: w.att.x, z: w.att.z, name: w.att.name } : null;

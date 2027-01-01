@@ -62,7 +62,11 @@ describe('apartments', () => {
     expect(pieceIn('sofa', owned, 1, 'sofa-linen')?.id).toBe('sofa-linen');
     expect(pieceIn('bar', owned, 1, null)?.id).toBe('bar-cart');
     expect(pieceIn('bar', owned, 2, null)?.id).toBe('bar-wine');
-    expect(pieceIn('tv', owned, 3, null)).toBeNull();
+    expect(pieceIn('piano', owned, 3, null)).toBeNull();
+    // (2.2: some of it comes with every apartment, until there's better)
+    expect(pieceIn('tv', owned, 1, null)?.id).toBe('tv-55');
+    expect(pieceIn('cards', owned, 1, null)?.id).toBe('cards-house');
+    expect(pieceIn('cards', new Set(['games-poker']), 1, null)?.id).toBe('games-poker');
     expect(new Set(HOME_ITEMS.map((h) => h.id)).size).toBe(HOME_ITEMS.length);
   });
   it('are reached only by owners', () => {

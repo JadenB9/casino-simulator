@@ -48,19 +48,18 @@ describe('the elevators', () => {
     expect(atLift('ground', LIFTS.ground.x + 100, LIFTS.ground.z)).toBe(true);
   });
 
-  it('says why a ride is refused: held, at a table, already there, too far', () => {
+  it('says why a ride is refused: held, already there, too far', () => {
     const at = (z: ZoneId) => ({ x: LIFTS[z].x + 50, z: LIFTS[z].z });
-    expect(liftRefusal({ ...at('casino'), at: null }, 'ground')).toBeNull();
-    expect(liftRefusal({ ...at('casino'), at: null }, 'roof')).toBeNull();
-    expect(liftRefusal({ ...at('roof'), at: null }, 'casino')).toBeNull();
-    expect(liftRefusal({ ...at('casino'), at: null, confine: { minX: 0, maxX: 1, minZ: 0, maxZ: 1 } }, 'ground')).toBe('held');
-    expect(liftRefusal({ ...at('casino'), at: { station: 'bj-1' } }, 'ground')).toBe('table');
-    expect(liftRefusal({ ...at('ground'), at: null }, 'ground')).toBe('here');
-    expect(liftRefusal({ x: 0, z: 400, at: null }, 'roof')).toBe('far');
+    expect(liftRefusal({ ...at('casino') }, 'ground')).toBeNull();
+    expect(liftRefusal({ ...at('casino') }, 'roof')).toBeNull();
+    expect(liftRefusal({ ...at('roof') }, 'casino')).toBeNull();
+    expect(liftRefusal({ ...at('casino'), confine: { minX: 0, maxX: 1, minZ: 0, maxZ: 1 } }, 'ground')).toBe('held');
+    expect(liftRefusal({ ...at('ground') }, 'ground')).toBe('here');
+    expect(liftRefusal({ x: 0, z: 400 }, 'roof')).toBe('far');
     // between zones is nowhere to ride from
-    expect(liftRefusal({ x: 5000, z: 0, at: null }, 'roof')).toBe('far');
+    expect(liftRefusal({ x: 5000, z: 0 }, 'roof')).toBe('far');
     // the held check comes first: the jail is in the ground zone, beside nothing
-    expect(liftRefusal({ x: 18_000, z: -2000, at: null, confine: ZONES.ground }, 'casino')).toBe('held');
+    expect(liftRefusal({ x: 18_000, z: -2000, confine: ZONES.ground }, 'casino')).toBe('held');
   });
 
   it('the panel lists the floors top to bottom, and the indicator reads them', () => {

@@ -250,6 +250,12 @@ export interface CreateTableResponse {
   tableId: string;
   pin?: string;
 }
+/** 2.2: the card table in the apartment you're in (POST tables/home): nothing when nobody is playing there. */
+export interface HomeTableResponse {
+  tableId?: string;
+  pin?: string;
+  lobby?: LobbySummary;
+}
 export interface JoinByPinRequest {
   pin: string;
 }

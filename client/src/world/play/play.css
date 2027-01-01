@@ -76,6 +76,8 @@
 @media (max-height: 480px) {
   .play-card { padding: 7px 12px 8px; }
   .play-head { margin-bottom: 4px; }
-  .play-top { top: calc(env(safe-area-inset-top) + 8px); }
+  /* between your balance and the floor's buttons, where there's room between them */
+  .play-top { top: calc(env(safe-area-inset-top) + 62px); }
+  @media (min-width: 780px) { .play-top { top: calc(env(safe-area-inset-top) + 8px); left: calc(50vw - 122px); max-width: calc(100vw - 510px); } }
   .play-power { height: 42px; }
 }

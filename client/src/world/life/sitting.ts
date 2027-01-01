@@ -155,6 +155,22 @@ export class Seating {
     }
   }
 
+  /** 2.2: the seats whose ids start with `prefix` are these now (an apartment furnished anew, or another one). */
+  swap(prefix: string, seats: readonly Seatable[]): void {
+    for (let i = this.seats.length - 1; i >= 0; i--) {
+      const s = this.seats[i]!;
+      if (!s.id.startsWith(prefix)) continue;
+      this.seats.splice(i, 1);
+      this.byId.delete(s.id);
+    }
+    this.add(seats);
+    // (yours was taken away, or moved from under you)
+    const mine = this.mine;
+    // (somebody else's apartment: nobody is still sitting in the last one)
+    const now = mine?.id.startsWith(prefix) ? this.byId.get(mine.id) : mine;
+    if (mine && (!now || Math.hypot(now.x - mine.x, now.z - mine.z) > 0.02 || now.yaw !== mine.yaw)) this.stand();
+  }
+
   sit(s: Seatable): void {
     if (this.mine) return;
     const me = this.link?.you?.id ?? null;

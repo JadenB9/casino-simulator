@@ -115,17 +115,18 @@ export function atLift(zone: ZoneId, x: number, z: number): boolean {
   return inRect(ZONES[zone], x, z) && Math.hypot(x - b.x, z - b.z) <= LIFT_REACH_CM;
 }
 
-export type LiftRefusal = 'here' | 'table' | 'held' | 'far' | 'nohome';
+export type LiftRefusal = 'here' | 'held' | 'far' | 'nohome';
 
 /** Why the floor won't send someone to `to`, or null to go (server/src/floor/lift.ts says it in words). */
 // (v7.4: a car out isn't a refusal: the floor sends it home as you ride, server/src/floor/lift.ts)
-export function liftRefusal(p: { x: number; z: number; at: unknown; confine?: unknown; home?: number }, to: ZoneId): LiftRefusal | null {
+// (2.2: from one apartment straight to another: `apt` the one you're in, `want` the one you're off to)
+export function liftRefusal(p: { x: number; z: number; confine?: unknown; home?: number; apt?: number | null; want?: number | null }, to: ZoneId): LiftRefusal | null {
   if (p.confine) return 'held';
-  if (p.at) return 'table';
   // v7.1: the apartments' floor: to someone's apartment (your own by default); there must be one
   if (to === 'home' && !(p.home && p.home > 0)) return 'nohome';
   const zone = (Object.keys(ZONES) as ZoneId[]).find((id) => inRect(ZONES[id], p.x, p.z)) ?? null;
-  if (zone === to) return 'here';
+  const next = to === 'home' && p.apt != null && p.want != null && p.apt !== p.want;
+  if (zone === to && !next) return 'here';
   if (!zone || !atLift(zone, p.x, p.z)) return 'far';
   return null;
 }

@@ -212,11 +212,11 @@ export function feltGeometry(r = RR): THREE.ShapeGeometry {
 }
 
 /** The printed felt: the betting line, the board spots and the house's lettering. */
-export function holdemFelt(blinds: { sb: Cents; bb: Cents }, seats: number): Felt {
+export function holdemFelt(blinds: { sb: Cents; bb: Cents }, seats: number, color: string = FELT_COLOR): Felt {
   const felt = new Felt({
     width: FELT_W,
     depth: FELT_D,
-    color: FELT_COLOR,
+    color,
     resolution: 1500,
     paint: (g, px) => paintFelt(g, px, `NO LIMIT  ·  BLINDS ${formatMoney(blinds.sb)} / ${formatMoney(blinds.bb)}  ·  ${seats} SEATS`),
     regions: [],
@@ -231,7 +231,7 @@ export function holdemFelt(blinds: { sb: Cents; bb: Cents }, seats: number): Fel
   return felt;
 }
 
-const floorFelts = new Map<boolean, THREE.MeshStandardMaterial>();
+const floorFelts = new Map<string, THREE.MeshStandardMaterial>();
 
 /**
  * The felt the table shows on the floor (the view lays its own over it once you sit): the same
@@ -239,8 +239,9 @@ const floorFelts = new Map<boolean, THREE.MeshStandardMaterial>();
  * repainted once the lettering's face has loaded. An ordinary textured material, so the far
  * stand-ins keep it green.
  */
-export function floorFelt(high: boolean): THREE.MeshStandardMaterial {
-  const have = floorFelts.get(high);
+export function floorFelt(high: boolean, color: string = FELT_COLOR): THREE.MeshStandardMaterial {
+  const key = `${high}|${color}`;
+  const have = floorFelts.get(key);
   if (have) return have;
   const ppm = high ? 480 : 300;
   const canvas = document.createElement('canvas');
@@ -251,7 +252,7 @@ export function floorFelt(high: boolean): THREE.MeshStandardMaterial {
   tex.anisotropy = 8;
   const paint = () => {
     const g = canvas.getContext('2d', ONCE)!;
-    g.fillStyle = FELT_COLOR;
+    g.fillStyle = color;
     g.fillRect(0, 0, canvas.width, canvas.height);
     g.save();
     g.translate(canvas.width / 2, canvas.height / 2);
@@ -266,7 +267,7 @@ export function floorFelt(high: boolean): THREE.MeshStandardMaterial {
     mat.bumpMap = weaveFor(FELT_W, FELT_D);
     mat.bumpScale = 0.35;
   }
-  floorFelts.set(high, mat);
+  floorFelts.set(key, mat);
   return mat;
 }
 

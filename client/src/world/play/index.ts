@@ -118,6 +118,15 @@ export class PlayHost {
     this.d.send({ t: 'records', board });
   }
 
+  /** What's going on on this floor, asked again (there are new things to play here: home/play.ts). */
+  again(): void {
+    this.d.send({ t: 'plays' });
+  }
+  /** The game's sound, or nothing (a page without it). */
+  get sfx(): Sfx | undefined {
+    return this.d.sfx;
+  }
+
   /** The body drawn for a player, you included, if it is drawn. */
   body(id: number): Person | undefined {
     return id === this.me ? (this.d.player.character as Person) : this.d.character(id);

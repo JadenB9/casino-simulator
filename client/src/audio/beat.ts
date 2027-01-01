@@ -123,9 +123,9 @@ export class Beats {
   }
 }
 
-type Hit = { src: AudioScheduledSourceNode; nodes: AudioNode[] };
+export type Hit = { src: AudioScheduledSourceNode; nodes: AudioNode[] };
 
-function kick(ctx: AudioContext, out: AudioNode, t: number): Hit {
+export function kick(ctx: AudioContext, out: AudioNode, t: number): Hit {
   const o = ctx.createOscillator();
   o.frequency.setValueAtTime(130, t);
   o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
@@ -156,21 +156,21 @@ function noiseHit(ctx: AudioContext, noise: AudioBuffer, out: AudioNode, t: numb
   return { src, nodes: [src, f, env] };
 }
 
-function snare(ctx: AudioContext, noise: AudioBuffer, out: AudioNode, t: number): Hit {
+export function snare(ctx: AudioContext, noise: AudioBuffer, out: AudioNode, t: number): Hit {
   const body = tone(ctx, out, t, 190, 'triangle', 0.08, 0.35);
   const n = noiseHit(ctx, noise, out, t, 'bandpass', 1900, 0.7, 0.7, 0.16);
   return { src: n.src, nodes: [...n.nodes, ...body.nodes] };
 }
 
-function clap(ctx: AudioContext, noise: AudioBuffer, out: AudioNode, t: number): Hit {
+export function clap(ctx: AudioContext, noise: AudioBuffer, out: AudioNode, t: number): Hit {
   return noiseHit(ctx, noise, out, t, 'bandpass', 1300, 1.1, 0.8, 0.12);
 }
 
-function hat(ctx: AudioContext, noise: AudioBuffer, out: AudioNode, t: number): Hit {
+export function hat(ctx: AudioContext, noise: AudioBuffer, out: AudioNode, t: number): Hit {
   return noiseHit(ctx, noise, out, t, 'highpass', 7500, 0.6, 0.22, 0.035);
 }
 
-function tone(ctx: AudioContext, out: AudioNode, t: number, hz: number, type: OscillatorType, len: number, peak: number): Hit {
+export function tone(ctx: AudioContext, out: AudioNode, t: number, hz: number, type: OscillatorType, len: number, peak: number): Hit {
   const o = ctx.createOscillator();
   o.type = type;
   o.frequency.value = hz;
@@ -184,14 +184,14 @@ function tone(ctx: AudioContext, out: AudioNode, t: number, hz: number, type: Os
   return { src: o, nodes: [o, env] };
 }
 
-function whiteNoise(ctx: BaseAudioContext, seconds: number): AudioBuffer {
+export function whiteNoise(ctx: BaseAudioContext, seconds: number): AudioBuffer {
   const b = ctx.createBuffer(1, Math.round(ctx.sampleRate * seconds), ctx.sampleRate);
   const d = b.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   return b;
 }
 
-function setPosition(p: PannerNode, x: number, y: number, z: number): void {
+export function setPosition(p: PannerNode, x: number, y: number, z: number): void {
   if (p.positionX) {
     p.positionX.value = x;
     p.positionY.value = y;

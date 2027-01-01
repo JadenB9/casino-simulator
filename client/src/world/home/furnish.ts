@@ -15,18 +15,26 @@ import { HOME_ITEMS, pieceIn, type HomeItem, type HomePlace, type HomeSlot } fro
 import { GUNS, type GunItem } from '../../../../shared/src/arms.ts';
 import { gunModel, disposeGun } from '../arms/models.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { APT, BATH, BEDROOM, FIREPLACE, HALL, SLOTS, TABLET, TERRACE, placeOf, type SlotPlace } from './plan.ts';
+import { APT, BATH, BEDROOM, FIREPLACE, HALL, SLOTS, TABLET, TERRACE, standAt, type SlotPlace } from './plan.ts';
 import { Channel } from './surfaces.ts';
 import { homeMaps, lightFlat, stirFlat, type Lamp } from './look.ts';
 import { homePack, loadHome } from './pack.ts';
 import { Stage, standAlone, type Standing } from './stage.ts';
 import { Tank } from './fish.ts';
+import { Wear, finishOf } from './wear.ts';
+import type { Look } from '../city/street/skin.ts';
+import { CLOTH_Y, TABLE_HALF, buildTable } from '../play/billiards/table.ts';
+import { FOOT, artMesh, buildMachines, type Cab } from '../play/arcade/index.ts';
+import type { Machine } from '../../../../shared/src/play/arcade.ts';
 
 /** v7.2: the pieces that move or are drawn whole (the television's picture, the fish). */
 export interface Live {
   group: THREE.Group;
   updates: ((dt: number, calm?: boolean) => void)[];
   disposers: (() => void)[];
+  /** 2.2: the television's picture and the tank, for whoever works them (things.ts). */
+  channel?: Channel;
+  tank?: Tank;
 }
 
 /** A piece of the pack to stand somewhere. */
@@ -46,6 +54,10 @@ class At {
   private readonly s: number;
   readonly puts: Put[] = [];
   readonly lamps: Lamp[] = [];
+  /** 2.2: what's built in code here (the games'), made when there are materials to make it in. */
+  readonly worn: ((high: boolean) => Wear)[] = [];
+  /** 2.2: the machines standing here (in the world), for whoever draws their faces. */
+  readonly cabs: Omit<Cab, 'at'>[] = [];
 
   constructor(
     private readonly col: Collider,
@@ -67,6 +79,25 @@ class At {
   put(name: string, x = 0, y = 0, z = 0, yaw = 0): void {
     const m = this.w(x, z);
     this.puts.push({ name, at: new THREE.Matrix4().makeRotationAxis(UP, this.p.yaw + yaw).setPosition(m.x, y + this.lift, m.z) });
+  }
+
+  /** The slot's own frame in the world. */
+  get frame(): THREE.Matrix4 {
+    return new THREE.Matrix4().makeRotationAxis(UP, this.p.yaw).setPosition(this.p.x, this.lift, this.p.z);
+  }
+
+  /** One of the arcade's machines, its front to +z. */
+  machine(g: Machine): void {
+    const cab = { g, x: this.p.x, z: this.p.z, ry: this.p.yaw, y: this.lift };
+    const F = FOOT[g];
+    this.cabs.push(cab);
+    this.worn.push((high) => {
+      const w = new Wear();
+      buildMachines(w.add, [{ at: '', ...cab }], high);
+      w.shadow(this.frame, -F.x, F.x, F.z0, F.z1);
+      return w;
+    });
+    this.solid(-F.x, F.x, F.z0, F.z1, F.h);
   }
 
   /** Something drawn on its own at local (x, y, z). */
@@ -92,6 +123,12 @@ class At {
 
 type Builder = (a: At, style: string) => void;
 
+/** The billiard table's wood and its metal. */
+const POOL_WOOD: Look = { of: 'plain', tint: '#b98a5e', rough: 0.4 };
+const POOL_BRASS: Look = { of: 'plain', tint: '#c9a25a', rough: 0.26, metal: 1 };
+/** Where on the west wall the cues hang. */
+const CUES_Z = 82.6;
+
 const BUILD: Record<HomeSlot, Builder> = {
   sofa(a, style) {
     a.put(`sofa-${style}`);
@@ -114,7 +151,7 @@ const BUILD: Record<HomeSlot, Builder> = {
     a.put(`tv-${style}`);
     a.solid(-1.2, 1.2, -0.5, 0.0, 0.45);
     // v7.2: the picture: the casino's own channel, playing
-    const channel = new Channel();
+    const channel = (a.live.channel = new Channel());
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.06, h - 0.06), new THREE.MeshBasicMaterial({ map: channel.texture, color: hdr('#ffffff', 0.9), toneMapped: false }));
     screen.name = 'home:tv';
     a.place(screen, 0, y + h / 2, -0.025);
@@ -194,7 +231,7 @@ const BUILD: Record<HomeSlot, Builder> = {
     const y = style === 'shark' ? 0.05 : 0.7;
     a.put(`aquarium-${style}`);
     // v7.2: the fish (and two sharks) swimming
-    const tank = new Tank(w, h, style === 'shark');
+    const tank = (a.live.tank = new Tank(w, h, style === 'shark'));
     a.place(tank.group, 0, y, 0.175);
     a.live.updates.push((dt, calm) => tank.update(dt, !!calm));
     a.live.disposers.push(() => tank.dispose());
@@ -208,30 +245,39 @@ const BUILD: Record<HomeSlot, Builder> = {
     a.solid(-0.85, 0.85, -2.0, 0.66, 1.2);
     a.solid(-0.4, 0.4, 1.0, 1.4, 0.52);
   },
-  games(a, style) {
-    a.put(`games-${style}`);
-    if (style === 'air') {
-      a.solid(-0.6, 0.6, -1.15, 1.15, 0.86);
-      a.lamp(0, 1.1, 0, 0.3, new THREE.Color(0.35, 0.68, 1));
-      return;
-    }
-    a.solid(-1.35, 1.35, -0.75, 0.75, 0.84);
-    // the lamp over it
+  // 2.2: the table billiards is played on (world/play/billiards), its lamp over it
+  games(a) {
+    a.worn.push((high) => {
+      const w = new Wear((l) => (l === POOL_WOOD ? 'walnut' : finishOf(l)));
+      buildTable(w.add, a.frame, { cloth: '#1f7a55', wood: POOL_WOOD, legs: POOL_WOOD, trim: POOL_BRASS }, high);
+      w.shadow(a.frame, -TABLE_HALF.x + 0.05, TABLE_HALF.x - 0.05, -TABLE_HALF.y + 0.05, TABLE_HALF.y - 0.05, 0.7, 0.3);
+      return w;
+    });
+    a.put('pool-lamp');
+    a.solid(-TABLE_HALF.x, TABLE_HALF.x, -TABLE_HALF.y, TABLE_HALF.y, CLOTH_Y + 0.05);
     for (const x of [-0.6, 0.6]) a.lamp(x, 2.1, 0, 1.1);
     // the cues on the wall behind, so long as the table stands where that wall is
     const S = SLOTS.games;
-    if (a.p.x === S.x && a.p.z === S.z && a.p.yaw === S.yaw) a.put('cue-rack', -2.6, 0, APT.x0 + 0.045 - S.x);
+    if (a.p.x === S.x && a.p.z === S.z && a.p.yaw === S.yaw) a.put('cue-rack', APT.x0 + 0.045 - S.x, 0, CUES_Z - S.z, Math.PI / 2);
   },
-  arcade(a, style) {
-    a.put(`arcade-${style}`);
-    if (style === 'pinball') {
-      a.solid(-0.36, 0.36, -0.72, 0.62, 1.8);
-      a.lamp(0, 1.5, -0.3, 0.35, new THREE.Color(1, 0.55, 0.25));
-      return;
-    }
-    a.solid(-0.36, 0.36, -0.35, 0.5, 1.85);
+  arcade(a) {
+    a.machine('runner');
     a.lamp(0, 1.5, 0.75, 0.35, new THREE.Color(0.95, 0.35, 0.9));
   },
+  pinball(a) {
+    a.machine('pinball');
+    a.lamp(0, 1.5, 0.3, 0.3, new THREE.Color(1, 0.55, 0.25));
+  },
+  hoops(a) {
+    a.machine('hoops');
+    a.lamp(0, 2.3, 0.4, 0.4, new THREE.Color(1, 0.7, 0.4));
+  },
+  air(a) {
+    a.machine('air');
+    a.lamp(0, 1.3, 0, 0.3, new THREE.Color(0.35, 0.68, 1));
+  },
+  // (the card tables are the Hold'em table itself: poker.ts)
+  cards() {},
   jukebox(a) {
     a.put('jukebox');
     a.solid(-0.42, 0.42, -0.31, 0.3, 1.5);
@@ -400,6 +446,13 @@ export interface Furnished {
   group: THREE.Group;
   /** What stands in each slot now (null: empty). */
   pieces: Map<HomeSlot, HomeItem | null>;
+  /** 2.2: and where, as it's drawn (a piece that would stand in another is back in its own place). */
+  stands: Map<HomeSlot, { style: string; at: SlotPlace }>;
+  /** 2.2: the arcade's machines standing now, by slot. */
+  cabs(): [HomeSlot, Omit<Cab, 'at'>][];
+  readonly channel: Channel | null;
+  readonly tank: Tank | null;
+  readonly tier: number;
   /** v7.2: every frame while you're home: the television's picture, the fish. */
   update(dt: number, calm?: boolean): void;
   dispose(): void;
@@ -412,18 +465,21 @@ interface Part {
   own: Collider;
   live: Live;
   standing: Standing | null;
+  /** What of it is built in code. */
+  worn: THREE.Mesh[];
 }
 
 /** An owner's flat: the rooms and the pieces, kept in step with what they own. */
 export class Flat implements Furnished {
   readonly group = new THREE.Group();
   readonly pieces = new Map<HomeSlot, HomeItem | null>();
+  stands = new Map<HomeSlot, { style: string; at: SlotPlace }>();
   /** Set when the rooms themselves changed: what they're mirrored in is out of date (zone.ts). */
   changed = false;
   private readonly parts = new Map<string, Part>();
   private stage: Stage | null = null;
   private rack: THREE.Mesh[] = [];
-  private tier = 1;
+  tier = 1;
 
   constructor(
     private readonly mats: Mats,
@@ -437,8 +493,31 @@ export class Flat implements Furnished {
     this.stage?.dispose();
     this.stage = stage;
     this.group.add(stage.group);
-    for (const p of this.parts.values()) p.standing = this.stand(p.at);
+    for (const p of this.parts.values()) {
+      p.standing = this.stand(p.at);
+      this.wear(p);
+    }
     this.changed = true;
+  }
+
+  /** The parts of it built in code, in the materials of the quality the pieces came in. */
+  private wear(p: Part): void {
+    for (const m of p.worn) this.unhang(m);
+    p.worn = [];
+    if (!this.stage) return;
+    for (const make of p.at.worn) p.worn.push(...make(this.mats.quality === 'high').build(this.mats));
+    for (const m of p.worn) this.group.add(m);
+  }
+
+  get channel(): Channel | null {
+    return this.parts.get('tv')?.live.channel ?? null;
+  }
+  get tank(): Tank | null {
+    return this.parts.get('aquarium')?.live.tank ?? null;
+  }
+
+  cabs(): [HomeSlot, Omit<Cab, 'at'>][] {
+    return [...this.parts].flatMap(([slot, p]) => p.at.cabs.map((c) => [slot as HomeSlot, c] as [HomeSlot, Omit<Cab, 'at'>]));
   }
 
   private stand(at: At): Standing | null {
@@ -448,7 +527,8 @@ export class Flat implements Furnished {
 
   /**
    * Step `tier` and the pieces `owned` (picked per slot where the owner chose one, and standing
-   * where they moved it). The Poker Table is the Hold'em table itself (home/poker.ts), not built here.
+   * where they moved it, so long as it stands in nothing there). The card table is the Hold'em table
+   * itself (home/poker.ts), not built here.
    */
   set(tier: number, owned: ReadonlySet<string>, picks: Partial<Record<HomeSlot, string>>, places: Partial<Record<HomeSlot, HomePlace>> = {}): void {
     const t = Math.max(1, tier);
@@ -458,16 +538,22 @@ export class Flat implements Furnished {
     const chef = pieceIn('kitchen', owned, t, picks.kitchen ?? null)?.style === 'chef';
     const kitchen = !(owned.has('kitchen-modern') || owned.has('kitchen-chef')) ? 'old' : chef ? 'chef' : 'modern';
     if (this.part('rooms', `${t}|${kitchen}`, (own, live) => rooms(own, live, t, kitchen))) this.changed = true;
+    const styles = new Map<HomeSlot, string>();
     for (const slot of Object.keys(SLOTS) as HomeSlot[]) {
       const item = pieceIn(slot, owned, t, picks[slot] ?? null);
       this.pieces.set(slot, item);
+      if (item) styles.set(slot, item.style);
+    }
+    this.stands = standAt(styles, places, t);
+    for (const slot of Object.keys(SLOTS) as HomeSlot[]) {
+      const item = this.pieces.get(slot);
       // v7.4: no new bathroom yet: the old one
       const style = slot === 'bath' ? (item?.style ?? 'old') : item && !isPokerTable(item) ? item.style : null;
       if (style === null) {
         this.part(slot, '', null);
         continue;
       }
-      const p = slot === 'bath' ? SLOTS.bath : placeOf(slot, places);
+      const p = slot === 'bath' ? SLOTS.bath : this.stands.get(slot)!.at;
       const made = this.part(slot, `${style}|${p.x}|${p.z}|${p.yaw}`, (own, live) => {
         const a = new At(own, p, live);
         BUILD[slot](a, style);
@@ -512,12 +598,15 @@ export class Flat implements Furnished {
     this.group.add(live.group);
     this.col.boxes.push(...own.boxes);
     this.col.posts.push(...own.posts);
-    this.parts.set(name, { key, at, own, live, standing: this.stand(at) });
+    const part: Part = { key, at, own, live, standing: this.stand(at), worn: [] };
+    this.parts.set(name, part);
+    this.wear(part);
     return true;
   }
 
   private drop(p: Part): void {
     if (p.standing) this.stage?.take(p.standing);
+    for (const m of p.worn) this.unhang(m);
     for (const d of p.live.disposers) d();
     for (const shape of [...p.own.boxes, ...p.own.posts]) this.col.remove(shape);
     p.live.group.removeFromParent();
@@ -613,7 +702,13 @@ export function showPiece(kit: Kit, col: Collider, slot: HomeSlot, style: string
   const stand = () => {
     const pack = homePack(kit.mats.quality);
     if (gone || !pack) return;
-    meshes = standAlone(pack, kit.mats, a.puts);
+    const high = kit.mats.quality === 'high';
+    meshes = [...standAlone(pack, kit.mats, a.puts), ...a.worn.flatMap((make) => make(high).build(kit.mats))];
+    if (a.cabs.length) {
+      const art = artMesh(a.cabs, high);
+      meshes.push(art.mesh);
+      live.disposers.push(art.dispose);
+    }
     for (const m of meshes) live.group.add(m);
   };
   if (homePack(kit.mats.quality)) return stand();
@@ -643,16 +738,16 @@ export function showPiece(kit: Kit, col: Collider, slot: HomeSlot, style: string
 /** How near the store its pieces are fetched (m). */
 const SEEN_FROM = 40;
 
-/** v1.1: the Poker Table is a real Hold'em table (home/poker.ts seats you at it). */
+/** v1.1: the card tables are real Hold'em tables (home/poker.ts seats you at them). */
 export function isPokerTable(item: HomeItem | null | undefined): boolean {
-  return item?.slot === 'games' && item.style === 'poker';
+  return item?.slot === 'cards';
 }
 
 /** Every piece of the pack a flat of these could ever stand (the test that nothing's missing). */
 export function piecesOf(slot: HomeSlot, style: string): string[] {
   const live: Live = { group: new THREE.Group(), updates: [], disposers: [] };
   const a = new At(new Collider(), SLOTS[slot], live);
-  if (!(slot === 'games' && style === 'poker')) BUILD[slot](a, style);
+  BUILD[slot](a, style);
   for (const d of live.disposers) d();
   return a.puts.map((p) => p.name);
 }
@@ -662,7 +757,7 @@ export function roomPieces(t: number, kitchen: 'old' | 'modern' | 'chef'): strin
 }
 
 /** Every slot, in the order the catalogue shows them. */
-export const SLOT_ORDER: readonly HomeSlot[] = ['sofa', 'tv', 'rug', 'lamp', 'art', 'plant', 'chandelier', 'dining', 'kitchen', 'bath', 'bar', 'bed', 'desk', 'books', 'safe', 'games', 'arcade', 'jukebox', 'piano', 'aquarium', 'trophy', 'sculpture', 'neon', 'telescope', 'grill'];
+export const SLOT_ORDER: readonly HomeSlot[] = ['cards', 'games', 'air', 'arcade', 'pinball', 'hoops', 'sofa', 'tv', 'rug', 'lamp', 'art', 'plant', 'chandelier', 'dining', 'kitchen', 'bath', 'bar', 'bed', 'desk', 'books', 'safe', 'jukebox', 'piano', 'aquarium', 'trophy', 'sculpture', 'neon', 'telescope', 'grill'];
 
 /** The pieces for a slot, cheapest first. */
 export function slotItems(slot: HomeSlot): HomeItem[] {

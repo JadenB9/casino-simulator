@@ -7,7 +7,7 @@ import { LIFTS } from '../../shared/src/lifts.ts';
 import { LOTS, ZONES, inRect } from '../../shared/src/zones.ts';
 
 // The elevator through the real floor object: a ride only from beside the doors of the zone you're
-// in, never from a table or while held, and it lands you in front of the other zone's doors, where
+// in, never while held, and it lands you in front of the other zone's doors, where
 // everyone hears you are. Every test shares the one floor ("main"), so each uses its own accounts.
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -87,14 +87,9 @@ describe('the elevator', () => {
     await leaveAll(a);
   });
 
-  it('refuses while you sit at a table, and while security holds you', async () => {
+  it('refuses while security holds you', async () => {
     const a = await arrive('lift_held_a', casino.x + 100, casino.z);
     await wait(40);
-    await floor().playerAt(a.id, 'bj-1');
-    a.c.send({ t: 'lift', to: 'ground' });
-    expect((await a.c.next<any>((m) => m.t === 'lift.no')).msg).toBe('Stand up from the table first.');
-    await floor().playerAt(a.id, null);
-
     const jail = LOTS.jail;
     await runInDurableObject(floor(), (f: CasinoFloor) => f.presence.confine(a.id, jail));
     a.c.send({ t: 'lift', to: 'ground' });
@@ -104,6 +99,18 @@ describe('the elevator', () => {
     a.c.send({ t: 'lift', to: 'ground' });
     expect(await a.c.next<any>((m) => m.t === 'tp')).toEqual({ t: 'tp', ...ground.arrive });
     await leaveAll(a);
+  });
+
+  it('takes somebody whose seat a table still keeps for them, and has them stand up from it', async () => {
+    const a = await arrive('lift_kept_a', casino.x + 100, casino.z);
+    const o = await arrive('lift_kept_o', 0, 1300);
+    await wait(40);
+    await floor().playerAt(a.id, 'bj-1');
+    await o.c.next<any>((m) => m.t === 'player' && m.id === a.id && m.at?.station === 'bj-1');
+    a.c.send({ t: 'lift', to: 'roof' });
+    expect(await a.c.next<any>((m) => m.t === 'tp' || m.t === 'lift.no')).toEqual({ t: 'tp', ...roof.arrive });
+    await o.c.next<any>((m) => m.t === 'player' && m.id === a.id && m.at === null);
+    await leaveAll(a, o);
   });
 
   it('a move still on its way from before the ride stays on the new floor', async () => {

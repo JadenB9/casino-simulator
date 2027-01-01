@@ -355,7 +355,7 @@ export class CasinoFloor extends DurableObject<Env> {
       const att = ws.deserializeAttachment() as FloorAtt | null;
       // v7.1: the apartments: someone's floor in the tower (your own if you name none)
       const apt = msg.to === 'home' && att ? (msg.apt ?? att.accountId) : null;
-      const no = att ? ride(this.presence, att, msg.to, apt !== null && this.tower.has(apt)) : null;
+      const no = att ? ride(this.presence, att, msg.to, apt !== null && this.tower.has(apt), apt) : null;
       if (no) this.send(ws, { t: 'lift.no', to: msg.to, msg: no });
       else if (att) {
         this.presence.setApt(att.accountId, apt);
@@ -582,6 +582,26 @@ export class CasinoFloor extends DurableObject<Env> {
   /** Reserve a new lobby id (and a PIN if private). The Worker then initializes the table. */
   createLobby(p: { game: GameId; visibility: 'public' | 'private'; accountId: number; ip: string }): { tableId: string; pin: string | null } | { error: 'RATE_LIMITED' } {
     return this.directory.createLobby(p, Date.now());
+  }
+
+  /**
+   * 2.2: the card table of the apartment this player is in: the game going on there, or with `make`
+   * a new one (private: its PIN is for whoever is in the apartment, and this is where they get it).
+   * `gone`: a table the Worker was told of and found closed. `apt` alone: nobody is playing there.
+   */
+  homeTable(p: { accountId: number; ip: string; make: boolean; gone?: string }): { apt: number; tableId?: string; pin?: string } | { error: 'ELSEWHERE' | 'RATE_LIMITED' } {
+    const now = Date.now();
+    const apt = this.presence.aptOf(p.accountId);
+    if (apt === null || !this.tower.has(apt)) return { error: 'ELSEWHERE' };
+    if (p.gone) this.tower.dropTable(apt, p.gone, now);
+    const had = this.tower.tableOf(apt);
+    const pin = had ? this.directory.pinOf(had) : null;
+    if (had && pin) return { apt, tableId: had, pin };
+    if (!p.make) return { apt };
+    const made = this.directory.createLobby({ game: 'holdem', visibility: 'private', accountId: p.accountId, ip: p.ip }, now);
+    if ('error' in made) return made;
+    this.tower.setTable(apt, made.tableId, now);
+    return { apt, tableId: made.tableId, pin: made.pin! };
   }
 
   joinByPin(p: { pin: string; accountId: number; ip: string }): { tableId: string; game: GameId } | { error: 'BAD_PIN' | 'RATE_LIMITED' } {

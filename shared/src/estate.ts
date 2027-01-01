@@ -72,7 +72,12 @@ export type HomeSlot =
   | 'lamp'
   | 'books'
   | 'desk'
-  | 'grill';
+  | 'grill'
+  // 2.2: every game its own place, so they can all stand out at once
+  | 'cards'
+  | 'air'
+  | 'pinball'
+  | 'hoops';
 
 export interface HomeItem {
   id: string;
@@ -85,27 +90,29 @@ export interface HomeItem {
   style: string;
   /** The apartment step it needs to fit (the terrace's and the big pieces'): 1 if absent. */
   tier?: number;
+  /** 2.2: there from the day you get the keys, in every apartment: never bought. */
+  comes?: true;
 }
 
 export const HOME_ITEMS: readonly HomeItem[] = [
   // the living room
-  { id: 'sofa-linen', kind: 'home', slot: 'sofa', name: 'Linen Sofa', price: 8_000 * DOLLAR, about: 'Three seats in oatmeal linen on oak legs.', style: 'linen' },
+  { id: 'sofa-linen', kind: 'home', slot: 'sofa', name: 'Linen Sofa', price: 8_000 * DOLLAR, about: 'Three seats in oatmeal linen on oak legs.', style: 'linen', comes: true },
   { id: 'sofa-velvet', kind: 'home', slot: 'sofa', name: 'Velvet Sectional', price: 45_000 * DOLLAR, about: 'An emerald velvet L, deep enough to sleep on.', style: 'velvet' },
   { id: 'sofa-leather', kind: 'home', slot: 'sofa', name: 'Italian Leather Suite', price: 180_000 * DOLLAR, about: 'Cognac aniline leather, hand-stitched in Milan.', style: 'leather' },
-  { id: 'tv-55', kind: 'home', slot: 'tv', name: '55-inch Television', price: 3_000 * DOLLAR, about: 'A 55-inch panel on a low walnut console.', style: '55' },
+  { id: 'tv-55', kind: 'home', slot: 'tv', name: '55-inch Television', price: 3_000 * DOLLAR, about: 'A 55-inch panel on a low walnut console.', style: '55', comes: true },
   { id: 'tv-85', kind: 'home', slot: 'tv', name: '85-inch OLED Wall', price: 25_000 * DOLLAR, about: 'An 85-inch OLED, wall-hung, with a soundbar.', style: '85' },
   { id: 'tv-cinema', kind: 'home', slot: 'tv', name: 'Cinema Wall', price: 250_000 * DOLLAR, about: 'A 150-inch laser screen and seven speakers behind the walls.', style: 'cinema' },
-  { id: 'rug-wool', kind: 'home', slot: 'rug', name: 'Wool Rug', price: 4_000 * DOLLAR, about: 'Hand-tufted wool in charcoal and cream.', style: 'wool' },
+  { id: 'rug-wool', kind: 'home', slot: 'rug', name: 'Wool Rug', price: 4_000 * DOLLAR, about: 'Hand-tufted wool in charcoal and cream.', style: 'wool', comes: true },
   { id: 'rug-persian', kind: 'home', slot: 'rug', name: 'Antique Persian Rug', price: 90_000 * DOLLAR, about: 'A 19th-century Tabriz in madder red and indigo.', style: 'persian' },
-  { id: 'art-print', kind: 'home', slot: 'art', name: 'Framed Print', price: 2_500 * DOLLAR, about: 'A skyline print in a black frame.', style: 'print' },
+  { id: 'art-print', kind: 'home', slot: 'art', name: 'Framed Print', price: 2_500 * DOLLAR, about: 'A skyline print in a black frame.', style: 'print', comes: true },
   { id: 'art-abstract', kind: 'home', slot: 'art', name: 'Abstract Canvas', price: 60_000 * DOLLAR, about: 'A big canvas of gold leaf and ink, signed.', style: 'abstract' },
   { id: 'art-master', kind: 'home', slot: 'art', name: 'Old Master', price: 8_000_000 * DOLLAR, about: 'A 17th-century oil in a carved gilt frame, lit from above.', style: 'master' },
-  { id: 'plant-fig', kind: 'home', slot: 'plant', name: 'Fiddle-Leaf Fig', price: 400 * DOLLAR, about: 'Six feet of fig in a stoneware pot.', style: 'fig' },
+  { id: 'plant-fig', kind: 'home', slot: 'plant', name: 'Fiddle-Leaf Fig', price: 400 * DOLLAR, about: 'Six feet of fig in a stoneware pot.', style: 'fig', comes: true },
   { id: 'plant-olive', kind: 'home', slot: 'plant', name: 'Olive Tree', price: 6_000 * DOLLAR, about: 'A hundred-year-old olive in a terracotta urn.', style: 'olive' },
   { id: 'chandelier-glass', kind: 'home', slot: 'chandelier', name: 'Glass Pendant Cluster', price: 12_000 * DOLLAR, about: 'Twelve hand-blown globes over the dining table.', style: 'glass' },
   { id: 'chandelier-crystal', kind: 'home', slot: 'chandelier', name: 'Crystal Chandelier', price: 150_000 * DOLLAR, about: 'Bohemian crystal, three tiers, a hundred lights.', style: 'crystal' },
   // eating and drinking
-  { id: 'dining-oak', kind: 'home', slot: 'dining', name: 'Oak Dining Table', price: 6_000 * DOLLAR, about: 'Solid oak for six, with upholstered chairs.', style: 'oak' },
+  { id: 'dining-oak', kind: 'home', slot: 'dining', name: 'Oak Dining Table', price: 6_000 * DOLLAR, about: 'Solid oak for six, with upholstered chairs.', style: 'oak', comes: true },
   { id: 'dining-marble', kind: 'home', slot: 'dining', name: 'Marble Dining Table', price: 70_000 * DOLLAR, about: 'Calacatta marble for ten on a brass base.', style: 'marble' },
   { id: 'kitchen-espresso', kind: 'home', slot: 'kitchen', name: 'Espresso Machine', price: 5_000 * DOLLAR, about: 'A twin-boiler machine in brushed steel.', style: 'espresso' },
   // v7.4: every apartment comes with a tired old kitchen and bathroom; these replace them
@@ -116,13 +123,15 @@ export const HOME_ITEMS: readonly HomeItem[] = [
   { id: 'bar-cart', kind: 'home', slot: 'bar', name: 'Brass Bar Cart', price: 3_500 * DOLLAR, about: 'Two tiers of brass and glass, stocked.', style: 'cart' },
   { id: 'bar-wine', kind: 'home', slot: 'bar', name: 'Wine Wall', price: 200_000 * DOLLAR, about: 'Four hundred bottles behind glass, kept at 55 degrees.', style: 'wine', tier: 2 },
   // the bedroom
-  { id: 'bed-queen', kind: 'home', slot: 'bed', name: 'Queen Bed', price: 5_000 * DOLLAR, about: 'An upholstered queen with white linen.', style: 'queen' },
+  { id: 'bed-queen', kind: 'home', slot: 'bed', name: 'Queen Bed', price: 5_000 * DOLLAR, about: 'An upholstered queen with white linen.', style: 'queen', comes: true },
   { id: 'bed-king', kind: 'home', slot: 'bed', name: 'King Canopy Bed', price: 60_000 * DOLLAR, about: 'A walnut four-poster with a linen canopy.', style: 'canopy' },
   { id: 'bed-round', kind: 'home', slot: 'bed', name: 'Round Velvet Bed', price: 400_000 * DOLLAR, about: 'Nine feet across in crimson velvet, gold rails, silk sheets.', style: 'round' },
   // play
-  { id: 'games-pool', kind: 'home', slot: 'games', name: 'Pool Table', price: 30_000 * DOLLAR, about: 'Eight feet of slate and green baize, cues on the wall.', style: 'pool' },
-  { id: 'games-poker', kind: 'home', slot: 'games', name: 'Poker Table', price: 25_000 * DOLLAR, about: 'Your own felt for ten, a rail of cup holders.', style: 'poker' },
-  { id: 'arcade-cab', kind: 'home', slot: 'arcade', name: 'Arcade Cabinet', price: 9_000 * DOLLAR, about: 'An upright cabinet with a glowing marquee.', style: 'cab' },
+  { id: 'games-pool', kind: 'home', slot: 'games', name: 'Pool Table', price: 30_000 * DOLLAR, about: 'Nine feet of slate and green cloth, cues on the wall. Practise, or play the house or a friend.', style: 'pool' },
+  // 2.2: a card table stands in every apartment; this one goes in its place
+  { id: 'cards-house', kind: 'home', slot: 'cards', name: 'Card Table', price: 2_000 * DOLLAR, about: 'Green cloth and nine chairs. Deal a hand of Hold’em with whoever is over.', style: 'house', comes: true },
+  { id: 'games-poker', kind: 'home', slot: 'cards', name: 'Poker Table', price: 25_000 * DOLLAR, about: 'Midnight-blue cloth, an oxblood rail and brass, in place of the card table.', style: 'poker' },
+  { id: 'arcade-cab', kind: 'home', slot: 'arcade', name: 'Arcade Cabinet', price: 9_000 * DOLLAR, about: 'Neon Runner in its own upright cabinet. Your best goes on the boards.', style: 'cab' },
   { id: 'jukebox', kind: 'home', slot: 'jukebox', name: 'Chrome Jukebox', price: 22_000 * DOLLAR, about: 'Bubble tubes, chrome and a hundred records.', style: 'jukebox' },
   { id: 'piano-grand', kind: 'home', slot: 'piano', name: 'Concert Grand Piano', price: 220_000 * DOLLAR, about: 'Nine feet of ebony by the window.', style: 'ebony' },
   { id: 'piano-white', kind: 'home', slot: 'piano', name: 'White Lacquer Grand', price: 350_000 * DOLLAR, about: 'The same grand in white lacquer, as the stars have them.', style: 'white' },
@@ -143,12 +152,14 @@ export const HOME_ITEMS: readonly HomeItem[] = [
   { id: 'plant-bonsai', kind: 'home', slot: 'plant', name: 'Bonsai on a Plinth', price: 15_000 * DOLLAR, about: 'An eighty-year-old juniper on a walnut stand.', style: 'bonsai' },
   { id: 'bed-platform', kind: 'home', slot: 'bed', name: 'Low Platform Bed', price: 18_000 * DOLLAR, about: 'A low oak platform with a padded headboard and grey linen.', style: 'platform' },
   { id: 'dining-glass', kind: 'home', slot: 'dining', name: 'Glass Dining Table', price: 22_000 * DOLLAR, about: 'Smoked glass for eight on chrome legs, with white leather chairs.', style: 'glass' },
-  { id: 'games-air', kind: 'home', slot: 'games', name: 'Air Hockey Table', price: 12_000 * DOLLAR, about: 'Full size, lit rails, two mallets and a puck.', style: 'air' },
-  { id: 'arcade-pinball', kind: 'home', slot: 'arcade', name: 'Pinball Machine', price: 14_000 * DOLLAR, about: 'A Vegas-themed table with a lit backglass.', style: 'pinball' },
+  { id: 'games-air', kind: 'home', slot: 'air', name: 'Air Hockey Table', price: 12_000 * DOLLAR, about: 'Full size, lit rails, and the house across from you.', style: 'air' },
+  { id: 'arcade-pinball', kind: 'home', slot: 'pinball', name: 'Pinball Machine', price: 14_000 * DOLLAR, about: 'High Roller: bumpers, drop targets and a lit backglass.', style: 'pinball' },
+  // 2.2:
+  { id: 'hoops-machine', kind: 'home', slot: 'hoops', name: 'Hoops Machine', price: 18_000 * DOLLAR, about: 'Lucky Hoops: a minute on the clock and a rack of basketballs.', style: 'hoops' },
   // v1.1: new places to fill
-  { id: 'lamp-arc', kind: 'home', slot: 'lamp', name: 'Arc Floor Lamp', price: 3_200 * DOLLAR, about: 'A steel arc over the sofa on a marble foot.', style: 'arc' },
+  { id: 'lamp-arc', kind: 'home', slot: 'lamp', name: 'Arc Floor Lamp', price: 3_200 * DOLLAR, about: 'A steel arc over the sofa on a marble foot.', style: 'arc', comes: true },
   { id: 'lamp-crystal', kind: 'home', slot: 'lamp', name: 'Crystal Floor Lamp', price: 28_000 * DOLLAR, about: 'Tiers of cut crystal on a gilt stem.', style: 'crystal' },
-  { id: 'books-oak', kind: 'home', slot: 'books', name: 'Oak Bookcase', price: 7_000 * DOLLAR, about: 'Five shelves of oak, filled.', style: 'oak' },
+  { id: 'books-oak', kind: 'home', slot: 'books', name: 'Oak Bookcase', price: 7_000 * DOLLAR, about: 'Five shelves of oak, filled.', style: 'oak', comes: true },
   { id: 'books-library', kind: 'home', slot: 'books', name: 'Library Wall', price: 85_000 * DOLLAR, about: 'Walnut shelves to the ceiling, a rolling brass ladder and first editions.', style: 'library', tier: 2 },
   { id: 'desk-writing', kind: 'home', slot: 'desk', name: 'Writing Desk', price: 9_000 * DOLLAR, about: 'A walnut desk by the window with a brass lamp.', style: 'writing' },
   { id: 'desk-exec', kind: 'home', slot: 'desk', name: 'Executive Desk', price: 48_000 * DOLLAR, about: 'Black lacquer and leather, three screens and a leather chair.', style: 'exec' },
@@ -175,8 +186,8 @@ export const SLOT_NAMES: Record<HomeSlot, string> = {
   bar: 'Bar',
   aquarium: 'Aquarium',
   piano: 'Piano',
-  games: 'Games table',
-  arcade: 'Arcade',
+  games: 'Pool table',
+  arcade: 'Arcade cabinet',
   jukebox: 'Jukebox',
   safe: 'Safe',
   trophy: 'Trophy case',
@@ -189,6 +200,10 @@ export const SLOT_NAMES: Record<HomeSlot, string> = {
   books: 'Bookcase',
   desk: 'Desk',
   grill: 'Grill',
+  cards: 'Poker table',
+  air: 'Air hockey',
+  pinball: 'Pinball',
+  hoops: 'Hoops',
 };
 
 /**
@@ -205,7 +220,7 @@ export const BUILT_IN: ReadonlySet<HomeSlot> = new Set(['kitchen', 'bath']);
  * hangs on or is set into a wall stays where it is): where each stands, in cm, and which way it
  * faces (a yaw byte, 256 to a turn, 0 facing +z).
  */
-export const MOVABLE: ReadonlySet<HomeSlot> = new Set(['sofa', 'bed', 'dining', 'games', 'arcade', 'jukebox', 'piano', 'plant', 'sculpture', 'telescope', 'lamp', 'books', 'desk', 'grill', 'bar']);
+export const MOVABLE: ReadonlySet<HomeSlot> = new Set(['sofa', 'bed', 'dining', 'games', 'arcade', 'jukebox', 'piano', 'plant', 'sculpture', 'telescope', 'lamp', 'books', 'desk', 'grill', 'bar', 'cards', 'air', 'pinball', 'hoops']);
 
 export interface HomePlace {
   x: number;
@@ -224,13 +239,16 @@ export function placeOk(p: HomePlace): boolean {
   return p.x <= B.flatX1 || (p.z >= B.terraceZ0 && p.z <= B.terraceZ1);
 }
 
+/** Whether a piece is there to be put out: bought, or one every apartment comes with. */
+export const hasPiece = (h: HomeItem, owned: ReadonlySet<string>): boolean => h.comes === true || owned.has(h.id);
+
 /**
  * The piece that stands in a slot: none if it was picked up (STOWED), the one picked (if still
  * owned), else the dearest owned that the apartment's step allows, else null (the slot is empty).
  */
 export function pieceIn(slot: HomeSlot, owned: ReadonlySet<string>, tier: number, picked: string | null): HomeItem | null {
   if (picked === STOWED && !BUILT_IN.has(slot)) return null;
-  const fits = HOME_ITEMS.filter((h) => h.slot === slot && owned.has(h.id) && (h.tier ?? 1) <= tier);
+  const fits = HOME_ITEMS.filter((h) => h.slot === slot && hasPiece(h, owned) && (h.tier ?? 1) <= tier);
   const chosen = picked ? fits.find((h) => h.id === picked) : undefined;
   if (chosen) return chosen;
   return fits.reduce<HomeItem | null>((best, h) => (!best || h.price > best.price ? h : best), null);

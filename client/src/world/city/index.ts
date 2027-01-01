@@ -86,6 +86,8 @@ export interface CityFloor {
   casino: THREE.Object3D[];
   /** Sit-anywhere: more seats (a zone's, once it's built), and getting up (the server moved you). */
   addSeats(seats: Seatable[]): void;
+  /** 2.2: the seats whose ids start with `prefix` are these now (an apartment's, as it's furnished). */
+  swapSeats(prefix: string, seats: readonly Seatable[]): void;
   standUp(): void;
   /** At a table (the elevator won't go, and a move from the server waits for the app). */
   seated(): boolean;
@@ -333,15 +335,15 @@ export class City {
    * Whether someone at (x, z) could be seen from the camera: in the zone you're in and in view.
    * In the casino the floor's own doorway culling says the rest (`inCasino`).
    */
+  /** Whether somebody at (cm) is on the floor you're on; in the apartments, in the same one as you (v7.1). */
+  private isHere(at: { x: number; z: number }, apt: number | null | undefined): boolean {
+    if ((zoneOf(at.x, at.z) ?? 'casino') !== this.zone) return false;
+    return this.zone !== 'home' || (apt != null && apt === (this.link?.you?.apt ?? this.apt?.id));
+  }
+
   sees(x: number, z: number, inCasino: (x: number, z: number) => boolean, id?: number): boolean {
-    const zone = zoneOf(x * 100, z * 100) ?? 'casino';
-    if (zone !== this.zone) return false;
-    // v7.1: in the apartments, only whoever is in the same one as you
-    if (zone === 'home') {
-      const theirs = id !== undefined ? this.link?.players.get(id)?.info?.apt : undefined;
-      if (theirs == null || theirs !== (this.link?.you?.apt ?? this.apt?.id)) return false;
-    }
-    if (zone === 'casino') return inCasino(x, z);
+    if (!this.isHere({ x: x * 100, z: z * 100 }, id !== undefined ? this.link?.players.get(id)?.info?.apt : null)) return false;
+    if (this.zone === 'casino') return inCasino(x, z);
     const b = this.body;
     b.min.set(x - 0.45, 0, z - 0.45);
     b.max.set(x + 0.45, 2.7, z + 0.45);
@@ -360,10 +362,7 @@ export class City {
     // everyone in this zone, you first: the doors' sensors, the traffic
     this.people.length = 0;
     this.people.push({ x: p.x, z: p.z });
-    for (const r of this.link?.players.values() ?? []) {
-      if (!r.last) continue;
-      if ((zoneOf(r.last.x, r.last.z) ?? 'casino') === this.zone) this.people.push({ x: r.last.x / 100, z: r.last.z / 100 });
-    }
+    for (const r of this.link?.players.values() ?? []) if (r.last && this.isHere(r.last, r.info?.apt)) this.people.push({ x: r.last.x / 100, z: r.last.z / 100 });
     this.bank.update(dt, this.people);
     const z = this.zones.get(this.zone);
     const me = !this.ride && f.player.isEnabled && this.onFoot() ? this.people[0]! : null;
@@ -617,17 +616,35 @@ export class City {
       },
       () => true,
       // v7.1: the apartments: choose whose floor
-      (done) => {
-        this.onApts = (list) => {
-          this.onApts = null;
-          done(list, this.link?.you?.id ?? null);
-        };
-        if (!this.link?.send({ t: 'apts' })) done([], null);
-      },
+      (done) => this.residents((list) => done(list, this.link?.you?.id ?? null)),
       (apt) => (this.aptWanted = apt),
       () => (this.homeTier() > 0 ? (this.link?.you?.id ?? null) : null),
+      {
+        in: this.zone === 'home' ? (this.apt?.id ?? null) : null,
+        first: this.visiting,
+        there: (apt) => [...(this.link?.players.values() ?? [])].filter((r) => r.info?.apt === apt).length,
+      },
     );
+    this.visiting = null;
   }
+
+  /** v7.1: who lives in the tower, and on which floors. */
+  residents(done: (list: { id: number; name: string; floor: number }[]) => void): void {
+    this.onApts = (list) => {
+      this.onApts = null;
+      this.floorsOfApts.clear();
+      for (const r of list) this.floorsOfApts.set(r.id, r.floor);
+      done(list);
+    };
+    if (!this.link?.send({ t: 'apts' })) done([]);
+  }
+  private readonly floorsOfApts = new Map<number, number>();
+
+  /** 2.2: off to somebody's apartment: the next elevator you take offers it first. */
+  visit(apt: number): void {
+    this.visiting = apt;
+  }
+  private visiting: number | null = null;
 
   /** v7: how far your apartment is done (0: none) (the app sets it). */
   homeTier: () => number = () => 0;
@@ -640,7 +657,7 @@ export class City {
 
   /** The cars' display and glass as they stand at a floor. */
   private atFloor(zone: ZoneId): void {
-    displayAt(zone);
+    displayAt(zone, zone === 'home' ? this.apt?.floor : undefined);
     glassAt(0, 0, zone, zone, 0);
   }
 
@@ -650,13 +667,16 @@ export class City {
     const from = this.zone;
     const p = f.player.position;
     const cam = this.deps.camera;
-    const [a, b] = [floorOf(from).level, floorOf(to).level];
+    // (2.2: from one apartment straight to another: by their own floors)
+    const next = from === 'home' && to === 'home';
+    const here = this.apt?.floor ?? floorOf('home').level;
+    const [a, b] = next ? [here, this.floorsOfApts.get(this.aptWanted ?? -1) ?? here + 1] : [floorOf(from).level, floorOf(to).level];
     f.player.setEnabled(false);
     this.back = null;
     this.bank.held = car;
     this.sounds.doors();
     pressed(from, to);
-    displayGoing(a, to, Math.sign(b - a));
+    displayGoing(a, to, Math.sign(b - a), next);
     const ride: Ride = {
       phase: 'closing',
       from,
@@ -681,7 +701,7 @@ export class City {
 
   /** The place in a car that nobody here has taken. */
   private place(car: number): number {
-    const others = [...(this.link?.players.values() ?? [])].filter((r) => r.last).map((r) => ({ x: r.last!.x / 100, z: r.last!.z / 100 }));
+    const others = [...(this.link?.players.values() ?? [])].filter((r) => r.last && this.isHere(r.last, r.info?.apt)).map((r) => ({ x: r.last!.x / 100, z: r.last!.z / 100 }));
     return freePlace(this.bank, car, this.floor!.player.view === 'first' ? EYES_Y : null, this.deps.camera, others);
   }
 
@@ -715,7 +735,7 @@ export class City {
     } else if (r.phase === 'moving') {
       const v = r.travel;
       v.update(dt, r.placed);
-      displayGoing(v.level, r.to, v.dir);
+      displayGoing(v.level, r.to, v.dir, r.from === r.to);
       glassAt(v.rise, v.v, r.from, r.to, v.done);
       r.hum?.pace(v.v / FAST);
       // at speed: the floors change places, under a picture of the car as it is
@@ -905,6 +925,11 @@ export class City {
   /** v1.1: the materials the zones are built from (a piece carried about your apartment is built from them). */
   get mats(): Mats {
     return this.deps.mats;
+  }
+
+  /** 2.2: where you can sit in the apartment, as it stands now. */
+  seatsAtHome(): void {
+    this.floor?.swapSeats('apt', this.homeInterior()?.seats ?? []);
   }
 
   /** v7: your apartment's interior, once its floor is built (the app furnishes it). */

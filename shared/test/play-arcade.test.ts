@@ -23,11 +23,11 @@ describe('the arcade machines', () => {
     expect(s.p).toBeNull();
   });
 
-  it('the machine in an apartment is the one that was bought, and its table for air hockey another', () => {
-    const s = freshArcade('apt:4:arcade');
-    arcadeAct(s, { k: 'join', g: 'pinball' }, ctx(1, 0));
-    expect(s.g).toBe('pinball');
-    expect(freshArcade('apt:4:air').g).toBe('air');
+  it('the machines in an apartment are the same as the arcade’s', () => {
+    expect(['cab', 'pin', 'hoop', 'air'].map((k) => freshArcade(`apt:4:${k}`).g)).toEqual(['runner', 'pinball', 'hoops', 'air']);
+    const s = freshArcade('apt:4:pin');
+    arcadeAct(s, { k: 'join' }, ctx(1, 0));
+    expect(s.p).toMatchObject({ id: 1 });
   });
 });
 

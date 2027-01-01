@@ -21,9 +21,11 @@ export interface ArcadeState {
 const PACE: Record<'runner' | 'pinball', [number, number]> = { runner: [1500, 600], pinball: [70_000, 3500] };
 export const BOARD_OF: Partial<Record<Machine, string>> = { runner: 'arcade', pinball: 'pinball', hoops: 'hoops' };
 
-/** Which machine a station is: by its id on the lanes floor, by what was bought in an apartment. */
+const KINDS: Record<string, Machine> = { cab: 'runner', pin: 'pinball', hoop: 'hoops', air: 'air' };
+/** Which machine a station is, on the lanes floor (`pin:2`) or in an apartment (`apt:12:pin`). */
 export function machineOf(at: string): Machine | null {
-  return at.startsWith('cab:') ? 'runner' : at.startsWith('pin:') ? 'pinball' : at.startsWith('hoop:') ? 'hoops' : at.startsWith('air:') || at.endsWith(':air') ? 'air' : null;
+  const [a, , b] = at.split(':');
+  return KINDS[a === 'apt' ? (b ?? '') : a!] ?? null;
 }
 
 export const freshArcade = (at: string): ArcadeState => ({ p: null, g: machineOf(at) ?? 'runner', at: 0, v: 0, last: 0 });
@@ -39,8 +41,6 @@ export interface ArcadeCtx {
 export function arcadeAct(s: ArcadeState, m: PlayMsg, c: ArcadeCtx): string | null {
   if (m.k === 'join') {
     if (s.p && s.p.id !== c.id) return `${s.p.name} is on this one.`;
-    // (an apartment's cabinet is whichever one was bought)
-    if (m.g === 'runner' || m.g === 'pinball') s.g = s.g === 'hoops' || s.g === 'air' ? s.g : m.g;
     s.p = { id: c.id, name: c.name };
     s.at = s.v = s.last = 0;
     return null;

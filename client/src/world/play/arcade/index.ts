@@ -39,6 +39,23 @@ export function buildMachines(add: Add, cabs: readonly Cab[], high: boolean): Fa
   return faces;
 }
 
+/** The machines' faces on their own, where nobody plays them (a store's, one being carried). */
+export function artMesh(cabs: readonly Omit<Cab, 'at'>[], high: boolean): { mesh: THREE.Mesh; dispose(): void } {
+  const art = artSheet(high);
+  const mat = new THREE.MeshBasicMaterial({ map: art.texture, vertexColors: true });
+  mat.name = 'own-arcade-art';
+  const mesh = new THREE.Mesh(buildMachines(() => {}, cabs.map((c) => ({ at: '', ...c })), high).geometry(), mat);
+  void signFonts().then(() => art.redraw());
+  return {
+    mesh,
+    dispose() {
+      mesh.geometry.dispose();
+      mat.dispose();
+      art.texture.dispose();
+    },
+  };
+}
+
 export class Arcade implements Game {
   private readonly bays: Bay[] = [];
   private readonly slots: Slot[];
@@ -140,7 +157,7 @@ export class Arcade implements Game {
   }
 
   private join(c: Slot): void {
-    if (this.host.send(c.at, c.at.startsWith('apt:') ? { k: 'join', g: c.g } : { k: 'join' })) this.joining = { at: c.at, until: this.host.now() + 4000 };
+    if (this.host.send(c.at, { k: 'join' })) this.joining = { at: c.at, until: this.host.now() + 4000 };
   }
 
   private start(bay: Bay, c: Slot): void {
