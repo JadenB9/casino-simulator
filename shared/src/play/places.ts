@@ -79,5 +79,7 @@ export function placeOfPlay(at: string): PlayPlace | null {
   if (at === 'slide:1') return { zone: 'pool', x: (TOWER.x0 + TOWER.x1) / 2, z: (TOWER.z0 + TOWER.z1) / 2, reach: 5 };
   if (at === 'board:1') return { zone: 'pool', x: BOARD.x, z: 62, reach: 6 };
   if (at === 'ball:1') return { zone: 'pool', x: (POOL.x0 + POOL.x1) / 2, z: (POOL.z0 + POOL.z1) / 2, reach: 15 };
+  // (the whole of its floor: you're heard all the way round the track)
+  if (at === 'kart:track') return { zone: 'karts', x: -221, z: -87, reach: 70 };
   return null;
 }

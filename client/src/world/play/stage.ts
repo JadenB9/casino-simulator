@@ -309,6 +309,8 @@ export class Stage {
     if (down) {
       const b = [...this.row.querySelectorAll<HTMLButtonElement>('button[data-code]')].find((x) => x.dataset.code === e.code && !x.disabled);
       b?.click();
+      // (it closed the card: the same press mustn't do something on the floor too, like open the chat)
+      if (this.closed) return e.stopPropagation();
     }
     this.onKey?.(e.code, down);
   };

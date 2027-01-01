@@ -59,6 +59,12 @@ export interface Order {
   item: string;
 }
 
+/** Another player as the floor's socket knows them: where they are at a server time (cm, yaw byte), what they drive. */
+export interface Seen {
+  track?: { at(t: number): { x: number; z: number; r: number } | null };
+  info?: { car?: string | null; name?: string };
+}
+
 /** What a game gets to work with. */
 export class PlayHost {
   readonly sounds: PlaySounds;
@@ -74,9 +80,9 @@ export class PlayHost {
       send: (msg: FloorClientMsg) => boolean;
       me: () => number;
       character: (id: number) => Person | undefined;
+      others: () => ReadonlyMap<number, Seen> | undefined;
       nameOf: (id: number) => string;
       link: () => boolean;
-      others: () => Iterable<number>;
       app: () => LifeApp | null;
       say: (root: THREE.Object3D, text: string, role: string) => void;
     },
@@ -101,6 +107,10 @@ export class PlayHost {
   }
   get calm(): boolean {
     return calm();
+  }
+  /** Another player, if they're on the floor. */
+  other(id: number): Seen | undefined {
+    return this.d.others()?.get(id);
   }
   now(): number {
     return serverNow();
@@ -135,7 +145,7 @@ export class PlayHost {
   /** Everyone connected, you first; `body` says who of them is drawn. */
   *everyone(): Iterable<number> {
     yield this.me;
-    yield* this.d.others();
+    yield* this.d.others()?.keys() ?? [];
   }
 
   /** The app's menus and your hand (null on the dev floor). */

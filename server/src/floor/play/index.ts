@@ -27,6 +27,11 @@ export interface Act<S> {
   rnd: () => number;
   emit: (e: PlayEvent) => void;
   score: (board: string, id: number, v: number) => void;
+  /** What the player drives (a kart), and a way to change that, to set what they drive down somewhere, and to move them on foot (metres, rotation.y). */
+  riding: string | null;
+  car: (id: number, car: string | null) => void;
+  put: (id: number, x: number, z: number, yaw: number) => void;
+  stand: (id: number, x: number, z: number, yaw: number) => void;
 }
 
 /** One kind of thing to play. */
@@ -37,6 +42,8 @@ export interface Station<S = unknown> {
   act(c: Act<S>, m: PlayMsg): string | null;
   /** Someone left the floor (or the apartment): true if that changed anything. */
   left?(c: Act<S>): boolean;
+  /** Someone who is at it is somewhere else now: nothing came of it, something worth keeping, or news for everyone. */
+  moved?(c: Act<S>): 'same' | 'save' | 'tell';
   /** Nothing of it is worth keeping or telling (an empty lane). */
   idle(s: S): boolean;
 }
@@ -47,6 +54,10 @@ interface Deps {
   /** Everyone connected, where they are. */
   standing: () => { ws: WebSocket; att: FloorAtt }[];
   send: (ws: WebSocket, msg: FloorServerMsg) => void;
+  /** Into a kart or out of it; what they drive set down somewhere; the player moved on foot (cm, yaw byte). */
+  car: (id: number, car: string | null) => void;
+  put: (id: number, x: number, z: number, r: number) => void;
+  stand: (id: number, x: number, z: number, r: number) => void;
 }
 
 /** Someone whose connection drops keeps their place in a game this long. */
@@ -91,12 +102,24 @@ export class Play {
   /** What's going on at everything on the floor (or in the apartment) this player is on. */
   greet(ws: WebSocket, att: FloorAtt): void {
     const zone = zoneOf(att.x, att.z);
+    this.quiet(Date.now());
     const list = this.d.sql
       .exec<{ at: string; s: string }>(`SELECT at, s FROM plays`)
       .toArray()
       .filter((r) => this.zoneFor(r.at) === zone && (zone !== 'home' || r.at.startsWith(`apt:${att.apt}:`)))
       .map((r) => ({ at: r.at, s: JSON.parse(r.s) as unknown }));
     this.d.send(ws, { t: 'plays', list });
+  }
+
+  /**
+   * The object slept, and the wait for someone who had dropped went with it: when nothing has come
+   * of what they play for that long and they aren't here, they've left.
+   */
+  private quiet(now: number): void {
+    if (this.swept) return;
+    const here = new Set(this.d.standing().map((s) => s.att.accountId));
+    const last = new Map(this.d.sql.exec<{ at: string; t: number }>(`SELECT at, t FROM plays`).toArray().map((r) => [r.at, r.t]));
+    for (const [id, all] of [...this.busy]) if (!here.has(id) && [...all].every((at) => now - (last.get(at) ?? 0) > GRACE_MS)) this.left(id, '', now);
   }
 
   /** Off this floor (the elevator, the door, a closed tab): out of everything they were playing here. */
@@ -118,7 +141,8 @@ export class Play {
 
   /** A connection closed: if they aren't back in a while, they've left. */
   closing(ws: WebSocket): void {
-    const att = this.d.standing().find((s) => s.ws === ws)?.att;
+    // (asked of the connection itself: a closed one isn't among those standing any more)
+    const att = ws.deserializeAttachment() as FloorAtt | null;
     if (!att || !this.busy.get(att.accountId)?.size) return;
     const { accountId, name } = att;
     setTimeout(() => {
@@ -134,6 +158,17 @@ export class Play {
     for (const at of all) {
       const gone = this.zoneFor(at) !== zone || (zone === 'home' && !at.startsWith(`apt:${att.apt}:`));
       if (gone) return this.left(att.accountId, att.name, now);
+    }
+    // (on a track where you are is what you do)
+    for (const at of all) {
+      const st = STATIONS.find((s) => s.fits(at));
+      if (!st?.moved) continue;
+      const ev: PlayEvent[] = [];
+      const c = this.act(at, att.accountId, att.name, now, att, (e) => ev.push(e));
+      const heard = st.moved(c);
+      if (heard === 'same') continue;
+      this.save(at, c.s, st.idle(c.s), now);
+      if (heard === 'tell') this.tell(at, att.accountId, ev, c.s);
     }
   }
 
@@ -170,7 +205,8 @@ export class Play {
   // --- the book ------------------------------------------------------------------------------------
 
   private act(at: string, id: number, name: string, now: number, att: FloorAtt | null, emit: (e: PlayEvent) => void): Act<unknown> {
-    const names = new Map(this.d.standing().map((s) => [s.att.accountId, s.att.name]));
+    const nameOf = (who: number) => (who === id ? name : (this.d.standing().find((s) => s.att.accountId === who)?.att.name ?? name));
+    const cm = (f: (who: number, x: number, z: number, r: number) => void) => (who: number, x: number, z: number, yaw: number) => f(who, Math.round(x * 100), Math.round(z * 100), Math.round((yaw / (Math.PI * 2)) * 256) & 255);
     return {
       at,
       s: this.state(at),
@@ -181,7 +217,11 @@ export class Play {
       pos: { x: (att?.x ?? 0) / 100, z: (att?.z ?? 0) / 100 },
       rnd: this.d.rnd,
       emit,
-      score: (board, who, v) => this.score(board, who, names.get(who) ?? name, v, now),
+      score: (board, who, v) => this.score(board, who, nameOf(who), v, now),
+      riding: att?.car ?? null,
+      car: this.d.car,
+      put: cm(this.d.put),
+      stand: cm(this.d.stand),
     };
   }
 

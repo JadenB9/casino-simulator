@@ -6,6 +6,7 @@ import { freshPool, poolAct, poolLeave, type PoolCtx, type PoolState } from '../
 import { arcadeAct, arcadeLeave, freshArcade, type ArcadeCtx, type ArcadeState } from '../../../../shared/src/play/arcade.ts';
 import { ballAct, boardAct, boardLeave, freshBall, freshBoard, freshSlide, slideAct, type BallState, type BoardState, type SlideState } from '../../../../shared/src/play/deck.ts';
 import { freshMusic, freshPiano, freshTank, freshTv, musicAct, pianoAct, pianoLeave, tankAct, tvAct, type MusicState, type PianoState, type TankState, type TvState } from '../../../../shared/src/play/home.ts';
+import { KART_AT, freshKarts, kartAct, kartLeave, kartMoved, type KartCtx, type KartState } from '../../../../shared/src/play/karts.ts';
 import type { Act, Station } from './index.ts';
 
 const laneCtx = (c: Act<LaneState>): LaneCtx => ({ id: c.id, name: c.name, now: c.now, rnd: c.rnd, emit: c.emit, score: (id, pins) => c.score('bowl', id, pins) });
@@ -58,4 +59,28 @@ const music: Station<MusicState> = { fits: thing('music'), fresh: freshMusic, ac
 const piano: Station<PianoState> = { fits: thing('piano'), fresh: freshPiano, act: (c, m) => pianoAct(c.s, m, c), left: (c) => pianoLeave(c.s, c), idle: (s) => s.p === null };
 const tank: Station<TankState> = { fits: thing('tank'), fresh: freshTank, act: (c, m) => tankAct(c.s, m, c), idle: () => false };
 
-export const STATIONS: readonly Station[] = [lanes as Station, tables as Station, machines as Station, board as Station, slide as Station, ball as Station, tv as Station, music as Station, piano as Station, tank as Station];
+const kartCtx = (c: Act<KartState>): KartCtx => ({
+  id: c.id,
+  name: c.name,
+  now: c.now,
+  riding: c.riding,
+  pos: c.pos,
+  rnd: c.rnd,
+  emit: c.emit,
+  score: (id, ms) => c.score('kart', id, ms),
+  car: c.car,
+  put: c.put,
+  stand: c.stand,
+});
+
+const karts: Station<KartState> = {
+  fits: (at) => at === KART_AT,
+  fresh: freshKarts,
+  act: (c, m) => kartAct(c.s, m, kartCtx(c)),
+  left: (c) => kartLeave(c.s, kartCtx(c)),
+  moved: (c) => kartMoved(c.s, kartCtx(c)),
+  // (kept: the house's drivers go by when the last of you went)
+  idle: () => false,
+};
+
+export const STATIONS: readonly Station[] = [lanes as Station, tables as Station, machines as Station, board as Station, slide as Station, ball as Station, tv as Station, music as Station, piano as Station, tank as Station, karts as Station];

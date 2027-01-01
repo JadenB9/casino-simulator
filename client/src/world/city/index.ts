@@ -43,7 +43,7 @@ import type { ZonePlan } from './map.ts';
 import type { CharacterFactory } from '../contract.ts';
 import type { Person } from '../characters.ts';
 import type { FloorLife } from '../life/index.ts';
-import { PlayFloor, PlayHost } from '../play/index.ts';
+import { PlayFloor, PlayHost, type Seen } from '../play/index.ts';
 
 export { LIFTS } from '../../../../shared/src/lifts.ts';
 export { GROUND, ROOF, VALET_STAND, PICKUP, ENTRANCES, stalls } from './plan.ts';
@@ -52,7 +52,7 @@ export { GROUND, ROOF, VALET_STAND, PICKUP, ENTRANCES, stalls } from './plan.ts'
 export interface CityLink {
   send(msg: FloorClientMsg): boolean;
   subscribe(fn: (msg: FloorServerMsg) => void): () => void;
-  readonly players: ReadonlyMap<number, { last: { x: number; z: number } | null; info?: { apt?: number | null; name?: string } }>;
+  readonly players: ReadonlyMap<number, Seen & { last: { x: number; z: number } | null; info?: { apt?: number | null; name?: string } }>;
   readonly you?: { id: number; apt?: number | null } | null;
 }
 
@@ -245,9 +245,9 @@ export class City {
       send,
       me: () => this.link?.you?.id ?? 0,
       character: (id) => floor.character(id),
+      others: () => this.link?.players,
       nameOf: (id) => (id === this.link?.you?.id ? 'You' : (this.link?.players.get(id)?.info?.name ?? 'Someone')),
       link: () => this.link !== null,
-      others: () => this.link?.players.keys() ?? [],
       app: () => floor.life.app,
       say: (root, text, role) => void floor.life.speech.say(root, text, role),
     });

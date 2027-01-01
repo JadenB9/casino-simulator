@@ -485,9 +485,17 @@ export class Person implements Character {
     this.setLook(look);
   }
 
+  /** 2.2: in a kart, a helmet on (floors/karts/): the hair tucked in under it, no hat, and your ride left behind. */
+  set inKart(on: boolean) {
+    if (on === this.kart) return;
+    this.kart = on;
+    this.setLook(this.look);
+  }
+  private kart = false;
+
   setLook(look: Look): void {
     this.look = look = clad(look);
-    this.mountRide(look.ride);
+    this.mountRide(this.kart ? undefined : look.ride);
     this.shape();
     const key = `${look.body}/${look.outfit}`;
     if (key === this.shownKey) {
@@ -2049,12 +2057,12 @@ export class Person implements Character {
     if (!tpl) return;
     setTints(this.tints, this.look);
     this.dressUp(tpl);
-    this.wear.dress(this.look, tpl, this.model!, this.mesh!, this.mixer);
+    this.wear.dress(this.kart ? { ...this.look, hat: undefined } : this.look, tpl, this.model!, this.mesh!, this.mixer);
   }
 
   /** This character's own two materials: made again when what goes on them changes (special clothes, hair tucked under a hat). */
   private dressUp(tpl: Template): void {
-    const cut = this.wear.cut(this.look, tpl);
+    const cut = this.wear.cut(this.look, tpl, this.kart);
     const body = [...cut.body, ...(this.finish ? [this.finish.body] : [])];
     const head = [...cut.head, ...(this.finish ? [this.finish.head] : [])];
     const key = `${this.shownKey}|${this.factory.level}|${[...body, ...head].map((p) => p.key).join('|')}`;
