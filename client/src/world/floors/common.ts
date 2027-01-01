@@ -265,6 +265,8 @@ export class RecordWall {
     private readonly title: string,
     private readonly tint: string,
     at: { x: number; y: number; z: number; ry: number; w: number },
+    /** The frame's colour, and the board's. */
+    private readonly back: readonly [string, string] = ['#080c18', '#101830'],
   ) {
     [this.c, this.g] = canvas(1024, 640);
     this.tex = textureOf(this.c);
@@ -297,9 +299,9 @@ export class RecordWall {
     const { g, c } = this;
     const W = c.width;
     const H = c.height;
-    g.fillStyle = '#080c18';
+    g.fillStyle = this.back[0];
     g.fillRect(0, 0, W, H);
-    g.fillStyle = '#101830';
+    g.fillStyle = this.back[1];
     g.fillRect(14, 14, W - 28, H - 28);
     g.textBaseline = 'middle';
     g.textAlign = 'center';

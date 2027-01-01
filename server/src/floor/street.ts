@@ -7,6 +7,7 @@
 // hears it. Who's hurt? Nobody: a hit knocks someone down for a moment. The law hears the shots
 // fired in the casino (law.ts `shot`), whoever they hit.
 
+import { kartNo } from '../../../shared/src/play/karts.ts';
 import type { FloorServerMsg } from '../../../shared/src/protocol.ts';
 import { carItem } from '../../../shared/src/items.ts';
 import { gunItem, shotTarget } from '../../../shared/src/arms.ts';
@@ -49,7 +50,8 @@ export class Street {
       return;
     }
     if (car === null) {
-      if (!a.car) return;
+      // (2.2: a kart goes back through the track's own rules: play/)
+      if (!a.car || kartNo(a.car)) return;
       // v7.1: nothing is left on the street: the valet takes it back to the garage
       p.setCar(a.accountId, null, null);
       return;

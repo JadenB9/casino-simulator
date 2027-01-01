@@ -1,0 +1,64 @@
+/* 2.2: The Speedway: what you see while you drive a kart (hud.ts), and the cards to choose and to finish on. */
+.kart-hud { position: fixed; inset: 0; z-index: 12; pointer-events: none; }
+.kart-hud.off { display: none; }
+.kart-board { position: absolute; left: 50%; top: calc(var(--below-hud) + 4px); transform: translateX(-50%); display: flex; align-items: center; gap: 18px; padding: 7px 18px 8px; white-space: nowrap; }
+.kart-place { font: 800 26px var(--brand); color: var(--ink-hi); font-variant-numeric: tabular-nums; padding-right: 18px; border-right: 1px solid var(--line-strong); }
+.kart-mid { display: grid; justify-items: center; min-width: 78px; }
+.kart-lap-n { font-size: 13px; color: var(--ink-2); }
+.kart-lap { font: 700 24px var(--ui); font-variant-numeric: tabular-nums; color: var(--ink-hi); line-height: 1.1; }
+.kart-times { display: grid; gap: 1px; font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.kart-times span { display: flex; justify-content: space-between; gap: 10px; }
+.kart-times b { font-weight: 600; color: var(--ink); }
+.kart-dash { position: absolute; left: 16px; bottom: max(18px, env(safe-area-inset-bottom)); display: grid; justify-items: center; gap: 5px; padding: 8px 18px 11px; }
+.kart-speed { display: flex; align-items: baseline; gap: 6px; }
+.kart-speed-n { font: 700 34px var(--ui); font-variant-numeric: tabular-nums; color: var(--ink-hi); line-height: 1; min-width: 42px; text-align: right; }
+.kart-unit { font-size: 14px; color: var(--ink-2); }
+.kart-bar { width: 100%; height: 5px; border-radius: 3px; background: var(--line-strong); overflow: hidden; }
+.kart-bar i { display: block; height: 100%; width: 100%; transform: scaleX(0); transform-origin: left; background: linear-gradient(90deg, #b4f52b 55%, #ff6a1c); }
+.kart-buttons { display: flex; gap: 8px; margin-top: 4px; }
+.kart-btn { pointer-events: auto; min-height: 36px; white-space: nowrap; }
+.kart-big { position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%) scale(1.25); font: 800 clamp(64px, 15vw, 150px) var(--brand); color: #fff; text-shadow: 0 4px 0 rgba(8, 10, 12, 0.5), 0 10px 44px rgba(8, 10, 12, 0.6); opacity: 0; transition: opacity 0.18s, transform 0.3s var(--ease); white-space: nowrap; }
+.kart-big.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.kart-big.go { color: #b4f52b; }
+.kart-big.good { color: #ffe27a; font-size: clamp(38px, 8.5vw, 88px); }
+.kart-say { position: absolute; left: 50%; top: calc(var(--below-hud) + 76px); transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 6px 14px; border-radius: 9px; background: rgba(var(--shade-rgb), 0.82); color: var(--ink-hi); font-size: 15px; text-align: center; opacity: 0; transition: opacity 0.25s; }
+.kart-say.on { opacity: 1; }
+
+/* the cards */
+.kart-pick { display: grid; gap: 5px; min-width: 0; }
+.kart-pick > span { font-size: 14px; color: var(--ink-2); }
+.kart-pick > div { display: flex; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; }
+.kart-pick button { flex: 1 1 auto; min-width: 38px; min-height: 38px; padding: 0 11px; border: 0; border-left: 1px solid var(--line); background: none; color: var(--ink-2); font: 500 15px var(--ui); cursor: pointer; }
+.kart-pick button:first-child { border-left: 0; }
+.kart-pick button:hover { color: var(--ink-hi); }
+.kart-pick button[aria-checked='true'] { background: #b4f52b; color: #14170c; font-weight: 700; }
+.kart-go { flex: 1 1 auto; min-height: 48px; }
+.kart-card { padding: 12px 16px 14px; width: min(430px, calc(100vw - 24px)); }
+.kart-card h3 { margin: 0 0 8px; font: 800 26px var(--brand); color: var(--ink-hi); text-align: center; }
+.kart-card table { width: 100%; border-collapse: collapse; font-size: 16px; font-variant-numeric: tabular-nums; }
+.kart-card td { padding: 6px 8px; border-top: 1px solid var(--line); color: var(--ink); }
+.kart-card td:first-child { width: 48px; color: var(--ink-2); font-weight: 700; }
+.kart-card td:last-child { text-align: right; }
+.kart-card tr.you td { background: rgba(180, 245, 43, 0.14); color: var(--ink-hi); font-weight: 700; }
+
+@media (max-width: 640px) {
+  .kart-board { top: calc(env(safe-area-inset-top) + 62px); gap: 12px; padding: 6px 12px 7px; }
+  .kart-place { font-size: 20px; padding-right: 12px; }
+  .kart-lap { font-size: 20px; }
+  .kart-times { font-size: 13px; }
+  .kart-say { top: calc(env(safe-area-inset-top) + 130px); width: max-content; }
+}
+@media (pointer: coarse) { .kart-btn .key { display: none; } .kart-btn { min-height: 44px; } }
+/* (with a thumb on the stick at the left, the speed and the buttons go to the right) */
+@media (pointer: coarse) and (max-width: 950px) {
+  .kart-dash { left: auto; right: max(10px, env(safe-area-inset-right)); padding: 7px 10px 9px; gap: 4px; }
+  .kart-buttons { flex-direction: column; align-items: stretch; gap: 6px; }
+}
+@media (max-height: 480px) {
+  .kart-board { top: calc(env(safe-area-inset-top) + 6px); padding: 4px 12px 5px; }
+  .kart-say { top: calc(env(safe-area-inset-top) + 66px); }
+  .kart-speed-n { font-size: 26px; }
+  .kart-card { padding: 6px 12px 8px; }
+  .kart-card h3 { font-size: 20px; margin-bottom: 3px; }
+  .kart-card td { padding: 3px 8px; font-size: 14px; }
+}

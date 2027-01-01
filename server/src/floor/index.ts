@@ -151,7 +151,15 @@ export class CasinoFloor extends DurableObject<Env> {
     this.valet = new Valet((msg) => this.broadcast(msg)); // v6 cars6
     this.tower = new Tower(ctx.storage.sql); // v7.1: the apartments
     const playRng = cryptoRng();
-    this.play = new Play({ sql: ctx.storage.sql, rnd: () => playRng.next32() / 2 ** 32, standing: () => this.presence.sockets(), send: (ws, msg) => this.send(ws, msg) });
+    this.play = new Play({
+      sql: ctx.storage.sql,
+      rnd: () => playRng.next32() / 2 ** 32,
+      standing: () => this.presence.sockets(),
+      send: (ws, msg) => this.send(ws, msg),
+      car: (id, car) => this.presence.setKart(id, car),
+      put: (id, x, z, r) => this.presence.put(id, x, z, r),
+      stand: (id, x, z, r) => void this.presence.teleport(id, x, z, r),
+    });
     // v7: driving and guns
     this.street = new Street({
       presence: this.presence,
