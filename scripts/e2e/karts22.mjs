@@ -147,6 +147,15 @@ try {
   check('the other sees it parked', await c.p.evaluate((id) => !window.casino.app.link.players.get(id)?.info.car && window.karts.units[3].who === 0, idA));
   await c.p.keyboard.press('KeyE');
   await c.p.waitForFunction(() => !window.karts.driving && !window.karts.host.busy, null, { timeout: 6000 });
+  // on foot nobody gets past the island at either end of the pit lane (its nose is at x -203.2)
+  for (const [z, yaw] of [[-98.5, Math.PI * 1.2], [-77.5, -Math.PI * 0.3]]) {
+    await travelTo(c.p, -199.7, z, yaw);
+    await c.p.keyboard.down('KeyW');
+    await c.p.waitForTimeout(4000);
+    await c.p.keyboard.up('KeyW');
+    const e = await where(c.p);
+    check('nobody walks onto the track', e.x > -203.1 && Math.hypot(e.x + 199.7, e.z - z) > 1.5, `${e.x.toFixed(1)}, ${e.z.toFixed(1)}`);
+  }
   check('no errors on either page', a.errors.length + c.errors.length === 0, [...a.errors, ...c.errors].join(' | '));
   await a.ctx.close();
   await c.ctx.close();
@@ -169,9 +178,16 @@ try {
     const y = view.height * 0.72;
     await thumb('touchStart', x, y);
     for (let i = 1; i <= 8; i++) await thumb('touchMove', x, y - i * 7);
-    await m.p.waitForTimeout(1500);
-    const v = await m.p.evaluate(() => window.karts.driving.v);
-    check(`phone ${name}: the thumb drives`, v > 4.5, `${v.toFixed(1)} m/s`);
+    // (the best it gets to: nobody steers yet, so it may brush the wall at the end of the straight)
+    const v = await m.p.evaluate(async () => {
+      let best = 0;
+      for (const end = performance.now() + 2000; performance.now() < end; ) {
+        await new Promise(requestAnimationFrame);
+        best = Math.max(best, window.karts.driving.v);
+      }
+      return best;
+    });
+    check(`phone ${name}: the thumb drives`, v > 8, `${v.toFixed(1)} m/s`);
     await thumb('touchMove', x - 45, y - 45);
     await m.p.waitForTimeout(350);
     check(`phone ${name}: and steers`, (await m.p.evaluate(() => window.karts.driving.steer)) > 0.5);

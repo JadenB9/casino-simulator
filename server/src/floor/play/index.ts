@@ -102,12 +102,24 @@ export class Play {
   /** What's going on at everything on the floor (or in the apartment) this player is on. */
   greet(ws: WebSocket, att: FloorAtt): void {
     const zone = zoneOf(att.x, att.z);
+    this.quiet(Date.now());
     const list = this.d.sql
       .exec<{ at: string; s: string }>(`SELECT at, s FROM plays`)
       .toArray()
       .filter((r) => this.zoneFor(r.at) === zone && (zone !== 'home' || r.at.startsWith(`apt:${att.apt}:`)))
       .map((r) => ({ at: r.at, s: JSON.parse(r.s) as unknown }));
     this.d.send(ws, { t: 'plays', list });
+  }
+
+  /**
+   * The object slept, and the wait for someone who had dropped went with it: when nothing has come
+   * of what they play for that long and they aren't here, they've left.
+   */
+  private quiet(now: number): void {
+    if (this.swept) return;
+    const here = new Set(this.d.standing().map((s) => s.att.accountId));
+    const last = new Map(this.d.sql.exec<{ at: string; t: number }>(`SELECT at, t FROM plays`).toArray().map((r) => [r.at, r.t]));
+    for (const [id, all] of [...this.busy]) if (!here.has(id) && [...all].every((at) => now - (last.get(at) ?? 0) > GRACE_MS)) this.left(id, '', now);
   }
 
   /** Off this floor (the elevator, the door, a closed tab): out of everything they were playing here. */
@@ -129,7 +141,8 @@ export class Play {
 
   /** A connection closed: if they aren't back in a while, they've left. */
   closing(ws: WebSocket): void {
-    const att = this.d.standing().find((s) => s.ws === ws)?.att;
+    // (asked of the connection itself: a closed one isn't among those standing any more)
+    const att = ws.deserializeAttachment() as FloorAtt | null;
     if (!att || !this.busy.get(att.accountId)?.size) return;
     const { accountId, name } = att;
     setTimeout(() => {

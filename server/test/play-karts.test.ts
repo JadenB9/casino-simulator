@@ -1,7 +1,10 @@
+import { env, exports } from 'cloudflare:workers';
+import { evictDurableObject, runInDurableObject } from 'cloudflare:test';
 import { describe, it, expect } from 'vitest';
-import { connect, login, type Client } from './helpers.ts';
+import { ORIGIN, TEST_PASSWORD, connect, type Client } from './helpers.ts';
+import type { CasinoFloor } from '../src/floor/index.ts';
 import { LIFTS } from '../../shared/src/lifts.ts';
-import { KART_AT } from '../../shared/src/play/karts.ts';
+import { KART_AT, freshKarts } from '../../shared/src/play/karts.ts';
 import { quickWay } from '../../shared/src/play/karts-house.ts';
 import { TRACK, along, bayOf, outSpot, slotPose } from '../../shared/src/play/karts-track.ts';
 
@@ -12,6 +15,20 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const cm = (m: number) => Math.round(m * 100);
 const byte = (yaw: number) => Math.round((yaw / (Math.PI * 2)) * 256) & 255;
 const L = TRACK.length;
+
+let ipSeq = 0;
+/** Log in from an address of its own, so this file's many accounts stay under the sign-up limit. */
+async function login(name: string): Promise<{ token: string }> {
+  const res = await exports.default.fetch(
+    new Request('http://casino.test/casino/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: ORIGIN, 'CF-Connecting-IP': `10.43.0.${++ipSeq}` },
+      body: JSON.stringify({ name, password: TEST_PASSWORD }),
+    }),
+  );
+  if (res.status !== 200) throw new Error(`login ${res.status} ${await res.text()}`);
+  return (await res.json()) as any;
+}
 
 interface Who {
   id: number;
@@ -174,5 +191,38 @@ describe('The Speedway', () => {
     await wait(60);
     expect(carSeen(b, a.id)).toBeNull();
     await bye(a, b);
+  });
+
+  it('frees the kart of someone whose connection is gone, after a while', { timeout: 70_000 }, async () => {
+    const a = await arrive('kart_gone_a', ...pits(9));
+    const b = await arrive('kart_gone_b', ...pits(7));
+    await wait(40);
+    play(a, { k: 'take', n: 9 });
+    await b.c.next<any>((m) => m.t === 'play' && m.ev.some((e: any) => e.k === 'take' && e.id === a.id));
+    await bye(a);
+    // (kept for a moment: the line may come back)
+    b.c.send({ t: 'plays' });
+    const list = await b.c.next<any>((m) => m.t === 'plays');
+    expect(list.list.find((s: any) => s.at === KART_AT).s.p.some((p: any) => p.id === a.id)).toBe(true);
+    const out = await b.c.next<any>((m) => m.t === 'play' && m.ev.some((e: any) => e.k === 'out' && e.id === a.id), 50_000);
+    expect(out.s.p.some((p: any) => p.id === a.id)).toBe(false);
+    await bye(b);
+  });
+
+  it('and if the floor slept through that, as soon as somebody comes by', { timeout: 20_000 }, async () => {
+    const ns = env.FLOOR as unknown as DurableObjectNamespace<CasinoFloor>;
+    const floor = ns.get(ns.idFromName('main'));
+    const gone = { id: 987_654, name: 'gone', n: 10, at: 0, next: -1, s: 0, d: 99, t: Date.now(), last: null, best: null, laps: 0 };
+    const late = { ...gone, id: 987_655, n: 3 };
+    await runInDurableObject(floor, (_, state) => {
+      state.storage.sql.exec(`INSERT OR REPLACE INTO plays (at, s, t) VALUES (?1, ?2, ?3)`, KART_AT, JSON.stringify({ ...freshKarts(), p: [gone, late] }), Date.now() - 60_000);
+      for (const p of [gone, late]) state.storage.sql.exec(`INSERT INTO play_in (account_id, at) VALUES (?1, ?2)`, p.id, KART_AT);
+    });
+    await evictDurableObject(floor);
+    const b = await arrive('kart_nap_b', ...pits(8));
+    b.c.send({ t: 'plays' });
+    const list = await b.c.next<any>((m) => m.t === 'plays');
+    expect(list.list.find((s: any) => s.at === KART_AT)?.s.p ?? []).toEqual([]);
+    await bye(b);
   });
 });

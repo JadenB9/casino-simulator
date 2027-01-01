@@ -283,8 +283,8 @@ export function buildKarts(mats: Mats, col: Collider, quality: Quality): ZoneBui
     }
   }
 
-  // where the pit lane meets the track nobody walks on: hatched, a light post either side
-  for (const [s, way] of [[12.2, 1], [PITLANE.length - 9.5, -1]] as const) {
+  // where the pit lane meets the track nobody walks on: hatched from the island's nose across, a light post either side
+  for (const [s, way] of [[12.2, 1], [PITLANE.length - 13.3, -1]] as const) {
     const l = PITLANE.line;
     const a = PITLANE.left(s) - 0.02;
     const b = -PITLANE.right(s) + 0.02;
@@ -569,6 +569,33 @@ export function buildKarts(mats: Mats, col: Collider, quality: Quality): ZoneBui
         skin.add(leg, steel, put(p.x, 0.62, p.z, ry).multiply(put(o, 0, -0.03)));
         leg.dispose();
       }
+    }
+    // low ones between the pit lane's barriers and the lobby's corners: nobody strolls in behind the barriers
+    for (const [ax, az, bx, bz, n] of [[65.48, 16.62, 66.8, 14.2, 1], [65.4, 46.8, 66.8, 52.8, 2]] as const) {
+      const len = Math.hypot(bx - ax, bz - az);
+      const way = bz > az ? 1 : -1;
+      const ry = Math.atan2(((bz - az) / len) * way, (-(bx - ax) / len) * way);
+      const at = (t: number) => ({ x: U(ax + (bx - ax) * t), z: V(az + (bz - az) * t) });
+      for (let i = 0; i <= n; i++) kit.cylinder('steel', at(i / n).x, at(i / n).z, 0.035, 0, 0.94, high ? 10 : 6);
+      for (let i = 0; i < n; i++) {
+        const m = at((i + 0.5) / n);
+        const w = len / n - 0.16;
+        const back = new THREE.BoxGeometry(w + 0.05, w / 5 + 0.05, 0.03);
+        skin.add(back, ink, put(m.x, 0.58, m.z, ry));
+        back.dispose();
+        const rail = new THREE.BoxGeometry(w + 0.12, 0.03, 0.03);
+        skin.add(rail, steel, put(m.x, 0.91, m.z, ry));
+        rail.dispose();
+        for (const side of [1, -1] as const) {
+          const k = i ? 0 : 7;
+          const g = new THREE.PlaneGeometry(w, w / 5).applyMatrix4(put(m.x, 0.58, m.z, ry).multiply(put(0, 0, side * 0.018, side > 0 ? 0 : Math.PI))).toNonIndexed();
+          const t = g.getAttribute('uv') as THREE.BufferAttribute;
+          for (let j = 0; j < t.count; j++) t.setY(j, 1 - (k + 1 - t.getY(j)) / BOARDS.length);
+          parts.push(g);
+        }
+      }
+      const m = at(0.5);
+      col.box(m.x, m.z, len + 0.1, 0.16, ry, 1, { cam: false });
     }
     // and the same on banners hung from the trusses, upright
     for (const [u, v, k] of [[15.9, 41.6, 0], [34.7, 16, 5], [25.3, 27.6, 2], [44.1, 15.2, 4], [34.7, 51.6, 6], [15.9, 52, 3], [44.1, 48, 7], [15.9, 15.5, 1]] as const) {
