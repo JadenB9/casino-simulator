@@ -31,6 +31,10 @@
 .play-sheet tr + tr th, .play-sheet tr + tr td { border-top: 1px solid var(--line); }
 .play-sheet td.now { background: rgba(var(--accent-rgb), 0.28); }
 
+/* a word of advice under the sheet */
+.play-note { padding: 4px 12px; border-radius: 9px; background: rgba(var(--shade-rgb), 0.84); color: var(--ink); font-size: 14px; }
+.play-note:empty { display: none; }
+
 .play-best { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 12px; font-size: 14px; }
 
 @media (max-width: 640px) {

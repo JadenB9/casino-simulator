@@ -22,6 +22,7 @@ export class Stage {
   readonly top = el('div', 'play-top');
   readonly card = el('div', 'play-card panel');
   readonly row = el('div', 'play-row');
+  private readonly name = el('span', 'play-title');
   private readonly tip = el('div', 'play-tip');
   private readonly big = el('div', 'play-big');
   /** The keys held now (KeyboardEvent.code). */
@@ -45,7 +46,8 @@ export class Stage {
     out.type = 'button';
     out.append(el('span', 'kc', 'Esc'), leaveLabel);
     out.addEventListener('click', () => this.leave());
-    head.append(el('span', 'play-title', title), this.tip, out);
+    this.name.textContent = title;
+    head.append(this.name, this.tip, out);
     this.card.append(head, this.row);
     this.big.setAttribute('role', 'status');
     this.root.append(this.top, this.big, this.card);
@@ -75,6 +77,11 @@ export class Stage {
     ui.append(this.root);
     this.release = holdKeyboard(this.root, () => this.leave());
     this.root.focus({ preventScroll: true });
+  }
+
+  /** Another title on the card (the next hole). */
+  title(text: string): void {
+    if (this.name.textContent !== text) this.name.textContent = text;
   }
 
   /** The line beside the title: whose turn it is, what to do. */

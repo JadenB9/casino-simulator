@@ -55,5 +55,7 @@ export function placeOfPlay(at: string): PlayPlace | null {
   if (lane) return { zone: 'lanes', x: LANES.foul + 3.5, z: laneZ(Number(lane[1]) - 1), reach: 7 };
   const table = TABLES.find((t) => t.id === at);
   if (table) return { zone: 'lanes', x: table.x, z: table.z, reach: 5 };
+  // (a round of golf goes all over its floor: `golf:` and whose it is)
+  if (/^golf:\d{1,12}$/.test(at)) return { zone: 'golf', x: -202, z: 0, reach: 32 };
   return null;
 }
