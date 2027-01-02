@@ -1,34 +1,35 @@
-// "Hello 1000000": the owner's easter egg. Said anywhere there is chat (the floor's, a table's, a
-// private message), it puts $1,000,000 in the account of whoever said it, once per account. The
-// line itself goes nowhere, so nobody learns it from someone else's chat.
+// The owner's easter egg: a private message by name (dm.to) to "hello" with an amount in it puts that
+// much in the account of whoever sent it, as often as they like. The line itself goes nowhere.
 //
-// The payment is a grant like the daily bonus (daily.ts), keyed egg:hello:<account>: the ledger's
-// primary key refuses a second one, from however many tabs, tables or tries. Being a grant it is
-// also house money for the bank's rules: it can't be sent on to another player for three days, so
-// a row of new accounts isn't a money printer for one old one.
+// Each payment is a grant like the daily bonus (daily.ts), with a key of its own. Being a grant it is
+// house money for the bank's rules: it can't be sent on to another player for three days.
 
 import type { ChatServerMsg } from '../../shared/src/protocol.ts';
-import { DOLLAR } from '../../shared/src/money.ts';
+import { DOLLAR, type Cents } from '../../shared/src/money.ts';
 import { grant } from './daily.ts';
 
-export const HELLO_PAYS = 1_000_000 * DOLLAR;
+/** What an account can be brought up to: far past every price, and far below where cents stop being exact. */
+export const HELLO_MOST: Cents = 10_000_000_000_000 * DOLLAR;
 
-/** "Hello 1000000", however it's capitalised, with or without the commas. */
-export function isHello(text: string): boolean {
-  return /^\s*hello[\s,!]*\$?1[,. ]?000[,. ]?000\s*[.!]*\s*$/i.test(text);
+const TIMES: Record<string, number> = { k: 1e3, thousand: 1e3, m: 1e6, million: 1e6, b: 1e9, billion: 1e9, t: 1e12, trillion: 1e12 };
+const AMOUNT = /^\s*\$?\s*(\d{1,3}(?:[, ]\d{3})+|\d+)?(\.\d+)?\s*(k|m|b|t|thousand|million|billion|trillion)?\s*(?:\$|dollars?)?\s*[.!]*\s*$/i;
+
+/** The amount said to "hello" ("5000000", "$5,000,000", "2.5 million"), or null when it isn't one. */
+export function helloAmount(name: string, text: string): Cents | null {
+  if (name.toLowerCase() !== 'hello') return null;
+  const m = AMOUNT.exec(text);
+  if (!m || (!m[1] && !m[2])) return null;
+  const n = Number(`${(m[1] ?? '0').replace(/[, ]/g, '')}${m[2] ?? ''}`) * (TIMES[(m[3] ?? '').toLowerCase()] ?? 1);
+  const cents = Math.min(HELLO_MOST, Math.round(n * DOLLAR));
+  return cents > 0 ? cents : null;
 }
 
-/** Accounts known to have had it, so asking again doesn't reach the database. */
-const had = new Set<number>();
-const HAD_KEPT = 5_000;
-
-/** Pay it, or say it has been paid: the one message to send back. */
-export async function hello(db: D1Database, accountId: number, now: number): Promise<ChatServerMsg> {
-  const again: ChatServerMsg = { t: 'chat.no', code: 'BAD_REQUEST', msg: 'Hello again! The million only comes once.', now };
-  if (had.has(accountId)) return again;
-  const paid = await grant(db, { opId: `egg:hello:${accountId}`, accountId, amount: HELLO_PAYS, now });
-  if (had.size >= HAD_KEPT) had.clear();
-  had.add(accountId);
-  if (paid.kind === 'dup') return again;
-  return { t: 'egg', amount: HELLO_PAYS, balance: paid.balance, inPlay: paid.inPlay, rev: paid.rev };
+/** Pay it, up to the most an account can have; null when it has that already. */
+export async function hello(db: D1Database, accountId: number, asked: Cents, now: number): Promise<Extract<ChatServerMsg, { t: 'egg' }> | null> {
+  const has = await db.prepare(`SELECT balance + in_play AS n FROM casino_accounts WHERE id = ?1`).bind(accountId).first<{ n: number }>();
+  const amount = Math.min(asked, HELLO_MOST - (has?.n ?? 0));
+  if (amount <= 0) return null;
+  const paid = await grant(db, { opId: `egg:hello:${accountId}:${crypto.randomUUID()}`, accountId, amount, now });
+  if (paid.kind === 'dup') return null;
+  return { t: 'egg', amount, balance: paid.balance, inPlay: paid.inPlay, rev: paid.rev };
 }

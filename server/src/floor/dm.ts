@@ -60,6 +60,8 @@ export interface DmDeps {
   sendTo(accountId: number, msg: DmServerMsg): void;
   /** The name on an account that exists, or null. */
   nameOf(accountId: number): Promise<string | null>;
+  /** The account a name belongs to, or null. */
+  idOf(name: string): Promise<number | null>;
 }
 
 export class FloorDms {
@@ -87,6 +89,7 @@ export class FloorDms {
     this.ensure();
     const me = { id: att.accountId, name: att.name };
     if (msg.t === 'dm') return this.say(ws, me, msg.to, msg.text);
+    if (msg.t === 'dm.to') return this.say(ws, me, msg.name, msg.text);
     if (msg.t === 'dm.open') return this.open(ws, me, msg.id);
     if (msg.t === 'dm.read') return this.read(me.id, msg.id, msg.n);
     return this.block(ws, me, msg.id, msg.on);
@@ -104,8 +107,10 @@ export class FloorDms {
 
   // --- the four messages -------------------------------------------------------------------------
 
-  private async say(ws: WebSocket, me: { id: number; name: string }, to: number, raw: string): Promise<void> {
+  /** A line to a player, by account id or by name. */
+  private async say(ws: WebSocket, me: { id: number; name: string }, whom: number | string, raw: string): Promise<void> {
     let now = Date.now();
+    let to = typeof whom === 'number' ? whom : 0;
     const no = (code: DmRefusal, msg: string) => send(ws, { t: 'dm.no', to, code, msg, now });
     const held = this.limits.check(me.id, now);
     if (held) {
@@ -115,6 +120,10 @@ export class FloorDms {
     }
     const text = cleanChat(raw);
     if (text === null) return no('BAD_REQUEST', `Messages are 1 to ${CHAT_MAX} characters.`);
+    if (typeof whom === 'string') {
+      to = (await this.deps.idOf(whom)) ?? 0;
+      if (to === 0) return no('UNDELIVERED', `Nobody here is called ${whom}.`);
+    }
     if (to === me.id) return no('BAD_REQUEST', "That's you.");
     const name = this.side(me.id, to)?.name ?? (await this.deps.nameOf(to));
     // Looking a name up can take a moment, so everything from here on is checked and written in one go.

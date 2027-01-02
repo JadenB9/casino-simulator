@@ -1,4 +1,4 @@
-// "Hello 1000000" (server/src/egg.ts): the words over the screen and dollar bills coming down for a
+// The easter egg (server/src/egg.ts): the words over the screen and dollar bills coming down for a
 // few seconds. The bills are drawn on one canvas and gone with it; with less motion asked for
 // (app/comfort.ts) only the words show.
 
@@ -10,13 +10,12 @@ const BILLS = 110;
 const FALL_S = 5.5;
 const HOLD_MS = 5_000;
 
-let up = false;
+let up: HTMLElement | null = null;
 
-export function helloMillion(root: HTMLElement, amount: Cents, sfx?: { play(name: string, opts?: { volume?: number }): void; readonly muted: boolean }): void {
-  // two tabs' worth of the same news is one
-  if (up) return;
-  up = true;
-  const words = el('div', 'celebrate panel tier-huge');
+export function helloMoney(root: HTMLElement, amount: Cents, sfx?: { play(name: string, opts?: { volume?: number }): void; readonly muted: boolean }): void {
+  // the next one takes the place of one still up
+  up?.remove();
+  const words = (up = el('div', 'celebrate panel tier-huge'));
   words.setAttribute('role', 'status');
   words.append(el('div', 'celebrate-title', 'Hello!'), el('div', 'celebrate-sub', `${formatMoney(amount)} is yours. Spend it badly.`));
   root.append(words);
@@ -24,9 +23,9 @@ export function helloMillion(root: HTMLElement, amount: Cents, sfx?: { play(name
   setTimeout(() => words.classList.add('out'), HOLD_MS);
   setTimeout(() => {
     words.remove();
-    up = false;
+    if (up === words) up = null;
   }, HOLD_MS + 400);
-  if (!calm()) rain(root);
+  if (!calm() && !root.querySelector('.egg-rain')) rain(root);
 }
 
 /** One bill, drawn once and stamped: green paper, a border, an oval and its number. */

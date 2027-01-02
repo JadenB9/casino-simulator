@@ -693,6 +693,7 @@ two of them and nobody else hears that it did.
 | direction | t | fields |
 |---|---|---|
 | client to server | `dm` | `to, text` |
+| client to server | `dm.to` | `name, text` (the same by name: `/msg name text` in any chat; a name nobody has gets a `dm.no` with `to` 0) |
 | client to server | `dm.open` | `id` (its lines come back as `dm.thread`, and count as read) |
 | client to server | `dm.read` | `id, n` (read up to line `n`, which came while it was open) |
 | client to server | `dm.block` | `id, on` |

@@ -3,7 +3,7 @@
 
 import { describe, it, expect, beforeAll } from 'vitest';
 import type { FloorLink as FloorLinkT, FloorTransport } from '../src/net/presence.ts';
-import { GROUP_MS, KEEP, RoomLog, SendGate, chatLook, continues, mentions, nameHue, sayFor } from '../src/ui/chat/model.ts';
+import { GROUP_MS, KEEP, RoomLog, SendGate, chatLook, command, continues, mentions, nameHue, sayFor } from '../src/ui/chat/model.ts';
 import { CHAT_BURST, type ChatLine, type ChatServerMsg } from '../../shared/src/protocol.ts';
 
 // api.ts reads a constant Vite defines at build time; the unit project has no Vite define.
@@ -44,6 +44,17 @@ describe('FloorLink chat', () => {
     recv({ t: 'online', n: 3 });
     expect(heard).toEqual([said, refused]);
     expect(also).toEqual(['chat', 'chat.no', 'online']);
+  });
+});
+
+describe('/msg', () => {
+  it('writes to one player by name, however it is typed', () => {
+    for (const line of ['/msg Ace nice hand', '/w Ace nice hand', '/MSG  @Ace, nice hand', '/tell Ace: nice hand']) expect(command(line)).toEqual({ name: 'Ace', text: 'nice hand' });
+  });
+
+  it('leaves ordinary lines alone, and never lets a slip be said out loud', () => {
+    for (const line of ['msg Ace hi', 'and/or', '/', '/ 2', '1/2', 'hello 5']) expect(command(line)).toBeNull();
+    for (const line of ['/msg', '/msg Ace', '/mgs Ace hi', '/msgAce hi', '/msg al hi', '/msg José hi']) expect(command(line)).toBe('help');
   });
 });
 

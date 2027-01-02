@@ -3,6 +3,13 @@
 What changed in each numbered release of the casino. Older releases are described by their
 merge commits in the site repo.
 
+## 2.2.4 (2027-01-02)
+
+### Chat
+- Write to a player by name from any chat: `/msg Ace nice hand` goes to Ace alone and opens your
+  conversation. `/w`, `/dm` and `/tell` do the same. Anything else that starts with a slash is never said
+  out loud.
+
 ## 2.2.3 (2027-01-01)
 
 ### Faces

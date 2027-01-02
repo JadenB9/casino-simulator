@@ -34,7 +34,7 @@ import { FAV_DEFAULT, emoteGate, favourites, noteEmote, onFavourites } from '../
 import { EMOTE_LABELS, emoteGlyph } from '../social/icons.ts';
 import { el } from '../kit.ts';
 import { holdKeyboard, isTyping, overlayCount } from '../keyboard.ts';
-import { RoomLog, SendGate, chatLook, continues, mentions, nameHue, type RoomId } from './model.ts';
+import { MSG_HELP, RoomLog, SendGate, chatLook, command, continues, mentions, nameHue, type RoomId } from './model.ts';
 import { DmBook } from './dm-model.ts';
 import { DmView } from './dms.ts';
 import { openMenu, type MenuItem } from './menu.ts';
@@ -147,6 +147,8 @@ export class ChatPanel {
   private readonly drafts = new Map<string, string>();
   /** The last private line sent, to put back if it's refused. */
   private sent: { id: number; text: string } | null = null;
+  /** The last /msg, until the floor answers it. */
+  private named: { name: string; line: string } | null = null;
   /** The row with the line you type in. */
   private readonly line = el('div', 'chat-line-in');
   /** A name's menu is up. */
@@ -422,7 +424,10 @@ export class ChatPanel {
     if (id === 'table' && !this.table) return [];
     const room = this.rooms[id];
     if (msg.t === 'egg') {
-      this.system(id, `Hello to you too! ${formatMoney(msg.amount)} is in your account.`);
+      this.system(this.active === 'table' ? 'table' : 'floor', `Hello to you too! ${formatMoney(msg.amount)} is in your account.`);
+      // (said with /msg, which keeps the line up for an answer: that was it)
+      if (this.named) this.input.blur();
+      this.named = null;
       return [];
     }
     if (msg.t === 'chat.no') {
@@ -522,6 +527,11 @@ export class ChatPanel {
             this.paintJump();
           }
         }
+        // written with /msg: on with it in their conversation
+        if (mine && this.named && m.name.toLowerCase() === this.named.name.toLowerCase()) {
+          this.named = null;
+          this.message(m.id, m.name);
+        }
         if (mine) break;
         if (reading === m.id) this.deps.dm.send({ t: 'dm.read', id: m.id, n: m.line.n });
         else if (this.visible && !this.muted && !this.deps.quiet?.()) {
@@ -547,6 +557,16 @@ export class ChatPanel {
         break;
       case 'dm.no':
         if (m.code === 'MUTED' && m.until) this.serverMute(m.until - m.now);
+        if (this.named) {
+          // a /msg that didn't go out: why, where it was typed, and the line back to put right
+          if (at === null) this.system(this.active === 'table' ? 'table' : 'floor', m.msg);
+          else this.dm.system(m.msg);
+          if (!this.input.value) this.input.value = this.named.line;
+          this.named = null;
+          this.showCount();
+          this.toBottom();
+          break;
+        }
         if (at !== m.to) {
           this.system(this.active === 'table' ? 'table' : 'floor', m.msg);
           break;
@@ -794,18 +814,29 @@ export class ChatPanel {
       return;
     }
     if (this.mutedLeft() > 0 || this.input.disabled) return;
-    const gate = to ? this.dmGate : this.gate;
+    const named = command(text);
+    if (named === 'help') {
+      if (to) this.dm.system(MSG_HELP);
+      else this.system(room === 'table' ? 'table' : 'floor', MSG_HELP);
+      this.toBottom();
+      return;
+    }
+    const gate = to || named ? this.dmGate : this.gate;
     if (!gate.take()) {
       this.flash(`Wait ${Math.max(1, Math.ceil(gate.wait() / 1000))} s`);
       return;
     }
     const link = room === 'table' ? this.table : this.deps.floor;
-    if (to ? !this.deps.dm.send({ t: 'dm', to: to.id, text }) : !link?.say(text)) {
+    if (named ? !this.deps.dm.send({ t: 'dm.to', ...named }) : to ? !this.deps.dm.send({ t: 'dm', to: to.id, text }) : !link?.say(text)) {
       this.flash('Not connected');
       return;
     }
     this.input.value = '';
     this.showCount();
+    if (named) {
+      this.named = { name: named.name, line: text };
+      return;
+    }
     // A conversation goes on: the line stays up for the next one.
     if (to) {
       this.sent = { id: to.id, text };
