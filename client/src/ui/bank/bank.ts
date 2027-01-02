@@ -377,7 +377,7 @@ export function openBank(deps: BankDeps): Closable {
   // --- checking ------------------------------------------------------------------------------
   const checking = (): Pane => {
     const root = el('section', 'bank-pane');
-    const stats = el('div', 'stats bank-stats');
+    const stats = el('div', 'stats fit bank-stats');
     const bal = statTile('Balance', '');
     const tables = statTile('Chips on tables', '');
     const loans = statTile('Loans taken', '');
@@ -794,7 +794,7 @@ export function openBank(deps: BankDeps): Closable {
       },
       'bank-seg bank-range',
     );
-    const stats = el('div', 'stats bank-stats');
+    const stats = el('div', 'stats fit bank-stats');
     const units = statTile('Units', '');
     const value = statTile('Value', '');
     const cost = statTile('Cost', '');
@@ -1054,6 +1054,10 @@ export function openBank(deps: BankDeps): Closable {
           el('span', 'money bank-line-bal', l.cash === 0 ? '' : formatMoney(l.balance)),
         );
         body.append(row);
+      }
+      for (const col of ['amt', 'bal']) {
+        const widest = Math.max(0, ...[...body.querySelectorAll(`.bank-line-${col}`)].map((e) => e.scrollWidth));
+        table.style.setProperty(`--${col}`, `${widest}px`);
       }
       if (fetched && shown.length === 0) {
         const empty = el('div', 'bank-empty');

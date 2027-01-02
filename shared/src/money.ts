@@ -115,7 +115,8 @@ export function formatCompact(amount: Cents): string {
   const sign = d < 0 ? '−' : '';
   if (abs < 1_000_000) return `${sign}$${trim(abs / 1000)}K`;
   if (abs < 1_000_000_000) return `${sign}$${trim(abs / 1_000_000)}M`;
-  return `${sign}$${trim(abs / 1_000_000_000)}B`;
+  if (abs < 1_000_000_000_000) return `${sign}$${trim(abs / 1_000_000_000)}B`;
+  return `${sign}$${trim(abs / 1_000_000_000_000)}T`;
 }
 
 function trim(n: number): string {

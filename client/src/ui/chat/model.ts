@@ -1,7 +1,8 @@
-// The chat's state, without the DOM: each room's lines and what's unread in it, and the send
-// limit the client keeps so it never sends a line the server would refuse.
+// The chat's state, without the DOM: each room's lines and what's unread in it, the send limit the
+// client keeps so it never sends a line the server would refuse, and the lines that are commands.
 
 import { CHAT_BURST, CHAT_PER_S, type ChatLine } from '../../../../shared/src/protocol.ts';
+import { isValidName } from '../../../../shared/src/names.ts';
 
 export type RoomId = 'floor' | 'table';
 
@@ -156,4 +157,17 @@ export function chatLook(s: { visible: boolean; open: boolean; pinned: boolean; 
   if (!s.visible) return 'hidden';
   if (!s.open) return 'dock';
   return s.pinned && !s.typing ? 'idle' : 'box';
+}
+
+/** How a player is written to by name, from any tab. */
+export const MSG_HELP = 'To write to one player: /msg, their name, and your message.';
+
+/**
+ * A typed line that is a command: "/msg Ace nice hand" (or /w, /dm, /tell, /whisper) goes to Ace alone.
+ * 'help' is any other slash line, which is never said out loud: it's a slip, and may be private.
+ */
+export function command(text: string): { name: string; text: string } | 'help' | null {
+  if (!/^\/[a-z]/i.test(text)) return null;
+  const m = /^\/(?:msg|message|dm|pm|w|whisper|tell)\s+@?(\w+)[,:]?\s+(.+)$/i.exec(text);
+  return m && isValidName(m[1]) ? { name: m[1], text: m[2]! } : 'help';
 }

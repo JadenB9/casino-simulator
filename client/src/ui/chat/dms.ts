@@ -90,7 +90,7 @@ export class DmView {
     const at = this.list.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
     if (at) this.list.focus({ preventScroll: true });
     this.list.replaceChildren(...talks.map((t) => this.row(t)));
-    if (!talks.length) this.list.append(el('p', 'chat-note dm-none', "No messages yet. Pick a name in the chat, or in the list of who's online, to write to someone privately."));
+    if (!talks.length) this.list.append(el('p', 'chat-note dm-none', "No messages yet. Pick a name in the chat, or in the list of who's online, to write to someone privately. Or type /msg, their name and your message."));
     if (blocked.length) {
       this.list.append(el('p', 'chat-note dm-blocked-title', 'Blocked'));
       for (const [id, name] of blocked) {

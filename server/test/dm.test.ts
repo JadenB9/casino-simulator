@@ -76,6 +76,24 @@ afterEach(() => {
 });
 
 describe('who hears it', () => {
+  it('go to a player by name too, whatever the case, and say so when nobody has it', { timeout: 20_000 }, async () => {
+    const [a, b] = [await player('n'), await player('n')];
+    const [fa, fb] = [await onFloor(a), await onFloor(b)];
+    fa.c.send({ t: 'dm.to', name: b.name.toUpperCase(), text: 'psst' });
+    expect(await dm(fa.c, 'psst')).toMatchObject({ id: b.id, name: b.name });
+    expect(await dm(fb.c, 'psst')).toMatchObject({ id: a.id, name: a.name, line: { id: a.id } });
+    fa.c.send({ t: 'dm.to', name: 'nobody_at_all', text: 'psst' });
+    expect(await refusal(fa.c)).toMatchObject({ to: 0, code: 'UNDELIVERED', msg: 'Nobody here is called nobody_at_all.' });
+    fa.c.send({ t: 'dm.to', name: a.name, text: 'psst' });
+    expect(await refusal(fa.c)).toMatchObject({ to: a.id, code: 'BAD_REQUEST' });
+    // by name or not, it's the same conversation with the same limits and blocks
+    fb.c.send({ t: 'dm.block', id: a.id, on: true });
+    await fb.c.next((m) => m.t === 'dm.block');
+    await sleep(1_100);
+    fa.c.send({ t: 'dm.to', name: b.name, text: 'again' });
+    expect(await refusal(fa.c)).toMatchObject({ to: b.id, code: 'UNDELIVERED', msg: UNDELIVERED });
+  });
+
   it('reaches both players and nobody else on the floor', async () => {
     const [a, b, eve] = [await player('all'), await player('all'), await player('all')];
     const [fa, fb, fe] = [await onFloor(a), await onFloor(b), await onFloor(eve)];

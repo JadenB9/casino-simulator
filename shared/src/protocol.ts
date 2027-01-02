@@ -15,6 +15,7 @@ import type { ZoneId } from './zones.ts';
 import type { CarCall } from './valet.ts'; // v6 cars6
 import { parsePlay, type PlayClientMsg, type PlayServerMsg } from './play/protocol.ts'; // 2.2
 import { isSeatId } from './seats.ts';
+import { isValidName } from './names.ts';
 import { placeOk, type HomePlace, type HomeSlot } from './estate.ts';
 import type { TableLimits } from './limits.ts';
 import type { SkipDone, SkipPlan } from './games/skip.ts';
@@ -846,7 +847,7 @@ export type ChatServerMsg =
   | { t: 'chat'; lines: ChatLine[]; backlog?: true }
   /** Why your last line didn't go out. A mute ends at `until` (server time). */
   | { t: 'chat.no'; code: 'RATE_LIMITED' | 'MUTED' | 'BAD_REQUEST'; msg: string; until?: number; now: number }
-  /** 2.0: you said the right thing (server/src/egg.ts): what it paid, and your money after it. */
+  /** 2.0: the easter egg (server/src/egg.ts): what it paid, and your money after it. */
   | { t: 'egg'; amount: Cents; balance: Cents; inPlay: Cents; rev: number };
 
 export function parseSay(raw: unknown): ChatClientMsg | null {
@@ -881,6 +882,8 @@ export interface DmTalk {
 
 export type DmClientMsg =
   | { t: 'dm'; to: number; text: string }
+  /** 2.2.4: the same to a player by name ("/msg name text" in any chat). A refusal before the name is found has `to` 0. */
+  | { t: 'dm.to'; name: string; text: string }
   /** Open the conversation with a player: its lines come back, and count as read. */
   | { t: 'dm.open'; id: number }
   /** Read up to line `n` (it came while the conversation was open). */
@@ -911,6 +914,9 @@ export function parseDm(raw: unknown): DmClientMsg | null {
     case 'dm':
       if (!isInt(raw.to) || raw.to <= 0 || typeof raw.text !== 'string' || raw.text.length > CHAT_MAX * 4) return null;
       return { t: 'dm', to: raw.to, text: raw.text };
+    case 'dm.to':
+      if (!isValidName(raw.name) || typeof raw.text !== 'string' || raw.text.length > CHAT_MAX * 4) return null;
+      return { t: 'dm.to', name: raw.name, text: raw.text };
     case 'dm.open':
       return isInt(raw.id) && raw.id > 0 ? { t: 'dm.open', id: raw.id } : null;
     case 'dm.read':

@@ -17,7 +17,7 @@ import { ChatPanel, type RoomLink } from './panel.ts';
 import { session } from '../../app/session.ts';
 import { SayBubbles } from './bubbles.ts';
 import { doNotDisturb } from '../lobby/invite-model.ts';
-import { helloMillion } from './egg.ts';
+import { helloMoney } from './egg.ts';
 
 export type { RoomLink } from './panel.ts';
 export type { RoomId } from './model.ts';
@@ -77,10 +77,10 @@ export function createChat(deps: ChatDeps): Chat {
     onOwned: (fn) => session.on(() => fn()),
     onMute: (muted) => muted && bubbles.clearAll(),
   });
-  /** 2.0: the easter egg paid: the money, and a million dollars' worth of fuss. */
+  /** 2.0: the easter egg paid: the money, and a fuss to go with it. */
   const paid = (m: Extract<ChatServerMsg, { t: 'egg' }>) => {
     session.balance(m.balance, m.inPlay, m.rev, m.amount);
-    helloMillion(deps.root, m.amount, deps.sfx);
+    helloMoney(deps.root, m.amount, deps.sfx);
   };
   let shown = false;
   const offs = [
