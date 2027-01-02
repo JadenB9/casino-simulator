@@ -103,7 +103,8 @@ if (checks.includes('wear')) {
         const ch = window.dev.room.character;
         let meshes = 0;
         ch.root.traverse((o) => o.name === 'wearables' && o.traverse((m) => m.isMesh && meshes++));
-        const clothes = String(ch.mesh?.material?.name ?? '').startsWith('clothes:');
+        // (the clothes' cloth is a patch on the body's material, named in the shader it makes)
+        const clothes = [ch.mesh?.material].flat().some((m) => String(m?.customProgramCacheKey?.() ?? '').includes('|'));
         return meshes > 0 || clothes;
       });
       if (!drawn) fail(`${name}: nothing drawn`);
@@ -177,8 +178,8 @@ if (checks.includes('hats')) {
       const name = `hat-${hat}-${body}-${outfit}`;
       if (only.length && !only.some((o) => name.includes(o))) continue;
       await wear(p, { ...(body === 'f' ? F : M), outfit, hat }, 'head', 0.5);
-      const tucked = await p.evaluate(() => String(window.dev.room.character.mesh?.material?.name ?? ''));
-      if (!tucked.endsWith(':tuck')) fail(`${name}: the hair isn't tucked (${tucked})`);
+      const tucked = await p.evaluate(() => [window.dev.room.character.mesh?.material].flat().map((m) => String(m?.customProgramCacheKey?.() ?? '')).join(' '));
+      if (!tucked.includes('|tuck')) fail(`${name}: the hair isn't tucked (${tucked})`);
       if (outfit === 'punk' || hat === 'cowboy-hat') await shot(p, name);
     }
   }

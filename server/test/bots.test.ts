@@ -201,8 +201,14 @@ describe('bots at a party\'s table', () => {
     a.send({ t: 'start' });
     const me = at.members.find((m) => !m.bot).seat;
     // fold every hand until a few have been played out by the bots
+    // (once a turn: asked again every moment until the answer came, a busy computer's table took it for a flood and hung up)
+    let asked: unknown = null;
     for (let i = 0; i < 1_400 && at.events.filter((e) => e.type === 'handEnd').length < 2; i++) {
-      if (at.view?.turn?.seat === me) a.send({ t: 'act', aid: id(), a: { type: at.view.legal?.check ? 'check' : 'fold' } });
+      if (at.view?.turn?.seat === me && at.view !== asked) {
+        asked = at.view;
+        a.send({ t: 'act', aid: id(), a: { type: at.view.legal?.check ? 'check' : 'fold' } });
+      }
+      expect(a.closed).toBeNull();
       await new Promise((r) => setTimeout(r, 20));
     }
     expect(at.events.filter((e) => e.type === 'handEnd').length).toBeGreaterThanOrEqual(2);

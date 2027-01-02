@@ -18,8 +18,9 @@ import { readAvatar, partOf, islands } from './people/fbx.mjs';
 import { INDEX, gamePose, toLocal } from './people/rig.mjs';
 import { readClip } from './people/clips.mjs';
 import { BODIES, HEADS } from './people/recipes.mjs';
+import { atRest, roundEyes, rounded, thickNeck } from './people/face.mjs';
 import { bodyTextures, encode, headTextures } from './people/texture.mjs';
-import { badge, bowTie, compact, frontAt, lighter, neckSkirt, solid, weld, writePiece, writeRig } from './people/mesh.mjs';
+import { badge, bowTie, compact, frontAt, lighter, lining, neckSkirt, solid, weld, writePiece, writeRig } from './people/mesh.mjs';
 import { cut, paint } from './people/waistcoat.mjs';
 
 const ROOT = resolve(fileURLToPath(import.meta.url), '../..');
@@ -123,7 +124,8 @@ for (const [id, r] of Object.entries(BODIES)) {
   const full = compact(m, m.index, [far]);
   const extra = r.bow ? null : weld([bar], () => 0);
   const gz = put(`person-${id}.glb`, await writePiece(full, [full.index, full.others[0]], await encode(t), extra));
-  const small = compact(m, lighter(m, 0.3, 0.04));
+  // (the neckline whole: thinned, a collar goes ragged, right under the face)
+  const small = compact(m, lighter(m, 0.3, 0.04, undefined, (x, y, z) => y > neckY - 0.075 && Math.abs(x) < 0.115 && z > -0.02));
   const lowGz = put(`person-${id}-low.glb`, await writePiece(small, [small.index], await encode(t, { size: LOW, relief: 0, color: 72 }), extra));
   console.log(id.padEnd(12), r.from.padEnd(20), kb(gz), 'low', kb(lowGz), `${full.index.length / 3} / ${far.length / 3} tris, ${full.count} verts, low ${small.index.length / 3}`);
 }
@@ -135,15 +137,21 @@ for (const [id, r] of Object.entries(HEADS)) {
   let head = partOf(av, 'head');
   const isl = islands(head);
   const eye = gamePose(av.root)[INDEX.get('Eye.L')].p.toArray();
+  head = atRest(head, r.face);
   // the middle of the lips, for what is worn or held there (every face is on the same map)
   const mouth = placeAt(head, 0.5, 0.3985);
+  const lips = [0.453, 0.475, 0.5, 0.525, 0.547].map((u) => placeAt(head, u, 0.3985));
   // the inside of the mouth is never seen: the lips stay closed
   const teeth = isl.boxes.map((b) => (b.x0 + b.x1) / 2 < 0.19 && b.y0 > 0.58 && b.tris < 170 && (id.startsWith('f') ? b.y > 1.53 && b.y < 1.565 : b.y > 1.59 && b.y < 1.64));
+  if (process.env.ISLANDS) isl.boxes.forEach((b, k) => (b.x0 + b.x1) / 2 < 0.25 && b.y0 > 0.55 && console.log(key, k, teeth[k] ? 'out ' : 'KEPT', b.tris, [b.x0, b.y0, b.x1, b.y1].map((v) => v.toFixed(3)).join(' '), 'y', b.y?.toFixed(3)));
   head = without(head, isl, (k) => teeth[k] || r.drop?.includes(k));
-  let cards = av.parts.includes('opacity') ? partOf(av, 'opacity') : null;
+  let cards = av.parts.includes('opacity') ? atRest(partOf(av, 'opacity'), r.face) : null;
   const cardIsl = cards && islands(cards);
   if (r.dropCards) cards = without(cards, cardIsl, (k) => r.dropCards.includes(k));
   const t = await headTextures({ ...r, eye }, head, isl, cards, cardIsl, av, SIZE);
+  head = roundEyes(head, (k) => t.ball[k]);
+  if (r.neck) head = thickNeck(head, eye, r.neck);
+  if (cards) cards = rounded(cards, eye, (k) => t.lash[k]);
   const parts = [head];
   const skirt = neckSkirt(head, eye[1] - 0.13);
   if (skirt.n > 900) console.warn(`${id}: ${skirt.n / 3} triangles under the neck`);
@@ -161,14 +169,17 @@ for (const [id, r] of Object.entries(HEADS)) {
     }
     parts.push(cards, back);
   }
-  const m = weld([...parts, skirt], t.kindAt);
+  const m = weld([...parts, skirt, solid(lining(lips, head), 'Head', t.dark)], t.kindAt);
   // further off: the face simplified, the cards' outer sides only
   const lite = (share, error) => Uint32Array.from([...lighter(m, share, error, m.ranges[0]), ...(cards ? lighter(m, share * 1.4, 0.3, m.ranges[1]) : []), ...lighter(m, 1, 0, m.ranges[parts.length])]);
   const full = compact(m, m.index, [lite(0.34, 0.03)]);
   const gz = put(`person-${key}.glb`, await writePiece(full, [full.index, full.others[0]], await encode(t, { color: 82, normal: 76, relief: SIZE / 2 }), null, { mouth }));
-  const small = compact(m, lite(0.28, 0.05));
-  const lowGz = put(`person-${key}-low.glb`, await writePiece(small, [small.index], await encode(t, { size: LOW, relief: 0, color: 74 }), null, { mouth }));
-  console.log(key.padEnd(12), r.from.padEnd(20), kb(gz), 'low', kb(lowGz), `${full.index.length / 3} / ${full.others[0].length / 3} tris, ${full.count} verts, low ${small.index.length / 3}`);
+  // on a phone, up close: the face whole (thinned, a mouth goes crooked), the rest of the head lighter
+  const face = (x, y, z) => y < eye[1] - 0.15 || (Math.abs(x) < 0.068 && y > eye[1] - 0.125 && y < eye[1] + 0.085 && z > eye[2] - 0.05);
+  const near = Uint32Array.from([...lighter(m, 0.5, 0.009, m.ranges[0], face), ...(cards ? lighter(m, 0.75, 0.05, m.ranges[1]) : []), ...lighter(m, 1, 0, m.ranges[parts.length]), ...m.index.slice(...m.ranges[parts.length + 1])]);
+  const small = compact(m, near, [lite(0.28, 0.05)]);
+  const lowGz = put(`person-${key}-low.glb`, await writePiece(small, [small.index, small.others[0]], await encode(t, { size: LOW, relief: 0, color: 74 }), null, { mouth }));
+  console.log(key.padEnd(12), r.from.padEnd(20), kb(gz), 'low', kb(lowGz), `${full.index.length / 3} / ${full.others[0].length / 3} tris, ${full.count} verts, low ${small.index.length / 3} / ${small.others[0].length / 3}`);
   if (process.env.PEEK) {
     const sharp = (await import('sharp')).default;
     const img = await encode(t);

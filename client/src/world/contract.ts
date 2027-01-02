@@ -39,6 +39,8 @@ export interface Character {
    * camera frames what's on show by it, whatever the body's height or pose.
    */
   part?(p: BodyPart, out: THREE.Vector3): THREE.Vector3 | null;
+  /** Turn the head (and the eyes) toward a point in world space, if the character can; null looks ahead. */
+  lookAt?(p: THREE.Vector3 | null): void;
 }
 
 /**

@@ -5,7 +5,8 @@
 // goes where. The shader puts them back together: detail times the Look's colour, so a jacket keeps
 // its folds and a face its lips and shadows in any colour. On High the relief image adds the weave,
 // pores and creases, and how rough each part is; light wraps a little past the edge of its shadow on
-// skin and comes through warm there; cloth and hair catch the room's light along their edges.
+// skin and comes through warm there; cloth and hair catch the room's light along their edges. An eye
+// has a lamp's glint on it wherever it stands: one without looks at nobody.
 //
 // Two kinds of material share the code: a character's own (its colours are uniforms, a clone each,
 // one program for all of them) and the far stand-ins' (instanced, the colours an attribute each).
@@ -84,6 +85,13 @@ const SKIN_THROUGH = 'vec3( 0.66, 0.34, 0.26 )';
 /** How much of the room's light cloth and hair catch along their edges. */
 const CLOTH_EDGE = 0.55;
 const HAIR_EDGE = 0.35;
+/** What a lamp straight behind a head still gives its skin and hair, and how much of its shine hair keeps. */
+const BEHIND = 0.12;
+const HAIR_SHINE = 0.5;
+/** How much of the light's colour a face gives up. */
+const SKIN_BALANCE = 0.36;
+/** Where the lamp in an eye's glint stands, seen from the camera. */
+const GLINT = 'vec3( -0.2300, 0.1000, 0.9680 )';
 
 const PARS = /* glsl */ `
 uniform sampler2D uMask;
@@ -93,6 +101,7 @@ uniform sampler2D uMask;
   uniform vec3 tSkin; uniform vec3 tHair; uniform vec3 tTop; uniform vec3 tBottom; uniform vec3 tShoes;
 #endif
 float pSkin = 0.0; float pHair = 0.0; float pTop = 0.0; float pBottom = 0.0; float pShoes = 0.0; float pFixed = 0.0;
+float pEye = 0.0; float pIris = 0.0;
 vec4 pRelief = vec4( 0.5, 0.5, 0.8, 1.0 );
 `;
 
@@ -110,6 +119,11 @@ const MAP = {
 	vec3 pMask = texture2D( uMask, vMapUv ).rgb;
 	pSkin = pMask.r; pHair = pMask.g;
 	pFixed = max( 0.0, 1.0 - pSkin - pHair );
+	pEye = smoothstep( 0.2, 0.42, pMask.b ); pIris = smoothstep( 0.55, 0.9, pMask.b );
+	// (a face keeps its own eyes in the lighter tones; dark skin has brown ones)
+	float pDeep = 1.0 - smoothstep( 0.07, 0.27, dot( tSkin, vec3( 0.2126, 0.7152, 0.0722 ) ) );
+	pTexel.rgb = mix( pTexel.rgb, dot( pTexel.rgb, vec3( 0.34 ) ) * vec3( 0.66, 0.36, 0.2 ), pIris * pDeep );
+	pTexel.rgb *= 1.0 - 0.2 * pEye * ( 1.0 - pIris ) * pDeep;
 	diffuseColor.rgb *= pTexel.rgb * ( pFixed + 2.0 * ( pSkin * tSkin + pHair * tHair ) );
 	// (a strand averages away as the image shrinks with distance: its cut-out is kept as wide)
 	vec2 pStep = max( abs( dFdx( vMapUv ) ), abs( dFdy( vMapUv ) ) ) * vec2( textureSize( map, 0 ) );
@@ -137,11 +151,20 @@ const NORMAL = /* glsl */ `
 
 const WRAP = /* glsl */ `
 void RE_Direct_Person( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
+	vec3 diffuseWas = reflectedLight.directDiffuse; vec3 specularWas = reflectedLight.directSpecular;
 	RE_Direct_Physical( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+	// a lamp behind somebody has their own head in its way, which casts no shadow here: without this
+	// it lights the side of a nose and turns brown hair to steel
+	float own = mix( 1.0, mix( ${BEHIND.toFixed(2)}, 1.0, smoothstep( -0.75, 0.1, dot( geometryViewDir, directLight.direction ) ) ), max( pSkin, pHair ) );
+	// (and a strand's shine has the hair's colour in it, a sheet of them less of it than a smooth surface;
+	// an eye has the one glint drawn below, and no grey veil over its pupil)
+	vec3 shine = own * own * mix( vec3( 1.0 ), ${HAIR_SHINE.toFixed(2)} * ( 0.35 + 1.3 * tHair ), pHair ) * ( 1.0 - pEye );
+	reflectedLight.directDiffuse = diffuseWas + ( reflectedLight.directDiffuse - diffuseWas ) * own;
+	reflectedLight.directSpecular = specularWas + ( reflectedLight.directSpecular - specularWas ) * shine;
 	float d = dot( geometryNormal, directLight.direction );
 	float w = pSkin * ${SKIN_WRAP.toFixed(2)};
 	float through = max( 0.0, saturate( ( d + w ) / ( 1.0 + w ) ) - saturate( d ) );
-	reflectedLight.directDiffuse += directLight.color * through * ${SKIN_THROUGH} * BRDF_Lambert( material.diffuseContribution );
+	reflectedLight.directDiffuse += own * directLight.color * through * ${SKIN_THROUGH} * BRDF_Lambert( material.diffuseContribution );
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Person
@@ -173,6 +196,23 @@ function shade(s: Shader, part: 'body' | 'head', full: boolean, relief: boolean)
 	{
 		float edge = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );
 		reflectedLight.indirectDiffuse *= 1.0 + edge * ( ${CLOTH_EDGE.toFixed(2)} * ( pTop + pBottom ) + ${HAIR_EDGE.toFixed(2)} * pHair );
+		// eyes get used to a room's light, and a face in it looks like skin to them: some of an amber
+		// room's colour taken out of it
+		vec3 litSkin = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
+		vec3 plain = diffuseColor.rgb * dot( litSkin / max( diffuseColor.rgb, vec3( 0.001 ) ), vec3( 0.2126, 0.7152, 0.0722 ) );
+		vec3 calm = mix( litSkin, plain * 1.08, ${SKIN_BALANCE.toFixed(2)} );
+		// (and a fair face right under a lamp keeps its blood: it doesn't burn out to chalk)
+		float much = max( 0.0, dot( calm, vec3( 0.2126, 0.7152, 0.0722 ) ) - 0.3 );
+		calm *= mix( vec3( 1.0 ), vec3( 1.0, 0.9, 0.81 ), smoothstep( 0.0, 0.4, much ) ) / ( 1.0 + 1.1 * much );
+		reflectedLight.indirectDiffuse += ( calm - litSkin ) * pSkin;
+		if ( pEye > 0.01 ) {
+			// as bright as white paper held beside the eye, so it goes down with the room's lamps
+			vec3 back = reflect( - normalize( vViewPosition ), normal );
+			float glint = smoothstep( 0.976, 0.99, dot( back, ${GLINT} ) );
+			vec3 paper = ( reflectedLight.directDiffuse + reflectedLight.indirectDiffuse ) / max( diffuseColor.rgb, vec3( 0.001 ) );
+			reflectedLight.indirectSpecular *= 1.0 - 0.8 * pEye;
+			reflectedLight.indirectDiffuse += min( paper, vec3( 2.5 ) ) * glint * pEye * 0.75;
+		}
 	}`,
     );
   if (full) f = f.replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${WRAP}`);
@@ -208,6 +248,15 @@ export function personMaterial(part: 'body' | 'head', maps: PieceMaps, quality: 
     // hair cut out strand by strand: with the scene multisampled, by how much of a pixel it covers
     m.alphaTest = high ? 0.35 : 0.5;
     m.alphaToCoverage = high;
+    if (high) {
+      // (how much a strand covers is for the coverage alone: left in the picture, the page behind the
+      // canvas shone through along every strand and lash as a pale outline)
+      m.blending = THREE.CustomBlending;
+      m.blendSrc = THREE.OneFactor;
+      m.blendDst = THREE.ZeroFactor;
+      m.blendSrcAlpha = THREE.ZeroFactor;
+      m.blendDstAlpha = THREE.OneFactor;
+    }
   }
   // (copies read their colours per instance. A define of our own: three tells only the vertex shader
   // that a mesh is instanced, and the colours are used in the other one)

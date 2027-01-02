@@ -166,6 +166,7 @@ vec4 gradeFinish( vec4 c, vec2 uv ) {
   vec2 d = ( uv - 0.5 ) * uAspect;
   c.rgb *= 1.0 - uVignette * smoothstep( 0.12, 0.95, dot( d, d ) );
   c.rgb += ( gradeNoise( gl_FragCoord.xy ) - 0.5 ) * uDither;
+  c.a = 1.0;
   return c;
 }`;
 

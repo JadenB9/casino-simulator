@@ -169,7 +169,7 @@
  },
  {
   "file": "person-head-f-punk.glb",
-  "from": "Female_Adult_04",
+  "from": "Female_Adult_03",
   "author": "Microsoft (Rocketbox)",
   "license": "MIT",
   "url": "https://github.com/microsoft/Microsoft-Rocketbox"
@@ -183,7 +183,7 @@
  },
  {
   "file": "person-head-f-long.glb",
-  "from": "Female_Adult_15",
+  "from": "Female_Adult_08",
   "author": "Microsoft (Rocketbox)",
   "license": "MIT",
   "url": "https://github.com/microsoft/Microsoft-Rocketbox"
@@ -196,8 +196,8 @@
   "url": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
  {
-  "file": "person-head-f-bun.glb",
-  "from": "Pilot_Female_01",
+  "file": "person-head-f-bob.glb",
+  "from": "Business_Female_03",
   "author": "Microsoft (Rocketbox)",
   "license": "MIT",
   "url": "https://github.com/microsoft/Microsoft-Rocketbox"

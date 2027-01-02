@@ -487,6 +487,7 @@ export class Showroom {
     const want = this.fixed ?? this.base + f.sway * Math.sin(this.clock * 0.45);
     this.yaw += (want - this.yaw) * (this.fixed !== null ? 1 : Math.min(1, dt * 3));
     this.built.pivot.rotation.y = this.yaw;
+    this.character.lookAt?.(this.cam.position);
     this.character.update(dt);
     // the model can fill in after a look change, so the gold goes on every frame it's wanted
     if (this.gold) {

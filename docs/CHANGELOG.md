@@ -3,6 +3,23 @@
 What changed in each numbered release of the casino. Older releases are described by their
 merge commits in the site repo.
 
+## 2.2.3 (2027-01-01)
+
+### Faces
+- Everybody's face is redone, yours first: clear eyes with a lamp's glint in them, a calm, friendly mouth
+  and relaxed brows where there was a blank stare, and skin with some colour in the cheeks instead of an
+  orange cast.
+- They look at you. In the character editor and the boutique your character meets your eyes, and on the
+  floor somebody who looks at you really does, whatever their head is doing.
+- Blinking closes the eyes. The lids used to slide down at a slant and stop half way.
+- On phones and Low graphics faces keep their shape: noses and mouths came out crooked there.
+- Hair lies in strands with its own shine, without the pale outline around every lock and lash.
+- Three of the women's heads are new, one of them with a bob.
+
+### Put right
+- The Gold Top Six grill couldn't be seen on most men. Every grill now sits where the lips of that face
+  meet, with teeth around it.
+
 ## 2.2.2 (2027-01-01)
 
 ### Chat

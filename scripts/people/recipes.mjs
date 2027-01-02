@@ -94,31 +94,37 @@ export const BODIES = {
 /**
  * The heads. One named for an outfit is the players' face in it; the staff deal round them all.
  * `necklace`: one is painted on the neck, to take off; `drop`: islands to leave out
- * (`dropCards`: of the hair cards).
+ * (`dropCards`: of the hair cards); `eyes`: one of face.mjs IRIS; `face`: how far that face goes into
+ * the pose at rest there (atRest); `crown`: above this on the map it is all hair; `open`: the outline of what a fringe
+ * and hanging hair leave of the face, on the map; `hoops`: how big her
+ * earrings are (m); `neck`: how much thicker than it was scanned, to fill a collar.
  */
 export const HEADS = {
-  'm-suit': { from: 'Business_Male_03' },
-  'm-casual': { from: 'Male_Adult_08' },
-  'm-hoodie': { from: 'Male_Adult_20' },
-  'm-punk': { from: 'Male_Adult_09' },
-  'm-beach': { from: 'Sports_Male_04' },
-  'm-bald': { from: 'Business_Male_04', bald: true },
-  'm-fade': { from: 'Business_Male_05' },
-  'm-crop': { from: 'Business_Male_02' },
-  'm-wave': { from: 'Business_Male_01' },
-  'm-beard': { from: 'Police_Male_07' },
-  'f-dress': { from: 'Female_Party_02' },
-  'f-smart': { from: 'Business_Female_01' },
+  'm-suit': { from: 'Business_Male_03', eyes: 'blue' },
+  'm-casual': { from: 'Male_Adult_08', eyes: 'green', face: { InnerEyebrow: 2.2, OuterEyebrow: 0.4 } },
+  'm-hoodie': { from: 'Male_Adult_20', eyes: 'hazel' },
+  'm-punk': { from: 'Male_Adult_09', eyes: 'dark', dropCards: [0, 6, 7, 9, 10] },
+  'm-beach': { from: 'Sports_Male_04', eyes: 'grey' },
+  'm-bald': { from: 'Business_Male_04', bald: true, eyes: 'brown' },
+  'm-fade': { from: 'Business_Male_05', eyes: 'dark', neck: 1.05, face: { InnerEyebrow: 2.4, OuterEyebrow: 0.2 } },
+  'm-crop': { from: 'Business_Male_02', eyes: 'dark', neck: 1.08 },
+  'm-wave': { from: 'Business_Male_01', eyes: 'brown', neck: 1.12 },
+  'm-beard': { from: 'Police_Male_07', eyes: 'green', face: { InnerEyebrow: 2.2, OuterEyebrow: 0.4 } },
+  'f-dress': { from: 'Female_Party_02', eyes: 'dark', hoops: 0.11, face: { EyeBlinkTop: 2.2 } },
+  'f-smart': { from: 'Business_Female_01', eyes: 'brown' },
   'f-punk': {
-    from: 'Female_Adult_04',
+    from: 'Female_Adult_03',
+    eyes: 'dark',
     necklace: true,
-    // hair as fair as her skin: where it starts on the map, by how far from the middle
-    hairline: [[0, 0.118], [0.1, 0.135], [0.17, 0.195], [0.21, 0.25], [0.3, 0.258], [0.325, 0.34], [0.4, 0.41], [0.5, 0.45]],
+    open: [[0.37, 0.325], [0.395, 0.288], [0.418, 0.262], [0.45, 0.245], [0.5, 0.215], [0.56, 0.187], [0.595, 0.195], [0.606, 0.24], [0.615, 0.29], [0.634, 0.35], [0.65, 0.42], [0.69, 0.5], [0.8, 0.56], [1, 0.58], [1, 1], [0, 1], [0, 0.58], [0.12, 0.59], [0.35, 0.56], [0.375, 0.5], [0.34, 0.43], [0.315, 0.36]],
   },
   // (her lashes are mapped onto a lock of hair)
-  'f-tail': { from: 'Business_Female_04', necklace: true, dropCards: [8, 9, 10, 11] },
-  // (23, 24: the beads of a necklace)
-  'f-long': { from: 'Female_Adult_15', necklace: true, drop: [23, 24] },
-  'f-updo': { from: 'Female_Adult_11' },
-  'f-bun': { from: 'Pilot_Female_01' },
+  'f-tail': { from: 'Business_Female_04', eyes: 'hazel', necklace: true, dropCards: [8, 9, 10, 11] },
+  'f-long': { from: 'Female_Adult_08', eyes: 'hazel', necklace: true },
+  'f-updo': { from: 'Female_Adult_11', eyes: 'dark' },
+  'f-bob': {
+    from: 'Business_Female_03',
+    eyes: 'blue',
+    open: [[0.345, 0.29], [0.385, 0.25], [0.45, 0.235], [0.52, 0.215], [0.6, 0.23], [0.645, 0.28], [0.67, 0.36], [0.7, 0.42], [0.73, 0.46], [0.73, 0.54], [1, 0.57], [1, 1], [0, 1], [0, 0.57], [0.29, 0.54], [0.28, 0.47], [0.27, 0.42], [0.32, 0.34]],
+  },
 };

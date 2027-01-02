@@ -261,7 +261,7 @@ function gilded(q: Quality, env: THREE.Texture | null): Patch {
           `#include <color_fragment>
 	float tarnish = clamp( dot( pTexel.rgb, vec3( 0.6667 ) ), 0.0, 1.0 );
 	diffuseColor.rgb = vec3( ${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)} ) * mix( 0.55, 1.0, smoothstep( 0.0, 0.7, tarnish ) );
-	pSkin = 0.0; pHair = 0.0; pTop = 0.0; pBottom = 0.0; pShoes = 0.0; pFixed = 1.0;`,
+	pSkin = 0.0; pHair = 0.0; pTop = 0.0; pBottom = 0.0; pShoes = 0.0; pFixed = 1.0; pEye = 0.0;`,
         )
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n\troughnessFactor = mix( 0.24, 0.4, roughnessFactor );`)
         .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n\tmetalnessFactor = ${high ? '1.0' : '0.25'};`)
