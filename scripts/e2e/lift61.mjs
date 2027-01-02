@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The casino's elevator the way a person uses it, on a production build: logged in, walk from where
-// everyone arrives to the lobby's doors with the keyboard (S: the doors are behind you), the doors
-// open, keep walking into the car, E opens the panel, G rides down; the valet lobby is drawn, walk
+// everyone arrives to the lobby's doors with the keyboard (S: the doors are behind you), the car
+// comes, the doors open, keep walking into the car, E opens the panel, G rides down; the valet lobby is drawn, walk
 // out into it with W and back into the car, E, R up to the roof; E, C back to the casino and walk
 // out into the lobby. No teleports: the walker only ever moves by keys, so a doorway that stays
 // solid fails here (city6.mjs puts the walker in the car directly).
@@ -158,18 +158,21 @@ if ((await where()).zone !== 'casino') console.log(`note: started in the ${(awai
 
 const door = await p.evaluate(() => {
   const L = window.casino.world.city.casinoBank;
-  return { ...L.doorway(), car: L.centre(), leaves: L['leaves'].length };
+  return { ...L.doorway(0), car: { ...L.centre(0) }, cars: L.cars.length };
 });
-ok(door.leaves === 2, `the doors' two leaves loaded from the packed model (${door.leaves})`);
+ok(door.cars === 1, `the lobby has its elevator (${door.cars})`);
 let w = await where();
 console.log(`spawn ${fmt(w)}`);
 await shot('spawn');
 
-// the doors are behind you: S walks back to them, they open, and on into the car
+// the doors are behind you: S walks back to them, the car comes, they open, and on into the car
 w = await walk('KeyS', (w) => w.z > door.z - 1.0, 6000);
-ok(w.open || /Call the elevator/.test(w.prompt), `at the doors they open ${fmt(w)} "${w.prompt}"`);
-await p.waitForTimeout(1200);
+console.log(`at the doors ${fmt(w)} "${w.prompt}"`);
+ok(await p.waitForFunction(() => window.casino.world.city.casinoBank.isOpen(0), null, { timeout: 8000 }).then(() => true, () => false), 'the car has come and its doors are open');
+await p.waitForTimeout(600);
 await shot('doors-open');
+// (people arrive up to a metre to either side of the doorway: walking at it brings them in front of it)
+await walk('KeyW', (w) => w.z < door.z - 1.1, 2000);
 w = await walk('KeyS', (w) => w.z > door.car.z - 0.1, 6000);
 ok(w.inCar, `walked through the doorway into the car ${fmt(w)}`);
 await shot('in-car');

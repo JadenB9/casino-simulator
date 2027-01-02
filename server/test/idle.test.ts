@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { env } from 'cloudflare:workers';
 import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
-import { CLOSE, IDLE_MS } from '../../shared/src/protocol.ts';
+import { CHAT_KEEP_MS, CLOSE, IDLE_MS } from '../../shared/src/protocol.ts';
 import { connect, type Client } from './helpers.ts';
 import { aid, buyIn, clockAt, closedWith, deadlines, enter, escrow, find, floor, makeLobby, money, player, sleep, table, type Player } from './party.ts';
 import { featsHad } from './helpers.ts';
@@ -74,7 +74,14 @@ describe('the floor', () => {
     clockAt(t0 + 2 * IDLE_MS);
     await runDurableObjectAlarm(floor());
     for (const x of [here, walk, turn, talk, wave, list]) expect(await closedWith(x.c)).toEqual(AWAY);
-    expect(await runInDurableObject(floor(), (_f, state) => state.storage.getAlarm())).toBeNull();
+    // (2.2.2: but for what was said, which goes an hour after it was said though nobody is here)
+    const kept = () => runInDurableObject(floor(), async (_f, state) => ({ lines: state.storage.sql.exec<{ n: number }>(`SELECT count(*) AS n FROM chat_lines`).one().n, alarm: await state.storage.getAlarm() }));
+    const left = await kept();
+    expect(left.lines).toBe(1);
+    expect(left.alarm).toBeGreaterThanOrEqual(t0 + IDLE_MS - 60_000 + CHAT_KEEP_MS);
+    clockAt(left.alarm! + 1);
+    await runDurableObjectAlarm(floor());
+    expect(await kept()).toEqual({ lines: 0, alarm: null });
   });
 
   it('what a player last did outlives the floor hibernating', async () => {

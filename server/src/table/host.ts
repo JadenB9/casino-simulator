@@ -777,6 +777,7 @@ export class CasinoTable extends DurableObject<Env> {
           if (mem && mem.disconnected_at !== null) this.beginLeave(mem, now);
         } else if (d.name === 'heartbeat') {
           if (this.people().length > 0) this.setDeadline('heartbeat', now + HEARTBEAT_MS);
+          this.chat()?.prune(now);
           await this.syncDirectory();
         } else if (d.name === 'close') {
           if (this.people().length === 0) await this.closeTable();
@@ -1904,6 +1905,7 @@ export class CasinoTable extends DurableObject<Env> {
       this.setDeadline('close', Date.now() + 30_000);
       return;
     }
+    this.chat()?.clear();
     m.closed = true;
     this.putMeta('closed', true);
     try {

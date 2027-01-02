@@ -4,11 +4,12 @@
 // models, instanced, driven along its lanes, stopping for anyone on the crosswalk.
 
 import * as THREE from 'three';
+import type { Making } from '../../render/slices.ts';
 import type { Mats } from '../materials.ts';
 import type { Collider } from '../collision.ts';
 import { rng } from './sky.ts';
 import type { Stall } from './plan.ts';
-import { CarFleet, lotCars } from '../cars/lot.ts'; // v6 cars6: the car models
+import { CarFleet, lotSteps, type Lot } from '../cars/lot.ts'; // v6 cars6: the car models
 import { carMaterials } from '../cars/materials.ts'; // v6 cars6
 import { LANES, laneAt, laneLength, onLoopRoad } from './loop.ts';
 
@@ -21,9 +22,9 @@ const PAINTS = ['#0e0f12', '#f0efe8', '#9a9ea6', '#5a0f16', '#1a2442', '#c8b89a'
  * Parked cars in some of the stalls (a seeded share of them, the same for everyone), each with a
  * collision box. Returns the group to add and a dispose.
  */
-export function parkedCars(stalls: Stall[], mats: Mats, col: Collider, seed: number, fill = 0.78): { group: THREE.Group; dispose(): void } {
+export function parkedCars(stalls: Stall[], mats: Mats, col: Collider, seed: number, fill = 0.78): Making<Lot> {
   // v6 cars6: the cars slice's models (world/cars/lot.ts): one merged mesh per material for the whole lot
-  return lotCars(stalls, carMaterials(mats.quality), { seed, fill, collider: col });
+  return lotSteps(stalls, carMaterials(mats.quality), { seed, fill, collider: col });
 }
 
 /** v7: a car on the road, as the traffic hands it to whoever asks (the driving and the knocks). */

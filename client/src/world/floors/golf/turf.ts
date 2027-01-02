@@ -336,7 +336,9 @@ export function layTurf(kit: Kit, quality: Quality): Turf {
           for (const j of back ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) {
             const o = q[j]!;
             signs.pos.push(...o.p);
-            signs.uv.push((i * 128 + 2 + o.t * 124) / SIGN.w, 1 - (1152 + 64 - (o.e - 0.5) * (1 - o.t * 0.72) * 120) / SIGN.h);
+            // (from behind, the number the right way round too: it sits round 38 of its 128 across)
+            const across = back ? Math.max(2, 76 - o.t * 124) : 2 + o.t * 124;
+            signs.uv.push((i * 128 + across) / SIGN.w, 1 - (1152 + 64 - (o.e - 0.5) * (1 - o.t * 0.72) * 120) / SIGN.h);
           }
         }
     }

@@ -13,6 +13,7 @@ import { Bloom } from './bloom.ts';
 import { Collider } from './collision.ts';
 import { Mats, loadTextures } from './materials.ts';
 import { defineCityMats } from './city/kit.ts';
+import { atOnce } from '../render/slices.ts';
 import { buildHome } from './home/zone.ts';
 
 const q = new URLSearchParams(location.search);
@@ -37,7 +38,7 @@ const sun = new THREE.DirectionalLight('#ffdcb4', 0.7 * (high ? 1 : 1.25));
 scene.add(hemi, sun, sun.target);
 
 const col = new Collider();
-const zone = buildHome(mats, col, quality);
+const zone = atOnce(buildHome(mats, col, quality));
 scene.add(zone.group);
 
 let pos = new THREE.Vector3(-133, 1.65, 74);

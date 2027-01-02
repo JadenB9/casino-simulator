@@ -46,6 +46,19 @@ export function setMySway(k: number): void {
   mySway = k;
 }
 
+let none: THREE.BufferGeometry | null = null;
+
+/**
+ * For an order that's all glass: a speck nobody sees, laid out like any other solid part (a mesh with
+ * nothing in it at all is another shader, and the floor stood still while it was made).
+ */
+function nothing(): THREE.BufferGeometry {
+  if (none) return none.clone();
+  none = new THREE.BufferGeometry();
+  for (const [name, n] of [['position', 3], ['normal', 3], ['color', 3], ['pbr', 2]] as const) none.setAttribute(name, new THREE.Float32BufferAttribute(new Float32Array(3 * n), n));
+  return none.clone();
+}
+
 export class HeldOrder {
   readonly order: string;
   readonly item: string;
@@ -109,7 +122,7 @@ export class HeldOrder {
     this.group.matrixAutoUpdate = false;
     this.group.matrix.copy(view.grip);
     wristR?.add(this.group);
-    const tick = mesh(m.solid ?? new THREE.BufferGeometry(), kit.solid());
+    const tick = mesh(m.solid ?? nothing(), kit.solid());
     // always drawn with the character: its onBeforeRender runs the whole order
     tick.frustumCulled = false;
     tick.onBeforeRender = (r, _s, cam) => {

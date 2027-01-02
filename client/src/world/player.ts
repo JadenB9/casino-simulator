@@ -421,6 +421,9 @@ export class Player {
     if (Math.abs(this.position.y - to) < 0.002) this.position.y = to;
   }
 
+  /** 2.2.2: eases a step toward the middle of a doorway you're walking at (the elevators'). */
+  doorway: ((p: { x: number; z: number }, v: { x: number; y: number }, dt: number) => void) | null = null;
+
   /** v7: the body faces where the camera looks (a gun drawn: you aim where you look). */
   faceLook = false;
 
@@ -508,6 +511,7 @@ export class Player {
     this.vel.x += (mx * speed - this.vel.x) * a;
     this.vel.y += (mz * speed - this.vel.y) * a;
     const p = { x: this.position.x + this.vel.x * dt, z: this.position.z + this.vel.y * dt };
+    this.doorway?.(p, this.vel, dt);
     this.col.resolve(p, ride?.radius ?? RADIUS);
     // speed actually achieved (sliding along a wall is slower than pushing into it)
     const moved = Math.hypot(p.x - this.position.x, p.z - this.position.z) / Math.max(dt, 1e-4);

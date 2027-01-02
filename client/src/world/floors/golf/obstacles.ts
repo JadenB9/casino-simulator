@@ -11,7 +11,7 @@ import { hdr } from '../../materials.ts';
 import type { Kit } from '../../city/kit.ts';
 import type { Look } from '../../city/street/skin.ts';
 import { own, type NeonWord } from '../common.ts';
-import { ACCENT, CARDS, cardsTexture, lavaTexture, reelTexture, ringTexture, wheelTexture } from './art.ts';
+import { ACCENT, CARDS, cardsTexture, type Lava, reelTexture, ringTexture, wheelTexture } from './art.ts';
 import { CURB_H, Frame, TURF, chips, coral, cream, dark, deep, steel, teal, timber, white, type V3 } from './turf.ts';
 
 /** How long a door takes to slide (ms). */
@@ -60,6 +60,7 @@ export class Obstacles {
   constructor(
     private readonly kit: Kit,
     private readonly quality: Quality,
+    private readonly lava: Lava,
   ) {
     this.group.name = 'golf:obstacles';
     this.chipsOn();
@@ -601,7 +602,7 @@ export class Obstacles {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(index);
     g.computeVertexNormals();
-    const t = lavaTexture(this.hi ? 1024 : 512);
+    const t = this.lava;
     this.own.push(t.map, t.glow);
     const mat = this.lit({ map: t.map, roughness: 0.85, emissive: '#ffffff', emissiveMap: t.glow, emissiveIntensity: 1.3 }, 'lava');
     this.hot.push({ m: mat, k: 1.3 });

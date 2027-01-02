@@ -2,6 +2,7 @@
 // the dusk over the desert on the walls and the ceiling, the water, the lava, the signs, the cards.
 
 import * as THREE from 'three';
+import type { Making } from '../../../render/slices.ts';
 import { HOLES } from '../../../../../shared/src/play/golf.ts';
 import { rng } from '../../city/sky.ts';
 import { canvas, signFonts, textureOf } from '../common.ts';
@@ -333,7 +334,7 @@ export function duskTexture(w: number, h: number): THREE.CanvasTexture {
 }
 
 /** The evening overhead: the walls' last blue, clouds still pink on their undersides, the first stars. */
-export function ceilingTexture(size: number): THREE.CanvasTexture {
+export function* ceilingTexture(size: number): Making<THREE.CanvasTexture> {
   const [c, g] = canvas(size, size);
   const img = g.createImageData(size, size);
   const n = [noise(3, 8), noise(5, 16), noise(7, 32), noise(9, 64), noise(13, 128)];
@@ -341,7 +342,8 @@ export function ceilingTexture(size: number): THREE.CanvasTexture {
   const deep = new THREE.Color('#0e2b40').convertLinearToSRGB();
   const pink = new THREE.Color('#e98a80').convertLinearToSRGB();
   const mauve = new THREE.Color('#5d5f86').convertLinearToSRGB();
-  for (let y = 0; y < size; y++)
+  for (let y = 0; y < size; y++) {
+    if (y % 16 === 0) yield;
     for (let x = 0; x < size; x++) {
       const u = x / size;
       const v = y / size;
@@ -371,6 +373,7 @@ export function ceilingTexture(size: number): THREE.CanvasTexture {
       }
       img.data[o + 3] = 255;
     }
+  }
   g.putImageData(img, 0, 0);
   const rnd = rng(0x57a5);
   for (let i = 0; i < 420; i++) {
@@ -529,8 +532,8 @@ export function signsTexture(k: number): THREE.CanvasTexture {
       g.fillRect(fx, 1152, 128, 128);
       g.fillStyle = '#fff9ec';
       g.textAlign = 'center';
-      g.font = '800 italic 84px Kanit, Rubik, sans-serif';
-      g.fillText(String(i + 1), fx + 46, 1221);
+      g.font = '800 italic 62px Kanit, Rubik, sans-serif';
+      g.fillText(String(i + 1), fx + 38, 1219);
     });
     g.fillStyle = '#0f4a4a';
     g.fillRect(1152, 1152, 384, 128);
@@ -879,14 +882,20 @@ export function cardsTexture(k: number): THREE.CanvasTexture {
 }
 
 /** Dark rock with the lava showing in its cracks, as seen from above; the glow of it in the alpha. */
-export function lavaTexture(size: number): { map: THREE.CanvasTexture; glow: THREE.CanvasTexture } {
+export interface Lava {
+  map: THREE.CanvasTexture;
+  glow: THREE.CanvasTexture;
+}
+
+export function* lavaTexture(size: number): Making<Lava> {
   const [c, g] = canvas(size, size);
   const [c2, g2] = canvas(size, size);
   const a = g.createImageData(size, size);
   const b = g2.createImageData(size, size);
   const n = [noise(91, 64), noise(93, 128), noise(97, 32), noise(99, 16)];
   const R = size / 2;
-  for (let y = 0; y < size; y++)
+  for (let y = 0; y < size; y++) {
+    if (y % 16 === 0) yield;
     for (let x = 0; x < size; x++) {
       const dx = (x - R) / R;
       const dy = (y - R) / R;
@@ -916,6 +925,7 @@ export function lavaTexture(size: number): { map: THREE.CanvasTexture; glow: THR
       b.data[o + 2] = 255 * Math.min(1, hot * hot * hot * 0.2);
       b.data[o + 3] = 255;
     }
+  }
   g.putImageData(a, 0, 0);
   g2.putImageData(b, 0, 0);
   return { map: textureOf(c), glow: textureOf(c2) };

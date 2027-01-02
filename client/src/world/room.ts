@@ -134,7 +134,7 @@ export function casingParts(d: PlannedDoor, r: PlannedRoom, m: Mats): CasingPart
     return out;
   }
   if (d.kind === 'entrance') {
-    // brass round the street door (door.glb stands in it)
+    // brass round the front doorway (the elevator stands in it: city/entrance.ts)
     part(brass, mid, d.a1 - d.a0 + 0.3, h, h + 0.1, 0.08);
     for (const a of [d.a0 - 0.07, d.a1 + 0.07]) part(brass, a, 0.14, 0, h, 0.08);
     return out;
@@ -652,6 +652,8 @@ export function buildRoom(plan: FloorPlan, b: Batch, m: Mats, glow: GlowMerge): 
           // a caged work lamp on a chain
           b.add(new THREE.CylinderGeometry(0.006, 0.006, 0.9, 5), steel, { x, y: y - 0.65, z });
           b.add(new THREE.CylinderGeometry(0.16, 0.2, 0.14, 12, 1, true), steel, { x, y: y - 1.15, z });
+          b.add(new THREE.CylinderGeometry(0.158, 0.198, 0.138, 12, 1, true).scale(-1, 1, 1), steel, { x, y: y - 1.15, z });
+          b.add(new THREE.CylinderGeometry(0.03, 0.16, 0.05, 12), steel, { x, y: y - 1.058, z });
           glow.add(new THREE.SphereGeometry(0.07, 10, 8), new THREE.Color('#ffb060').multiplyScalar(2.6), { x, y: y - 1.2, z });
         }
       }

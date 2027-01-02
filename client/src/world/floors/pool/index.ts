@@ -4,6 +4,7 @@
 // shape, its depth and the stairs are shared with the floor server (shared/src/play/deck.ts).
 
 import * as THREE from 'three';
+import type { Making } from '../../../render/slices.ts';
 import type { Quality } from '../../../render/engine3d.ts';
 import type { Mats } from '../../materials.ts';
 import { hdr } from '../../materials.ts';
@@ -48,7 +49,7 @@ const soil: Look = { of: 'plain', tint: '#1c140d', rough: 1 };
 const teal: Look = { of: 'plain', tint: '#1b8f9c', rough: 0.5 };
 const coral: Look = { of: 'plain', tint: '#e0685a', rough: 0.7 };
 
-export function buildPool(mats: Mats, col: Collider, quality: Quality): ZoneBuild {
+export function* buildPool(mats: Mats, col: Collider, quality: Quality): Making<ZoneBuild> {
   const high = quality === 'high';
   const D = DECK;
   const P = POOL;
@@ -77,6 +78,7 @@ export function buildPool(mats: Mats, col: Collider, quality: Quality): ZoneBuil
   kit.light(hdr('#7af2ff', 1.5), (P.x0 + P.x1) / 2, -0.075, P.z1 - 0.012, P.x1 - P.x0 - 0.1, 0.014, 0.012);
   for (const [x0, x1, z0, z1] of [[D.x0 - 0.5, D.x1, D.z0 - 0.5, D.z0], [D.x0 - 0.5, D.x1, D.z1, D.z1 + 0.5], [D.x0 - 0.5, D.x0, D.z0, D.z1]] as const) skin.box(pale, x0, x1, -DEEP - 0.02, 0.06, z0, z1);
 
+  yield;
   // --- the glass rail ---------------------------------------------------------------------------------------
   const rail = (x0: number, z0: number, x1: number, z1: number) => {
     const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0);
@@ -104,6 +106,7 @@ export function buildPool(mats: Mats, col: Collider, quality: Quality): ZoneBuil
   kit.solid(D.x0, P.x0 - 0.02, P.z0 - c, P.z1 + c, 0.3, { cam: false });
   for (const [x0, x1, z0, z1] of [[D.x0 - 1, D.x0, D.z0 - 1, D.z1 + 1], [D.x0 - 1, D.x1 + 1, D.z0 - 1, D.z0], [D.x0 - 1, D.x1 + 1, D.z1, D.z1 + 1]] as const) kit.solid(x0, x1, z0, z1, 1.05, { cam: false });
 
+  yield;
   // --- the way in: the elevators in the hotel's wall, a canopy over the arrivals ---------------------------
   const top = D.canopy;
   const span = bankSpan(LIFTS.pool.cars);
@@ -121,6 +124,9 @@ export function buildPool(mats: Mats, col: Collider, quality: Quality): ZoneBuil
     }
   }
   skin.box(pale, D.x1, D.x1 + 0.4, top, wall.h, Z - span / 2, Z + span / 2);
+  // (the roof over the cars, out to the tower behind them, and its two ends)
+  skin.box(pale, D.x1 + 0.4, D.x1 + 2.5, wall.h - 0.14, wall.h, D.z0, D.z1);
+  for (const z of [D.z0, D.z1 - 0.3]) skin.box(pale, D.x1 + 0.4, D.x1 + 2.5, 0, wall.h - 0.14, z, z + 0.3);
   const bank = new Bank(LIFTS.pool, kit.batch, kit.glow, mats, col, { height: top, clad: 'granite', trim: 'chrome', door: 'lift-door' }, panelTexture('pool'));
   group.add(bank.group);
   const K = { x0: D.x1 - 4.4, z0: Z - 5.2, z1: Z + 5.2 };
@@ -139,6 +145,7 @@ export function buildPool(mats: Mats, col: Collider, quality: Quality): ZoneBuil
       kit.lamp({ x, y: top - 0.1, z, color: '#ffd6a4', k: 5.2, reach: 5.5, shine: 0.3 });
     }
 
+  yield;
   // --- the water -----------------------------------------------------------------------------------------------
   const water = new Water(high);
   group.add(water.group);
@@ -153,6 +160,7 @@ export function buildPool(mats: Mats, col: Collider, quality: Quality): ZoneBuil
     }
   }
 
+  yield;
   // --- the hot tub ---------------------------------------------------------------------------------------------
   {
     const T = TUB;
@@ -180,6 +188,7 @@ export function buildPool(mats: Mats, col: Collider, quality: Quality): ZoneBuil
     kit.shadeRound(T.x + 2.25, T.z - 0.4, 0.26, 0.48, true);
   }
 
+  yield;
   // --- the slide's tower and the springboard's stand -----------------------------------------------------------
   const rails = (pts: readonly (readonly [number, number, number])[]) => {
     for (const h of [0.52, 1.02]) {
@@ -279,6 +288,7 @@ export function buildPool(mats: Mats, col: Collider, quality: Quality): ZoneBuil
     }
   }
 
+  yield;
   // --- loungers along the south side, a thatched shade between each pair ------------------------------------------
   const lounge = { z: 82.3 };
   let li = 0;
@@ -305,6 +315,7 @@ export function buildPool(mats: Mats, col: Collider, quality: Quality): ZoneBuil
     kit.shadeRound(mx, lounge.z - 0.55, 0.26, 0.48, true);
   }
 
+  yield;
   // --- planting: palms in pots, hedges along the south rail -------------------------------------------------------------
   const pot = (x: number, z: number, h: number, k = 1.2) => {
     kit.pieces.put('pot', { x, z, s: [k, k * 0.62, k], tint: '#d8cfc0' });
@@ -325,6 +336,7 @@ export function buildPool(mats: Mats, col: Collider, quality: Quality): ZoneBuil
     kit.lamp({ x, y: 0.7, z: z - 0.9, color: '#ffc080', k: 0.9, reach: 3, shine: 0 });
   }
 
+  yield;
   // --- the way from the elevators to the steps: a path of pale slabs, lit along both sides, hedges by it ---------
   {
     const [x0, x1, z0, z1] = [P.x1 + c + 0.02, K.x0, Z - 1.6, Z + 1.6];
@@ -344,6 +356,7 @@ export function buildPool(mats: Mats, col: Collider, quality: Quality): ZoneBuil
     }
   }
 
+  yield;
   // --- two cabanas in the corner by the hotel ------------------------------------------------------------------------------
   const sofa = FURNITURE.sofa;
   [-189.4, -185.1].forEach((cx, i) => {
@@ -373,6 +386,7 @@ export function buildPool(mats: Mats, col: Collider, quality: Quality): ZoneBuil
     kit.lamp({ x: cx, y: 2.15, z: 58.3, color: i ? '#ffb4cc' : '#ffcf94', k: 3.4, reach: 4, shine: 0.3 });
   });
 
+  yield;
   // --- the fire and its sofas, under strings of bulbs ------------------------------------------------------------------------
   const fires: { x0: number; x1: number; y: number; z: number }[] = [];
   {
@@ -429,6 +443,7 @@ export function buildPool(mats: Mats, col: Collider, quality: Quality): ZoneBuil
   string(posts[0], posts[4], 1.0);
   string(posts[2], posts[5], 1.0);
 
+  yield;
   // --- the tiki bar -----------------------------------------------------------------------------------------------------------
   const bar = { x0: -195.6, x1: -188.4, z0: 81.3, z1: 81.95 };
   {
@@ -479,6 +494,7 @@ export function buildPool(mats: Mats, col: Collider, quality: Quality): ZoneBuil
     }
   }
 
+  yield;
   // --- towels, and the names in neon --------------------------------------------------------------------------------------------
   {
     const [x0, x1, z0, z1] = [-183, -182.1, 79.6, 82.6];
@@ -501,10 +517,12 @@ export function buildPool(mats: Mats, col: Collider, quality: Quality): ZoneBuil
   group.add(wallOf.mesh);
   kit.box('brushed', D.x1 - 0.098, D.x1 - 0.06, 1.0, 2.44, 61.5, 63.7);
 
+  yield;
   // --- the city at night --------------------------------------------------------------------------------------------------------------
   const rnd = rng(0x9001);
   const below: Block = { x: (D.x0 - 0.4 + D.x1) / 2, z: 71, w: D.x1 - D.x0 + 0.4, d: D.z1 - D.z0 + 0.8, y0: -D.down, y1: -DEEP, style: 'stone', tint: new THREE.Color('#d6c8ae'), seed: 0.31, lit: 0.5 };
-  const hotel: Block = { x: D.x1 + 11.3, z: 71, w: 22, d: 54, y0: -D.down, y1: 52, style: 'stone', tint: new THREE.Color('#dccdb0'), seed: 0.417, lit: 0.55 };
+  // (the tower stands back behind the elevators' cars: 2.2.2, its wall ran through them)
+  const hotel: Block = { x: D.x1 + 13.4, z: 71, w: 22, d: 54, y0: -D.down, y1: 52, style: 'stone', tint: new THREE.Color('#dccdb0'), seed: 0.417, lit: 0.55 };
   const near = [...tower(-196, 18, 26, 22, -D.down, D.down - 22, 'glass', rnd), ...tower(-200, 128, 28, 24, -D.down, D.down + 18, 'pale', rnd)];
   const far = cityFar({
     cx: -199,

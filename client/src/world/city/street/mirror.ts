@@ -3,12 +3,12 @@
 // place of the studio light the casino's things reflect.
 
 import * as THREE from 'three';
+import { prefilter } from '../../../render/prefilter.ts';
 
 export function captureStreet(renderer: THREE.WebGLRenderer, scene: THREE.Scene, at: THREE.Vector3, far = 600): THREE.WebGLRenderTarget {
-  const pmrem = new THREE.PMREMGenerator(renderer);
+  const pmrem = prefilter(renderer);
   const before = renderer.getRenderTarget();
   const rt = pmrem.fromScene(scene, 0, 0.3, far, { size: 256, position: at });
   renderer.setRenderTarget(before);
-  pmrem.dispose();
   return rt;
 }

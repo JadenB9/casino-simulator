@@ -1,13 +1,15 @@
-// 2.2: what moves in an elevator, shared by every car (bank.ts, and the casino's entrance.ts): the
-// frosted glass in its doors, with the light of the floors gliding by behind it; the display over
-// the doors inside, counting; and the plates with the floors' buttons. Only one zone's cars are
-// ever drawn, so one glass and one display serve them all.
+// 2.2: what moves in an elevator, shared by every car (bank.ts): the frosted glass in its doors, with
+// the light of the floors gliding by behind it (2.2.2: and from the hall, the car's own light coming
+// into it as the car comes); the display over the doors inside, counting; and the plates with the
+// floors' buttons. Only one zone's cars are ever drawn, so one glass and one display serve them all.
+// What's in the hall is in landing.ts.
 
 import * as THREE from 'three';
 import { FLOORS, floorOf, levelLabel } from '../../../../shared/src/lifts.ts';
 import type { ZoneId } from '../../../../shared/src/zones.ts';
 import { calmUniform } from '../../app/comfort.ts';
 import { FAST, STOREY } from './travel.ts';
+import { landing } from './landing.ts';
 
 /** The light of each floor's hall, as it comes through frosted glass. */
 const HALL: Record<ZoneId, string> = {
@@ -37,18 +39,21 @@ export function glassAt(rise: number, v: number, from: ZoneId, to: ZoneId, k: nu
 const _c = new THREE.Color();
 
 let glass: THREE.MeshBasicMaterial | null = null;
+/** Leaves to a car: two in the hall and the car's own two (bank.ts draws them in this order). */
+export const LEAVES = 4;
+
 /** Frosted, reeded glass in a bronze rim. Its colour attribute: r 1 on the car's side; g 1 on the rim. */
 export function glassMaterial(): THREE.MeshBasicMaterial {
   if (glass) return glass;
   const m = new THREE.MeshBasicMaterial();
   m.name = 'lift-glass';
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, U, { uCalm: calmUniform });
+    Object.assign(s.uniforms, U, { uCalm: calmUniform, uCars: landing.uCars });
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 aGlass;\nvarying vec3 vGlass;\nvarying vec2 vPane;\nvarying float vHigh;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlass = aGlass;\nvPane = uv;\nvHigh = aGlass.z;');
+      .replace('#include <common>', '#include <common>\nattribute vec3 aGlass;\nuniform vec4 uCars[3];\nvarying float vShaft;\nvarying vec3 vGlass;\nvarying vec2 vPane;\nvarying float vHigh;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlass = aGlass;\nvPane = uv;\nvHigh = aGlass.z;\nvShaft = 0.0;\n#ifdef USE_INSTANCING\nvShaft = uCars[ gl_InstanceID / ' + LEAVES + ' ].w;\n#endif');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vGlass;\nvarying vec2 vPane;\nvarying float vHigh;\nuniform float uRise;\nuniform float uPace;\nuniform float uCalm;\nuniform vec3 uHall;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vGlass;\nvarying vec2 vPane;\nvarying float vHigh;\nvarying float vShaft;\nuniform float uRise;\nuniform float uPace;\nuniform float uCalm;\nuniform vec3 uHall;')
       .replace(
         '#include <color_fragment>',
         /* glsl */ `{
@@ -69,8 +74,10 @@ export function glassMaterial(): THREE.MeshBasicMaterial {
             // (Reduce flashing: the floors go by as no more than a shade)
             lit = mix( lit, 0.72 + 0.12 * lit, uCalm * min( 1.0, uPace * 4.0 ) );
             vec3 inside = uHall * ( 0.07 + 0.78 * lit ) * ( 0.74 + 0.34 * lens );
-            // from the hall: the car's own lamp, steady
-            vec3 outside = vec3( 1.0, 0.9, 0.76 ) * ( 0.34 + 0.34 * vPane.y ) * ( 0.74 + 0.34 * lens );
+            // from the hall: the car's own lamp, where the car is: a dark shaft till it comes into it
+            float car = vHigh - vShaft + ( reed - 0.5 ) * 0.03 * sin( id * 2.4 );
+            float there = smoothstep( -0.16, 0.04, car ) * ( 1.0 - smoothstep( 2.34, 2.56, car ) );
+            vec3 outside = vec3( 1.0, 0.9, 0.76 ) * ( 0.034 + ( 0.32 + 0.3 * clamp( car / 2.3, 0.0, 1.0 ) ) * there ) * ( 0.74 + 0.34 * lens );
             vec2 e = min( vPane, 1.0 - vPane );
             float edge = smoothstep( 0.0, 0.1, e.x ) * smoothstep( 0.0, 0.018, e.y );
             diffuseColor.rgb = mix( outside, inside, vGlass.r ) * mix( 0.45, 1.0, edge );
@@ -200,32 +207,30 @@ export function displayGoing(level: number, to: ZoneId, dir: number, apartments 
   liveDisplay().show(apartments ? String(level) : levelLabel(level), floorOf(to).name, dir);
 }
 
-// --- the plate with the buttons, and the sign over the doors outside ----------------------------------
+// --- the plate with the buttons ----------------------------------------------------------------------
 
-const W = 512;
-/** The plate takes this much of the canvas's width (all its height), the sign this much of its height. */
-export const PLATE = { u: 0.4, wide: 0.2, high: 0.5 } as const;
-export const SIGN = { u: 0.42, v: 0.79, wide: 0.56, high: 0.2 } as const;
+const PW = 208;
+const PH = 512;
+/** The plate's size on the car's wall (m). */
+export const PLATE = { wide: 0.2, high: 0.5 } as const;
 
 const plates = new Map<ZoneId, { tex: THREE.CanvasTexture; draw(lit: ZoneId | null): void }>();
 
-/** A zone's canvas: on the left the car's plate of buttons, top right the sign over its doors. */
+/** The plate of buttons in a zone's cars, the floor they're at lit. */
 export function panelTexture(zone: ZoneId): THREE.CanvasTexture {
   const had = plates.get(zone);
   if (had) return had.tex;
   const c = document.createElement('canvas');
-  c.width = c.height = W;
+  c.width = PW;
+  c.height = PH;
   const g = c.getContext('2d')!;
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
-  const here = floorOf(zone);
   const draw = (lit: ZoneId | null) => {
-    g.clearRect(0, 0, W, W);
-    g.fillStyle = '#050a16';
-    g.fillRect(0, 0, W, W);
+    const W = PH;
     // the plate: brushed steel, a button to a floor, top to bottom as the floors are
-    const pw = W * PLATE.u;
+    const pw = PW;
     g.fillStyle = '#9a9ca2';
     g.fillRect(0, 0, pw, W);
     for (let y = 0; y < W; y += 2) {
@@ -256,31 +261,6 @@ export function panelTexture(zone: ZoneId): THREE.CanvasTexture {
       g.font = '600 24px "Barlow Condensed", Arial, sans-serif';
       g.fillText(f.name, 76, y + 1, pw - 86);
     });
-    // the sign over the doors: the floor's letter between the arrows that have somewhere to go
-    const sx = W * SIGN.u;
-    const sw = W - sx;
-    const sh = W * (1 - SIGN.v);
-    g.fillStyle = '#050a16';
-    g.fillRect(sx, 0, sw, sh);
-    g.strokeStyle = '#2b426b';
-    g.lineWidth = 5;
-    g.strokeRect(sx + 2.5, 2.5, sw - 5, sh - 5);
-    g.fillStyle = '#eaf4ff';
-    g.textAlign = 'center';
-    g.font = '700 84px "Barlow Condensed", Arial, sans-serif';
-    g.fillText(here.key, sx + sw / 2, sh / 2 + 5);
-    const arrow = (x: number, up: boolean, on: boolean) => {
-      g.fillStyle = on ? '#4ea6ff' : '#14233e';
-      const s = up ? -1 : 1;
-      g.beginPath();
-      g.moveTo(x - 20, sh / 2 - s * 14);
-      g.lineTo(x + 20, sh / 2 - s * 14);
-      g.lineTo(x, sh / 2 + s * 18);
-      g.closePath();
-      g.fill();
-    };
-    arrow(sx + 48, true, zone !== FLOORS[0]!.zone);
-    arrow(sx + sw - 48, false, zone !== FLOORS.at(-1)!.zone);
     tex.needsUpdate = true;
   };
   draw(null);

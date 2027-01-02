@@ -116,6 +116,7 @@ export class Law {
     engine.scene.add(this.inmates.group);
     this.jail.group.visible = false;
     engine.scene.add(this.jail.group);
+    world.city.addGuest('ground', this.jail.group);
     // the jail's tables are stations like any other: E sits down, the table view opens
     world.stations.push(...this.jail.stations);
     this.jail.posts.forEach((p, i) => this.staff.addOfficer(p.id, p.x, p.z, p.yaw, [4, 6, 2, 5][i % 4]!));

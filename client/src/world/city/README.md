@@ -29,13 +29,18 @@ its doors face, how many cars) and where a ride arrives (the middle of the bank'
 facing the doors). Moving the casino's elevator is that one line.
 
 bank.ts builds a bank: black marble (granite on the roof) with a bronze portal round each door,
-an indicator over each door, a call plate, and cars panelled in the wainscot with a mirror, a
+a display over each door, a call plate, and cars panelled in the wainscot with a mirror, a
 rail and a lit ceiling. The static pieces go into the zone's batch (the casino's into the lobby's,
-so they're drawn and hidden with the lobby). The doors are one instanced mesh: each car's pair opens
-for anyone at its doorway or in the car (a sensor), stays open a moment after, and closes when
-nobody's there, or at once when that car is taking someone.
+so they're drawn and hidden with the lobby). The doors (2.2.2) are one instanced mesh, two brushed
+leaves in the hall and two to the car, with a frosted window each, parting from the middle; their
+far edges are in behind the jambs, so nothing shows past them.
 
-- In front of a closed car: `E · Call the elevator` opens it. Walk in: `E · Choose a floor`
+- Where the cars are is cars.ts, with nothing drawn: a car stands at a floor, goes up and down by
+  itself (by the server's clock, so the same on everyone's screen), and comes when it's called.
+  What the hall shows of it is landing.ts: the display counts it in floor by floor with an arrow,
+  the lamp over it lights and the bell rings when it's there, the button you pressed stays lit
+  until then. One mesh and one material, nothing redrawn as it counts.
+- In front of a closed car: `E · Call the elevator` sends for it. Walk in: `E · Choose a floor`
   opens the car's panel (ride.ts): the floors top to bottom with what there is to do on each, this
   one lit; their letters (or 1-8, the arrows and Enter) go. A phone on its side gets two columns.
   In a car the camera looks over your shoulder instead of following you: there's no room behind you.

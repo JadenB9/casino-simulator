@@ -111,7 +111,8 @@ const link = new FloorLink({
       onState('open');
       const here = state === 'quiet' ? [] : cast.slice(1).map((p): PlayerInfo => ({ ...you, id: p.id, name: p.name, look: p.look }));
       feed({ t: 'hello', v: 1, you, players: here, online: 3, now: Date.now() });
-      if (state !== 'quiet') feed({ t: 'chat', lines: backlog, backlog: true } satisfies ChatServerMsg);
+      feed({ t: 'chat', lines: [], backlog: true } satisfies ChatServerMsg);
+      if (state !== 'quiet') feed({ t: 'chat', lines: backlog } satisfies ChatServerMsg);
       const talks = state === 'quiet' ? [] : [...dms].map(([id, t]) => ({ id, name: t.name, unread: t.unread, last: t.lines.at(-1)! }));
       feed({ t: 'dms', talks, blocked: state === 'quiet' ? [] : [...blocked].map(([id, name]) => ({ id, name })) } satisfies DmServerMsg);
     });
@@ -161,7 +162,8 @@ async function start(): Promise<void> {
           return true;
         },
       });
-      chat.tableMessage({ t: 'chat', lines: [table(21, 'good luck all', 30_000), table(22, 'dealer is showing a six, stand on anything', 12_000)], backlog: true });
+      chat.tableMessage({ t: 'chat', lines: [], backlog: true });
+      chat.tableMessage({ t: 'chat', lines: [table(21, 'good luck all', 30_000), table(22, 'dealer is showing a six, stand on anything', 12_000)] });
       open();
       await wait(300);
       say(21, 'meanwhile on the floor: who is at the craps table?');

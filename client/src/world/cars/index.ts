@@ -40,7 +40,11 @@ export interface CarsDeps {
     /** Hold the walker still (a camera show), and give it back. */
     player: { position: THREE.Vector3; setEnabled(on: boolean): void };
     /** The city, for the garage's ceiling (the follow camera stays under it), and told where the valet's cars drive. */
-    city?: { addCeiling(fn: (x: number, z: number) => number | null): () => void; valetCars?: readonly RoadCar[] };
+    city?: {
+      addCeiling(fn: (x: number, z: number) => number | null): () => void;
+      addGuest?(zone: 'ground', group: THREE.Object3D): void;
+      valetCars?: readonly RoadCar[];
+    };
   };
   /** Server time (ms): calls play out on the floor's clock. */
   now(): number;
@@ -92,10 +96,11 @@ export class Cars {
     });
     this.garage = new Garage({ mats: this.mats, col, aniso, renderer: deps.engine.renderer, quality: deps.world.quality });
     this.show = new Showcase(deps.engine.camera, deps.world.player, () => deps.free?.() ?? true);
-    this.group.add(this.valet.group, this.garage.group);
+    this.group.add(this.valet.group, this.garage.group, this.mats.specks());
     if (this.lot) this.group.add(this.lot.group);
     this.group.visible = false;
     deps.engine.scene.add(this.group);
+    deps.world.city?.addGuest?.('ground', this.group);
     this.offSpots = deps.world.spots((p) => (this.active ? this.valet.spots(p) : []));
     this.offCeiling = deps.world.city?.addCeiling((x, z) => (x > GARAGE.x0 && x < GARAGE.x1 && z > GARAGE.z0 && z < GARAGE.z1 ? GARAGE.height - 0.1 : null)) ?? (() => {});
   }

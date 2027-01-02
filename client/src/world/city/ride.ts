@@ -7,7 +7,7 @@ import { el } from '../../ui/kit.ts';
 import { focusFirst, holdKeyboard } from '../../ui/keyboard.ts';
 import { FLOORS, floorOf, levelLabel } from '../../../../shared/src/lifts.ts';
 import type { ZoneId } from '../../../../shared/src/zones.ts';
-import type { Lift } from './bank.ts';
+import type { Bank } from './bank.ts';
 import './city.css';
 
 export interface PanelHandle {
@@ -205,7 +205,7 @@ const PLACES: readonly (readonly [number, number])[] = [[0, 0], [0.78, 0.12], [-
 const BACK = { side: 0.4, behind: 0.76, y: 1.74, look: 1.79 } as const;
 
 /** Where you stand in a car of `bank`, and the camera's place behind you (or your own eyes at `eyes` m up). */
-export function ridePose(bank: Lift, car: number, eyes: number | null, at: { x: number; z: number }, cam: THREE.PerspectiveCamera, place = 0): void {
+export function ridePose(bank: Bank, car: number, eyes: number | null, at: { x: number; z: number }, cam: THREE.PerspectiveCamera, place = 0): void {
   const c = bank.centre(car);
   const w = bank.doorway(car);
   const len = Math.hypot(w.x - c.x, w.z - c.z) || 1;
@@ -231,7 +231,7 @@ export function ridePose(bank: Lift, car: number, eyes: number | null, at: { x: 
 }
 
 /** The place in the car nobody else (`people`: where they stand) has taken. */
-export function freePlace(bank: Lift, car: number, eyes: number | null, cam: THREE.PerspectiveCamera, people: { x: number; z: number }[]): number {
+export function freePlace(bank: Bank, car: number, eyes: number | null, cam: THREE.PerspectiveCamera, people: { x: number; z: number }[]): number {
   const at = { x: 0, z: 0 };
   const keep = { p: cam.position.clone(), q: cam.quaternion.clone() };
   let found = 0;

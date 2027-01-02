@@ -281,7 +281,16 @@ export function buildDecor(plan: FloorPlan, stations: WorldStation[], b: Batch, 
     b.box(m.get('banker-green'), cx, (2.66 + top) / 2, zf, width, top - 2.66, 0.2);
     b.box(brass, cx, 2.66, zf + 0.11, width, 0.04, 0.03);
     // warm light inside the cage over each window, seen through the bars
-    for (const w of cage.windows) glow.box(GLOW.soft, w, 2.5, c.z0 + 0.12, 1.6, 0.025, 0.03);
+    // a wall light behind each window: a strip under a brass hood, on two arms from the wall
+    for (const w of cage.windows) {
+      glow.box(GLOW.soft, w, 2.5, c.z0 + 0.12, 1.6, 0.025, 0.03);
+      b.box(brass, w, 2.528, c.z0 + 0.115, 1.66, 0.032, 0.07);
+      for (const e of [-1, 1]) {
+        b.box(brass, w + e * 0.815, 2.508, c.z0 + 0.115, 0.03, 0.05, 0.07);
+        b.box(brass, w + e * 0.5, 2.53, c.z0 + 0.03, 0.022, 0.022, 0.14);
+        b.box(brass, w + e * 0.5, 2.53, c.z0 - 0.03, 0.07, 0.07, 0.03);
+      }
+    }
     out.signs.push({ kind: 'lit', text: 'CASHIER', color: '#ffe2a8', font: 'Cinzel', at: [cx, (2.66 + top) / 2, zf + 0.105], ry: 0, w: Math.min(width - 0.6, 3.6), h: 0.5 });
   }
   for (const v of plan.vaults) {

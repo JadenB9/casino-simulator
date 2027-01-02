@@ -37,12 +37,13 @@ export async function groundWorld(): Promise<Ground> {
   // (nor is there a server to fetch the models and pictures from: they never arrive)
   g['fetch'] = () => new Promise(() => {});
   const { buildGround } = await import('../src/world/city/ground.ts');
+  const { atOnce } = await import('../src/render/slices.ts');
   const col = new Collider();
   const made = new Map<string, THREE.Material>();
   const mats = {
     quality: 'low',
     get: (name: string) => made.get(name) ?? made.set(name, new THREE.MeshStandardMaterial({ name })).get(name)!,
   } as unknown as Mats;
-  const zone = buildGround(mats, col, 'low');
+  const zone = atOnce(buildGround(mats, col, 'low'));
   return { col, traffic: zone.traffic! };
 }

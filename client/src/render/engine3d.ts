@@ -2,6 +2,7 @@
 // the dev harness add to this scene; nothing creates a second WebGL context.
 
 import * as THREE from 'three';
+import { prefilter } from './prefilter.ts';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Labels } from './labels.ts';
 import { framePass } from './matrices.ts';
@@ -111,6 +112,9 @@ export class Engine3D {
     installGI();
     installSoftShadows();
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: opts.antialias ?? high, powerPreference: 'high-performance' });
+    // (published, every shader has been through the tests: asking each one for its errors made the
+    // page wait for the graphics process once a shader, a second in all while it loads)
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     // A shader drawn into a picture of ours is not the one drawn to the canvas (that one tone-maps
     // and encodes as well), and three compiles for whichever it is set to draw to.
     const compileAsync = this.renderer.compileAsync.bind(this.renderer);
@@ -130,7 +134,7 @@ export class Engine3D {
     this.renderer.toneMapping = THREE.AgXToneMapping;
     this.renderer.toneMappingExposure = EXPOSURE;
     this.renderer.shadowMap.enabled = false;
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const pmrem = prefilter(this.renderer);
     // three's studio room with its light panels dimmed: at full strength a chrome trim or a brass
     // foot ring catches a panel as a white-hot line that blooms like a light tube
     const room = new RoomEnvironment();
@@ -140,7 +144,6 @@ export class Engine3D {
     });
     this.scene.environment = pmrem.fromScene(room, 0.04).texture;
     this.scene.environmentIntensity = ENV_INTENSITY;
-    pmrem.dispose();
     this.scene.background = new THREE.Color('#0b0908');
 
     this.labels = new Labels({ element: labelRoot });

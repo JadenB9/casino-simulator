@@ -4,6 +4,7 @@
 // (shared/src/play/golf.ts): turf.ts lays them, obstacles.ts stands things on them, golf.ts plays.
 
 import * as THREE from 'three';
+import type { Making } from '../../../render/slices.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Quality } from '../../../render/engine3d.ts';
 import type { Mats } from '../../materials.ts';
@@ -21,7 +22,7 @@ import { BAR_MENU } from '../../../../../shared/src/items.ts';
 import { DOLLAR } from '../../../../../shared/src/money.ts';
 import { RecordWall, canvas, finishFloor, neon, own, signFonts, sky, textureOf, type NeonWord } from '../common.ts';
 import { Staff } from '../staff.ts';
-import { ACCENT, TERRAZZO_M, ceilingTexture, duskTexture, terrazzoTexture } from './art.ts';
+import { ACCENT, TERRAZZO_M, ceilingTexture, lavaTexture, duskTexture, terrazzoTexture } from './art.ts';
 import { Golf } from './golf.ts';
 import { Obstacles, die } from './obstacles.ts';
 import { PEAK, WATER, Water, agave, bloom, bulbs, cactus, lantern, peak, peakAt, plant, pole, rock, sandstone, tuft } from './scenery.ts';
@@ -43,7 +44,7 @@ const POND: readonly (readonly [number, number])[] = [
 ];
 const CLUB = { x0: -190.4, x1: -183, z0: 7.5, z1: 9.9, top: 3.2 } as const;
 
-export function buildGolf(mats: Mats, col: Collider, quality: Quality): ZoneBuild {
+export function* buildGolf(mats: Mats, col: Collider, quality: Quality): Making<ZoneBuild> {
   const high = quality === 'high';
   const R = LINKS;
   const kit = new Kit('golf', mats, col, true);
@@ -121,7 +122,7 @@ export function buildGolf(mats: Mats, col: Collider, quality: Quality): ZoneBuil
     const fp = flat.getAttribute('position');
     const fu = flat.getAttribute('uv') as THREE.BufferAttribute;
     for (let i = 0; i < fp.count; i++) fu.setXY(i, fp.getX(i) / w + 0.5, fp.getY(i) / d + 0.5);
-    const over = ceilingTexture(high ? 1024 : 512);
+    const over = yield* ceilingTexture(high ? 1024 : 512);
     const ceiling = new THREE.Mesh(flat.rotateX(Math.PI / 2).translate((R.x0 + R.x1) / 2, TOP, (R.z0 + R.z1) / 2), own(new THREE.MeshBasicMaterial({ map: over }), 'evening'));
     (ceiling.material as THREE.MeshBasicMaterial).color.setScalar(0.86);
     ceiling.name = 'golf:sky';
@@ -137,6 +138,7 @@ export function buildGolf(mats: Mats, col: Collider, quality: Quality): ZoneBuil
   const bank = new Bank(LIFTS.golf, kit.batch, kit.glow, mats, col, { height: R.wall, clad: 'marble-light', trim: 'chrome', door: 'lift-door' }, panelTexture('golf'));
   group.add(bank.group);
 
+  yield;
   // --- the paths, the turf, the water --------------------------------------------------------------------------
   const lagoon = shore(high ? 6 : 3);
   {
@@ -163,7 +165,9 @@ export function buildGolf(mats: Mats, col: Collider, quality: Quality): ZoneBuil
     group.add(floor);
   }
   const turf = layTurf(kit, quality);
-  const course = new Obstacles(kit, quality);
+  yield;
+  const course = new Obstacles(kit, quality, yield* lavaTexture(high ? 1024 : 512));
+  yield;
   group.add(course.group);
 
   // the lagoon's rim, and the rocks round it
@@ -173,9 +177,9 @@ export function buildGolf(mats: Mats, col: Collider, quality: Quality): ZoneBuil
     const [nx, nz] = [(q[1] - p[1]) / len, -(q[0] - p[0]) / len];
     const at = (o: readonly [number, number], d: number, y: number): V3 => [o[0] - nx * d, y, o[1] - nz * d];
     // (the shore runs clockwise seen from above: the land is on the left of it)
-    skin.quad(sandstone, at(q, 0, WATER - 0.06), at(p, 0, WATER - 0.06), at(p, 0, 0.07), at(q, 0, 0.07));
-    skin.quad(sandstone, at(p, 0, 0.07), at(p, -0.24, 0.07), at(q, -0.24, 0.07), at(q, 0, 0.07));
-    skin.quad(sandstone, at(p, -0.24, 0), at(q, -0.24, 0), at(q, -0.24, 0.07), at(p, -0.24, 0.07));
+    skin.quad(sandstone, at(p, 0, WATER - 0.06), at(q, 0, WATER - 0.06), at(q, 0, 0.07), at(p, 0, 0.07));
+    skin.quad(sandstone, at(q, 0, 0.07), at(q, -0.24, 0.07), at(p, -0.24, 0.07), at(p, 0, 0.07));
+    skin.quad(sandstone, at(q, -0.24, 0), at(p, -0.24, 0), at(p, -0.24, 0.07), at(q, -0.24, 0.07));
     // (walkers stay out of it, but for the boardwalk's two ends: cut off square beside them)
     const cuts = [0, ...[WALK.z0, WALK.z1].map((z) => (z - p[1]) / (q[1] - p[1])).filter((t) => t > 0 && t < 1).sort((a, b) => a - b), 1];
     for (let k = 0; k < cuts.length - 1; k++) {
@@ -263,6 +267,7 @@ export function buildGolf(mats: Mats, col: Collider, quality: Quality): ZoneBuil
   group.add(water.group);
   trash.push(...water.own);
 
+  yield;
   // --- the boardwalk ------------------------------------------------------------------------------------------------
   {
     const W = WALK;
@@ -296,6 +301,7 @@ export function buildGolf(mats: Mats, col: Collider, quality: Quality): ZoneBuil
     }
   }
 
+  yield;
   // --- the beds ---------------------------------------------------------------------------------------------------------
   const moss = new THREE.Color(0.36, 0.5, 0.52);
   const edge = (x0: number, x1: number, z0: number, z1: number) => skin.box(sandstone, x0, x1, 0, 0.075, z0, z1);
@@ -364,10 +370,12 @@ export function buildGolf(mats: Mats, col: Collider, quality: Quality): ZoneBuil
     kit.post(x, z, 0.2, h);
   }
 
+  yield;
   // --- the clubhouse ----------------------------------------------------------------------------------------------------------
   const words: NeonWord[] = [...course.words];
   const clerk = clubhouse(kit, high, quality, group, trash, words);
 
+  yield;
   // --- the plaza: a chip inlaid in the floor, arrows from it to the first tee, and the arch over that ------------------------
   {
     const [cx, cz] = [-187.3, 0.1];
@@ -454,6 +462,7 @@ export function buildGolf(mats: Mats, col: Collider, quality: Quality): ZoneBuil
   skin.box(teal, R.x1 - 0.06, R.x1, 1.08, 2.76, 3.98, 6.62);
   kit.lamp({ x: R.x1 - 0.9, y: 3.1, z: 5.3, color: '#ffdcb4', k: 2.2, reach: 3.2, in: 'hall' });
 
+  yield;
   // --- where to sit: benches along the paths, the lounge in the grove behind the boardwalk ----------------------------------------
   let seat = 0;
   const bench = (x: number, z: number, yaw: number) => {
@@ -523,6 +532,7 @@ export function buildGolf(mats: Mats, col: Collider, quality: Quality): ZoneBuil
     kit.shadeRound(big[0], big[2], 0.66, 0.6);
   }
 
+  yield;
   // --- light: strings of bulbs over the paths, lanterns over the plaza and the water --------------------------------------------------
   // (against a curb or in a bed, never in the way: a path is 1.3 m clear all along)
   const poles = {

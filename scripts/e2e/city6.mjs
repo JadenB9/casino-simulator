@@ -462,14 +462,13 @@ if (checks.includes('game')) {
   const out = (k) => [bank.door.x + bank.nx * k, bank.door.z + bank.nz * k];
   const [bx, bz] = out(4.2);
   await B.evaluate(([x, z, y]) => window.casino.world.teleport(x, z, y), [bx - 1.2, bz, bank.yaw + Math.PI]);
-  // A walks up to the doors: they open by themselves; E there calls the car
+  // A walks up to the doors: that calls the car (so does E), and they open once it's here
   await travelTo(A, ...out(2.2), bank.yaw + Math.PI);
   await A.waitForTimeout(600);
   const atDoor = await where(A);
   ok(/Call the elevator/.test(atDoor.prompt) || (await A.evaluate(() => window.casino.world.city.casinoBank.isOpen(0))), `at the doors: "${atDoor.prompt.trim()}"`);
   await travelTo(A, ...out(0.9), bank.yaw + Math.PI);
-  await A.waitForTimeout(1400);
-  ok(await A.evaluate(() => window.casino.world.city.casinoBank.isOpen(0)), 'the doors open for someone walking up to them');
+  ok(await A.waitForFunction(() => window.casino.world.city.casinoBank.isOpen(0), null, { timeout: 8000 }).then(() => true, () => false), 'the car comes for someone walking up to its doors, and they open');
   await shot(A, 'game-doors-open');
   await shot(B, 'game-b-sees-doors');
   // in: E opens the panel

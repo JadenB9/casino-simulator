@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { modelBytes } from '../../../render/model-bytes.ts';
 import type { Quality } from '../../../render/engine3d.ts';
+import { cafeChair } from './cafe.ts';
 import { LAYER, metres, surfaceMaterial, type SurfaceName } from './surfaces.ts';
 
 const MODELS = `${import.meta.env.BASE_URL}assets/models/`;
@@ -21,6 +22,8 @@ const MADE: Record<string, { of: SurfaceName; rough: number; metal?: number; lit
   paint: { of: 'plain', rough: 0.42 },
   screen: { of: 'plain', rough: 0.12 },
   wood: { of: 'plain', rough: 0.5 },
+  /** A café chair's (cafe.ts): a strip of one of the deck's boards. */
+  slat: { of: 'deck', rough: 0.5 },
   cloth: { of: 'plain', rough: 0.95 },
   stone: { of: 'granite', rough: 0.55 },
   soil: { of: 'plain', rough: 1 },
@@ -63,7 +66,7 @@ async function read(file: string): Promise<Map<string, Piece>> {
     (part === 'leaf' ? had.leaves : had.solid).push([mesh.geometry, part]);
   });
   const out = new Map<string, Piece>();
-  for (const [name, p] of parts) out.set(name, { solid: joined(p.solid), leaves: joined(p.leaves) });
+  for (const [name, p] of parts) out.set(name, { solid: joined(name === 'cafe-chair' ? cafeChair() : p.solid), leaves: joined(p.leaves) });
   return out;
 }
 

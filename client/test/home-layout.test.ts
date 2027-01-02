@@ -82,6 +82,8 @@ describe('the apartment’s floor', () => {
             box[3] = Math.max(box[3]!, v.z);
           }
         }
+      // (the vault's surround is let into the wall behind it)
+      if (a.slot === 'safe' && a.style === 'vault') box[2] = Math.max(box[2]!, room[2]);
       const over = [room[0] - box[0]!, box[1]! - room[1], room[2] - box[2]!, box[3]! - room[3]];
       if (Math.max(...over) > 0.05) bad.push(`${a.name}: ${box.map((n) => n.toFixed(2)).join(' ')} in ${room.join(' ')}`);
     }

@@ -11,6 +11,7 @@
 // them is the same few.
 
 import * as THREE from 'three';
+import { atOnce, type Making } from '../../render/slices.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAR_SIZES } from './sizes.ts';
 import { CAR_SPECS } from './specs.ts';
@@ -302,8 +303,16 @@ export class MatBatch {
   }
 
   build(): Map<CarMat, THREE.BufferGeometry> {
+    return atOnce(this.buildSteps());
+  }
+
+  /** The same, a material at a time. */
+  *buildSteps(): Making<Map<CarMat, THREE.BufferGeometry>> {
     const out = new Map<CarMat, THREE.BufferGeometry>();
-    for (const [m, list] of this.lists) out.set(m, merge(list));
+    for (const [m, list] of this.lists) {
+      out.set(m, merge(list));
+      yield;
+    }
     for (const g of this.own) g.dispose();
     this.own.length = 0;
     this.lists.clear();

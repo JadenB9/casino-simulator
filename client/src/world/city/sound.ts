@@ -14,6 +14,23 @@ export class LiftSounds {
     notes.forEach((f, i) => this.bell(ctx, f, ctx.currentTime + i * 0.28, 0.12));
   }
 
+  /** A call button under a finger: a small click, and the soft tone that says it's heard. */
+  press(): void {
+    const ctx = this.ctx();
+    if (!ctx) return;
+    this.bell(ctx, 1760, ctx.currentTime, 0.025);
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    const t = ctx.currentTime;
+    o.type = 'square';
+    o.frequency.value = 140;
+    g.gain.setValueAtTime(0.03, t);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + 0.03);
+    o.connect(g).connect(this.sfx!.out);
+    o.start(t);
+    o.stop(t + 0.04);
+  }
+
   /** The doors running on their track, quietly. */
   doors(volume = 0.05): void {
     const ctx = this.ctx();

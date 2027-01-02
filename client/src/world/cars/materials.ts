@@ -104,6 +104,20 @@ export class CarMaterials {
     this.mats.set('glow', new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.2, 2.2), vertexColors: true }));
   }
 
+  /** Nothing to see: a speck in each of them, for their shaders to be made with the street (the first neon, the first lamps). */
+  specks(): THREE.Group {
+    const g = new THREE.Group();
+    g.name = 'car-materials';
+    g.visible = false;
+    // (laid out as a car's parts are: what a shape carries decides its shader too)
+    const speck = new THREE.BufferGeometry();
+    for (const [name, n] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]] as const) speck.setAttribute(name, new THREE.Float32BufferAttribute(new Float32Array(3 * n), n));
+    // (the neon's light fades out at its edges: its colours have an alpha, which is another shader)
+    const faded = speck.clone().setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12), 4));
+    for (const [name, m] of this.mats) g.add(new THREE.Mesh(name === 'pool' ? faded : speck, m));
+    return g;
+  }
+
   /** The cars' pictures, once they're in. */
   setSheet(s: Sheet): void {
     const skin = this.mats.get('skin') as THREE.MeshStandardMaterial;

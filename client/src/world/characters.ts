@@ -282,7 +282,7 @@ export class Characters implements CharacterFactory {
 }
 
 /** The look as it is drawn: special clothes put on, the player's own face kept over them. */
-function clad(look: Look): Look {
+export function clad(look: Look): Look {
   const d = dressed(look);
   return d === look ? look : { ...d, outfit: keepFace(look.body, d.outfit, look.outfit) };
 }

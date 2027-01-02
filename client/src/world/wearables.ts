@@ -24,6 +24,7 @@
 // needs from here is heldFit(): where the glass sits in the hand, the carrying pose, the mouth.
 
 import * as THREE from 'three';
+import { prefilter } from '../render/prefilter.ts';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { Look } from '../../../shared/src/look.ts';
 import { barItem, itemOfKind } from '../../../shared/src/items.ts';
@@ -177,9 +178,8 @@ function casinoEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
     m.position.set(x, y, z);
     scene.add(m);
   }
-  const pmrem = new THREE.PMREMGenerator(renderer);
+  const pmrem = prefilter(renderer);
   const out = pmrem.fromScene(scene, 0.012, 0.05, 30).texture;
-  pmrem.dispose();
   scene.traverse((o) => {
     if (o instanceof THREE.Mesh) {
       o.geometry.dispose();

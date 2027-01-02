@@ -16,7 +16,7 @@ export interface HomePack extends ShapePack {
 }
 
 /** The pack's version, in its address: a new one is never read from an old one's cache. */
-const VERSION = '1';
+const VERSION = '3';
 const MODELS = `${import.meta.env.BASE_URL}assets/models/`;
 
 const packs = new Map<Quality, Promise<HomePack>>();

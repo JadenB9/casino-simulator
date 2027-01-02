@@ -5,6 +5,7 @@
 // on them is in bowling.ts here and in play/billiards/.
 
 import * as THREE from 'three';
+import type { Making } from '../../../render/slices.ts';
 import type { Quality } from '../../../render/engine3d.ts';
 import type { Mats } from '../../materials.ts';
 import { hdr } from '../../materials.ts';
@@ -53,7 +54,7 @@ const steel: Look = { of: 'plain', tint: '#9ba1ad', rough: 0.3, metal: 0.85 };
 const pinkV: Look = { of: 'plain', tint: '#d43c86', rough: 0.42 };
 const tealV: Look = { of: 'plain', tint: '#1f9fb0', rough: 0.42 };
 
-export function buildLanes(mats: Mats, col: Collider, quality: Quality): ZoneBuild {
+export function* buildLanes(mats: Mats, col: Collider, quality: Quality): Making<ZoneBuild> {
   const high = quality === 'high';
   const H = HALL;
   const F = LANES.foul;
@@ -87,6 +88,7 @@ export function buildLanes(mats: Mats, col: Collider, quality: Quality): ZoneBui
   flat(H.x0, appr.x1, S + 0.16, H.z1, 0, carpetMat, woven);
   kit.box('floor-wood', H.x0, appr.x1, -0.1, 0, H.z0, N - 0.16, 1.6);
 
+  yield;
   // --- the lanes: one polished sheet of maple each, over what it mirrors (bowling.ts draws that) ------
   const maple = mapleTexture(high ? 1024 : 512);
   const approachMat = own(high ? new THREE.MeshStandardMaterial({ map: maple, color: '#e9d8c0', roughness: 0.24 }) : new THREE.MeshLambertMaterial({ map: maple, color: '#e9d8c0' }), 'approach');
@@ -188,6 +190,7 @@ export function buildLanes(mats: Mats, col: Collider, quality: Quality): ZoneBui
   skin.box({ of: 'plain', tint: '#11131f', rough: 0.95 }, end - 0.95, end - 0.9, -0.4, 0.84, N, S);
   skin.box(soot, end - 0.9, end - 0.05, -0.42, -0.36, N, S);
 
+  yield;
   // --- the board over the pins, and the deck's light under it ------------------------------------------
   const W = S - N;
   const maskH = W * 0.0866;
@@ -224,6 +227,7 @@ export function buildLanes(mats: Mats, col: Collider, quality: Quality): ZoneBui
     for (const d of [3, 7.5, 12]) kit.lamp({ x: F - d, y: 2.6, z, color: i % 2 ? '#c38bff' : '#7fb0ff', k: 1.15, reach: 4, in: 'bay' });
   }
 
+  yield;
   // --- the front room: walls, ceiling --------------------------------------------------------------------
   const top = H.height;
   const wall = (x0: number, x1: number, z0: number, z1: number, y0 = 0, y1: number = top) => {
@@ -231,6 +235,8 @@ export function buildLanes(mats: Mats, col: Collider, quality: Quality): ZoneBui
     if (y0 === 0) kit.solid(x0, x1, z0, z1, top);
   };
   const T = 0.25;
+  // (nobody walks past the foul line: down the lanes there was a way round behind the walls)
+  kit.solid(F - 0.5, F - 0.1, N, S, 0.3, { cam: false });
   wall(H.x0 - T, H.x1 + T, H.z0 - T, H.z0);
   wall(H.x0 - T, H.x1 + T, H.z1, H.z1 + T);
   wall(H.x0 - T, H.x0, H.z0, N);
@@ -294,6 +300,7 @@ export function buildLanes(mats: Mats, col: Collider, quality: Quality): ZoneBui
     for (const s of [-1, 1] as const) tube(kit, c, [[x, H.low - 0.03, (N + S) / 2 + s * 0.02], [x + 1.5, H.low - 0.03, (N + S) / 2 + s * (W / 2 - 0.3)]], 0.016);
   }
 
+  yield;
   // --- the monitors over the foul line ------------------------------------------------------------------
   const monitors = new Monitors(LANES.count, high ? 1 : 0.5);
   {
@@ -321,6 +328,7 @@ export function buildLanes(mats: Mats, col: Collider, quality: Quality): ZoneBui
     group.add(mesh);
   }
 
+  yield;
   // --- the ball returns, the benches behind the approach ------------------------------------------------
   const ballsAt: { x: number; y: number; z: number; c: number }[] = [];
   for (let p = 0; p < LANES.count / 2; p++) {
@@ -400,6 +408,7 @@ export function buildLanes(mats: Mats, col: Collider, quality: Quality): ZoneBui
     }
   }
 
+  yield;
   // --- shoes: the counter and the wall of them ------------------------------------------------------------
   const shoes = { x0: -119.4, x1: -118.75, z0: -86, z1: -79.2 };
   counter(kit, skin, shoes, pinkV, pink);
@@ -430,6 +439,7 @@ export function buildLanes(mats: Mats, col: Collider, quality: Quality): ZoneBui
     }
     kit.solid(x - 0.38, x, shoes.z0, shoes.z1, 2.5);
   }
+  yield;
   // --- snacks ------------------------------------------------------------------------------------------------
   const snacks = { x0: -119.4, x1: -118.75, z0: -68.8, z1: -62 };
   counter(kit, skin, snacks, tealV, cyan);
@@ -471,6 +481,7 @@ export function buildLanes(mats: Mats, col: Collider, quality: Quality): ZoneBui
     kit.seat({ id: `lanes.stool.${++seat}`, x, z, yaw: Math.PI / 2, top: BAR_STOOL.h, kind: 'stool' });
   }
 
+  yield;
   // --- words in neon, a pin and a ball in tube over the elevators ------------------------------------------
   const words: NeonWord[] = [
     { text: 'Lucky Lanes', color: PIN, x: H.x1 - 0.06, y: 3.45, z: bz, h: 0.5, ry: -Math.PI / 2 },
@@ -486,6 +497,7 @@ export function buildLanes(mats: Mats, col: Collider, quality: Quality): ZoneBui
     for (const o of [-0.9, 0.9]) kit.lamp({ x: w.x + nx * 0.5 + nz * o, y: w.y, z: w.z + nz * 0.5 - nx * o, color: w.color, k: 1.5, reach: 4.5, in: 'hall' });
   }
 
+  yield;
   // --- the billiard room: lamps over the tables, cues on the wall -------------------------------------------
   for (const t of TABLES) {
     const at = new THREE.Matrix4().makeTranslation(t.x, 0, t.z);
@@ -505,6 +517,7 @@ export function buildLanes(mats: Mats, col: Collider, quality: Quality): ZoneBui
   }
   for (const x of [-131, -125.2]) kit.prop('cue-rack', x, H.z0 + 0.05, 1.3, 0, 0.9);
 
+  yield;
   // --- the arcade ------------------------------------------------------------------------------------------
   const cabs: Cab[] = MACHINES.map((m) => ({ at: m.id, g: machineOf(m.id)!, x: m.x, z: m.z, ry: m.ry }));
   const faces = buildMachines((g, l, m) => skin.add(g, l, m), cabs, high);
@@ -527,6 +540,7 @@ export function buildLanes(mats: Mats, col: Collider, quality: Quality): ZoneBui
     return w;
   });
 
+  yield;
   // --- who holds the records ----------------------------------------------------------------------------------
   const records = new RecordWall('bowl', 'TOP BOWLERS', PIN, { x: H.x1 - 0.045, y: 1.95, z: -89 + 0.55, ry: -Math.PI / 2, w: 2.3 });
   group.add(records.mesh);

@@ -818,8 +818,12 @@ export const MAX_TABLE_FRAME = 4096;
 
 /** The longest line, in characters (code points) once cleaned. */
 export const CHAT_MAX = 200;
-/** Lines a room keeps for whoever arrives next. */
+/**
+ * Lines a room keeps, and for how long. They are for a player whose connection dropped: theirs fills
+ * in what was missed (client/src/ui/chat/model.ts). Someone who logs on starts with an empty chat.
+ */
 export const CHAT_HISTORY = 30;
+export const CHAT_KEEP_MS = 60 * 60_000;
 /** Lines one account may say in a burst, then lines per second after it (per room). */
 export const CHAT_BURST = 3;
 export const CHAT_PER_S = 1;

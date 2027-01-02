@@ -126,7 +126,7 @@ function putterGeometry(high: boolean): THREE.BufferGeometry {
   const nor: number[] = [];
   const col: number[] = [];
   for (const [g, color] of parts) {
-    const f = g.toNonIndexed();
+    const f = g.index ? g.toNonIndexed() : g;
     pos.push(...f.getAttribute('position').array);
     nor.push(...f.getAttribute('normal').array);
     _c.set(color);

@@ -4,10 +4,17 @@
 // Parked cars have their lamps off.
 
 import * as THREE from 'three';
+import { atOnce, type Making } from '../../render/slices.ts';
 import type { Collider } from '../collision.ts';
 import { MatBatch, carKit } from './models.ts';
 import type { CarMaterials } from './materials.ts';
 import { parked, type Stall } from './layout.ts';
+
+interface LotOptions {
+  seed?: number;
+  fill?: number;
+  collider?: Collider;
+}
 
 export interface Lot {
   group: THREE.Group;
@@ -18,11 +25,17 @@ export interface Lot {
  * Cars in these stalls (most of them: a few are left empty, the same ones every time for a
  * seed). With a collider, each car also stops the walker (not the camera).
  */
-export function lotCars(stalls: readonly Stall[], mats: CarMaterials, opts: { seed?: number; fill?: number; collider?: Collider } = {}): Lot {
+export function lotCars(stalls: readonly Stall[], mats: CarMaterials, opts: LotOptions = {}): Lot {
+  return atOnce(lotSteps(stalls, mats, opts));
+}
+
+/** The same, a car and a material at a time. */
+export function* lotSteps(stalls: readonly Stall[], mats: CarMaterials, opts: LotOptions = {}): Making<Lot> {
   const group = new THREE.Group();
   group.name = 'valet-lot';
   const batch = new MatBatch();
-  parked(stalls, opts.seed, opts.fill).forEach((p, i) => {
+  for (const [i, p] of parked(stalls, opts.seed, opts.fill).entries()) {
+    yield;
     // a little off the stall's middle, as people park: sideways only (the next row is right behind)
     const jx = Math.sin(i * 12.9898) * 0.1;
     const yaw = p.stall.yaw + Math.sin(i * 78.233) * 0.02;
@@ -33,9 +46,10 @@ export function lotCars(stalls: readonly Stall[], mats: CarMaterials, opts: { se
       const k = carKit(p.id);
       opts.collider.box(x, z, k.width + 0.1, k.length + 0.1, yaw, k.height);
     }
-  });
+  }
+  yield;
   const geos: THREE.BufferGeometry[] = [];
-  for (const [m, geo] of batch.build()) {
+  for (const [m, geo] of yield* batch.buildSteps()) {
     const mesh = new THREE.Mesh(geo, mats.get(m));
     mesh.name = `lot-${m}`;
     group.add(mesh);

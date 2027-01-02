@@ -5,6 +5,7 @@
 // prefiltered once, with the renderer that first draws a wheel, and shared by every wheel.
 
 import * as THREE from 'three';
+import { prefilter } from '../../render/prefilter.ts';
 
 let env: THREE.Texture | null = null;
 let started = false;
@@ -112,9 +113,8 @@ function casino(renderer: THREE.WebGLRenderer): THREE.Texture {
     scene.add(m);
   }
 
-  const pmrem = new THREE.PMREMGenerator(renderer);
+  const pmrem = prefilter(renderer);
   const out = pmrem.fromScene(scene, 0.015, 0.05, 30, { position: new THREE.Vector3(0, 0.06, 0) }).texture;
-  pmrem.dispose();
   scene.traverse((o) => {
     if (o instanceof THREE.Mesh) {
       o.geometry.dispose();

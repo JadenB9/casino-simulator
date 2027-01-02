@@ -113,6 +113,7 @@ export class Arms {
     this.aimBtn.addEventListener('contextmenu', (e) => e.preventDefault());
     d.ui.append(this.scope, this.cross, this.ammo, this.gunBtn, this.fireBtn, this.aimBtn);
     d.engine.scene.add(this.sheets.group);
+    d.world.city.addGuest('ground', this.sheets.group);
     this.offs.push(d.world.walker.onClick(() => this.click(), 10));
     this.offs.push(d.engine.onFrame((dt) => this.update(dt)));
     addEventListener('keydown', this.onKey);
