@@ -153,7 +153,7 @@ export function openSettings(deps: SettingsDeps): Closable {
 
   const content: Record<SettingsSection, HTMLElement[]> = {
     general: [
-      row('Theme', themeCtl.root, note('The menus, panels and HUD. The casino keeps its own lights. Shared with the rest of j4den.com.')),
+      row('Theme', themeCtl.root, note('The menus, panels and HUD. The casino keeps its own lights.')),
       row('Show frame rate', fpsCtl.root, note('A tile in the HUD beside your money: frames a second, and how long each one takes.')),
     ],
     // v7.4: the controls and the keys near the top, where they're found
