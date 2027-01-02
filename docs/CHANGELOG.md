@@ -27,6 +27,7 @@ merge commits in the site repo.
 ### Put right
 - On a tablet the bank's statement gave the description room for half a word.
 - A button's hint goes away when its window closes.
+- The Settings window stayed in memory every time it was opened.
 
 ## 2.2.4 (2027-01-02)
 

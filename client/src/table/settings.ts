@@ -54,6 +54,8 @@ function plainRow(label: string, control: HTMLElement, note?: HTMLElement): HTML
   return r;
 }
 
+let following: (() => void) | null = null;
+
 /** The Card deck row: two colours or four, with the four suits shown as they'll be dealt. */
 export function cardSettings(row: Row = plainRow): HTMLElement[] {
   const look = preview();
@@ -70,9 +72,10 @@ export function cardSettings(row: Row = plainRow): HTMLElement[] {
       void setDeck(d);
     },
   );
-  // changed somewhere else meanwhile: follow (and stop listening once the sheet has closed)
-  const off = onDeck((d) => {
-    if (!ctl.root.isConnected) return void off();
+  // changed somewhere else meanwhile: follow. (One row listens at a time: each one that did kept its
+  // whole closed sheet in memory.)
+  following?.();
+  following = onDeck((d) => {
     ctl.set(d);
     look.paint(d);
   });
