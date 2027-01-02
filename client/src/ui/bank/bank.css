@@ -177,6 +177,13 @@ body.calm .bank-bar i { transition: none; }
   .bank-line-bal { grid-column: 2; grid-row: 2; font-size: 13px; color: var(--ink-3); }
 }
 
+/* A tablet upright, the accounts still beside it: the description gets the account's column (it had
+   room for half a word). */
+@media (min-width: 701px) and (max-width: 900px) and (min-height: 481px) {
+  .bank-line { grid-template-columns: 70px minmax(0, 1fr) max(96px, var(--amt, 0px)) max(100px, var(--bal, 0px)); }
+  .bank-line-acct, .bank-line-head span:nth-child(3) { display: none; }
+}
+
 /* A short screen (a phone on its side): the sheet's head and the pane's big figure step down. */
 @media (max-height: 480px) {
   .bank-wrap { min-height: 0; }

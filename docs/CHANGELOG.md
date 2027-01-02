@@ -3,6 +3,31 @@
 What changed in each numbered release of the casino. Older releases are described by their
 merge commits in the site repo.
 
+## 2.2.5 (2027-01-02)
+
+### Logging in
+- The casino remembers you. This browser stays logged in for a week after each visit, so a new tab or the
+  next evening opens on the menu, as you. Log out is where it was and forgets the login; use it on a
+  computer you share.
+
+### Loading
+- The boutique, the valet and the character editor open at once. They used to stand still for one to
+  seven seconds the first time; what they need is now made ready while you walk around.
+- On a computer the street and the roof are ready before you ride there.
+
+### Money
+- There is no limit on a fortune any more, and it is exact to the cent however large it gets. From a
+  quadrillion dollars on it is written in words ("$12.5 quadrillion"); the bank shows every figure.
+- On a phone a table says $1T where a trillion ran out of its box.
+
+### Chat
+- The up arrow brings back what you sent, the last 50 lines of it, and the down arrow comes forward
+  again to what you were typing.
+
+### Put right
+- On a tablet the bank's statement gave the description room for half a word.
+- A button's hint goes away when its window closes.
+
 ## 2.2.4 (2027-01-02)
 
 ### Chat

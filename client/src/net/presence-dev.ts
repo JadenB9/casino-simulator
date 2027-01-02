@@ -1,5 +1,5 @@
 // Dev page for floor presence, served by Vite at /casino/src/net/presence-dev.html?name=<name>.
-// It logs in as <name> (the token lands in this tab's sessionStorage, so two tabs or two browser
+// It logs in as <name> (this tab's own login, in its sessionStorage, so two tabs or two browser
 // contexts are two players), joins the floor and draws everyone in a small lit corner of the
 // casino with two tables. Arrow keys or WASD walk. scripts/e2e/presence.mjs drives it through
 // window.presenceDev.

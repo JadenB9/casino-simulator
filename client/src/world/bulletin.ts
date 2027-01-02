@@ -25,6 +25,13 @@ interface News {
 /** Newest first. */
 export const NEWS: readonly News[] = [
   {
+    title: 'Straight back in',
+    where: 'Casino 2.2.5',
+    short: 'You stay logged in for a week, and the shops open at once',
+    long: () =>
+      "The casino remembers you: this browser stays logged in for a week after each visit, and Log out is where it was. The boutique, the valet and the character editor open without a wait. In the chat the up arrow brings back what you sent, /msg and a name writes to one player, and there's no limit any more on what you can win.",
+  },
+  {
     title: 'An evening on the roof',
     where: 'Sky Terrace, by elevator',
     short: 'A bartender, tables by candlelight, a telescope on the city',
