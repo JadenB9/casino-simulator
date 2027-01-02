@@ -5,7 +5,7 @@ import { CHAT_BURST, CHAT_PER_S, type ChatLine } from '../../../../shared/src/pr
 
 export type RoomId = 'floor' | 'table';
 
-/** Lines each room keeps on the client (the server keeps CHAT_HISTORY for newcomers). */
+/** Lines each room keeps on the client (the server keeps CHAT_HISTORY for a dropped connection). */
 export const KEEP = 150;
 
 export class RoomLog {
@@ -17,23 +17,33 @@ export class RoomLog {
   epoch = 0;
   /** The newest line's number: a backlog after a reconnect skips everything up to it. */
   private last = 0;
+  /** The room's first backlog has come, and when its newest line was said: nothing up to then is shown. */
+  private joined = false;
+  private from = 0;
 
   /**
-   * Take lines from the socket and return the ones not seen before, oldest first. The backlog a
-   * room sends on joining is context, so the first one counts nothing as unread; a later one
-   * (after a reconnect) is what was missed meanwhile, and counts. Your own lines never do, and
-   * nothing does while you're `reading` this room, nor what someone you `skip` (a block) says.
+   * Take lines from the socket and return the ones not seen before, oldest first. The chat starts
+   * empty each time you log on (or sit down at a table): the backlog a room sends on joining was
+   * said before you came, and is put by. A later one (after a reconnect) is what was missed
+   * meanwhile: it is shown, and counts as unread. Your own lines never count, and nothing does
+   * while you're `reading` this room, nor what someone you `skip` (a block) says.
    */
   take(lines: readonly ChatLine[], backlog: boolean, me: number | null, reading: boolean, forMe?: (l: ChatLine) => boolean, skip?: (l: ChatLine) => boolean): ChatLine[] {
+    const newest = lines[lines.length - 1];
+    if (backlog && !this.joined) {
+      this.joined = true;
+      this.last = Math.max(this.last, newest?.n ?? 0);
+      this.from = newest?.at ?? 0;
+      return [];
+    }
     // A backlog that ends before our newest line is a different room (the storage was reset).
-    if (backlog && lines.length && lines[lines.length - 1]!.n < this.last) this.clear();
-    const first = this.last === 0;
-    const fresh = lines.filter((l) => l.n > this.last);
+    if (backlog && newest && newest.n < this.last && newest.at > this.from) this.restart();
+    const fresh = lines.filter((l) => l.n > this.last && (!backlog || l.at > this.from));
     if (!fresh.length) return fresh;
     this.last = fresh[fresh.length - 1]!.n;
     this.lines.push(...fresh);
     if (this.lines.length > KEEP) this.lines.splice(0, this.lines.length - KEEP);
-    if (!reading && !(backlog && first)) {
+    if (!reading) {
       const others = fresh.filter((l) => l.id !== me && !skip?.(l));
       this.unread += others.length;
       if (forMe) this.mentions += others.filter(forMe).length;
@@ -47,7 +57,14 @@ export class RoomLog {
     this.mentions = 0;
   }
 
+  /** Another room from here on: what it has said so far is put by, as on joining. */
   clear(): void {
+    this.joined = false;
+    this.from = 0;
+    this.restart();
+  }
+
+  private restart(): void {
     this.lines.length = 0;
     this.unread = 0;
     this.mentions = 0;

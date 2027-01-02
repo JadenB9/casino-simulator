@@ -1,6 +1,6 @@
 // Chat end to end: the floor's room and lobby tables' rooms. What a line may be (cleaned, masked,
 // signed by the server), the limits (a burst of three, then one a second; strikes earn a mute
-// that outlasts a reconnect and hibernation), the backlog a newcomer gets, and which room hears
+// that outlasts a reconnect and hibernation), the backlog and its hour, and which room hears
 // what: a table's room is its members' alone.
 //
 // Special characters are built with fromCharCode so none of them sits in this file invisibly.
@@ -12,7 +12,7 @@ import { ORIGIN, TEST_PASSWORD, connect, type Client } from './helpers.ts';
 import type { CasinoFloor } from '../src/floor/index.ts';
 import type { CasinoTable } from '../src/table/host.ts';
 import { CHAT_BURST, FLOOD, MUTE_MS, STRIKES, maskWords } from '../src/floor/chat.ts';
-import { CHAT_HISTORY, CHAT_MAX, type ChatLine } from '../../shared/src/protocol.ts';
+import { CHAT_HISTORY, CHAT_KEEP_MS, CHAT_MAX, type ChatLine } from '../../shared/src/protocol.ts';
 
 const ch = (...codes: number[]) => String.fromCharCode(...codes);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -237,7 +237,7 @@ describe('limits', () => {
 });
 
 describe('the backlog', () => {
-  it('a newcomer gets the last 30 lines, oldest first, and they survive hibernation', async () => {
+  it('is the last 30 lines, oldest first, and they survive hibernation', async () => {
     // Filled straight into the room (36 lines from 12 speakers), past the per-account limit.
     await runInDurableObject(floor(), (f: CasinoFloor) => {
       for (let i = 0; i < 36; i++) f.chat.room.say({ id: 7_000_000 + Math.floor(i / 3), name: `filler${Math.floor(i / 3)}` }, `backlog ${i}`);
@@ -256,6 +256,47 @@ describe('the backlog', () => {
     const again = await onFloor(a);
     expect(again.backlog).toEqual(first.backlog);
     again.c.ws.close();
+  });
+
+  it('is gone after an hour, with nobody saying anything, and the numbers go on from where they were', async () => {
+    const before = await runInDurableObject(floor(), async (f: CasinoFloor, ctx) => {
+      const room = f.chat.room;
+      const at = Date.now() - CHAT_KEEP_MS;
+      room.clear();
+      room.say({ id: 7_100_001, name: 'early' }, 'an hour ago', at);
+      const last = room.say({ id: 7_100_002, name: 'later' }, 'not quite an hour ago', at + 60_000);
+      if (!last.ok) throw new Error('refused');
+      expect(room.due()).toBe(at + CHAT_KEEP_MS);
+      // the alarm takes the one that is due and comes back for the other
+      await ctx.storage.deleteAlarm();
+      await f.alarm();
+      expect(room.backlog().map((l) => l.text)).toEqual(['not quite an hour ago']);
+      expect(await ctx.storage.getAlarm()).toBeLessThanOrEqual(at + 60_000 + CHAT_KEEP_MS);
+      // and then nothing is left, nor anything to come back for
+      room.prune(at + 60_000 + CHAT_KEEP_MS);
+      expect([room.backlog(), room.due()]).toEqual([[], null]);
+      return last.line.n;
+    });
+    await evictDurableObject(floor());
+    const a = await player('next');
+    const { c, backlog } = await onFloor(a);
+    expect(backlog).toEqual([]);
+    c.send({ t: 'say', text: 'good evening' });
+    expect((await heard(c, 'good evening')).n).toBe(before + 1);
+    c.ws.close();
+  });
+
+  it('goes on counting in a room from before the count was kept', async () => {
+    await runInDurableObject(floor(), (f: CasinoFloor, ctx) => {
+      f.chat.room.say({ id: 7_200_001, name: 'old' }, 'from the old version');
+      ctx.storage.sql.exec(`DROP TABLE chat_count`);
+    });
+    await evictDurableObject(floor());
+    await runInDurableObject(floor(), (f: CasinoFloor) => {
+      const last = f.chat.room.backlog().at(-1)!;
+      const next = f.chat.room.say({ id: 7_200_002, name: 'new' }, 'from the new one');
+      expect(next.ok && next.line.n).toBe(last.n + 1);
+    });
   });
 });
 

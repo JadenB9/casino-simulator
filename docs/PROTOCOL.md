@@ -664,12 +664,18 @@ is its members (solo tables have none). Text only.
 | direction | t | fields |
 |---|---|---|
 | client to server | `say` | `text` |
-| server to client | `chat` | `lines: ChatLine[], backlog?: true` (`backlog`: the room's last 30 lines, once, right after joining) |
+| server to client | `chat` | `lines: ChatLine[], backlog?: true` (`backlog`: the room's last 30 lines of the past hour, once, right after joining) |
 | server to client | `chat.no` | `code: "RATE_LIMITED" \| "MUTED" \| "BAD_REQUEST", msg, until?, now` (to the sender only) |
 
 ```ts
 type ChatLine = { n: number; id: number; name: string; text: string; at: number };  // n counts up per room
 ```
+
+A room keeps its last 30 lines for an hour (`CHAT_HISTORY`, `CHAT_KEEP_MS`) and deletes them after
+that, with anybody there or not; a lobby table's go with the table. They are only for a connection
+that dropped: the client fills in what it missed. Someone who logs on (or loads the page again)
+starts with an empty chat, and the client puts the backlog by. `n` never starts over, so a line is
+never taken for one already seen.
 
 Every line is cleaned (NFC, whitespace folded, control, invisible and bidi characters removed,
 piles of combining marks cut to four), must be 1 to 200 characters, has a short list of words

@@ -48,26 +48,37 @@ describe('FloorLink chat', () => {
 });
 
 describe('RoomLog', () => {
-  it("keeps a first backlog as context, not unread, then counts others' new lines", () => {
+  it("starts empty: what was said before you logged on isn't shown, then counts others' new lines", () => {
     const log = new RoomLog();
-    expect(log.take(lines(1, 5), true, 1, false).map((l) => l.n)).toEqual([1, 2, 3, 4, 5]);
-    expect(log.unread).toBe(0);
+    expect(log.take(lines(1, 5), true, 1, false)).toEqual([]);
+    expect([log.lines.length, log.unread]).toEqual([0, 0]);
     log.take([line(6)], false, 1, false);
     log.take([line(7, 1)], false, 1, false); // your own
     expect(log.unread).toBe(1);
     log.take([line(8)], false, 1, true); // while reading the room
     expect(log.unread).toBe(1);
-    expect(log.lines.map((l) => l.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(log.lines.map((l) => l.n)).toEqual([6, 7, 8]);
+  });
+
+  it('starts empty again for the next room, and has no trouble with a quiet one', () => {
+    const log = new RoomLog();
+    log.take([], true, 1, false); // nothing said for an hour; the numbers go on
+    expect(log.take([line(58)], false, 1, false)).toHaveLength(1);
+    log.clear(); // up from one table, down at another
+    expect(log.take(lines(70, 75), true, 1, false)).toEqual([]);
+    expect(log.take([line(76)], false, 1, false).map((l) => l.n)).toEqual([76]);
+    expect(log.lines.map((l) => l.n)).toEqual([76]);
   });
 
   it('takes from a reconnect backlog only what it missed, and counts that as unread', () => {
     const log = new RoomLog();
-    log.take(lines(1, 10), true, 1, false);
+    log.take(lines(1, 6), true, 1, false);
+    log.take(lines(7, 10), false, 1, true);
     // The backlog after a reconnect overlaps what was shown; lines 11-13 came meanwhile.
     const added = log.take(lines(4, 13), true, 1, false);
     expect(added.map((l) => l.n)).toEqual([11, 12, 13]);
     expect(log.unread).toBe(3);
-    expect(log.lines.map((l) => l.n)).toEqual(lines(1, 13).map((l) => l.n));
+    expect(log.lines.map((l) => l.n)).toEqual(lines(7, 13).map((l) => l.n));
     // Repeats add nothing.
     expect(log.take([line(12), line(13)], false, 1, false)).toEqual([]);
   });
@@ -75,12 +86,22 @@ describe('RoomLog', () => {
   it('starts over when a backlog is from a room that began again', () => {
     const log = new RoomLog();
     log.take(lines(40, 50), true, 1, false);
+    log.take([line(51)], false, 1, true);
     const epoch = log.epoch;
-    const added = log.take(lines(1, 3), true, 1, false);
+    const added = log.take(lines(1, 3).map((l) => ({ ...l, at: l.at + 10_000 })), true, 1, false);
     expect(log.epoch).toBe(epoch + 1);
     expect(added.map((l) => l.n)).toEqual([1, 2, 3]);
     expect(log.lines.map((l) => l.n)).toEqual([1, 2, 3]);
-    expect(log.unread).toBe(0);
+    expect(log.unread).toBe(3);
+  });
+
+  it('never brings back what was said before you logged on, even when the newest lines are gone', () => {
+    const log = new RoomLog();
+    log.take(lines(40, 50), true, 1, false);
+    log.take([line(51)], false, 1, true);
+    // (lines 49 to 51 went with the account that said them)
+    expect(log.take(lines(40, 48), true, 1, false)).toEqual([]);
+    expect(log.lines.map((l) => l.n)).toEqual([51]);
   });
 
   it(`keeps the newest ${KEEP} lines`, () => {
@@ -91,7 +112,7 @@ describe('RoomLog', () => {
     expect(log.unread).toBe(KEEP + 20);
     log.clear();
     expect([log.lines.length, log.unread]).toEqual([0, 0]);
-    expect(log.take([line(1)], true, 1, false)).toHaveLength(1);
+    expect(log.take([line(1)], false, 1, false)).toHaveLength(1);
   });
 });
 
@@ -171,7 +192,7 @@ describe('runs of lines and mentions', () => {
     const log = new RoomLog();
     const forMe = (l: ChatLine) => mentions(l.text, 'p1').length > 0;
     log.take([line(1, 2, 'hi all'), line(2, 3, 'hi p1')], true, 1, false, forMe);
-    expect([log.unread, log.mentions]).toEqual([0, 0]); // the first backlog is context
+    expect([log.unread, log.mentions]).toEqual([0, 0]); // the first backlog was before your time
     log.take([line(3, 2, '@p1 you there?'), line(4, 1, 'p1 here'), line(5, 3, 'ok')], false, 1, false, forMe);
     expect([log.unread, log.mentions]).toEqual([2, 1]); // your own line counts for nothing
     log.take([line(6, 2, 'p1!')], false, 1, true, forMe);

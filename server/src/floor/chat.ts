@@ -3,8 +3,9 @@
 // Text only. Every line goes through cleanChat (shared/src/protocol.ts: control and invisible
 // characters out, 1 to 200 characters), has a short list of words masked, and is signed with
 // the name the Worker put on the connection from the token, never one the client sends. The last
-// CHAT_HISTORY lines live in the object's SQLite, so a room that hibernates or restarts still
-// has them for whoever arrives next.
+// CHAT_HISTORY lines live in the object's SQLite for CHAT_KEEP_MS and no longer, so a player whose
+// connection drops (or whose room hibernates) doesn't miss any. To someone who logs on they aren't
+// shown: their chat starts empty.
 //
 // Limits are per account rather than per socket, so reconnecting doesn't refill them: three
 // lines in a burst, then one a second. A line over the limit is refused with a notice and is a
@@ -15,7 +16,7 @@
 // The floor's socket plumbing is FloorChat, at the bottom; tables use ChatRoom directly
 // (table/host.ts). Private messages (dm.ts) keep the same limits (SayLimits) and the floor's mutes.
 
-import { CHAT_BURST, CHAT_HISTORY, CHAT_MAX, CHAT_PER_S, CLOSE, cleanChat, type ChatLine, type ChatServerMsg, type FloorServerMsg } from '../../../shared/src/protocol.ts';
+import { CHAT_BURST, CHAT_HISTORY, CHAT_KEEP_MS, CHAT_MAX, CHAT_PER_S, CLOSE, cleanChat, type ChatLine, type ChatServerMsg, type FloorServerMsg } from '../../../shared/src/protocol.ts';
 import { Bucket } from '../ratelimit.ts';
 import type { FloorAtt } from './presence.ts';
 
@@ -95,9 +96,9 @@ export class ChatRoom {
 
   constructor(private readonly sql: SqlStorage) {}
 
-  /** The room's last CHAT_HISTORY lines, oldest first. */
-  backlog(): ChatLine[] {
-    this.ensure();
+  /** The room's last CHAT_HISTORY lines from within CHAT_KEEP_MS, oldest first. */
+  backlog(now = Date.now()): ChatLine[] {
+    this.prune(now);
     return this.sql
       .exec<{ n: number; account_id: number; name: string; text: string; at: number }>(
         `SELECT n, account_id, name, text, at FROM chat_lines ORDER BY n DESC LIMIT ?1`,
@@ -115,11 +116,32 @@ export class ChatRoom {
     if (held) return { ok: false, ...held };
     const text = cleanChat(raw);
     if (text === null) return { ok: false, notice: { t: 'chat.no', code: 'BAD_REQUEST', msg: `Lines are 1 to ${CHAT_MAX} characters.`, now } };
-    const n = (this.sql.exec<{ n: number | null }>(`SELECT max(n) AS n FROM chat_lines`).one().n ?? 0) + 1;
+    // (counted apart from the lines: with all of them gone it would begin again at 1, and whoever
+    // is in the room takes a number they have passed for a line they have seen)
+    const n = this.sql.exec<{ n: number }>(`UPDATE chat_count SET n = n + 1 RETURNING n`).one().n;
     const line: ChatLine = { n, id: who.id, name: who.name, text: maskWords(text), at: now };
     this.sql.exec(`INSERT INTO chat_lines (n, account_id, name, text, at) VALUES (?1, ?2, ?3, ?4, ?5)`, n, who.id, who.name, line.text, now);
     this.sql.exec(`DELETE FROM chat_lines WHERE n <= ?1`, n - CHAT_HISTORY);
     return { ok: true, line };
+  }
+
+  /** Lines past their time go. */
+  prune(now: number): void {
+    this.ensure();
+    this.sql.exec(`DELETE FROM chat_lines WHERE at <= ?1`, now - CHAT_KEEP_MS);
+  }
+
+  /** When the oldest line's time is up, or null with none kept. */
+  due(): number | null {
+    this.ensure();
+    const at = this.sql.exec<{ at: number | null }>(`SELECT min(at) AS at FROM chat_lines`).one().at;
+    return at === null ? null : at + CHAT_KEEP_MS;
+  }
+
+  /** The room is over: nothing said in it stays. */
+  clear(): void {
+    this.ensure();
+    this.sql.exec(`DELETE FROM chat_lines`);
   }
 
   /** A deleted account's lines go; its mute, which has no name on it, runs out by itself. */
@@ -139,6 +161,9 @@ export class ChatRoom {
     if (this.ready) return;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS chat_lines (
       n INTEGER PRIMARY KEY, account_id INTEGER NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL)`);
+    // one row: the newest line's number, ever (a room from before it was kept goes on from its lines)
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS chat_count (id INTEGER PRIMARY KEY CHECK (id = 0), n INTEGER NOT NULL)`);
+    this.sql.exec(`INSERT OR IGNORE INTO chat_count (id, n) SELECT 0, coalesce(max(n), 0) FROM chat_lines`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS chat_mutes (account_id INTEGER PRIMARY KEY, until INTEGER NOT NULL, n INTEGER NOT NULL)`);
     this.ready = true;
   }
@@ -226,7 +251,7 @@ export class FloorChat {
     this.room = new ChatRoom(ctx.storage.sql);
   }
 
-  /** A new floor socket gets the room's last lines, right after its hello. */
+  /** A new floor socket gets the room's last lines, right after its hello (a client that has just logged on puts them by). */
   join(ws: WebSocket): void {
     send(ws, { t: 'chat', lines: this.room.backlog(), backlog: true });
   }

@@ -453,7 +453,7 @@ export class CasinoFloor extends DurableObject<Env> {
   /**
    * The idle sweep: a socket nothing real has come from for IDLE_MS (pings never reach here, and
    * the same pose again doesn't count) is closed with CLOSE.IDLE. Then it waits for the next one
-   * that could be due, and it stops when nobody is here.
+   * that could be due, and it stops when nobody is here and no chat line is left to delete.
    */
   async alarm(): Promise<void> {
     const now = Date.now();
@@ -463,7 +463,9 @@ export class CasinoFloor extends DurableObject<Env> {
     } catch (err) {
       console.error('fx settle failed', err);
     }
-    let next = this.fx.due() ?? Infinity;
+    // 2.2.2: chat lines past their hour go, with somebody here or not
+    this.chat.room.prune(now);
+    let next = Math.min(this.fx.due() ?? Infinity, this.chat.room.due() ?? Infinity);
     for (const ws of this.ctx.getWebSockets()) {
       const active = this.presence.activeAt(ws);
       if (active === null) continue;
