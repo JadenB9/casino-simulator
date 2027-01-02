@@ -21,7 +21,7 @@ import type { EmoteId } from '../../shared/src/protocol.ts';
 import { featOf } from '../../shared/src/feats.ts';
 import { fail, json, readJson } from './http.ts';
 import { bumpRate, orderKey, ownedOf } from './db.ts';
-import { moneyOf } from './transfer.ts';
+import { MONEY_COLUMNS, moneyFrom, moneyOf, moneyOnly, moved, type Money, type MoneyRow } from './fortune.ts';
 import { barPrice } from './happy.ts'; // v6 celebs6: happy hour
 import { FX_KEEP_MS, eventFromOrder, fxKey, statueOf, statuesQuery, type StatueRow } from './floor/fx.ts';
 import type { CasinoFloor } from './floor/index.ts';
@@ -147,7 +147,7 @@ export async function shopApi(request: Request, env: Env, route: string, account
     } catch (err) {
       console.error('floor after purchase failed', item.id, err);
     }
-    return json({ item: item.id, price: r.price, at: r.at, balance: r.balance, inPlay: r.inPlay, rev: r.rev } satisfies BuyResponse, 200, cors);
+    return json({ item: item.id, price: r.price, at: r.at, ...moneyOnly(r) } satisfies BuyResponse, 200, cors);
   }
 
   // v6 cars6: the valet brings a car you own round to the curb (cars.ts)
@@ -173,15 +173,16 @@ export async function shopApi(request: Request, env: Env, route: string, account
     const r = await placeOrder(db, accountId, item, body.op, now, price);
     if (r.kind === 'short') return notEnough({ name: item.name, price }, r, cors);
     const order = { id: r.id, item: r.item, price: r.price, at: r.at, until: r.until };
-    return json({ order, balance: r.balance, inPlay: r.inPlay, rev: r.rev } satisfies OrderResponse, 200, cors);
+    return json({ order, ...moneyOnly(r) } satisfies OrderResponse, 200, cors);
   }
 
   return fail(404, 'NOT_FOUND', 'Not here.', cors);
 }
 
-function notEnough(item: { name: string; price: Cents }, money: { balance: Cents; inPlay: Cents }, cors: Record<string, string>, bare = false): Response {
+function notEnough(item: { name: string; price: Cents }, money: Money, cors: Record<string, string>, bare = false): Response {
   return fail(409, 'INSUFFICIENT_FUNDS', `Not enough: ${bare ? item.name : theName(item.name)} is ${formatMoney(item.price)} and your balance is ${formatMoney(money.balance)}.`, cors, {
     balance: money.balance,
+    ...(money.blocks ? { blocks: money.blocks } : {}),
     inPlay: money.inPlay,
   });
 }
@@ -191,11 +192,12 @@ async function catalogFor(db: D1Database, accountId: number): Promise<ShopRespon
   const [[bought, money, statues], have] = await Promise.all([
     db.batch([
       db.prepare(`SELECT item, price, bought_at FROM casino_items WHERE account_id = ?1 ORDER BY bought_at`).bind(accountId),
-      db.prepare(`SELECT balance FROM casino_accounts WHERE id = ?1`).bind(accountId),
+      db.prepare(`SELECT balance, blocks FROM casino_accounts WHERE id = ?1`).bind(accountId),
       statuesQuery(db),
     ]),
     ownedOf(db, accountId),
   ]);
+  const cash = money!.results[0] as { balance: number; blocks: number } | undefined;
   const owned: ShopResponse['owned'] = (bought!.results as { item: string; price: number; bought_at: number }[]).map((r) => ({ item: r.item, price: r.price, at: r.bought_at }));
   // What feats gave: ownedOf says it's yours; the feat says when and why.
   const listed = new Set(owned.map((o) => o.item));
@@ -210,7 +212,8 @@ async function catalogFor(db: D1Database, accountId: number): Promise<ShopRespon
   return {
     items: SHOP_ITEMS.filter((i) => !i.reward),
     owned,
-    balance: (money!.results[0] as { balance: number } | undefined)?.balance ?? 0,
+    balance: cash?.balance ?? 0,
+    ...(cash?.blocks ? { blocks: cash.blocks } : {}),
     emotes: EMOTE_ITEMS.filter((e) => shopEmote(e.id)),
     effects: EFFECTS,
     statue: STATUE,
@@ -244,7 +247,7 @@ async function playEffect(env: Env, accountId: number, fx: EffectItem, op: strin
   const db = env.DB;
   const key = fxKey(accountId, op);
   const floor = floorOf(env);
-  const answer = (event: FxEvent, m: Money) => json({ fx: event, balance: m.balance, inPlay: m.inPlay, rev: m.rev } satisfies EffectResponse, 200, cors);
+  const answer = (event: FxEvent, m: Money) => json({ fx: event, ...moneyOnly(m) } satisfies EffectResponse, 200, cors);
 
   // A retry of a purchase that was paid for: what it bought, played if the floor never played it.
   const paid = await db
@@ -295,24 +298,17 @@ async function replay(floor: DurableObjectStub<CasinoFloor>, accountId: number, 
   return (await floor.fxConfirm(accountId, op)) ?? held.event;
 }
 
-interface Money {
-  balance: Cents;
-  inPlay: Cents;
-  rev: number;
-}
-
 type BuyOutcome = ({ kind: 'bought'; price: Cents; at: number } & Money) | { kind: 'owned' } | ({ kind: 'short' } & Money);
 
 /** A purchase's own row and the price off the balance, in one batch; the money after it. */
 async function pay(db: D1Database, row: D1PreparedStatement, accountId: number, price: Cents, now: number): Promise<Money> {
-  const [, paid] = await db.batch<{ balance: number; in_play: number; rev: number }>([
+  const [, paid] = await db.batch<MoneyRow>([
     row,
     db
-      .prepare(`UPDATE casino_accounts SET balance = balance - ?2, rev = rev + 1, last_seen = ?3 WHERE id = ?1 RETURNING balance, in_play, rev`)
+      .prepare(`UPDATE casino_accounts SET ${moved('-?2')}, rev = rev + 1, last_seen = ?3 WHERE id = ?1 RETURNING ${MONEY_COLUMNS}`)
       .bind(accountId, price, now),
   ]);
-  const m = paid!.results[0]!;
-  return { balance: m.balance, inPlay: m.in_play, rev: m.rev };
+  return moneyFrom(paid!.results[0]!);
 }
 
 /**
@@ -366,6 +362,5 @@ function overdraft(err: unknown): boolean {
 }
 
 async function money(db: D1Database, accountId: number): Promise<Money> {
-  const m = await moneyOf(db, accountId);
-  return { balance: m?.balance ?? 0, inPlay: m?.in_play ?? 0, rev: m?.rev ?? 0 };
+  return moneyFrom(await moneyOf(db, accountId));
 }

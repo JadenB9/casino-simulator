@@ -12,9 +12,9 @@
 // A retry of an operation that landed collides on its key and is answered with the bank as it
 // stands. The migration (0007_bank.sql) states the money identity these batches keep.
 
-import { formatMoney, isCents, type Cents } from '../../shared/src/money.ts';
+import { BLOCK, fortune, formatMoney, isCents, toBlocks, type Cents } from '../../shared/src/money.ts';
 import {
-  DAY_MS, DEPOSIT_CAP, DEPOSIT_MAX_OPEN, DEPOSIT_MIN, FUND_CAP, FUND_ID, FUND_MIN, FUND_NAME, SEND, STEPS_PER_DAY, accrue, cleanNote, costOf,
+  DAY_MS, DEPOSIT_CAP, DEPOSIT_MAX_OPEN, DEPOSIT_MIN, FUND_CAP, FUND_ID, FUND_MIN, FUND_NAME, SAVINGS_MOST, SEND, STEPS_PER_DAY, accrue, cleanNote, costOf,
   depositInterest, depositPayout, sendable, stepOf, termOf, unitsFor, valueOf,
   type BankResponse, type BankState, type DepositView, type InterestPayment, type MarketResponse, type Received, type SavingsState, type SavingsView,
   type SendRules, type StatementLine, type StatementResponse, type Term,
@@ -22,6 +22,7 @@ import {
 import { isOp } from '../../shared/src/items.ts';
 import type { ErrorCode, FloorServerMsg, ProfileBank } from '../../shared/src/protocol.ts';
 import { bumpRate, findAccount } from './db.ts';
+import { MONEY_COLUMNS, moneyFrom, moved, type MoneyRow } from './fortune.ts';
 import { fail, json, readJson } from './http.ts';
 import { history, priceDayAgo, priceNow } from './market.ts';
 import type { CasinoFloor } from './floor/index.ts';
@@ -97,9 +98,9 @@ function journal(db: D1Database, m: Move, where: string, ...args: unknown[]): D1
 function moveMoney(db: D1Database, accountId: number, cash: Cents, banked: Cents, l: Lead, now: number): D1PreparedStatement {
   return db
     .prepare(
-      `UPDATE casino_accounts SET balance = balance + ?2, banked = banked + ?3, rev = rev + 1, last_seen = ?5
+      `UPDATE casino_accounts SET ${moved('?2')}, banked = banked + ?3, rev = rev + 1, last_seen = ?5
         WHERE id = ?1 AND ${ours(4, 6)}
-        RETURNING balance, in_play, rev, banked`,
+        RETURNING ${MONEY_COLUMNS}, banked`,
     )
     .bind(accountId, cash, banked, l.id, now, l.nonce);
 }
@@ -209,6 +210,10 @@ export async function moveSavings(db: D1Database, accountId: number, op: string,
     if (dir === 'out' && (!row || amount > state.balance)) {
       if (await opLanded(db, opId)) return sameOp(db, opId, ['unsave']);
       return refuse(409, 'INSUFFICIENT_FUNDS', `Your savings hold ${formatMoney(state.balance)}.`);
+    }
+    if (dir === 'in' && state.balance + amount > SAVINGS_MOST) {
+      if (await opLanded(db, opId)) return sameOp(db, opId, ['save']);
+      return refuse(409, 'LIMIT', `Savings hold up to ${formatMoney(SAVINGS_MOST)}; yours have ${formatMoney(state.balance)}.`);
     }
     const x = dir === 'in' ? amount : -amount;
     const l = lead(opId);
@@ -408,16 +413,17 @@ export async function inJail(db: D1Database, accountId: number): Promise<boolean
 
 /** Where an account stands with the transfer rules (shared/src/bank.ts SEND), as of `now`. */
 export async function sendRules(db: D1Database, accountId: number, now: number): Promise<SendRules & { balance: Cents }> {
-  const [acct, house, gifts, sent] = await db.batch<{ n?: number; balance?: number; created_at?: number }>([
-    db.prepare(`SELECT balance, created_at FROM casino_accounts WHERE id = ?1`).bind(accountId),
+  const [acct, house, gifts, sent] = await db.batch<{ n?: number; blocks?: number; balance?: number; created_at?: number }>([
+    db.prepare(`SELECT balance, blocks, created_at FROM casino_accounts WHERE id = ?1`).bind(accountId),
     db
-      .prepare(`SELECT COALESCE(SUM(amount), 0) AS n FROM casino_ledger WHERE account_id = ?1 AND kind IN ('grant', 'loan') AND created_at > ?2`)
+      .prepare(`SELECT COALESCE(SUM(amount), 0) AS n, COALESCE(SUM(blocks), 0) AS blocks FROM casino_ledger WHERE account_id = ?1 AND kind IN ('grant', 'loan') AND created_at > ?2`)
       .bind(accountId, now - SEND.houseHoldMs),
     db.prepare(`SELECT COALESCE(SUM(amount), 0) AS n FROM casino_transfers WHERE to_id = ?1 AND at > ?2`).bind(accountId, now - SEND.giftHoldMs),
     db.prepare(`SELECT COALESCE(SUM(amount), 0) AS n FROM casino_transfers WHERE from_id = ?1 AND at > ?2`).bind(accountId, now - DAY_MS),
   ]);
-  const a = acct!.results[0] ?? { balance: 0, created_at: now };
-  const held = (house!.results[0]?.n ?? 0) + (gifts!.results[0]?.n ?? 0);
+  const a = acct!.results[0] ?? { balance: 0, blocks: 0, created_at: now };
+  // Of the balance itself: what is held back counts against the whole blocks beside it first.
+  const held = Math.max(0, (house!.results[0]?.n ?? 0) + (gifts!.results[0]?.n ?? 0) + ((house!.results[0]?.blocks ?? 0) - a.blocks!) * BLOCK);
   const sentToday = sent!.results[0]?.n ?? 0;
   const newUntil = a.created_at! + SEND.newAccountMs > now ? a.created_at! + SEND.newAccountMs : 0;
   const jailed = await inJail(db, accountId);
@@ -487,7 +493,7 @@ export async function sendMoney(
           WHERE s.id = ?2 AND s.created_at <= ?7
             AND (SELECT COALESCE(SUM(amount), 0) FROM casino_transfers WHERE from_id = ?2 AND at > ?8) + ?4 <= ?9
             AND (SELECT COALESCE(SUM(amount), 0) FROM casino_transfers WHERE from_id = ?2 AND to_id = ?3 AND at > ?8) + ?4 <= ?10
-            AND s.balance
+            AND s.balance + (s.blocks - (SELECT COALESCE(SUM(blocks), 0) FROM casino_ledger WHERE account_id = ?2 AND kind IN ('grant', 'loan') AND created_at > ?11)) * ${BLOCK}
                 - (SELECT COALESCE(SUM(amount), 0) FROM casino_ledger WHERE account_id = ?2 AND kind IN ('grant', 'loan') AND created_at > ?11)
                 - (SELECT COALESCE(SUM(amount), 0) FROM casino_transfers WHERE to_id = ?2 AND at > ?12) >= ?4`,
       )
@@ -503,7 +509,7 @@ export async function sendMoney(
       journal(db, { opId: `${id}:in`, nonce, accountId: target.id, kind: 'receive', cash: req.amount, peer: from.id, ref: id, at: now }, sent, id),
       moveMoney(db, from.id, -req.amount, 0, out, now),
       db
-        .prepare(`UPDATE casino_accounts SET balance = balance + ?2, rev = rev + 1 WHERE id = ?1 AND ${ours(3, 4)}`)
+        .prepare(`UPDATE casino_accounts SET ${moved('?2')}, rev = rev + 1 WHERE id = ?1 AND ${ours(3, 4)}`)
         .bind(target.id, req.amount, `${id}:in`, nonce),
     ];
     const r = await run(db, stmts, () => opLanded(db, id, 'casino_transfers'));
@@ -526,7 +532,7 @@ export async function bankState(db: D1Database, secret: string, accountId: numbe
   const { step, price } = await priceNow(db, secret, now);
   const [[acct, sav, deps, hold, seen, gain], rules, dayAgo] = await Promise.all([
     db.batch([
-      db.prepare(`SELECT balance, in_play, rev, banked FROM casino_accounts WHERE id = ?1`).bind(accountId),
+      db.prepare(`SELECT ${MONEY_COLUMNS}, banked FROM casino_accounts WHERE id = ?1`).bind(accountId),
       db.prepare(`SELECT balance, accrued, frac, since, earned FROM casino_savings WHERE account_id = ?1`).bind(accountId),
       db
         .prepare(`SELECT * FROM casino_deposits WHERE account_id = ?1 AND (closed_at IS NULL OR closed_at > ?2) ORDER BY closed_at IS NOT NULL, opened_at DESC LIMIT 20`)
@@ -538,7 +544,7 @@ export async function bankState(db: D1Database, secret: string, accountId: numbe
     sendRules(db, accountId, now),
     priceDayAgo(db, step),
   ]);
-  const a = (acct!.results[0] as { balance: number; in_play: number; rev: number; banked: number } | undefined) ?? { balance: 0, in_play: 0, rev: 0, banked: 0 };
+  const a = (acct!.results[0] as (MoneyRow & { banked: number }) | undefined) ?? { balance: 0, blocks: 0, in_play: 0, rev: 0, banked: 0 };
   const s = sav!.results[0] as SavingsRow | undefined;
   const savings: SavingsView = s ? { ...accrue(s, now).state, earned: s.earned } : { balance: 0, accrued: 0, frac: 0, since: now, earned: 0 };
   const deposits: DepositView[] = (deps!.results as unknown as DepositRow[]).map((d) => ({
@@ -557,9 +563,7 @@ export async function bankState(db: D1Database, secret: string, accountId: numbe
   const { balance: _b, ...send } = rules;
   return {
     now,
-    balance: a.balance,
-    inPlay: a.in_play,
-    rev: a.rev,
+    ...moneyFrom(a),
     banked: a.banked,
     savings,
     deposits,
@@ -605,14 +609,14 @@ export async function bankSummary(db: D1Database, accountId: number, balance: Ce
 const PAGE = 40;
 
 const LINES = `
-  SELECT created_at AS at, op_id AS id, 'ledger' AS src, kind, amount AS cash, 0 AS banked, 0 AS units, 0 AS gain, table_id AS ref, NULL AS peer, NULL AS note
+  SELECT created_at AS at, op_id AS id, 'ledger' AS src, kind, amount AS cash, blocks, 0 AS banked, 0 AS units, 0 AS gain, table_id AS ref, NULL AS peer, NULL AS note
     FROM casino_ledger WHERE account_id = ?1
   UNION ALL
-  SELECT bought_at, op_id, 'item', 'item', -price, 0, 0, 0, item, NULL, NULL FROM casino_items WHERE account_id = ?1
+  SELECT bought_at, op_id, 'item', 'item', -price, 0, 0, 0, 0, item, NULL, NULL FROM casino_items WHERE account_id = ?1
   UNION ALL
-  SELECT created_at, op_id, 'order', CASE WHEN op_id LIKE 'fx:%' THEN 'fx' WHEN op_id LIKE 'theft:%' THEN 'theft' WHEN op_id LIKE 'bail:%' THEN 'bail' ELSE 'bar' END, -price, 0, 0, 0, item, NULL, NULL FROM casino_orders WHERE account_id = ?1
+  SELECT created_at, op_id, 'order', CASE WHEN op_id LIKE 'fx:%' THEN 'fx' WHEN op_id LIKE 'theft:%' THEN 'theft' WHEN op_id LIKE 'bail:%' THEN 'bail' ELSE 'bar' END, -price, 0, 0, 0, 0, item, NULL, NULL FROM casino_orders WHERE account_id = ?1
   UNION ALL
-  SELECT b.at, b.op_id, 'bank', b.kind, b.cash, b.saved + b.locked + b.cost, b.units, b.gain, b.ref, p.name, t.note
+  SELECT b.at, b.op_id, 'bank', b.kind, b.cash, 0, b.saved + b.locked + b.cost, b.units, b.gain, b.ref, p.name, t.note
     FROM casino_bank b LEFT JOIN casino_accounts p ON p.id = b.peer LEFT JOIN casino_transfers t ON t.op_id = b.ref
    WHERE b.account_id = ?1`;
 
@@ -620,31 +624,36 @@ const LINES = `
 export async function statement(db: D1Database, accountId: number, before: string | null): Promise<StatementResponse> {
   const cut = parseCursor(before);
   const [acct, rows, newer] = await db.batch<Record<string, unknown>>([
-    db.prepare(`SELECT balance FROM casino_accounts WHERE id = ?1`).bind(accountId),
+    db.prepare(`SELECT balance, blocks FROM casino_accounts WHERE id = ?1`).bind(accountId),
     db
       .prepare(`SELECT * FROM (${LINES}) WHERE at < ?2 OR (at = ?2 AND id < ?3) ORDER BY at DESC, id DESC LIMIT ?4`)
       .bind(accountId, cut.at, cut.id, PAGE),
-    db.prepare(`SELECT COALESCE(SUM(cash), 0) AS n FROM (${LINES}) WHERE at > ?2 OR (at = ?2 AND id >= ?3)`).bind(accountId, cut.at, cut.id),
+    db.prepare(`SELECT COALESCE(SUM(cash), 0) AS n, COALESCE(SUM(blocks), 0) AS blocks FROM (${LINES}) WHERE at > ?2 OR (at = ?2 AND id >= ?3)`).bind(accountId, cut.at, cut.id),
   ]);
-  let balance = ((acct!.results[0]?.balance as number | undefined) ?? 0) - (before ? ((newer!.results[0]?.n as number | undefined) ?? 0) : 0);
+  const sum = (r: Record<string, unknown> | undefined, cents: string) => fortune((r?.[cents] as number | undefined) ?? 0, (r?.blocks as number | undefined) ?? 0);
+  // (everything the account has, blocks and all, exact: each line says what there was after it)
+  let balance = sum(acct!.results[0], 'balance') - (before ? sum(newer!.results[0], 'n') : 0n);
   const lines: StatementLine[] = [];
   for (const r of rows!.results) {
     const cash = r.cash as number;
+    const after = toBlocks(balance < 0n ? 0n : balance);
     lines.push({
       id: r.id as string,
       at: r.at as number,
       src: r.src as StatementLine['src'],
       kind: r.kind as string,
       cash,
+      ...(r.blocks ? { cashBlocks: r.blocks as number } : {}),
       banked: r.banked as number,
       ...(r.units ? { units: r.units as number } : {}),
       ...(r.gain ? { gain: r.gain as number } : {}),
       ref: (r.ref as string | null) ?? null,
       peer: (r.peer as string | null) ?? null,
       note: (r.note as string | null) ?? null,
-      balance,
+      balance: after.cents,
+      ...(after.blocks ? { blocks: after.blocks } : {}),
     });
-    balance -= cash;
+    balance -= sum(r, 'cash');
   }
   const last = lines.at(-1);
   return { lines, next: lines.length === PAGE && last ? `${last.at}:${last.id}` : null };
@@ -674,7 +683,7 @@ function floorOf(env: Env): DurableObjectStub<CasinoFloor> {
 }
 
 function amountOf(x: unknown): Cents | null {
-  return isCents(x) && x > 0 && x <= Number.MAX_SAFE_INTEGER / 1_000 ? x : null;
+  return isCents(x) && x > 0 && x <= BLOCK ? x : null;
 }
 
 export async function bankApi(request: Request, env: Env, route: string, account: { id: number; name: string }, cors: Record<string, string>): Promise<Response> {

@@ -7,7 +7,7 @@
 
 import './shop.css';
 import { EFFECTS, FX_MAX_WAIT_MS, type EffectItem, type EffectResponse } from '../../../../shared/src/items.ts';
-import { formatMoney } from '../../../../shared/src/money.ts';
+import { formatFortune, formatMoney } from '../../../../shared/src/money.ts';
 import { serverNow } from '../../net/clock.ts';
 import { el, toast } from '../kit.ts';
 import type { Closable, SessionLike, SfxLike } from '../menu/deps.ts';
@@ -19,6 +19,7 @@ import { itemPicture } from './art.ts';
 import type { FloorView } from './boutique.ts';
 import { shopIcon } from './icons.ts';
 import { REACH_TEXT, clockText, entryOf, roomName, secsText, waitFor } from './catalog.ts';
+import { wallet, withMoney } from '../../app/fortune.ts';
 
 export interface EffectsDeps {
   root: HTMLElement;
@@ -95,7 +96,7 @@ export function openEffects(deps: EffectsDeps): Closable {
 
   const paint = () => {
     const bal = session.profile?.balance ?? 0;
-    balVal.textContent = formatMoney(bal);
+    balVal.textContent = formatFortune(wallet(session.profile));
     const now = serverNow();
     const at = deps.where();
     const list = deps.floor?.effects(now) ?? [];
@@ -140,7 +141,7 @@ export function openEffects(deps: EffectsDeps): Closable {
       armed = { id: fx.id, until: Date.now() + ARM_MS };
       const wait = deps.where() ? waitFor(deps.floor?.effects() ?? [], fx, me(), deps.where()!.x, deps.where()!.z, serverNow()) : null;
       const later = wait && wait.at - serverNow() > 1500 ? ` It starts in ${clockText(wait.at - serverNow())}.` : '';
-      const after = (session.profile?.balance ?? 0) - fx.price;
+      const after = wallet(session.profile) - BigInt(fx.price);
       note.textContent = `Press again to pay ${formatMoney(fx.price)} for ${fx.name}; your balance will be ${formatMoney(after)}.${later}`;
       note.className = 'bar-note';
       deps.sfx?.play('ui-click', { volume: 0.3 });
@@ -164,9 +165,9 @@ export function openEffects(deps: EffectsDeps): Closable {
     } catch (err) {
       const status = (err as { status?: number }).status;
       if (status && status < 500) ops.delete(fx.id);
-      const body = (err as { body?: { balance?: number; inPlay?: number } }).body;
+      const body = (err as { body?: { balance?: number; blocks?: number; inPlay?: number } }).body;
       const p = session.profile;
-      if (p && body?.balance !== undefined && body.inPlay !== undefined) session.set({ ...p, balance: body.balance, inPlay: body.inPlay });
+      if (p && body?.balance !== undefined && body.inPlay !== undefined) session.set(withMoney(p, { balance: body.balance, blocks: body.blocks, inPlay: body.inPlay }));
       note.textContent = problemText(err);
       note.className = 'bar-note err';
     } finally {

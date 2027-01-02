@@ -6,12 +6,12 @@
 // shape of the Standard one: every per-bet limit (roulette's inside and outside, the craps odds
 // and props, a side bet) and the buy-in scale from the chosen minimum and maximum in the same
 // proportion the Standard table has, rounded to that bet's step. Every Standard table takes a
-// buy-in of up to a hundred times its maximum bet, so every table does (Hold'em takes 20 to 250
+// buy-in of up to a hundred times its maximum bet, so every table does, up to $10 trillion (Hold'em takes 20 to 250
 // big blinds, a short stack to a deep one). Only how much may be bet changes, never what a bet
 // pays, so the published odds hold at every table.
 
 import type { GameId, TableConfig } from './engine.ts';
-import { type BetLimits, type Cents, DOLLAR, formatCompact, formatMoney } from './money.ts';
+import { BLOCK, type BetLimits, type Cents, DOLLAR, formatCompact, formatMoney } from './money.ts';
 
 /** A table's limits as a player picks them: its minimum and maximum bet (Hold'em: the blinds). */
 export interface TableLimits {
@@ -82,6 +82,13 @@ const TABLE_CEILING = 1_000_000;
 const BIG_WHEEL_CEILING = 1_000_000;
 const ONLINE_CEILING = 1_000_000;
 export const SALON_CEILING = 1_000_000_000_000;
+/**
+ * 2.2.5: the most one buy-in takes ($10 trillion, a fortune's own block: money.ts), and the most
+ * chips a seat starts a round on ($40 trillion). The salon's largest round can win about as much
+ * again, so a stack always stays under the $90 trillion a number counts to the cent.
+ */
+export const BUY_IN_MOST: Cents = BLOCK;
+export const CHIPS_MOST: Cents = 4 * BLOCK;
 /** The games the High Limit Salon has tables for, which take the salon's ceiling there. */
 export const SALON_GAMES: ReadonlySet<GameId> = new Set<GameId>(['blackjack', 'baccarat', 'roulette']);
 
@@ -326,7 +333,7 @@ export function applyLimits(cfg: TableConfig, l: TableLimits): TableConfig {
   // the headline is exactly what was chosen
   limits[spec.key] = { min: l.min, max: l.max, step: base.step };
   const buyMin = Math.max(D, wholeDollars(cfg.buyIn.min * kmin, true));
-  const buyIn = { min: buyMin, max: Math.max(buyMin, wholeDollars(cfg.buyIn.max * kmax, false)) };
+  const buyIn = { min: buyMin, max: Math.max(buyMin, Math.min(BUY_IN_MOST, wholeDollars(cfg.buyIn.max * kmax, false))) };
   return { ...cfg, limits, buyIn };
 }
 

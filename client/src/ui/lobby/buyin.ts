@@ -7,7 +7,7 @@
 // plain prompt (ui/kit.ts askBuyIn hands its every call here once this module is loaded) with the
 // same options and the same answer: cents, or null. Whole dollars, as before.
 
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import { formatFortune, within, formatMoney, type Cents } from '../../../../shared/src/money.ts';
 import { REFILL_BELOW, REFILL_TO } from '../../../../shared/src/bank.ts';
 import { button, el, modal, setBuyInPanel } from '../kit.ts';
 import { NOTCHES, amountAt, buyInPicks, buyInProblem, notchOf } from './table-model.ts';
@@ -16,7 +16,8 @@ import './buyin.css';
 export interface BuyInOpts {
   min: Cents;
   max: Cents;
-  balance: Cents;
+  /** All of it (app/fortune.ts `wallet`). */
+  balance: Cents | bigint;
   suggested?: Cents;
   verb?: string;
   note?: string;
@@ -33,7 +34,7 @@ let seq = 0;
 export function buyInPanel(opts: BuyInOpts, signal?: AbortSignal): Promise<Cents | null> {
   return new Promise((resolve) => {
     if (signal?.aborted) return resolve(null);
-    const max = Math.min(opts.max, Math.floor(opts.balance / D) * D);
+    const max = Math.floor(within(opts.balance, opts.max) / D) * D;
     const min = opts.min;
     let m: { close: () => void; root: HTMLElement };
     const done = (v: Cents | null) => {
@@ -46,7 +47,7 @@ export function buyInPanel(opts: BuyInOpts, signal?: AbortSignal): Promise<Cents
     signal?.addEventListener('abort', cancel);
     const dismiss = () => done(null);
     // `note` says what the range means when it isn't the table's buy-in (a top-up's room)
-    const note = el('p', 'buyin-note', `Balance ${formatMoney(opts.balance)}. ${opts.note ?? `This table takes ${formatMoney(opts.min)} to ${formatMoney(opts.max)}.`}`);
+    const note = el('p', 'buyin-note', `Balance ${formatFortune(opts.balance)}. ${opts.note ?? `This table takes ${formatMoney(opts.min)} to ${formatMoney(opts.max)}.`}`);
     if (max < min) {
       const loan = el('p', '', `Under ${formatMoney(REFILL_BELOW)} in all, chips on tables included? The cashier tops you up to ${formatMoney(REFILL_TO)}.`);
       m = modal('Not enough to sit down', [note, loan], [button('Close', dismiss)], dismiss);

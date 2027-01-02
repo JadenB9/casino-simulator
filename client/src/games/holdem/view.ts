@@ -28,6 +28,7 @@ import { around } from '../../table/fit.ts';
 import { uiArea } from '../../ui/area.ts';
 import { hideNearChairs } from './model.ts';
 import './holdem.css';
+import { wallet } from '../../app/fortune.ts';
 
 const SVG = 'http://www.w3.org/2000/svg';
 /** A phone, either way up: its plates are smaller (holdem.css). */
@@ -167,7 +168,7 @@ export function mountHoldem(ctx: TableViewCtx): TableView {
   seatPanel.dataset.dock = 'bar';
   ctx.ui.append(seatPanel);
   rebuy.addEventListener('click', async () => {
-    const amount = await kit.askBuyIn({ min: buyIn.min, max: buyIn.max, balance: session.profile?.balance ?? 0, verb: wasSeated ? 'Rebuy' : 'Buy in' });
+    const amount = await kit.askBuyIn({ min: buyIn.min, max: buyIn.max, balance: wallet(session.profile), verb: wasSeated ? 'Rebuy' : 'Buy in' });
     if (amount) link.buyIn(amount);
   });
   leave.addEventListener('click', () => {

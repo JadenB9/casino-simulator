@@ -3,7 +3,7 @@
 // the page's CSP blocks inline style attributes and injected <style> tags.
 
 import * as THREE from 'three';
-import { BETTING_CHIPS, formatMoney, type Cents, type ChipSpec } from '../../../shared/src/money.ts';
+import { formatFortune, within, BETTING_CHIPS, formatMoney, type Cents, type ChipSpec } from '../../../shared/src/money.ts';
 import { REFILL_BELOW, REFILL_TO } from '../../../shared/src/bank.ts';
 import { holdKeyboard } from './keyboard.ts';
 import { noticeStack, pushNotice } from './feed/stack.ts';
@@ -88,13 +88,13 @@ export function setBuyInPanel(fn: typeof askBuyIn): void {
 }
 
 /** Ask how much to bring to the table. Resolves with cents, or null if cancelled. */
-export function askBuyIn(opts: { min: Cents; max: Cents; balance: Cents; suggested?: Cents; verb?: string; note?: string; title?: string }, signal?: AbortSignal): Promise<Cents | null> {
+export function askBuyIn(opts: { min: Cents; max: Cents; balance: Cents | bigint; suggested?: Cents; verb?: string; note?: string; title?: string }, signal?: AbortSignal): Promise<Cents | null> {
   if (buyInPanel) return buyInPanel(opts, signal);
   return new Promise((resolve) => {
     if (signal?.aborted) return resolve(null);
-    const max = Math.min(opts.max, Math.floor(opts.balance / 100) * 100);
+    const max = Math.floor(within(opts.balance, opts.max) / 100) * 100;
     // `note` says what the range means when it isn't the table's buy-in (a top-up's room)
-    const note = el('p', '', `Balance ${formatMoney(opts.balance)}. ${opts.note ?? `This table takes ${formatMoney(opts.min)} to ${formatMoney(opts.max)}.`}`);
+    const note = el('p', '', `Balance ${formatFortune(opts.balance)}. ${opts.note ?? `This table takes ${formatMoney(opts.min)} to ${formatMoney(opts.max)}.`}`);
     let m: { close: () => void };
     const done = (v: Cents | null) => {
       signal?.removeEventListener('abort', cancel);

@@ -13,6 +13,8 @@ export interface AccountRow {
   id: number;
   name: string;
   balance: number;
+  /** 2.2.5: whole blocks of $10 trillion beside the balance (fortune.ts) */
+  blocks: number;
   in_play: number;
   rev: number;
   loans_taken: number;
@@ -110,7 +112,7 @@ export async function deleteAccount(db: D1Database, id: number): Promise<boolean
     db
       .prepare(
         `UPDATE casino_accounts
-            SET name = '#' || id, balance = 0, banked = 0, loans_taken = 0, rev = rev + 1, look = '{}',
+            SET name = '#' || id, balance = 0, blocks = 0, banked = 0, loans_taken = 0, rev = rev + 1, look = '{}',
                 created_at = 0, last_seen = 0, pass_hash = '${DELETED}', pass_salt = ''
           WHERE id = ?1 AND in_play = 0 AND NOT EXISTS (SELECT 1 FROM casino_escrow WHERE account_id = ?1)`,
       )
@@ -244,6 +246,7 @@ export async function loadProfile(db: D1Database, id: number, liveStacks: Map<st
     look: lookFromJson(a.look),
     createdAt: a.created_at,
     balance: a.balance,
+    ...(a.blocks ? { blocks: a.blocks } : {}),
     inPlay: a.in_play,
     rev: a.rev,
     tables: (escrows!.results as { table_id: string; amount: number }[]).map((e) => {

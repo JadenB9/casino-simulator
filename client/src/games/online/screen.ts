@@ -26,6 +26,7 @@ import { bestSpace, fitOf, measureChrome, wanders, type Rect } from '../../table
 import { session } from '../../app/session.ts';
 import { safeStrips, uiArea } from '../../ui/area.ts';
 import type { SeatMsg, TableSnapshot, TableViewCtx } from '../contract.ts';
+import { wallet } from '../../app/fortune.ts';
 
 export const SCREEN_PX = { w: 1280, h: 800 } as const;
 /** The board's design size: the page less the panel, the top bar and the foot (online.css). */
@@ -1239,7 +1240,7 @@ export class AddChips {
     const amount = await this.ctx.kit.askBuyIn({
       min: seated ? DOLLAR : this.buyIn.min,
       max,
-      balance: p.balance,
+      balance: wallet(p),
       verb: seated ? 'Add chips' : 'Buy in',
       title: seated ? 'Add chips' : 'Buy in',
       ...(seated ? { note: `You have ${formatMoney(this.stack)} here, and this table takes ${formatMoney(this.buyIn.max)} at most: add up to ${formatMoney(max)}.` } : {}),

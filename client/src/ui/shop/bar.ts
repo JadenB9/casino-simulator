@@ -16,6 +16,7 @@ import { HOLD_MS, type BarOrder, type OrderResponse } from '../../../../shared/s
 import type { Held, Look } from '../../../../shared/src/look.ts';
 import type { SessionLike } from '../menu/deps.ts';
 import { serverNow } from '../../net/clock.ts';
+import { withMoney } from '../../app/fortune.ts';
 
 export interface BarDeps {
   session: SessionLike;
@@ -35,11 +36,11 @@ export const DELIVERY_MS = 4000;
  * Take on money numbers a purchase answered with, if they're the newest (rev) the session has seen,
  * and count what it cost as spending (the HUD's session net leaves purchases out).
  */
-export function applyMoney(session: SessionLike, m: { balance: Cents; inPlay: Cents; rev: number }, price = 0): void {
+export function applyMoney(session: SessionLike, m: { balance: Cents; blocks?: number; inPlay: Cents; rev: number }, price = 0): void {
   session.spend?.(price);
   const p = session.profile;
   if (!p || m.rev < p.rev) return;
-  session.set({ ...p, balance: m.balance, inPlay: m.inPlay, rev: m.rev });
+  session.set(withMoney(p, m));
 }
 
 export class Bar {

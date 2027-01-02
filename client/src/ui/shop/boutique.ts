@@ -13,7 +13,7 @@
 import './shop.css';
 import type { Look } from '../../../../shared/src/look.ts';
 import { DEFAULT_LOOK } from '../../../../shared/src/look.ts';
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import { formatFortune, formatMoney, type Cents } from '../../../../shared/src/money.ts';
 import {
   FX_MAX_WAIT_MS, KIND_LABELS, KIND_ONE, theName, withItem,
   type BuyResponse, type EffectResponse, type FxEvent, type ItemKind, type ShopResponse, type Statue,
@@ -39,6 +39,7 @@ import {
   NEW_IDS, REACH_TEXT, SECTIONS, WEAR_KINDS, clockText, coverText, entries, entryOf, filterEntries, inVault, kindText, rewardFeat, roomName, searchEntries, secsText, sortEntries, waitFor,
   type Entry, type Filter, type Section,
 } from './catalog.ts';
+import { wallet, withMoney } from '../../app/fortune.ts';
 
 export interface ShopApi {
   shop(): Promise<ShopResponse>;
@@ -138,6 +139,8 @@ export function openShop(deps: ShopDeps): Closable {
   const ARM_MS = 4000;
   const look = (): Look => session.profile?.look ?? DEFAULT_LOOK;
   const balance = (): Cents => session.profile?.balance ?? 0;
+  /** All of it, and after paying a price: for showing (app/fortune.ts). */
+  const purse = (less: Cents = 0): bigint => wallet(session.profile) - BigInt(less);
   const me = () => deps.floor?.you?.id ?? session.profile?.id ?? 0;
   const wearing = (e: Entry) => !!e.kind && look()[e.kind] === e.id;
   const isOwned = (e: Entry) => owned?.has(e.id) || !!session.profile?.owned?.includes(e.id) || wearing(e);
@@ -529,7 +532,7 @@ export function openShop(deps: ShopDeps): Closable {
     const cover = inVault(e) ? ` Your balance covers ${coverText(balance() / e.price)} of it.` : " Chips on tables don't count here.";
     const money = short
       ? { text: `You're ${formatMoney(e.price - balance())} short.${cover}`, kind: 'err' as const }
-      : { text: `Balance after: ${formatMoney(balance() - e.price)}.`, kind: '' as const };
+      : { text: `Balance after: ${formatMoney(purse(e.price))}.`, kind: '' as const };
     if (owned === null && !e.fx) return { line: { text: 'Checking what you own.', kind: '' }, label: 'Buy', enabled: false };
     if (e.fx) {
       const wait = fxWait(e);
@@ -545,7 +548,7 @@ export function openShop(deps: ShopDeps): Closable {
         const whose = b.id === me() ? `your ${what}` : e.fx.reach === 'room' ? `${what} in ${roomName(wait.room)}` : `${b.name}'s ${what}`;
         when = `Starts in ${clockText(wait.at - now)}, after ${whose}.`;
       }
-      if (armed?.id === e.id) return { line: { text: `Press again to pay ${formatMoney(e.price)}; your balance will be ${formatMoney(balance() - e.price)}. ${when}`, kind: '' }, label, enabled: true };
+      if (armed?.id === e.id) return { line: { text: `Press again to pay ${formatMoney(e.price)}; your balance will be ${formatMoney(purse(e.price))}. ${when}`, kind: '' }, label, enabled: true };
       return { line: { text: `${when} ${who}`, kind: '' }, label, enabled: true };
     }
     if (e.section === 'statue') {
@@ -581,7 +584,7 @@ export function openShop(deps: ShopDeps): Closable {
     const e = picked;
     // a filter's set can change under it (a purchase, a change of balance): the grid follows
     if (list.childElementCount && listed().map((x) => x.id).join() !== shownIds) renderList(false);
-    put(balVal, formatMoney(balance()));
+    put(balVal, formatFortune(purse()));
     const n = owned ? owned.size : 0;
     const s = savedIds().size;
     put(ownVal, owned ? [n ? `${n} owned` : 'Nothing owned yet', s ? `${s} saved` : ''].filter(Boolean).join(' · ') : '');
@@ -718,8 +721,8 @@ export function openShop(deps: ShopDeps): Closable {
   };
 
   const buy = (e: Entry) => {
-    const now = balance();
-    const after = now - e.price;
+    const now = purse();
+    const after = now - BigInt(e.price);
     // one purchase, one op id: a retried request after a dropped answer is still this purchase
     const op = newOp();
     const go = button(inVault(e) ? `Buy for ${formatMoney(e.price)}` : 'Buy', async () => {
@@ -747,10 +750,10 @@ export function openShop(deps: ShopDeps): Closable {
         }
         toast(`Bought ${theName(e.name)} for ${formatMoney(r.price)}.`);
       } catch (err) {
-        const body = (err as { body?: { error?: string; balance?: number; inPlay?: number } }).body;
+        const body = (err as { body?: { error?: string; balance?: number; blocks?: number; inPlay?: number } }).body;
         if (body?.error === 'NOT_ELIGIBLE' && /already own/.test(problemText(err))) own(e.id, Date.now());
         const p = session.profile;
-        if (p && body?.balance !== undefined && body.inPlay !== undefined) session.set({ ...p, balance: body.balance, inPlay: body.inPlay });
+        if (p && body?.balance !== undefined && body.inPlay !== undefined) session.set(withMoney(p, { balance: body.balance, blocks: body.blocks, inPlay: body.inPlay }));
         note = { text: problemText(err), kind: 'err' };
       } finally {
         busy = false;
@@ -815,13 +818,13 @@ export function openShop(deps: ShopDeps): Closable {
         : { text: `${e.name} is going off where you stand. Close the boutique to watch it.`, kind: 'ok' };
       toast(`${e.name}, ${formatMoney(e.price)}.`);
     } catch (err) {
-      const body = (err as { status?: number; body?: { balance?: number; inPlay?: number } }).body;
+      const body = (err as { status?: number; body?: { balance?: number; blocks?: number; inPlay?: number } }).body;
       // a refusal is final for this op; a dropped answer or a server error keeps it, so pressing
       // again is a retry of the same purchase and can't pay twice
       const st = (err as { status?: number }).status;
       if (st && st < 500) fxOp = null;
       const p = session.profile;
-      if (p && body?.balance !== undefined && body.inPlay !== undefined) session.set({ ...p, balance: body.balance, inPlay: body.inPlay });
+      if (p && body?.balance !== undefined && body.inPlay !== undefined) session.set(withMoney(p, { balance: body.balance, blocks: body.blocks, inPlay: body.inPlay }));
       note = { text: problemText(err), kind: 'err' };
     } finally {
       busy = false;

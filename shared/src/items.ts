@@ -381,6 +381,7 @@ export interface ShopResponse {
    */
   owned: { item: string; price: Cents; at: number; feat?: string }[];
   balance: Cents;
+  blocks?: number;
   /** v6: the emotes it sells (not the free six, not rewards), the effects, and the statue. */
   emotes: readonly EmoteItem[];
   effects: readonly EffectItem[];
@@ -418,6 +419,7 @@ export interface FxEvent {
 export interface EffectResponse {
   fx: FxEvent;
   balance: Cents;
+  blocks?: number;
   inPlay: Cents;
   rev: number;
 }
@@ -435,6 +437,7 @@ export interface BuyResponse {
   at: number;
   /** The account's money after the purchase; rev is for the session's newest-wins rule. */
   balance: Cents;
+  blocks?: number;
   inPlay: Cents;
   rev: number;
 }
@@ -457,6 +460,7 @@ export interface BarOrder {
 export interface OrderResponse {
   order: BarOrder;
   balance: Cents;
+  blocks?: number;
   inPlay: Cents;
   rev: number;
 }

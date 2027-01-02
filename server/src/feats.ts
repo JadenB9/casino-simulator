@@ -35,7 +35,7 @@ import { STRAIGHT_FLUSH as LR_STRAIGHT_FLUSH } from '../../shared/src/games/leti
 import { FORTUNE_NAMES } from '../../shared/src/games/paigow/rules.ts';
 import type { Card } from '../../shared/src/cards.ts';
 import type { Cents } from '../../shared/src/money.ts';
-import { moneyOf } from './transfer.ts';
+import { MONEY_COLUMNS, moneyFrom, moneyOf, moved, type Money, type MoneyRow } from './fortune.ts';
 import { revealAt } from './floor/wins.ts';
 import { addRoundStats } from '../../shared/src/stats.ts'; // v6 stats6
 
@@ -437,6 +437,9 @@ export function isProgressKey(key: string): boolean {
   return !key.startsWith('flush:');
 }
 
+/** $90 quadrillion won, lost or wagered: a tally stops there. */
+const TALLY_MOST = '9000000000000000000';
+
 /**
  * One flush of an account's tallies from one table: every change, then the table's marker, all
  * applied only if the marker is still below `seq`.
@@ -447,7 +450,8 @@ export function flushStatements(db: D1Database, accountId: number, marker: strin
   const stmts: D1PreparedStatement[] = [db.prepare(`DELETE FROM casino_tally WHERE account_id = ?1 AND key >= 'd:' AND key < ?2`).bind(accountId, cut)];
   for (const [key, n] of Object.entries(delta)) {
     if (!isProgressKey(key) || !Number.isSafeInteger(n)) continue;
-    const merge = isMaxTally(key) ? 'MAX(n, excluded.n)' : 'n + excluded.n';
+    // (2.2.5: a sum that ran past what an integer column holds would be refused, and the flush with it)
+    const merge = isMaxTally(key) ? 'MAX(n, excluded.n)' : `MAX(-${TALLY_MOST}, MIN(${TALLY_MOST}, n + excluded.n))`;
     stmts.push(
       db
         .prepare(
@@ -477,7 +481,7 @@ export function unlockStatements(db: D1Database, accountId: number, feat: string
       db
         .prepare(`INSERT INTO casino_ledger (op_id, account_id, kind, amount, table_id, created_at) VALUES (?1, ?2, 'grant', ?3, NULL, ?4)`)
         .bind(featOpId(accountId, feat), accountId, cash, at),
-      db.prepare(`UPDATE casino_accounts SET balance = balance + ?2, rev = rev + 1 WHERE id = ?1 RETURNING balance, in_play, rev`).bind(accountId, cash),
+      db.prepare(`UPDATE casino_accounts SET ${moved('?2')}, rev = rev + 1 WHERE id = ?1 RETURNING ${MONEY_COLUMNS}`).bind(accountId, cash),
     );
     if (featOf(feat)?.comp) {
       stmts.push(
@@ -496,7 +500,7 @@ export function featOpId(accountId: number, feat: string): string {
   return `feat:${accountId}:${feat}`;
 }
 
-export type UnlockOutcome = { kind: 'applied'; paid: Cents; money?: { balance: Cents; inPlay: Cents; rev: number } } | { kind: 'taken' };
+export type UnlockOutcome = { kind: 'applied'; paid: Cents; money?: Money } | { kind: 'taken' };
 
 /**
  * Pay a feat. 'applied' if this call paid it, or on a `retry`, if the try before (stamped with the
@@ -510,15 +514,15 @@ export async function unlockFeat(db: D1Database, accountId: number, feat: string
   // (with no cash given: what it pays with nothing staked, which is only ever an amount challenge's)
   const paid = Math.max(0, Math.floor(cash ?? cashFor(f, {})));
   try {
-    const results = await db.batch<{ balance: number; in_play: number; rev: number }>(unlockStatements(db, accountId, feat, at, paid));
+    const results = await db.batch<MoneyRow>(unlockStatements(db, accountId, feat, at, paid));
     const m = results[2]?.results?.[0];
-    return { kind: 'applied', paid, ...(m ? { money: { balance: m.balance, inPlay: m.in_play, rev: m.rev } } : {}) };
+    return { kind: 'applied', paid, ...(m ? { money: moneyFrom(m) } : {}) };
   } catch (err) {
     const row = await db.prepare(`SELECT at FROM casino_feats WHERE account_id = ?1 AND feat = ?2`).bind(accountId, feat).first<{ at: number }>();
     if (!row) throw err;
     if (!retry || row.at !== at) return { kind: 'taken' };
     const m = paid > 0 ? await moneyOf(db, accountId) : null;
-    return { kind: 'applied', paid, ...(m ? { money: { balance: m.balance, inPlay: m.in_play, rev: m.rev } } : {}) };
+    return { kind: 'applied', paid, ...(m ? { money: moneyFrom(m) } : {}) };
   }
 }
 
@@ -737,7 +741,7 @@ export class FeatBook {
     );
   }
 
-  private async announce(out: FeatOut, accountId: number, feat: string, at: number, showAt: number, paid: Cents, money?: { balance: Cents; inPlay: Cents; rev: number }): Promise<void> {
+  private async announce(out: FeatOut, accountId: number, feat: string, at: number, showAt: number, paid: Cents, money?: Money): Promise<void> {
     const name = this.sql.exec<{ name: string }>(`SELECT name FROM feat_acct WHERE account_id = ?1`, accountId).toArray()[0]?.name ?? '';
     out.send(accountId, { t: 'feat', feat, at, paid, ...(money ? { balance: money } : {}) });
     const f = featOf(feat);

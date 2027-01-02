@@ -40,6 +40,7 @@ import { addSheen } from './sheen.ts';
 import { countEase, slotsTip, timesBet, winTier } from './moments.ts';
 import { presentBlowdown } from './pigs-bonus.ts';
 import './slots2.css';
+import { wallet } from '../../app/fortune.ts';
 
 /** IRS W-2G slot threshold from 2026: an attendant pays this by hand. */
 const HAND_PAY: Cents = 200_000;
@@ -330,7 +331,7 @@ export function mountSkinned(ctx: TableViewCtx): TableView {
     if (!p) return;
     // the machine's own buy-in: up to its maximum on the machine at once
     const max = Math.max(0, buyIn.max - stack);
-    const amount = await ctx.kit.askBuyIn({ min: Math.min(buyIn.min, max), max, balance: p.balance, verb: 'Insert' });
+    const amount = await ctx.kit.askBuyIn({ min: Math.min(buyIn.min, max), max, balance: wallet(p), verb: 'Insert' });
     if (!amount) return;
     if (status === 'seated') ctx.link.topUp(amount);
     else ctx.link.buyIn(amount);

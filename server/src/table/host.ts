@@ -16,7 +16,7 @@ import { gameInfo, isGameId, variantOf } from '../../../shared/src/games/catalog
 import { cryptoRng, pick, type Rng } from '../../../shared/src/rng.ts';
 import { lookFromJson } from '../../../shared/src/look.ts';
 import { formatMoney, type Cents } from '../../../shared/src/money.ts';
-import { applyLimits, clampLimits, hasLimitChoice, limitsOf, parseLimitsParam, sameLimits, type TableLimits } from '../../../shared/src/limits.ts';
+import { CHIPS_MOST, applyLimits, clampLimits, hasLimitChoice, limitsOf, parseLimitsParam, sameLimits, type TableLimits } from '../../../shared/src/limits.ts';
 import {
   CLOSE,
   IDLE_MS,
@@ -33,7 +33,8 @@ import {
   type TableMeta,
   type TableServerMsg,
 } from '../../../shared/src/protocol.ts';
-import { applyTransfer, buyInStatements, cashOutStatements, refundStatements, moneyOf, type SeatStats } from '../transfer.ts';
+import { applyTransfer, buyInStatements, cashOutStatements, refundStatements, type SeatStats } from '../transfer.ts';
+import { moneyFrom, moneyOf, type MoneyRow } from '../fortune.ts';
 import { Bucket, KeyedBuckets } from '../ratelimit.ts';
 import { closeWith } from '../http.ts';
 import { ipKey } from '../floor/directory.ts';
@@ -998,6 +999,8 @@ export class CasinoTable extends DurableObject<Env> {
     if (kind === 'topup' && this.topUpPending(mem.account_id)) return this.err(ws, 'BUSY', 'Your last chips are still on the way.', aid);
     if (kind === 'buyin' && this.seatNotReady(mem, now)) return this.err(ws, 'BUSY', 'This seat opens when the round in play ends.', aid);
     const after = mem.stack + amount;
+    // 2.2.5: what one sitting has put in stays countable too (CHIPS_MOST), however often it's lost
+    if (mem.escrow + amount > CHIPS_MOST) return this.err(ws, 'LIMIT', `You've brought ${formatMoney(mem.escrow)} here already. Cash out, then sit down again.`, aid);
     if (amount % 100 !== 0) return this.err(ws, 'LIMIT', 'Chips come in whole dollars.', aid);
     if (kind === 'buyin' && (amount < cfg.buyIn.min || after > cfg.buyIn.max)) {
       return this.err(ws, 'LIMIT', `This table takes ${formatMoney(cfg.buyIn.min)} to ${formatMoney(cfg.buyIn.max)}.`, aid);
@@ -1182,7 +1185,7 @@ export class CasinoTable extends DurableObject<Env> {
       if (job.kind === 'buyin' || job.kind === 'topup') {
         const out = await applyTransfer(db, buyInStatements(db, { opId: job.op_id, accountId: job.account_id, tableId: m.name, amount: job.amount, now }), job.op_id);
         this.finishBuyIn(job, out.kind === 'applied', Date.now());
-        if (out.kind === 'applied') await this.sendBalance(job.account_id, out);
+        if (out.kind === 'applied') await this.sendBalance(job.account_id, out.money);
       } else if (job.kind === 'cashout') {
         const stats = job.payload ? (JSON.parse(job.payload) as SeatStats) : null;
         const out = await applyTransfer(
@@ -1192,7 +1195,7 @@ export class CasinoTable extends DurableObject<Env> {
         );
         if (out.kind !== 'applied') throw new Error('cash-out refused');
         // The balance first: finishing a leaving seat's cash-out closes its socket.
-        await this.sendBalance(job.account_id, out);
+        await this.sendBalance(job.account_id, out.kind === 'applied' ? out.money : undefined);
         this.finishCashOut(job, Date.now());
       } else {
         try {
@@ -1282,13 +1285,10 @@ export class CasinoTable extends DurableObject<Env> {
     }
   }
 
-  private async sendBalance(accountId: number, out: { balance?: number; inPlay?: number; rev?: number }): Promise<void> {
-    let money = out.balance !== undefined ? { balance: out.balance, in_play: out.inPlay!, rev: out.rev! } : null;
-    if (!money) money = await moneyOf(this.env.DB, accountId);
+  private async sendBalance(accountId: number, known?: MoneyRow): Promise<void> {
+    const money = known ?? (await moneyOf(this.env.DB, accountId));
     if (!money) return;
-    for (const ws of this.ctx.getWebSockets(`a:${accountId}`)) {
-      this.send(ws, { t: 'balance', balance: money.balance, inPlay: money.in_play, rev: money.rev });
-    }
+    for (const ws of this.ctx.getWebSockets(`a:${accountId}`)) this.send(ws, { t: 'balance', ...moneyFrom(money) });
   }
 
   // ------------------------------------------------------------------------------------------
@@ -1302,6 +1302,8 @@ export class CasinoTable extends DurableObject<Env> {
     if (this.meta!.mode === 'multi' && !this.meta!.started) return this.err(ws, 'WRONG_PHASE', 'Waiting for the leader to start.', aid);
     const action = engine.parseAction(raw);
     if (action === null) return this.err(ws, 'BAD_REQUEST', "That move isn't allowed.", aid);
+    // 2.2.5: nothing new starts on a stack one more round could take past what counts exactly
+    if (mem.stack > CHIPS_MOST && mem.live === 0) return this.err(ws, 'LIMIT', `That's ${formatMoney(mem.stack)} in chips, more than a table can carry on with. Cash out, then sit down again.`, aid);
     // v6 bot6: while a Quick check waits, nothing new starts (chips already out play out)
     if (this.fair().blocked(mem.account_id, mem.live, now)) {
       this.send(ws, { t: 'check' });

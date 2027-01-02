@@ -3,7 +3,7 @@
 // every chip.
 
 import * as THREE from 'three';
-import { chipBreakdown, type Cents, type ChipSpec } from '../../../../shared/src/money.ts';
+import { chipPile, type Cents, type ChipSpec } from '../../../../shared/src/money.ts';
 import type { WheelNumber } from '../../../../shared/src/games/banditwheel/rules.ts';
 import { CHIP_R, CHIP_H, chipFaceCanvas } from '../../table/chips.ts';
 
@@ -56,10 +56,9 @@ export class Pile extends THREE.Group {
   set(amount: Cents): this {
     this.amount = amount;
     for (const c of [...this.children]) this.remove(c);
-    const chips: ChipSpec[] = [];
-    for (const { chip, count } of chipBreakdown(amount).stacks) for (let i = 0; i < count; i++) chips.push(chip);
+    const shown: ChipSpec[] = [];
+    for (const { chip, count } of chipPile(amount, MAX_SHOWN)) for (let i = 0; i < count; i++) shown.push(chip);
     // a big pile shows its top chips only; the labels and the panel carry the exact amount
-    const shown = chips.slice(Math.max(0, chips.length - MAX_SHOWN));
     shown.forEach((spec, i) => {
       const m = new THREE.Mesh(geo, materialsFor(spec));
       // real stacks are never quite square

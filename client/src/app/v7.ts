@@ -39,6 +39,7 @@ import { Collider } from '../world/collision.ts';
 import type { Sheet } from '../ui/menu/sheet.ts';
 import type { Chat } from '../ui/chat/index.ts';
 import { isKey, keyFor, keyLabel, modified } from '../ui/keys.ts';
+import { withMoney } from './fortune.ts';
 
 const owns = (id: string) => (session.profile?.owned ?? []).includes(id);
 
@@ -274,7 +275,7 @@ export class V7 {
     try {
       const p = await api.me();
       const now = session.profile;
-      if (now) session.set({ ...now, balance: p.balance, inPlay: p.inPlay, rev: p.rev });
+      if (now) session.set(withMoney(now, p));
     } catch {
       /* the next refresh has it */
     }

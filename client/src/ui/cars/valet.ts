@@ -10,7 +10,7 @@ import type * as THREE from 'three';
 import '../shop/shop.css';
 import './cars.css';
 import { CARS, carItem, type BuyResponse, type CarItem, type ShopResponse } from '../../../../shared/src/items.ts';
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import { formatFortune, formatMoney, type Cents } from '../../../../shared/src/money.ts';
 import type { CarCall, CarCallResponse } from '../../../../shared/src/valet.ts';
 import { serverNow } from '../../net/clock.ts';
 import { el, button, modal, toast } from '../kit.ts';
@@ -24,6 +24,7 @@ import { CarStudio } from '../../world/cars/studio.ts';
 import type { CarMaterials } from '../../world/cars/materials.ts';
 import { carPicture } from './art.ts';
 import { carSpecs } from './specs.ts';
+import { wallet, withMoney } from '../../app/fortune.ts';
 
 export interface ValetApi {
   shop(): Promise<ShopResponse>;
@@ -62,6 +63,8 @@ export function openValet(deps: ValetDeps): Closable {
   let busy = false;
   let note: { text: string; kind: '' | 'ok' | 'err' } | null = null;
   const balance = (): Cents => session.profile?.balance ?? 0;
+  /** All of it, and after paying a price: for showing (app/fortune.ts). */
+  const purse = (less: Cents = 0): bigint => wallet(session.profile) - BigInt(less);
   const isOwned = (c: CarItem) => owned?.has(c.id) || !!session.profile?.owned?.includes(c.id);
   const count = () => CARS.filter(isOwned).length;
 
@@ -262,7 +265,7 @@ export function openValet(deps: ValetDeps): Closable {
     }
     const short = c.price > balance();
     if (short) return { line: { text: `You're ${formatMoney(c.price - balance())} short. Chips on tables don't count here.`, kind: 'err' }, label: `Buy · ${formatMoney(c.price)}`, enabled: false };
-    return { line: { text: `Balance after: ${formatMoney(balance() - c.price)}. It goes straight to your garage.`, kind: '' }, label: `Buy · ${formatMoney(c.price)}`, enabled: true };
+    return { line: { text: `Balance after: ${formatMoney(purse(c.price))}. It goes straight to your garage.`, kind: '' }, label: `Buy · ${formatMoney(c.price)}`, enabled: true };
   };
 
   /** How the picked car drives, as bars against the rest of the line-up, and its length. */
@@ -308,7 +311,7 @@ export function openValet(deps: ValetDeps): Closable {
 
   const paint = () => {
     const c = picked;
-    put(balVal, formatMoney(balance()));
+    put(balVal, formatFortune(purse()));
     const n = count();
     put(ownVal, owned ? (n ? `${n} of ${CARS.length} in your garage` : 'Your garage is empty') : '');
     put(capName, c.name);
@@ -354,7 +357,7 @@ export function openValet(deps: ValetDeps): Closable {
 
   const buy = (c: CarItem) => {
     const op = deps.api.newOp();
-    const now = balance();
+    const now = purse();
     const go = button('Buy', async () => {
       m.close();
       busy = true;
@@ -369,10 +372,10 @@ export function openValet(deps: ValetDeps): Closable {
         note = { text: `The ${c.name} is yours. It's in your garage across the street, and the valet can bring it round now.`, kind: 'ok' };
         toast(`Bought the ${c.name} for ${formatMoney(r.price)}.`);
       } catch (err) {
-        const body = (err as { body?: { error?: string; balance?: number; inPlay?: number } }).body;
+        const body = (err as { body?: { error?: string; balance?: number; blocks?: number; inPlay?: number } }).body;
         if (body?.error === 'NOT_ELIGIBLE' && /already own/.test(problemText(err))) own(c.id, Date.now());
         const p = session.profile;
-        if (p && body?.balance !== undefined && body.inPlay !== undefined) session.set({ ...p, balance: body.balance, inPlay: body.inPlay });
+        if (p && body?.balance !== undefined && body.inPlay !== undefined) session.set(withMoney(p, { balance: body.balance, blocks: body.blocks, inPlay: body.inPlay }));
         note = { text: problemText(err), kind: 'err' };
       } finally {
         busy = false;
@@ -385,7 +388,7 @@ export function openValet(deps: ValetDeps): Closable {
       r.append(el('span', '', label), el('span', 'money', value));
       return r;
     };
-    rows.append(row('Your balance', formatMoney(now)), row(`The ${c.name}`, `−${formatMoney(c.price)}`), row('Balance after: ', formatMoney(now - c.price), 'after'));
+    rows.append(row('Your balance', formatMoney(now)), row(`The ${c.name}`, `−${formatMoney(c.price)}`), row('Balance after: ', formatMoney(now - BigInt(c.price)), 'after'));
     const pic = carPicture(c.id, 260, 130, 'bq-confirm-art');
     const m = modal(
       `Buy the ${c.name}?`,

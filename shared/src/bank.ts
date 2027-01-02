@@ -17,7 +17,7 @@
 // only paid at fixed midnights, so how often you look can't compound it; and the fund's next step
 // is decided by the server from a secret, so nobody can know it before it happens.
 
-import { DOLLAR, LOAN_AMOUNT, formatMoney, type Cents } from './money.ts';
+import { BLOCK, DOLLAR, LOAN_AMOUNT, formatMoney, type Cents } from './money.ts';
 
 /** Under this much in all, the bank tops a player up... */
 export const REFILL_BELOW: Cents = 10_000 * DOLLAR;
@@ -50,6 +50,9 @@ export const SAVINGS_TIERS: readonly { upTo: Cents; bp: number }[] = [
 
 /** Most a savings account can earn in a day: $500 + $900. */
 export const SAVINGS_MAX_DAY: Cents = 1_400 * DOLLAR;
+
+/** Most a savings account holds: a fortune's own block (money.ts), so that a balance, the savings and the chips out always add up exactly. */
+export const SAVINGS_MOST: Cents = BLOCK;
 
 /** Interest is counted in 1/INTEREST_DEN of a cent: basis points times milliseconds in a day. */
 export const INTEREST_DEN = 10_000 * DAY_MS;
@@ -330,6 +333,8 @@ export interface BankState {
   /** Server time these figures are for. */
   now: number;
   balance: Cents;
+  /** Whole blocks of $10 trillion beside the balance (money.ts `fortune`), when there are any. */
+  blocks?: number;
   inPlay: Cents;
   rev: number;
   /** Savings, open deposits and the fund at cost (casino_accounts.banked). */
@@ -341,7 +346,7 @@ export interface BankState {
   send: SendRules;
   /** Transfers received since you last looked. */
   inbox: Received[];
-  /** Balance, chips on tables, savings, deposits and the fund at today's price. */
+  /** Balance, chips on tables, savings, deposits and the fund at today's price (the blocks not counted). */
   worth: Cents;
   /** What the bank has made or taken in all (SUM of casino_bank.gain): interest, the fund, transfers in less out. */
   gain: Cents;
@@ -369,6 +374,8 @@ export interface StatementLine {
   kind: string;
   /** Change to the balance (checking). */
   cash: Cents;
+  /** And whole blocks of it, for a grant that large. */
+  cashBlocks?: number;
   /** Change to the bank's side: savings, a deposit, or the fund at cost. */
   banked: Cents;
   units?: number;
@@ -378,8 +385,9 @@ export interface StatementLine {
   /** The other player of a transfer. */
   peer?: string | null;
   note?: string | null;
-  /** The balance after this line. */
+  /** The balance after this line, and the whole blocks beside it. */
   balance: Cents;
+  blocks?: number;
 }
 
 export interface StatementResponse {

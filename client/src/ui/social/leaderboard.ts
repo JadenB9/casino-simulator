@@ -14,6 +14,7 @@ import type { Closable } from '../menu/deps.ts';
 import { openSheet } from '../menu/sheet.ts';
 import { problemText } from '../menu/parts.ts';
 import { GAME_GROUPS, GROUPS, boardText, boardsOf, formatValue, ordinal, pickableGames, refreshedText, valueTone } from '../stats/boards.ts';
+import { fortune } from '../../../../shared/src/money.ts';
 
 export { refreshedText };
 
@@ -79,10 +80,10 @@ function renderBoard(id: LeaderboardId, game: GameId | null, board: Leaderboard)
   const thead = el('thead');
   thead.append(tr);
   const body = el('tbody');
-  const cells = (v: number, of?: number) => [formatValue(text.unit, v), valueTone(text.unit, v), rate ? (of ?? 0).toLocaleString('en-US') : null] as const;
+  const cells = (v: number, of?: number, blocks?: number) => [formatValue(text.unit, blocks ? fortune(v, blocks) : v), valueTone(text.unit, v), rate ? (of ?? 0).toLocaleString('en-US') : null] as const;
   for (const r of board.top) {
     const cls = [r.rank <= 3 ? `podium p${r.rank}` : '', r.you ? 'you' : ''].filter(Boolean).join(' ');
-    const [v, tone, of] = cells(r.value, r.of);
+    const [v, tone, of] = cells(r.value, r.of, r.blocks);
     body.append(row(r.rank, r.name, v, tone, of, cls, !!r.you));
   }
   const you = board.you;
@@ -95,7 +96,7 @@ function renderBoard(id: LeaderboardId, game: GameId | null, board: Leaderboard)
       gap.append(cell);
       body.append(gap);
     }
-    const [v, tone, of] = you.rank === null ? [DASH, '', rate ? DASH : null] : cells(you.value, you.of);
+    const [v, tone, of] = you.rank === null ? [DASH, '', rate ? DASH : null] : cells(you.value, you.of, you.blocks);
     // (`below`: held at the bottom of the scrolling sheet, CSS)
     body.append(row(you.rank, you.name, v, tone, of, board.top.length > 0 ? 'you below' : 'you', true));
   }

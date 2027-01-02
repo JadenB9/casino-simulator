@@ -30,6 +30,7 @@ import { HAPPY_MS, nextHappyHour, type HappyHour } from '../../../shared/src/hap
 import { KeyedBuckets } from '../ratelimit.ts';
 import { fail, json, readJson } from '../http.ts';
 import { grant, tallyStatement } from '../daily.ts';
+import { moneyFrom, moneyOf, moneyOnly } from '../fortune.ts';
 import { startDevHappy } from '../happy.ts';
 
 /** A box whose moment passed this long ago with nobody here to see it is put off, not left late. */
@@ -230,7 +231,7 @@ export class Celebs {
         .prepare(`SELECT count(*) AS n FROM casino_tally WHERE account_id = ?1 AND key LIKE 'celeb:%' AND n > 0`)
         .bind(me.accountId)
         .first<{ n: number }>();
-      send(ws, { t: 'celeb.tip', visit: v.id, line, amount, balance: paid.balance, inPlay: paid.inPlay, rev: paid.rev, met: met?.n ?? 1 });
+      send(ws, { t: 'celeb.tip', visit: v.id, line, amount, ...moneyOnly(paid), met: met?.n ?? 1 });
       this.deps.broadcast({ t: 'celeb.talk', visit: v.id, id: me.accountId, line });
     } finally {
       this.paying.delete(opId);
@@ -277,7 +278,7 @@ export class Celebs {
         this.save();
         this.due = 0;
       }
-      send(ws, { t: 'gift.won', id, amount: g.amount, balance: paid.balance, inPlay: paid.inPlay, rev: paid.rev });
+      send(ws, { t: 'gift.won', id, amount: g.amount, ...moneyOnly(paid) });
       this.deps.broadcast({ t: 'gift.gone', id, name: me.name });
     } finally {
       this.paying.delete(opId);
@@ -290,8 +291,7 @@ export class Celebs {
     const db = this.deps.db();
     const row = await db.prepare(`SELECT account_id, amount FROM casino_ledger WHERE op_id = ?1`).bind(`gift:${id}`).first<{ account_id: number; amount: number }>();
     if (row && row.account_id === me.accountId) {
-      const m = await db.prepare(`SELECT balance, in_play, rev FROM casino_accounts WHERE id = ?1`).bind(me.accountId).first<{ balance: number; in_play: number; rev: number }>();
-      send(ws, { t: 'gift.won', id, amount: row.amount, balance: m?.balance ?? 0, inPlay: m?.in_play ?? 0, rev: m?.rev ?? 0 });
+      send(ws, { t: 'gift.won', id, amount: row.amount, ...moneyFrom(await moneyOf(db, me.accountId)) });
       return;
     }
     this.no(ws, { t: 'gift.open', id }, id, 'GONE', row ? 'Someone got there first.' : 'The box is gone.');

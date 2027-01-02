@@ -11,7 +11,7 @@
 import './profile.css';
 import type { Profile, LeaderboardResponse, StatsResponse } from '../../../../shared/src/protocol.ts';
 import { CATALOG } from '../../../../shared/src/games/catalog.ts';
-import { formatCompact, formatMoney } from '../../../../shared/src/money.ts';
+import { formatFortune, fortune, formatCompact, formatMoney } from '../../../../shared/src/money.ts';
 import { titleOf } from '../../../../shared/src/feats.ts';
 import { favouriteGame, formatRate, winRateBp } from '../../../../shared/src/stats.ts';
 import type { GameId } from '../../../../shared/src/engine.ts';
@@ -25,6 +25,7 @@ import * as socialApi from '../social/api.ts';
 import { placeOn } from '../social/leaderboard.ts';
 import { boardText, boardsOf, ordinal } from '../stats/boards.ts';
 import { dayLabel, dayTick, fortnight, gameRows, unplayed, type GameSort } from '../stats/figures.ts';
+import { wallet } from '../../app/fortune.ts';
 
 export interface ProfileDeps {
   root: HTMLElement;
@@ -453,8 +454,8 @@ export function openProfile(deps: ProfileDeps): Closable {
     if (net.cls) netTile.value.classList.add(net.cls);
     const rate = stats && stats.total.counted > 0 ? formatRate(winRateBp(stats.total.wins, stats.total.counted)) : DASH;
     strip.append(
-      statTile('Net worth', formatMoney(p.bank?.worth ?? stats?.worth.total ?? p.balance + p.inPlay), 'lead').tile,
-      statTile('Balance', formatMoney(p.balance)).tile,
+      statTile('Net worth', formatFortune(fortune(p.bank?.worth ?? stats?.worth.total ?? p.balance + p.inPlay, p.blocks)), 'lead').tile,
+      statTile('Balance', formatFortune(wallet(p))).tile,
       statTile('On tables', formatMoney(p.inPlay)).tile,
       netTile.tile,
       statTile('Wagered', formatMoney(tot.wagered)).tile,

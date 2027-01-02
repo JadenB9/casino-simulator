@@ -10,9 +10,10 @@
 import { isCents, type Cents } from '../../shared/src/money.ts';
 import { REFILL_BELOW, REFILL_TO, SEND } from '../../shared/src/bank.ts';
 import type { GameId } from '../../shared/src/engine.ts';
+import { MONEY_COLUMNS, moved, type MoneyRow } from './fortune.ts';
 
 export type TransferOutcome =
-  | { kind: 'applied'; balance?: Cents; inPlay?: Cents; rev?: number }
+  | { kind: 'applied'; money?: MoneyRow }
   | { kind: 'insufficient' };
 
 export interface SeatStats {
@@ -31,9 +32,9 @@ export function buyInStatements(db: D1Database, op: { opId: string; accountId: n
       .bind(op.opId, op.accountId, -op.amount, op.tableId, op.now),
     db
       .prepare(
-        `UPDATE casino_accounts SET balance = balance - ?2,
+        `UPDATE casino_accounts SET ${moved('-?2')},
                 in_play = in_play + ?2, rev = rev + 1, last_seen = ?3
-          WHERE id = ?1 RETURNING balance, in_play, rev`,
+          WHERE id = ?1 RETURNING ${MONEY_COLUMNS}`,
       )
       .bind(op.accountId, op.amount, op.now),
     db
@@ -60,10 +61,10 @@ export function cashOutStatements(
     db
       .prepare(
         `UPDATE casino_accounts
-            SET balance = balance + ?3,
+            SET ${moved('?3')},
                 in_play = in_play - (SELECT amount FROM casino_escrow WHERE account_id = ?1 AND table_id = ?2),
                 rev = rev + 1, last_seen = ?4
-          WHERE id = ?1 RETURNING balance, in_play, rev`,
+          WHERE id = ?1 RETURNING ${MONEY_COLUMNS}`,
       )
       .bind(op.accountId, op.tableId, op.stack, op.now),
     db.prepare(`DELETE FROM casino_escrow WHERE account_id = ?1 AND table_id = ?2`).bind(op.accountId, op.tableId),
@@ -100,10 +101,10 @@ export function refundStatements(db: D1Database, op: { opId: string; accountId: 
     db
       .prepare(
         `UPDATE casino_accounts
-            SET balance = balance + (SELECT amount FROM casino_escrow WHERE account_id = ?1 AND table_id = ?2),
+            SET ${moved('(SELECT amount FROM casino_escrow WHERE account_id = ?1 AND table_id = ?2)')},
                 in_play = in_play - (SELECT amount FROM casino_escrow WHERE account_id = ?1 AND table_id = ?2),
                 rev = rev + 1
-          WHERE id = ?1 RETURNING balance, in_play, rev`,
+          WHERE id = ?1 RETURNING ${MONEY_COLUMNS}`,
       )
       .bind(op.accountId, op.tableId),
     db.prepare(`DELETE FROM casino_escrow WHERE account_id = ?1 AND table_id = ?2`).bind(op.accountId, op.tableId),
@@ -145,7 +146,8 @@ export async function refillCounted(db: D1Database, accountId: number, fundPrice
 /**
  * The bank's top-up, recorded as a loan: under REFILL_BELOW in all, the balance goes up by
  * exactly what brings the player to REFILL_TO. "In all" is the balance and everything in the bank
- * (IN_BANK), read inside this batch, plus the chips the tables reported a moment before.
+ * (IN_BANK), read inside this batch, plus the chips the tables reported a moment before. (An
+ * account with blocks (fortune.ts) has a balance far over the line, so they need no counting here.)
  * `inPlay` pins what D1 held on tables when they were asked: a buy-in, top-up or cash-out landing
  * in between changes it, and then nothing happens rather than a loan worked out from numbers that
  * no longer hold.
@@ -167,11 +169,11 @@ export function loanStatements(db: D1Database, op: LoanOp): D1PreparedStatement[
     db
       .prepare(
         `UPDATE casino_accounts
-            SET balance = balance + (SELECT amount FROM casino_loans WHERE op_id = ?1),
+            SET ${moved('(SELECT amount FROM casino_loans WHERE op_id = ?1)')},
                 loans_taken = loans_taken + 1, rev = rev + 1
           WHERE id = ?2 AND EXISTS (SELECT 1 FROM casino_loans WHERE op_id = ?1)
             AND NOT EXISTS (SELECT 1 FROM casino_ledger WHERE op_id = ?1)
-          RETURNING balance, in_play, rev`,
+          RETURNING ${MONEY_COLUMNS}`,
       )
       .bind(op.opId, op.accountId),
     db
@@ -184,12 +186,6 @@ export function loanStatements(db: D1Database, op: LoanOp): D1PreparedStatement[
   ];
 }
 
-interface MoneyRow {
-  balance: number;
-  in_play: number;
-  rev: number;
-}
-
 /**
  * Run a transfer batch. The ledger, not the error text, decides whether it happened: a retry of
  * a batch that already landed fails on the ledger's key, and that is success. The only error we
@@ -200,7 +196,7 @@ export async function applyTransfer(db: D1Database, statements: D1PreparedStatem
   try {
     const results = await db.batch<MoneyRow>(statements);
     const money = results[1]?.results?.[0];
-    return { kind: 'applied', balance: money?.balance, inPlay: money?.in_play, rev: money?.rev };
+    return { kind: 'applied', ...(money ? { money } : {}) };
   } catch (err) {
     const landed = await db.prepare(`SELECT 1 AS hit FROM casino_ledger WHERE op_id = ?1`).bind(opId).first<{ hit: number }>();
     if (landed) return { kind: 'applied' };
@@ -234,8 +230,4 @@ export async function takeLoan(db: D1Database, op: LoanOp): Promise<{ granted: b
 
 async function loanMade(db: D1Database, opId: string): Promise<Cents | null> {
   return (await db.prepare(`SELECT amount FROM casino_loans WHERE op_id = ?1`).bind(opId).first<{ amount: number }>())?.amount ?? null;
-}
-
-export async function moneyOf(db: D1Database, accountId: number): Promise<MoneyRow | null> {
-  return (await db.prepare(`SELECT balance, in_play, rev FROM casino_accounts WHERE id = ?1`).bind(accountId).first<MoneyRow>()) ?? null;
 }
