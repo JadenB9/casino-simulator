@@ -11,7 +11,7 @@ or Workers APIs. The server runs them, the tests run them millions of times, and
 imports only their types and constants to know what to draw.
 
 ```
- browser (j4den.com/casino/)                       Cloudflare (api.j4den.com/casino/*)
+ browser (casino.j4den.com)                        Cloudflare (api.j4den.com/casino/*)
  ┌───────────────────────────────┐  HTTPS  ┌──────────────────────────────────────────────────┐
  │ menu, profile, bank (DOM)     │────────▶│ Worker: login, me, look, loan, tables, join-by-PIN│──┐
  │                               │         │   Origin allowlist, signed tokens, rate limits    │  │

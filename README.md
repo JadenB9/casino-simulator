@@ -1,7 +1,7 @@
 # Casino Simulator
 
 A 3D casino you walk around in with other people, playing table games and machines that follow
-Las Vegas Strip rules and pay real odds. Play it at **[j4den.com/casino](https://j4den.com/casino/)**.
+Las Vegas Strip rules and pay real odds. Play it at **[casino.j4den.com](https://casino.j4den.com)**.
 
 ![The casino floor](docs/screenshot.jpg)
 
