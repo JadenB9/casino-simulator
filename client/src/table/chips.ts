@@ -109,13 +109,22 @@ export function chipFaceCanvas(spec: ChipSpec, size = 256, lit = false): HTMLCan
 
 /** Clay and mineral: a fine speckle, and a little grime in it. Drawn from the canvas's top left. */
 function clay(g: CanvasRenderingContext2D, w: number, h: number, depth: number): void {
-  let seed = 5;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  let seed = 0x5eed;
+  // (whole numbers only: there are millions of these, and it was a tenth of the loading time)
+  const rnd = () => {
+    seed ^= seed << 13;
+    seed ^= seed >>> 17;
+    seed ^= seed << 5;
+    return (seed >>> 0) / 4294967296;
+  };
   const img = g.getImageData(0, 0, w, h);
-  for (let i = 0; i < img.data.length; i += 4) {
-    if (img.data[i + 3] === 0) continue;
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] === 0) continue;
     const n = (rnd() + rnd() - 1) * depth - (rnd() < 0.012 ? depth * 1.6 : 0);
-    for (let k = 0; k < 3; k++) img.data[i + k] = img.data[i + k]! + n;
+    d[i] = d[i]! + n;
+    d[i + 1] = d[i + 1]! + n;
+    d[i + 2] = d[i + 2]! + n;
   }
   g.putImageData(img, 0, 0);
 }

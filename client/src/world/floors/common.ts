@@ -112,7 +112,7 @@ export function finishFloor(p: FloorParts): ZoneBuild {
         const mesh = o as THREE.Mesh;
         if (!mesh.isMesh) return;
         const mat = mesh.material as THREE.Material & { map?: THREE.Texture | null };
-        if (mat.name?.startsWith('sky-') || mat.name?.startsWith('own-') || mat.name === 'city-below' || mat.name === 'contact-shadow' || mat.name === 'lift-panels') {
+        if (mat.name?.startsWith('sky-') || mat.name?.startsWith('own-') || mat.name === 'city-below' || mat.name === 'contact-shadow') {
           mat.map?.dispose();
           mat.dispose();
           mesh.geometry.dispose();

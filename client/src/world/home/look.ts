@@ -10,6 +10,7 @@
 // things mirror the flat itself, captured once (`shine`), each reflection followed to the walls.
 
 import * as THREE from 'three';
+import { prefilter } from '../../render/prefilter.ts';
 import type { Quality } from '../../render/engine3d.ts';
 import type { Mats } from '../materials.ts';
 import { APT, BATH, TERRACE } from './plan.ts';
@@ -545,7 +546,7 @@ function setEnv(m: THREE.Material, name: string): void {
 /** Capture the flat as it stands (High), for its marble, brass and glass to mirror; the bathroom for its own glass. */
 export function shine(renderer: THREE.WebGLRenderer, group: THREE.Object3D): void {
   const old = env;
-  const pmrem = new THREE.PMREMGenerator(renderer);
+  const pmrem = prefilter(renderer);
   const before = renderer.getRenderTarget();
   const was = group.visible;
   group.visible = true;
@@ -558,7 +559,6 @@ export function shine(renderer: THREE.WebGLRenderer, group: THREE.Object3D): voi
   group.visible = was;
   if (blinking) blinking.visible = true;
   renderer.setRenderTarget(before);
-  pmrem.dispose();
   for (const m of all) if (m instanceof THREE.MeshStandardMaterial) setEnv(m, m.name);
   old?.flat.dispose();
   old?.bath.dispose();

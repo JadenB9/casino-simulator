@@ -5,6 +5,7 @@
 // the signs' colours along the horizon.
 
 import * as THREE from 'three';
+import { prefilter } from '../../render/prefilter.ts';
 
 type Add = (geo: THREE.BufferGeometry, color: THREE.ColorRepresentation, at: [number, number, number], turn?: [number, number, number], side?: THREE.Side) => void;
 
@@ -26,9 +27,8 @@ function env(renderer: THREE.WebGLRenderer, name: string, blur: number, build: (
     mats.push(mat);
     scene.add(m);
   });
-  const pmrem = new THREE.PMREMGenerator(renderer);
+  const pmrem = prefilter(renderer);
   const tex = pmrem.fromScene(scene, blur).texture;
-  pmrem.dispose();
   scene.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
   for (const m of mats) m.dispose();
   mine.set(name, tex);

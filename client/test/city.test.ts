@@ -79,14 +79,15 @@ describe('walking into the casino elevator', () => {
     const col = new Collider();
     collide(plan, col);
     const none = () => undefined;
-    const lift = new EntranceLift(LIFTS.casino, door, { box: none } as unknown as Batch, { add: none } as unknown as GlowMerge, { get: none } as unknown as Mats, col, new THREE.Texture(), 'high');
+    const lift = new EntranceLift(LIFTS.casino, door, { box: none, add: none } as unknown as Batch, { add: none } as unknown as GlowMerge, { get: none } as unknown as Mats, col, new THREE.Texture());
     return { col, lift };
   };
   /** Walk straight from where everyone arrives to the middle of the car, the doors sensing you; where you end up. */
   const walkIn = (col: Collider, lift: EntranceLift) => {
-    const to = lift.centre();
+    const to = lift.centre(0);
     const p = { x: SPAWN.x, z: SPAWN.z };
-    for (let i = 0; i < 400; i++) {
+    // (the car may have to come first)
+    for (let i = 0; i < 600; i++) {
       lift.update(1 / 30, [p]);
       const dx = to.x - p.x;
       const dz = to.z - p.z;
@@ -101,7 +102,8 @@ describe('walking into the casino elevator', () => {
   };
 
   it('finds the box standing in the doorway, not the lintel over it', () => {
-    const { col } = build();
+    const col = new Collider();
+    collide(plan, col);
     const lintel = col.boxes.find((b) => Math.abs(b.cx - door.x) < 0.05 && Math.abs(b.cz - door.z) < 0.25 && b.bottom > 0);
     expect(lintel).toBeTruthy();
     const box = doorwayBox(col, door)!;
@@ -110,21 +112,24 @@ describe('walking into the casino elevator', () => {
     expect(box.bottom).toBe(0);
     expect(box.top).toBeGreaterThanOrEqual(door.height - 0.05);
     expect(box.walk).toBe(true);
+    // (the elevator takes its place: its own doors shut the way in)
+    const built = build().col;
+    expect(doorwayBox(built, door)!.walk).toBe(false);
   });
 
   it('lets someone walk from the spawn through the open doors to the middle of the car', () => {
     const { col, lift } = build();
     const p = walkIn(col, lift);
-    expect(lift.isOpen()).toBe(true);
+    expect(lift.isOpen(0)).toBe(true);
     expect(lift.carAt(p.x, p.z)).toBe(0);
-    expect(Math.hypot(p.x - lift.centre().x, p.z - lift.centre().z)).toBeLessThan(0.05);
+    expect(Math.hypot(p.x - lift.centre(0).x, p.z - lift.centre(0).z)).toBeLessThan(0.05);
   });
 
   it('keeps the doors solid while they are shut', () => {
     const { col, lift } = build();
     lift.held = 0;
     const p = walkIn(col, lift);
-    expect(lift.isShut()).toBe(true);
+    expect(lift.isShut(0)).toBe(true);
     expect(p.z).toBeLessThan(door.z - 0.2);
   });
 });

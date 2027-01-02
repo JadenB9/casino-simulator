@@ -373,6 +373,13 @@ function kitchenChef(d, lib) {
   return o.finish(d, lib, { reach: 0.4 });
 }
 
+/** The cups on the ceiling over the island that its three lamps' cords come out of. */
+function lampCaps(d, lib) {
+  const o = new Item('lamp-caps');
+  for (const x of [-1, 0, 1]) o.add('satin', lathe([[0.0035, H - 0.17], [0.012, H - 0.034], [0.046, H - 0.03], [0.05, H - 0.026], [0.05, H - 0.004]], seg(d, 20, 9), { crease: 30 }).at({ x, z: 1.62 }), HUE.iron);
+  return o.finish(d, lib, { reach: 0.05, ground: false, floor: false });
+}
+
 /** The chef's island: walnut under a marble slab with waterfall ends, three stools at it, lamps over. */
 function kitchenIsland(d, lib) {
   const o = new Item('kitchen-island');
@@ -402,8 +409,9 @@ function kitchenIsland(d, lib) {
     o.add('metal', lathe(bell, n).at(at), HUE.copper);
     o.add('matte', lathe(bell.slice(0, 6).map(([r, y]) => [r - 0.003, y]), n).flip().at(at), linear('#f4d9b0'), 0.25);
     o.add('matte', ball(0.034, seg(d, 14, 7), seg(d, 9, 5)).at({ ...at, y: 1.83 }), HUE.lamp, 0.85);
-    o.add('satin', [rod([x, 1.99, 1.62], [x, H - 0.16, 1.62], 0.003, 5), lathe([[0.05, H - 0.03], [0.05, H - 0.004]], seg(d, 16, 8)).at(at)], HUE.iron);
+    o.add('satin', [rod([x, 1.99, 1.62], [x, H - 0.16, 1.62], 0.003, 5)], HUE.iron);
   }
+  o.place('lamp-caps');
   o.place('bread-board', { x: -0.55, y: top, z: 1.5, ry: Math.PI - 0.2 });
   o.place('bowl-fruit', { x: 0.35, y: top, z: 1.75 });
   o.place('flowers', { x: 1.2, y: top, z: 1.7 });
@@ -731,6 +739,7 @@ export const WET = {
   'kitchen-modern': kitchenModern(false),
   'kitchen-walnut': kitchenModern(true),
   'kitchen-chef': kitchenChef,
+  'lamp-caps': lampCaps,
   'kitchen-island': kitchenIsland,
   'kitchen-espresso': espresso,
   'bath-old': bathOld,

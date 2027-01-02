@@ -85,7 +85,7 @@ export const SLOTS: Record<HomeSlot, SlotPlace> = {
   plant: { x: -131.3, z: 82.6, yaw: 0, reach: 1.2 },
   trophy: { x: -153.62, z: 73.1, yaw: Math.PI / 2, reach: 1.4 },
   sculpture: { x: -138.4, z: 71.8, yaw: 0, reach: 1.6 },
-  neon: { x: -147.4, z: 65.9, yaw: 0, reach: 0 },
+  neon: { x: -147.4, z: BEDROOM.z1 + 0.002, yaw: 0, reach: 0 },
   telescope: { x: -131.3, z: 60.4, yaw: Math.PI / 2, reach: 1.4 },
   // v7.4: the bathroom (E inside it, or at its door)
   bath: { x: -145.15, z: 63.44, yaw: 0, reach: 2.2 },
@@ -98,11 +98,21 @@ export const SLOTS: Record<HomeSlot, SlotPlace> = {
 };
 
 /**
+ * 2.2.2: pieces that belong somewhere else than the rest of their slot. The vault's door is let into
+ * the bedroom's east wall (it hung in the air where the steel safe stands, by the window).
+ */
+const ELSEWHERE: Partial<Record<HomeSlot, Partial<Record<string, SlotPlace>>>> = {
+  safe: { vault: { x: BEDROOM.x1 - 0.04, z: 59.82, yaw: -Math.PI / 2, reach: 1.9 } },
+};
+/** A piece's own place, for its style. */
+export const ownPlace = (slot: HomeSlot, style?: string): SlotPlace => ELSEWHERE[slot]?.[style ?? ''] ?? SLOTS[slot];
+
+/**
  * v1.1: where a slot's piece stands in this apartment: where its owner moved it, or its own place.
  * The chandelier hangs over the dining table and the rug lies in front of the sofa wherever they go.
  */
-export function placeOf(slot: HomeSlot, places: Partial<Record<HomeSlot, HomePlace>> | undefined): SlotPlace {
-  const own = SLOTS[slot];
+export function placeOf(slot: HomeSlot, places: Partial<Record<HomeSlot, HomePlace>> | undefined, style?: string): SlotPlace {
+  const own = ownPlace(slot, style);
   const follow: HomeSlot | null = slot === 'chandelier' ? 'dining' : slot === 'rug' ? 'sofa' : null;
   const at = places?.[follow ?? slot];
   if (!at) return own;
@@ -166,7 +176,8 @@ const STYLED: Partial<Record<HomeSlot, Partial<Record<string, Room>>>> = {
   kitchen: { chef: [-1.72, 1.72, 1.08, 3.0] },
   bar: { wine: [-2.22, 2.22, 0, 0.48] },
   aquarium: { shark: [-3.3, 3.3, -0.15, 0.57] },
-  safe: { vault: [-1.02, 1.02, -0.12, 0.26] },
+  // (its surround's back is let into the wall)
+  safe: { vault: [-1.02, 1.02, -0.02, 0.26] },
   books: { library: [-1.83, 1.83, -0.2, 0.39] },
   desk: { exec: [-1.02, 1.02, -0.42, 1.13] },
   grill: { outdoor: [-1.26, 1.26, -0.4, 0.43] },
@@ -228,7 +239,7 @@ export function inTheWay(slot: HomeSlot, style: string, at: { x: number; z: numb
  */
 export function standAt(pieces: ReadonlyMap<HomeSlot, string>, places: Partial<Record<HomeSlot, HomePlace>> | undefined, tier: number): Map<HomeSlot, { style: string; at: SlotPlace }> {
   const moved = { ...places };
-  const all = () => new Map([...pieces].map(([slot, style]) => [slot, { style, at: placeOf(slot, moved) }]));
+  const all = () => new Map([...pieces].map(([slot, style]) => [slot, { style, at: placeOf(slot, moved, style) }]));
   let out = all();
   for (;;) {
     const bad = (Object.keys(moved) as HomeSlot[]).sort().find((slot) => {

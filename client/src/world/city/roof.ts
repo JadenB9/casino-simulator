@@ -7,6 +7,7 @@
 // below, the sun a hand's width over the horizon.
 
 import * as THREE from 'three';
+import type { Making } from '../../render/slices.ts';
 import type { Quality } from '../../render/engine3d.ts';
 import type { Mats } from '../materials.ts';
 import type { Collider } from '../collision.ts';
@@ -37,7 +38,7 @@ const RAIL_H = 1.08;
 /** The evening's haze: mauve, gold toward the sun. */
 const AIR = { haze: '#9a6a70', sunHaze: '#f0a068', sun: SUN_DIR, from: 90, half: 330, glow: 1.0, lit: 0.34 };
 
-export function buildRoof(mats: Mats, col: Collider, quality: Quality): ZoneBuild {
+export function* buildRoof(mats: Mats, col: Collider, quality: Quality): Making<ZoneBuild> {
   const kit = new Kit('roof', mats, col, true);
   const skin = kit.skin!;
   const group = new THREE.Group();
@@ -61,6 +62,7 @@ export function buildRoof(mats: Mats, col: Collider, quality: Quality): ZoneBuil
   // (the tower's own east face takes in the pavilion over its edge)
   const below: Block = { x: (D.x0 - 0.4 + P.x1 + 0.2) / 2, z: 0, w: P.x1 + 0.2 - (D.x0 - 0.4), d: D.z1 - D.z0 + 0.8, y0: -ROOF.depth, y1: -0.72, style: 'stone', tint: new THREE.Color('#dccdb0'), seed: 0.417, lit: 0.5 };
 
+  yield;
   // --- the glass railing round the deck -----------------------------------------------------------------
   const rail = (x0: number, z0: number, x1: number, z1: number) => {
     const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0);
@@ -91,6 +93,7 @@ export function buildRoof(mats: Mats, col: Collider, quality: Quality): ZoneBuil
   rail(D.x1 - inset, D.z0 + inset, D.x1 - inset, P.z0);
   rail(D.x1 - inset, P.z1, D.x1 - inset, D.z1 - inset);
 
+  yield;
   // --- the pavilion: stone walls either side of the elevators, its roof over the arrivals ----------------
   const bankSpan = LIFTS.roof.cars * 1.9 + 0.8;
   kit.box('granite', P.x0, P.x1, 0, cy, P.z0, -bankSpan / 2, 1.2);
@@ -138,6 +141,7 @@ export function buildRoof(mats: Mats, col: Collider, quality: Quality): ZoneBuil
     kit.post(P.x0 - 1.6, z, 0.7, 1.5);
   }
 
+  yield;
   // --- loungers along the west railing, facing the sun -----------------------------------------------
   const loungers = [-10.2, -7.0, -3.8, 3.8, 7.0, 10.2];
   loungers.forEach((z, i) => {
@@ -165,6 +169,7 @@ export function buildRoof(mats: Mats, col: Collider, quality: Quality): ZoneBuil
 
   roofGarden(kit, high, TAKEN);
 
+  yield;
   // --- two sofa groups round fire tables, under strings of bulbs ---------------------------------------
   const sofa = FURNITURE.sofa;
   const fires: { x0: number; x1: number; y: number; z: number }[] = [];
@@ -237,6 +242,7 @@ export function buildRoof(mats: Mats, col: Collider, quality: Quality): ZoneBuil
   string(posts[1], [C.x0 + 0.5, C.z0 + 0.5]);
   string(posts[3], [C.x0 + 0.5, C.z1 - 0.5]);
 
+  yield;
   // --- the bar, on the north side ------------------------------------------------------------------------
   const bar = { x0: -127.4, x1: -119.4, z0: D.z0 + 2.7, z1: D.z0 + 3.5 };
   kit.box('wood', bar.x0, bar.x1, 0, 1.04, bar.z0, bar.z1, 1.2);
@@ -292,6 +298,7 @@ export function buildRoof(mats: Mats, col: Collider, quality: Quality): ZoneBuil
     kit.seat({ id: `roof.stool.${++si}`, x, z: stoolZ, yaw: Math.PI, top: BAR_STOOL.h, kind: 'stool' });
   }
 
+  yield;
   // --- planters along the south railing, and at the deck's corners --------------------------------------
   for (let x = D.x0 + 6; x < D.x1 - 8; x += 7.5) {
     const z = D.z1 - 1.0;
@@ -316,6 +323,7 @@ export function buildRoof(mats: Mats, col: Collider, quality: Quality): ZoneBuil
     kit.post(x, z, 0.6, 1.4);
   }
 
+  yield;
   // --- the city: neighbouring towers, the skyline, the streets below, the sky ------------------------------
   const rnd = rng(0x5e7);
   const cx = -135;
@@ -445,7 +453,7 @@ export function buildRoof(mats: Mats, col: Collider, quality: Quality): ZoneBuil
         const mesh = o as THREE.Mesh;
         if (!mesh.isMesh) return;
         const mat = mesh.material as THREE.Material & { map?: THREE.Texture | null; emissiveMap?: THREE.Texture | null };
-        if (mat.name?.startsWith('sky-') || mat.name === 'city-below' || mat.name === 'contact-shadow' || mat.name === 'lift-panels') {
+        if (mat.name?.startsWith('sky-') || mat.name === 'city-below' || mat.name === 'contact-shadow') {
           mat.map?.dispose();
           mat.emissiveMap?.dispose();
           mat.dispose();

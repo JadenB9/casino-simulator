@@ -21,6 +21,9 @@ const CORNICE = [[0, -0.13], [0.012, -0.13], [0.016, -0.112], [0.034, -0.098], [
 const CASING = [[0, 0], [0.022, 0], [0.026, 0.01], [0.02, 0.022], [0.016, 0.05], [0.022, 0.066], [0.024, 0.085], [0.016, 0.09], [0, 0.09]];
 const RAIL = [[0, 0], [0.012, 0], [0.02, 0.008], [0.02, 0.028], [0.034, 0.036], [0.036, 0.046], [0, 0.046]];
 
+/** How far the casing reaches out from an opening: the wall and its panelling stop there. */
+const CASED = 0.088;
+
 /**
  * A stretch of wall `len` long: painted plaster (its foot in panelling from the second step), with
  * `holes` ([from, to, top] along it), laid out along x facing +z, then turned `ry` and stood at x, z.
@@ -32,9 +35,10 @@ function wall(o, t, d, { x, z, ry = 0, len, holes = [], low = 0, high = H, rail 
   // the runs between the holes, and the pieces over them
   const runs = [];
   let from = 0;
-  for (const [a, b] of [...holes, [len, len]]) {
-    if (a > from + 0.01) runs.push([from, a]);
-    from = b;
+  for (const [a, b, top] of [...holes, [len, len, 9]]) {
+    const w = top > 2.6 ? 0 : CASED;
+    if (a - w > from + 0.01) runs.push([from, a - w]);
+    from = b + w;
   }
   const paint = (s0, s1, y0, y1) => {
     const c = d ? 0.55 : 1.1;
@@ -68,21 +72,27 @@ function wall(o, t, d, { x, z, ry = 0, len, holes = [], low = 0, high = H, rail 
     } else if (panel) put('paint', mould(SKIRT, a, b, 0), WHITE);
   }
   for (const [a, b, top] of holes) {
-    paint(a, b, top, high);
-    if (top > 2.6) continue;
+    if (top > 2.6) {
+      paint(a, b, top, high);
+      continue;
+    }
+    paint(a - CASED, b + CASED, top + CASED, high);
     // the opening's casing, mitred at its corners
     const mat = t >= 2 ? 'walnut' : 'paint';
     const tint = t >= 2 ? PANEL : WHITE;
     const path = [[a, 0, 0], [a, top, 0], [b, top, 0], [b, 0, 0]];
+    // (proud of the panelling where there is some, its inner edge over the lining's end)
+    const proud = dado > 0 ? 0.02 : 0;
+    const edge = CASING.map(([e, w]) => [e > 0 ? e + proud : 0, w - 0.002]);
     const s = new Soup();
     s.crease = 35;
     for (let i = 0; i < 3; i++) {
       const [p, q] = [path[i], path[i + 1]];
       // at each corner the profile leans half into the next side
       const dir = (k) => (k === 0 ? [-1, 0] : k === 1 ? [-1, 1] : k === 2 ? [1, 1] : [1, 0]);
-      const at2 = (c, k) => CASING.map(([e, w]) => [c[0] + dir(k)[0] * (0.004 + w), c[1] + dir(k)[1] * (0.004 + w), e]);
+      const at2 = (c, k) => edge.map(([e, w]) => [c[0] + dir(k)[0] * w, c[1] + dir(k)[1] * w, e]);
       const [r0, r1] = [at2(p, i), at2(q, i + 1)];
-      for (let j = 0; j + 1 < CASING.length; j++) s.quad(r0[j], r0[j + 1], r1[j + 1], r1[j], [p[1] + p[0], CASING[j][1]], [p[1] + p[0], CASING[j + 1][1]], [q[1] + q[0], CASING[j + 1][1]], [q[1] + q[0], CASING[j][1]]);
+      for (let j = 0; j + 1 < CASING.length; j++) s.quad(r0[j], r1[j], r1[j + 1], r0[j + 1], [p[1] + p[0], CASING[j][1]], [q[1] + q[0], CASING[j][1]], [q[1] + q[0], CASING[j + 1][1]], [p[1] + p[0], CASING[j + 1][1]]);
     }
     put(mat, s, tint);
   }
@@ -271,7 +281,13 @@ const rooms = (t) => (d, lib) => {
   // linen drawn back at the ends of the glass, on a rail along the ceiling
   const sheer = linear(t >= 2 ? '#d9cfbe' : '#e4ded2');
   const top = H - (t >= 2 ? 0.16 : 0);
-  const hang = (x, z, ry, w, seed) => o.add('linen', drapes(d, w, seed).map(([a, b, c]) => [a, b * (top - 0.02) / (H - 0.07), c]).at({ x: X(x), z: Z(z), ry }), sheer);
+  // (seen from the room and through the glass: a sheet has two sides)
+  const hang = (x, z, ry, w, seed) => {
+    for (const back of [false, true]) {
+      const s = drapes(d, w, seed).map(([a, b, c]) => [a, b * (top - 0.02) / (H - 0.07), c]);
+      o.add('linen', (back ? s.flip() : s).at({ x: X(x), z: Z(z), ry }), sheer);
+    }
+  };
   hang(APT.x0 + 0.42, APT.z0 + 0.17, 0, 0.7, 1);
   hang(B.x1 - 0.4, APT.z0 + 0.17, 0, 0.6, 2);
   hang(APT.x1 - 0.17, APT.z0 + 0.42, q, 0.6, 3);
@@ -447,17 +463,20 @@ function tablet(d, lib) {
   return o.finish(d, lib, { reach: 0.2 });
 }
 
-/** The gun wall's board: walnut frames round felt, a shelf, a strip of light. Hung on the wall, z = 0. */
-function gunBoard(d, lib) {
-  const o = new Item('gun-board');
-  const [w, y0, y1] = [2.65, 0.95, 2.75];
-  o.add('felt', slab(-w + 0.06, w - 0.06, y0 + 0.06, y1 - 0.06, 0.004, 0.03, 0), linear('#23362c'));
+/**
+ * The gun wall's board: walnut frames round felt, a shelf, a strip of light. Hung on the wall, z = 0.
+ * One for every size of a collection (`w` its half width): a whole wall of felt round one pistol
+ * looked like a blackboard (client/src/world/home/furnish.ts GUN_BOARDS has the same numbers).
+ */
+const gunBoard = (name, w, y0, y1) => (d, lib) => {
+  const o = new Item(name);
+  o.add('felt', slab(-w + 0.06, w - 0.06, y0 + 0.06, y1 - 0.06, 0.004, 0.03, 0), linear('#a8977a'));
   const b = 0.004;
   o.add('walnut', [slab(-w, w, y0, y0 + 0.09, 0, 0.06, b), slab(-w, w, y1 - 0.09, y1, 0, 0.1, b), slab(-w, -w + 0.09, y0 + 0.09, y1 - 0.09, 0, 0.055, b), slab(w - 0.09, w, y0 + 0.09, y1 - 0.09, 0, 0.055, b)]);
   o.add('walnut', slab(-w - 0.02, w + 0.02, y0 - 0.03, y0, 0, 0.12, b));
   o.add('matte', slab(-w + 0.12, w - 0.12, y1 - 0.1, y1 - 0.092, 0.05, 0.085, 0), HUE.lamp, 0.7);
   return o.finish(d, lib, { reach: 0.2, ground: false, floor: false });
-}
+};
 
 // --- outside ----------------------------------------------------------------------------------------------
 
@@ -638,7 +657,12 @@ export const ROOM_PIECES = {
   wetbar: wetbar(false),
   'wetbar-gold': wetbar(true),
   tablet,
-  'gun-board': gunBoard,
+  'gun-board': gunBoard('gun-board', 2.65, 0.95, 2.75),
+  'gun-board-1': gunBoard('gun-board-1', 0.62, 1.66, 2.36),
+  'gun-board-2': gunBoard('gun-board-2', 0.68, 1.4, 2.6),
+  'gun-board-3': gunBoard('gun-board-3', 0.7, 0.95, 2.75),
+  'gun-board-6': gunBoard('gun-board-6', 1.32, 0.95, 2.75),
+  'gun-board-9': gunBoard('gun-board-9', 1.95, 0.95, 2.75),
   terrace,
   'terrace-pool': terracePool,
 };

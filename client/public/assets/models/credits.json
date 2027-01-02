@@ -203,13 +203,6 @@
   "url": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
  {
-  "file": "door.glb",
-  "from": "quaternius-polypizza/house-interior/DoorDouble__blrNJIEdns.glb",
-  "author": "Quaternius",
-  "license": "CC0 1.0",
-  "url": "https://poly.pizza/m/blrNJIEdns"
- },
- {
   "file": "../textures/velvet.webp",
   "from": "polyhaven-textures/velour_velvet/velour_velvet_diff_1k.jpg",
   "author": "Poly Haven",

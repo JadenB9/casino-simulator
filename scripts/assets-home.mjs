@@ -7,6 +7,8 @@
 //   node scripts/assets-home.mjs <staging folder>                  # everything
 //   node scripts/assets-home.mjs <staging folder> --no-textures    # the models alone
 //   node scripts/assets-home.mjs <staging folder> --only=sofa,bed  # these remade, the rest as last made
+//   node scripts/assets-home.mjs --patch=rooms,gun-board           # these remade inside the packs as they stand
+//                                                                  # (no staging folder: only what needs no scan)
 //
 // Outputs are committed, so the game builds without it.
 
@@ -15,6 +17,7 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { Item } from './furniture/home/kit.mjs';
 import { writeHome } from './furniture/home/pack.mjs';
+import { splice } from './furniture/splice.mjs';
 import { HOME_PIECES } from './furniture/home/pieces.mjs';
 import { homeCredits } from './furniture/home/sources.mjs';
 import { buildHomeTextures } from './furniture/home/textures.mjs';
@@ -22,7 +25,31 @@ import { buildHomeTextures } from './furniture/home/textures.mjs';
 const args = process.argv.slice(2);
 const stage = args.find((a) => !a.startsWith('--'));
 const only = args.find((a) => a.startsWith('--only='))?.slice(7).split(',');
+const patch = args.find((a) => a.startsWith('--patch='))?.slice(8).split(',');
 const levels = args.includes('--high') ? [['high', 1]] : [['high', 1], ['low', 0]];
+if (patch) {
+  for (const [q, d] of levels) {
+    const lib = new Map();
+    const made = Object.keys(HOME_PIECES).filter((n) => patch.some((o) => n.startsWith(o)));
+    // what stands in them is made too, only to be found again in the pack
+    const make = async (name) => {
+      if (lib.has(name)) return;
+      if (name.startsWith('rooms-')) await make('downlight');
+      const p = await HOME_PIECES[name](d, lib, null);
+      p.name = name;
+      lib.set(name, p);
+    };
+    for (const name of made) await make(name);
+    const { bytes, report } = await writeHome([...lib.values()]);
+    const file = `client/public/assets/models/home-${q}.bin`;
+    const before = readFileSync(file);
+    const after = splice(before, bytes, new Set(made));
+    writeFileSync(file, after);
+    console.log(`${file}  ${Math.round(before.length / 1024)} KB -> ${Math.round(after.length / 1024)} KB`);
+    for (const r of report) if (made.includes(r.name)) console.log(`  ${r.name.padEnd(22)} ${String(r.tris).padStart(6)} tris ${String(r.verts).padStart(6)} verts  ${r.parts.join(' ')}`);
+  }
+  process.exit(0);
+}
 if (!stage || !existsSync(stage)) {
   console.error('usage: node scripts/assets-home.mjs <staging folder> [--only=piece,piece] [--no-textures] [--high]');
   process.exit(1);

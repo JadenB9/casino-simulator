@@ -15,7 +15,7 @@ import type { Statue } from '../../../../shared/src/items.ts';
 import { STATUES } from '../../../../shared/src/items.ts';
 import type { Look } from '../../../../shared/src/look.ts';
 import type { Quality } from '../../render/engine3d.ts';
-import { still, type Characters, type Person } from '../characters.ts';
+import { still, type Characters, type Person, type Template } from '../characters.ts';
 import { makeTints, personMaterial, type Patch } from '../people/materials.ts';
 import type { Collider, Post } from '../collision.ts';
 import type { FloorPlan } from '../layout.ts';
@@ -107,6 +107,7 @@ export class Statues {
     this.run++;
     this.clear();
     for (const m of Object.values(this.golds)) m?.dispose();
+    for (const m of this.sampled ?? []) m.dispose();
     this.shadowMat.dispose();
     this.shadowTex.dispose();
     this.group.removeFromParent();
@@ -129,6 +130,20 @@ export class Statues {
   gold(q: Quality): THREE.Material {
     return this.material(q);
   }
+
+  /** The gold over a figure's own relief, body and head. */
+  private gild(tpl: Template): THREE.Material[] {
+    const patch = gilded(tpl.quality, this.deps.env());
+    return (['body', 'head'] as const).map((part) => personMaterial(part, tpl[part], tpl.quality, makeTints(), [patch]));
+  }
+
+  /** A figure as a statue is drawn, for its shaders to be made before the first one stands. */
+  sample(tpl: Template): THREE.Mesh {
+    this.sampled ??= this.gild(tpl);
+    return new THREE.Mesh(tpl.geometry, [...this.sampled, this.material(tpl.quality)]);
+  }
+  /** (kept: as long as a material holds a shader it stays) */
+  private sampled: THREE.Material[] | null = null;
 
   private material(q: Quality): THREE.Material {
     let m = this.golds[q];
@@ -218,8 +233,7 @@ export class Statues {
       const geometry = bakeAll(p);
       if (!tpl || !geometry) return null;
       const q = tpl.quality;
-      const patch = gilded(q, this.deps.env());
-      return { geometry, gold: [personMaterial('body', tpl.body, q, makeTints(), [patch]), personMaterial('head', tpl.head, q, makeTints(), [patch])] };
+      return { geometry, gold: this.gild(tpl) };
     } finally {
       p.dispose();
     }

@@ -53,7 +53,6 @@ const Q = join(stage, 'quaternius-polypizza');
 // (the furniture, plants, bottles and chandeliers are scripts/assets-furniture.mjs's)
 const HI = join(Q, 'house-interior');
 const PROPS = [
-  { file: 'door.glb', src: join(HI, 'DoorDouble__blrNJIEdns.glb'), author: 'Quaternius', url: 'https://poly.pizza/m/blrNJIEdns' },
 ];
 for (const p of PROPS) {
   const src = join(tmp, basename(p.file));

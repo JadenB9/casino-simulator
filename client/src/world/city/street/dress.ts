@@ -5,6 +5,7 @@
 // touch are streets.ts's and ground.ts's.
 
 import * as THREE from 'three';
+import type { Making } from '../../../render/slices.ts';
 import { hdr } from '../../materials.ts';
 import type { Kit } from '../kit.ts';
 import { LOOP } from '../loop.ts';
@@ -35,7 +36,7 @@ export interface Dressed {
   tops: THREE.Vector3[];
 }
 
-export function dressStreet(kit: Kit, high: boolean): Dressed {
+export function* dressStreet(kit: Kit, high: boolean): Making<Dressed> {
   const skin = kit.skin!;
   const pieces = kit.pieces;
   const out: ShopsOut = { glow: kit.glow, lamps: kit.lights, regions: [], signs: [], glass: [] };
@@ -63,6 +64,7 @@ export function dressStreet(kit: Kit, high: boolean): Dressed {
     const list = row(r);
     // the ends of the valet's rows turn the corner onto the street
     for (const b of list) {
+      yield;
       const turned = r.ends && b.x + b.w / 2 > 149;
       const f = Front.of(skin, pieces, b, r.side);
       dressFront(f, b, high, high ? r.floors : 2);
@@ -91,6 +93,7 @@ export function dressStreet(kit: Kit, high: boolean): Dressed {
       skin.box({ of: 'plaster', tint: '#5a544c' }, b.x - b.w / 2 + 0.08, b.x + b.w / 2 - 0.08, SHOP_H - 0.06, SHOP_H, b.z - b.d / 2 + 0.08, b.z + b.d / 2 - 0.08, 'Y');
     }
   }
+  yield;
   // the pockets behind the street's two bends
   for (const s of [1, -1] as const) {
     const b = row({ side: s > 0 ? 'z' : 'Z', at: s * 80.4, from: 150, to: LOOP.x0 + LOOP.r - 2, depth: 20, low: 22, high: 30, styles: [s > 0 ? 'stone' : 'loft'], seed: 0x61 + s, foot: SHOP_H })[0]!;
@@ -108,6 +111,7 @@ export function dressStreet(kit: Kit, high: boolean): Dressed {
   ];
   west.forEach(([x, z, w, d, h, style], i) => blocks.push({ x, z, w, d, y0: 0, y1: h, style, tint: new THREE.Color(['#c0b49c', '#7a8490', '#a8a49c'][i]!), seed: 0.13 + i * 0.29, lit: 0.36 }));
 
+  yield;
   // --- the hotel over the lobby -------------------------------------------------------------------------
   const B = G.building;
   const hotel: Block = { x: (B.x0 + B.x1) / 2 - 0.1, z: 0, w: B.x1 - B.x0 - 0.2, d: B.z1 - B.z0 + 0.4, y0: 12, y1: 78, style: 'stone', tint: new THREE.Color('#dccdb0'), seed: 0.417, lit: 0.55 };
@@ -132,6 +136,7 @@ export function dressStreet(kit: Kit, high: boolean): Dressed {
     // (wide enough to stay a line from across the street: a thinner one would twinkle in the bloom)
     kit.light(hdr('#ffb860', 1.35), x, 45, z, 0.12, 65, 0.12);
   }
+  yield;
   // --- past the rows: the rest of the city
   const near = { x0: 62, x1: X1 + 22, z0: -Z1 - 24, z1: Z1 + 24 };
   const far = cityFar({
@@ -146,9 +151,11 @@ export function dressStreet(kit: Kit, high: boolean): Dressed {
     keep: (x, z, w, d) => x + w / 2 > near.x0 && x - w / 2 < near.x1 && z + d / 2 > near.z0 && z - d / 2 < near.z1,
   });
   blocks.push(...far);
+  yield;
   // --- the block across the street: what stands over the jail, the garage and the stores
   const across = dressAcross(kit, high, out);
   blocks.push(...across.blocks);
+  yield;
   furnish(kit);
   return {
     blocks,

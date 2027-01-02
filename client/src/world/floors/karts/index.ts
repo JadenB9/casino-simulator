@@ -5,6 +5,7 @@
 // runs is shared with the floor server (shared/src/play/karts-track.ts); the driving is in game.ts.
 
 import * as THREE from 'three';
+import type { Making } from '../../../render/slices.ts';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { Quality } from '../../../render/engine3d.ts';
 import type { Mats } from '../../materials.ts';
@@ -39,7 +40,7 @@ const slab: Look = { of: 'concrete', tint: '#3d4047', rough: 0.55 };
 /** Which colour the barriers' light is at s: the track in three parts. */
 const thirds = [0.38, 0.72] as const;
 
-export function buildKarts(mats: Mats, col: Collider, quality: Quality): ZoneBuild {
+export function* buildKarts(mats: Mats, col: Collider, quality: Quality): Making<ZoneBuild> {
   const high = quality === 'high';
   const kit = new Kit('karts', mats, col, true);
   const skin = kit.skin!;
@@ -108,6 +109,7 @@ export function buildKarts(mats: Mats, col: Collider, quality: Quality): ZoneBui
     mesh(all, mat, 'rubber').renderOrder = 1;
   }
 
+  yield;
   // --- paint: kerbs through the corners, the line, the grid, the way into the pits ---------------------------
   for (const b of BENDS) {
     // the inside of the corner, and the outside on the way out of it
@@ -156,6 +158,7 @@ export function buildKarts(mats: Mats, col: Collider, quality: Quality): ZoneBui
     }
   }
 
+  yield;
   // --- the barriers ---------------------------------------------------------------------------------------------
   const runs = barriers(high ? 0.55 : 0.9);
   // a fat rounded bumper on a plinth, a groove for the light, a flat top to lean on
@@ -303,6 +306,7 @@ export function buildKarts(mats: Mats, col: Collider, quality: Quality): ZoneBui
     }
   }
 
+  yield;
   // --- the hall: walls, ceiling, the ribbon of light ---------------------------------------------------------------
   const H = HALL.height;
   const T = 0.2;
@@ -411,7 +415,7 @@ export function buildKarts(mats: Mats, col: Collider, quality: Quality): ZoneBui
       const a = s0 + 0.16;
       const b = s0 + L / n - 0.16;
       // (strips face up: these are turned over to shine down)
-      const g = strip(line, a, b, () => -0.1, () => 0.1, RIBBON - 0.032, 0.8, 1);
+      const g = strip(line, a, b, () => -0.1, () => 0.1, RIBBON - 0.037, 0.8, 1);
       kit.glow.add(g, cool, {});
       g.dispose();
       for (let k = 0; k < 2; k++) {
@@ -435,6 +439,7 @@ export function buildKarts(mats: Mats, col: Collider, quality: Quality): ZoneBui
     kit.lamp({ x: e.x[i]! - e.nx[i]! * 0.25, y: 0.5, z: e.z[i]! - e.nz[i]! * 0.25, color: c === lime ? '#b6ff2e' : c === orange ? '#ff6a1c' : '#dfe9ff', k: 0.6, reach: 2.6, in: 'hall' });
   }
 
+  yield;
   // --- the tunnel -----------------------------------------------------------------------------------------------------
   {
     const t = TUNNEL;
@@ -490,6 +495,7 @@ export function buildKarts(mats: Mats, col: Collider, quality: Quality): ZoneBui
     kit.solid(t.x0 - 0.16, t.x1 + 0.16, t.z0 - 0.05, a, t.height, { walk: true });
   }
 
+  yield;
   // --- inside the track: columns, tyres, boards, arrows -----------------------------------------------------------------
   for (const [u, v] of [[15.5, 40.3], [27, 40.9], [14, 19.6], [33.5, 18.3], [24, 25.2], [50.9, 13.6], [37, 53.6], [14, 53.7]] as const) {
     const x = U(u);
@@ -644,6 +650,7 @@ export function buildKarts(mats: Mats, col: Collider, quality: Quality): ZoneBui
     mesh(merge(parts), arrowMat, 'arrows');
   }
 
+  yield;
   // --- the gantry over the line, with the lights and the lap board ----------------------------------------------------------
   const lap = new LapBoard(high ? 1024 : 512);
   lap.draw('THE SPEEDWAY', 'Free to drive', [
@@ -691,6 +698,7 @@ export function buildKarts(mats: Mats, col: Collider, quality: Quality): ZoneBui
     }
   }
 
+  yield;
   // --- the lobby ------------------------------------------------------------------------------------------------------------
   const B = LOBBY;
   const top = B.height;
@@ -721,7 +729,7 @@ export function buildKarts(mats: Mats, col: Collider, quality: Quality): ZoneBui
   room(B.x0 + T, B.x1 + 0.25, B.z1, B.z1 + 0.25);
   room(B.x1, B.x1 + 0.25, B.z0, bz - span / 2);
   room(B.x1, B.x1 + 0.25, bz + span / 2, B.z1);
-  const bank = new Bank(LIFTS.karts, kit.batch, kit.glow, mats, col, { height: top, clad: 'steel', trim: 'chrome', door: 'steel' }, panelTexture('karts'));
+  const bank = new Bank(LIFTS.karts, kit.batch, kit.glow, mats, col, { height: top, clad: 'steel', trim: 'chrome', door: 'lift-door' }, panelTexture('karts'));
   group.add(bank.group);
   skin.box(soot, B.x0 + T, B.x1 + 2.2, top, top + 0.1, B.z0 - 0.25, B.z1 + 0.25, 'Y');
 
@@ -734,6 +742,7 @@ export function buildKarts(mats: Mats, col: Collider, quality: Quality): ZoneBui
     mesh(merge(screens), mat, 'screens');
   }
 
+  yield;
   // --- the words in neon -------------------------------------------------------------------------------------------------------
   const words: NeonWord[] = [
     { text: 'The Speedway', color: LIME, x: B.x1 - 0.06, y: 3.72, z: bz, h: 0.5, ry: -Math.PI / 2 },
@@ -747,6 +756,7 @@ export function buildKarts(mats: Mats, col: Collider, quality: Quality): ZoneBui
   group.add(records.mesh);
   skin.box(steel, B.x1 - 0.04, B.x1, 0.87, 3.09, V(26.4) - 1.76, V(26.4) + 1.76);
 
+  yield;
   // --- the karts ------------------------------------------------------------------------------------------------------------------
   const fleet = new Fleet([...Array.from({ length: KARTS + 3 }, (_, i) => i + 1), 14], 14, quality, null);
   group.add(fleet.group);
@@ -915,8 +925,8 @@ function lobby(kit: Kit, group: THREE.Group, high: boolean, c: Glows) {
     for (const z of [s.z0, s.z1]) {
       const d = z === s.z0 ? 1 : -1;
       // the ends: a side panel cut to the steps
-      if (d > 0) skin.quad(slate, [end, 0, z - 0.02], [STAND_X + 0.5, 0, z - 0.02], [STAND_X + 0.9, 0.95, z - 0.02], [end, 1.75, z - 0.02]);
-      else skin.quad(slate, [STAND_X + 0.5, 0, z + 0.02], [end, 0, z + 0.02], [end, 1.75, z + 0.02], [STAND_X + 0.9, 0.95, z + 0.02]);
+      if (d > 0) skin.quad(slate, [STAND_X + 0.5, 0, z - 0.02], [end, 0, z - 0.02], [end, 1.75, z - 0.02], [STAND_X + 0.9, 0.95, z - 0.02]);
+      else skin.quad(slate, [end, 0, z + 0.02], [STAND_X + 0.5, 0, z + 0.02], [STAND_X + 0.9, 0.95, z + 0.02], [end, 1.75, z + 0.02]);
       kit.solid(STAND_X + 0.5, end, z - 0.06, z + 0.06, 1.2, { cam: false });
     }
     kit.solid(end, end + 0.14, s.z0, s.z1, 2.1);

@@ -1,186 +1,180 @@
-// The cars' layout and models: stalls that fit the valet lot and keep the drive clear, bays for
-// every car in the garage that stay inside its walls and clear of each other and the door, the
-// collection order, and every car building into a sensible shape. (A called car's way to the curb
-// and away is cars-drives.test.ts.)
+// The elevators' cars (client/src/world/city/cars.ts): called, they come, ring and open; they stay open
+// for whoever is at the doors, shut behind others who got in and go with them; and on their own they
+// stand where everybody's screen has them.
 
-import { beforeAll, describe, expect, it } from 'vitest';
-import { CARS } from '../../shared/src/items.ts';
-import { LOTS, inRect } from '../../shared/src/zones.ts';
-import { GARAGE, STALL_D, STALL_W, THROUGH_LANE, bays, collection, parked, stalls } from '../src/world/cars/layout.ts';
-import { CAR_SPECS } from '../src/world/cars/specs.ts';
-import { CAR_SIZES } from '../src/world/cars/sizes.ts';
-import { carKit, mergeCars, wheelMatrix } from '../src/world/cars/models.ts';
-import { CarFleet, lotCars } from '../src/world/cars/lot.ts';
-import { CarMaterials } from '../src/world/cars/materials.ts';
-import { Collider } from '../src/world/collision.ts';
-import * as THREE from 'three';
-import { existsSync, readFileSync } from 'node:fs';
-import { carsFromDisk, packed } from './cars-disk.ts';
+import { describe, expect, it } from 'vitest';
+import { Cars, lineUp, PASSABLE, rolled, tripSecs, type Sensed } from '../src/world/city/cars.ts';
+import { calledLevel } from '../src/world/city/landing.ts';
+import { FLOORS } from '../../shared/src/lifts.ts';
 
-beforeAll(() => carsFromDisk());
+const none: Sensed = { near: false, you: false, others: 0 };
 
-describe('valet lot', () => {
-  it('lays the stand-in stalls where the city does: inside the lot, apart, and clear of the drive', () => {
-    const all = stalls();
-    expect(all.length).toBe(40);
-    for (const s of all) {
-      expect(inRect(LOTS.valet, s.x * 100, s.z * 100), `${s.x},${s.z}`).toBe(true);
-      // the drive's far lane runs past on the west, the plaza between the stacks stays open
-      expect(s.x - STALL_D / 2).toBeGreaterThan(THROUGH_LANE + 1.1);
-      expect(Math.abs(s.z)).toBeGreaterThan(11.4);
+function rig(n = 1, start = 1_900_000_000_000) {
+  const heard: string[] = [];
+  let now = start;
+  const cars = new Cars('casino', n, () => now, {
+    bell: (i, down) => heard.push(`bell ${i}${down ? ' down' : ''}`),
+    doors: (i, opening) => heard.push(`${opening ? 'open' : 'shut'} ${i}`),
+    pressed: (i) => heard.push(`press ${i}`),
+  });
+  const run = (secs: number, s: Sensed | Sensed[] = none, held = -1, each?: () => void) => {
+    for (let t = 0; t < secs; t += 1 / 60) {
+      now += 1000 / 60;
+      cars.update(1 / 60, Array.isArray(s) ? s : cars.cars.map(() => s), held);
+      each?.();
     }
-    for (const a of all)
-      for (const b of all) if (a !== b) expect(Math.abs(a.x - b.x) >= STALL_D - 0.01 || Math.abs(a.z - b.z) >= STALL_W - 0.01, `${a.x},${a.z} / ${b.x},${b.z}`).toBe(true);
+  };
+  return { cars, heard, run, skip: (ms: number) => (now += ms), c: cars.cars[0]! };
+}
+/** A car put at a level, doors shut, and left alone. */
+const putAt = (r: ReturnType<typeof rig>, level: number) => {
+  r.run(0.1);
+  Object.assign(r.c, { level, trip: null, dir: 0, open: 0, want: 0, called: 0, dwell: 0, idle: -1000 });
+  r.heard.length = 0;
+};
+
+describe('a car that is called', () => {
+  it('counts down to the floor, rings, and then opens', () => {
+    const r = rig();
+    putAt(r, 24);
+    r.cars.call(0);
+    r.cars.call(0); // (pressing again changes nothing)
+    expect(r.heard).toEqual(['press 0']);
+    expect(r.c.coming).toBe(true);
+    const seen: number[] = [];
+    r.run(tripSecs(22, true) - 0.05, none, -1, () => {
+      seen.push(r.c.level);
+      expect(r.c.dir).toBe(-1);
+      expect(r.c.open).toBe(0);
+    });
+    expect(seen).toEqual([...seen].sort((a, b) => b - a));
+    r.run(0.2);
+    expect([r.c.level, r.c.coming, r.c.dir]).toEqual([2, false, 0]);
+    expect(r.heard).toEqual(['press 0', 'bell 0 down']);
+    expect(r.c.open).toBe(0);
+    r.run(1.4);
+    expect(r.heard).toEqual(['press 0', 'bell 0 down', 'open 0']);
+    expect(r.c.open).toBe(1);
   });
 
-  it('parks the same cars every time, and only cars that fit a stall', () => {
-    const one = parked();
-    expect(parked()).toEqual(one);
-    expect(one.length).toBeGreaterThan(stalls().length / 2);
-    for (const p of one) expect(carKit(p.id).length, p.id).toBeLessThan(5.6);
-    // any stalls (the city's): a different seed parks differently
-    expect(parked(stalls(), 7)).not.toEqual(one);
+  it('never keeps anyone waiting long', () => {
+    for (const a of FLOORS) for (const b of FLOORS) if (a !== b) expect(tripSecs(a.level - b.level, true)).toBeLessThanOrEqual(3.2);
+  });
+
+  it('comes for somebody who walks up, stays while they stand there, and shuts after', () => {
+    const r = rig();
+    putAt(r, -1);
+    r.run(5, { near: true, you: false, others: 0 });
+    expect(r.c.open).toBe(1);
+    r.run(20, { near: true, you: false, others: 0 });
+    expect(r.c.open).toBe(1);
+    r.run(4 + 1.6 + 1.4);
+    expect(r.c.open).toBe(0);
+    expect(r.heard).toEqual(['press 0', 'bell 0', 'open 0', 'shut 0']);
+  });
+
+  it('opens at once when it is here already', () => {
+    const r = rig();
+    putAt(r, 2);
+    r.cars.call(0);
+    r.run(0.6);
+    expect(r.c.open).toBeGreaterThan(PASSABLE);
+    expect(r.heard).toEqual(['bell 0', 'open 0']);
   });
 });
 
-describe('garage', () => {
-  const inside = (x: number, z: number, m = 0) => x > GARAGE.x0 + m && x < GARAGE.x1 - m && z > GARAGE.z0 + m && z < GARAGE.z1 - m;
-
-  it('has a bay for every car, inside the walls, apart, with the door aisle clear', () => {
-    const b = bays();
-    // (v7: more cars than bays: the showroom holds thirteen, yours first)
-    expect(b.length).toBe(Math.min(CARS.length, 13));
-    expect(b.filter((x) => x.hero)).toHaveLength(1);
-    expect(inRect(LOTS.garage, GARAGE.x0 * 100, GARAGE.z0 * 100) && inRect(LOTS.garage, GARAGE.x1 * 100, GARAGE.z1 * 100)).toBe(true);
-    for (const bay of b) {
-      // the longest car fits the bay whichever way it's turned
-      expect(inside(bay.x, bay.z, 2.9), `${bay.x},${bay.z}`).toBe(true);
-      // nothing stands in the way in from the door
-      if (!bay.hero) expect(Math.abs(bay.z - GARAGE.doorZ) > 3.5 || bay.x > GARAGE.x0 + 9, `${bay.x},${bay.z}`).toBe(true);
-    }
-    for (const p of b)
-      for (const q of b) if (p !== q) expect(Math.hypot(p.x - q.x, p.z - q.z), `${p.x},${p.z} / ${q.x},${q.z}`).toBeGreaterThan(5.3);
+describe('a car with somebody in it', () => {
+  it('stays open for you until a ride holds it shut', () => {
+    const r = rig();
+    putAt(r, 2);
+    r.run(30, { near: false, you: true, others: 0 });
+    expect(r.c.open).toBe(1);
+    r.run(2, { near: false, you: true, others: 0 }, 0);
+    expect(r.c.open).toBe(0);
   });
 
-  it('shows your cars dearest first, the dearest on the turntable, then empty bays for the rest', () => {
-    const none = collection([]);
-    expect(none.every((c) => !c.owned)).toBe(true);
-    expect(none.map((c) => c.car)).toEqual(CARS.slice(0, 13).map((c) => c.id));
-    const some = collection(['halden-roadster', 'ombra-oro', 'not-a-car', 'raffica-v10']);
-    expect(some.slice(0, 3).map((c) => c.car)).toEqual(['ombra-oro', 'raffica-v10', 'halden-roadster']);
-    expect(some[0]!.bay.hero).toBe(true);
-    expect(some.slice(3).every((c) => !c.owned)).toBe(true);
-    expect(new Set(some.map((c) => c.car)).size).toBe(Math.min(CARS.length, 13));
-    const all = collection(CARS.map((c) => c.id));
-    expect(all.every((c) => c.owned)).toBe(true);
-    expect(all[0]!.car).toBe('ombra-oro');
+  it('shuts behind others and goes with them', () => {
+    const r = rig();
+    putAt(r, 2);
+    r.run(2, { near: true, you: false, others: 0 });
+    r.run(1, { near: false, you: false, others: 1 });
+    expect(r.c.open).toBe(1);
+    r.run(6, { near: false, you: false, others: 1 });
+    expect(r.c.open).toBe(0);
+    expect(r.cars.isHere(0)).toBe(true);
+    // they ride off: the car goes too
+    r.run(0.5);
+    expect(r.c.trip).not.toBeNull();
+    expect(r.c.trip!.to).not.toBe(2);
+  });
+
+  it('opens when others come up in it', () => {
+    const r = rig();
+    putAt(r, 31);
+    r.run(0.1, { near: false, you: false, others: 1 });
+    expect([r.c.level, r.heard[0]]).toEqual([2, 'bell 0']);
+    r.run(1.5, { near: false, you: false, others: 1 });
+    expect(r.c.open).toBe(1);
   });
 });
 
-describe('car models', () => {
-  const boxOf = (geos: Iterable<THREE.BufferGeometry>, m = new THREE.Matrix4()) => {
-    const box = new THREE.Box3();
-    for (const g of geos) {
-      g.computeBoundingBox();
-      box.union(g.boundingBox!.clone().applyMatrix4(m));
+describe('a car nobody here wants', () => {
+  it('goes up and down for others, and is where every screen has it', () => {
+    const a = rig(3);
+    const b = rig(3);
+    // one of them was away from the floor for a while
+    a.run(240);
+    b.skip(200_000);
+    b.run(40);
+    for (let i = 0; i < 3; i++) expect(a.cars.elsewhere(i)).toBe(b.cars.elsewhere(i));
+    const stands = a.cars.cars.map((c) => c.trip?.to ?? c.level);
+    expect(b.cars.cars.map((c) => c.trip?.to ?? c.level)).toEqual(stands);
+    for (const c of a.cars.cars) expect(c.open).toBe(0);
+    expect(a.heard).toEqual([]);
+    // over an hour it's at every floor, here the most
+    const floors = new Map<number, number>();
+    for (let t = 0; t < 3_600_000; t += 21_000) {
+      const at = a.cars.elsewhere(0, 1_900_000_000_000 + t);
+      floors.set(at, (floors.get(at) ?? 0) + 1);
     }
-    return box;
+    expect(floors.size).toBe(FLOORS.length);
+    expect([...floors.entries()].sort((x, y) => y[1] - x[1])[0]![0]).toBe(2);
+  });
+});
+
+describe('the display', () => {
+  it('calls the floors by their letters and the rest by number, and rests on each on the way', () => {
+    expect([-1, 0, 1, 2, 5, 6, 12, 24, 30, 31, 38].map(calledLevel)).toEqual(['B', 'G', '1', 'C', '5', 'L', 'M', 'P', '30', 'A', 'R']);
+    for (const [at, shows] of [[2, 2], [2.1, 2], [2.9, 3], [-1, -1], [-0.95, -1], [37.99, 38]] as const) expect(rolled(at)).toBeCloseTo(shows, 5);
+    expect(rolled(4.5)).toBeCloseTo(4.5, 5);
+  });
+});
+
+describe('walking at the doors', () => {
+  const dt = 1 / 60;
+  /** Where somebody `off` to the side ends up after a second of pushing at shut doors, drifting `drift` m/s along them. */
+  const pushed = (off: number, drift: number) => {
+    for (let t = 0; t < 1; t += dt) off += drift * dt + lineUp(0.25, off, -2.2, drift, dt);
+    return off;
   };
 
-  it('has a model for every car, full and light, car-sized, on four wheels on the ground', () => {
-    for (const c of CARS) {
-      expect(CAR_SPECS[c.id], c.id).toBeTruthy();
-      for (const light of [false, true]) {
-        const k = carKit(c.id, light);
-        expect(k.full, c.id).toBe(!light);
-        expect(k.length, c.id).toBeGreaterThan(3.5);
-        expect(k.length, c.id).toBeLessThan(8);
-        expect(k.width, c.id).toBeGreaterThan(1.4);
-        // (v7: a lifted truck stands wider and taller than the rest)
-        const truck = c.id === 'kodiak-monster';
-        expect(k.width, c.id).toBeLessThan(truck ? 2.8 : 2.5);
-        expect(k.height, c.id).toBeGreaterThan(0.8);
-        expect(k.height, c.id).toBeLessThan(truck ? 3 : 2.1);
-        // the body's inside its measured size, off the ground, its middle at 0
-        const box = boxOf(k.body.values());
-        expect(box.min.y, c.id).toBeGreaterThan(-0.02);
-        expect(box.max.y, c.id).toBeLessThan(k.height + 0.03);
-        expect(box.max.z, c.id).toBeCloseTo(k.length / 2, 1);
-        expect(box.min.z, c.id).toBeCloseTo(-k.length / 2, 1);
-        expect(Math.abs(box.max.x + box.min.x), c.id).toBeLessThan(0.2);
-        // each wheel stands on the ground, under the car
-        expect(k.wheels).toHaveLength(4);
-        k.wheels.forEach((w, i) => {
-          expect(Math.abs(w.z), c.id).toBeLessThan(k.length / 2);
-          const at = boxOf(k.wheel.values(), wheelMatrix(k, i));
-          expect(at.min.y, `${c.id} wheel ${i}`).toBeGreaterThan(-0.03);
-          expect(at.min.y, `${c.id} wheel ${i}`).toBeLessThan(0.03);
-        });
-        // (the paint is what a car's colour goes on; the gold one's gold all over)
-        expect(k.body.has('paint'), c.id).toBe(c.id !== 'ombra-oro');
-      }
-      // the light one is light, whatever the source weighed
-      const tris = [...carKit(c.id, true).body.values()].reduce((n, g) => n + g.index!.count / 3, 0);
-      expect(tris, c.id).toBeLessThan(6000);
-    }
+  it('brings a walker who is a little to one side over to the middle, and keeps them there', () => {
+    for (const off of [-0.9, -0.45, 0.45, 0.9]) expect(Math.abs(pushed(off, 0)), `${off}`).toBeLessThanOrEqual(0.21);
+    expect(Math.abs(pushed(0.1, 0.4))).toBeLessThan(0.25);
   });
 
-  it("has a lightest model of every car for Low, light enough for a phone's car park", async () => {
-    const minis = new Map((await packed('mini')).map((c) => [c.id, c]));
-    expect([...minis.keys()].sort()).toEqual(CARS.map((c) => c.id).sort());
-    const count = (m: ReadonlyMap<string, THREE.BufferGeometry>) => [...m.values()].reduce((n, g) => n + g.index!.count / 3, 0);
-    for (const [id, c] of minis) {
-      expect(count(c.wheel), id).toBeLessThan(100);
-      expect(count(c.body), id).toBeGreaterThan(900);
-      expect(count(c.body), id).toBeLessThan(4000);
-      const box = boxOf(c.body.values());
-      expect(box.min.y, id).toBeGreaterThan(-0.05);
-      expect(box.max.z - box.min.z, id).toBeGreaterThan(CAR_SIZES[id]!.length * 0.93);
-      expect(box.max.z - box.min.z, id).toBeLessThan(CAR_SIZES[id]!.length + 0.08);
-    }
-    for (const p of parked()) expect(count(minis.get(p.id)!.body), p.id).toBeLessThan(1500);
+  it('leaves alone whoever is in the middle, walks past, stands still or is further off', () => {
+    expect(lineUp(0.5, 0.15, -2, 0, dt)).toBe(0);
+    expect(lineUp(0.5, 0.6, -0.5, 2, dt)).toBe(0);
+    expect(lineUp(0.5, 0.6, 0, 0, dt)).toBe(0);
+    expect(lineUp(0.5, 0.6, 2, 0, dt)).toBe(0); // walking away
+    expect(lineUp(0.5, 1.4, -2, 0, dt)).toBe(0);
+    expect(lineUp(3, 0.6, -2, 0, dt)).toBe(0);
   });
 
-  it('knows no car it has no size or picture for, and credits every model', () => {
-    expect(Object.keys(CAR_SIZES).sort()).toEqual(CARS.map((c) => c.id).sort());
-    for (const c of CARS) expect(existsSync(new URL(`../public/assets/cars/${c.id}.webp`, import.meta.url)), c.id).toBe(true);
-    const credits = readFileSync(new URL('../../docs/CREDITS.md', import.meta.url), 'utf8');
-    const sources = readFileSync(new URL('../../scripts/cars/sources.mjs', import.meta.url), 'utf8');
-    for (const id of new Set([...sources.matchAll(/from: '(\w+)'|\$\{staging\}\/(\w+)\//g)].map((m) => m[1] ?? m[2]!))) expect(credits, id).toContain(id);
-  });
-
-  it('merges a car park into one geometry per material', () => {
-    const lot = parked().slice(0, 6).map((p) => ({ id: p.id, paint: p.paint, lite: true, matrix: new THREE.Matrix4().makeTranslation(p.stall.x, 0, p.stall.z) }));
-    const merged = mergeCars(lot);
-    // (paint, lamps and everything else)
-    expect(merged.size).toBe(3);
-    for (const g of merged.values()) {
-      expect(g.getAttribute('color')).toBeTruthy();
-      expect(g.getAttribute('normal')).toBeTruthy();
-    }
-  });
-
-  it('fills any stalls with parked cars (one mesh per material), and each stops the walker', () => {
-    const col = new Collider();
-    const mats = new CarMaterials('low', null);
-    const lot = lotCars(stalls(), mats, { collider: col });
-    // (and their shadows)
-    expect(lot.group.children.length).toBe(4);
-    expect(col.boxes.length).toBe(parked(stalls()).length);
-    lot.dispose();
-  });
-
-  it('runs traffic as instances: placed, painted and taken off the road', () => {
-    const fleet = new CarFleet('aurelian-saloon', 4, new CarMaterials('low', null));
-    const meshes = fleet.group.children as THREE.InstancedMesh[];
-    expect(meshes.length).toBe(4);
-    fleet.place(2, new THREE.Matrix4().makeTranslation(155, 0, -20), '#5a0f16');
-    const m = new THREE.Matrix4();
-    meshes[0]!.getMatrixAt(2, m);
-    expect(new THREE.Vector3().setFromMatrixPosition(m).x).toBe(155);
-    fleet.hide(2);
-    meshes[0]!.getMatrixAt(2, m);
-    expect(m.determinant()).toBe(0);
-    fleet.dispose();
+  it('helps people out of the car as well', () => {
+    expect(lineUp(-0.6, 0.5, 2, 0, dt)).toBeLessThan(0);
+    expect(lineUp(-0.6, -0.5, 2, 0, dt)).toBeGreaterThan(0);
+    expect(lineUp(-0.6, 0.5, -2, 0, dt)).toBe(0); // further in
   });
 });

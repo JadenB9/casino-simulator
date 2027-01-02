@@ -1,16 +1,18 @@
-// A bank of elevators (shared/src/lifts.ts says where): a front of black marble with a bronze
-// portal round each car's opening, a floor indicator over each door and a call plate between
-// them; behind each opening a car panelled in wood with a mirror, a brass rail and a lit ceiling;
-// and the doors, two panels to a car that part in the middle and slide into the piers.
+// A bank of elevators (shared/src/lifts.ts says where): a front of stone with a metal portal round
+// each car's opening; over each the display that counts its car in and the lamp that lights when it's
+// there, and the call buttons beside them (landing.ts); behind each opening a car panelled in wood with
+// a mirror, a rail and a lit ceiling; and the doors, two leaves in the hall and the car's own two
+// behind them, that part in the middle and slide into the piers. Each leaf reaches in behind its
+// jamb and the lintel, so a shut door shows nothing past it.
 //
 // 2.2: each door has a frosted window the floors' light goes by behind, and the car a display over
-// its doors (liftface.ts).
+// its doors (liftface.ts). 2.2.2: the cars go about their business and come when they're called
+// (cars.ts), and the casino's elevator is a bank like the others, set into the lobby's wall (entrance.ts).
 //
 // The static pieces go into the zone's Batch (for the casino, the floor's own, in the lobby's
-// room, so they cost no draw calls of their own and hide with the lobby); the door panels are one
-// instanced mesh for the bank, and the indicators and the cars' button panels one mesh with one
-// canvas. Each car's doors open for anyone standing at them or in the car (a sensor, as real ones
-// have), unless the car is taking someone somewhere.
+// room, so they cost no draw calls of their own and hide with the lobby); the doors are one
+// instanced mesh for the bank, the cars' button panels one mesh with one canvas, what shows in the
+// hall another.
 
 import * as THREE from 'three';
 import type { Batch } from '../batch.ts';
@@ -19,7 +21,12 @@ import type { Mats } from '../materials.ts';
 import type { Collider, Box } from '../collision.ts';
 import { GLOW } from '../lighting.ts';
 import { CAR_DEPTH_CM, CAR_DOOR_CM, CAR_PITCH_CM, carCentre, type LiftBank } from '../../../../shared/src/lifts.ts';
-import { LIVE_RATIO, PLATE, SIGN, glassMaterial, liveDisplay, paneGeometry } from './liftface.ts';
+import { LEAVES, LIVE_RATIO, PLATE, glassMaterial, liveDisplay, paneGeometry } from './liftface.ts';
+import { Cars, lineUp, PASSABLE, rolled, type Sensed } from './cars.ts';
+import { DISPLAY, landing, landingMaterial, landingPart, shaftAt } from './landing.ts';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { FLOORS } from '../../../../shared/src/lifts.ts';
+import { serverNow } from '../../net/clock.ts';
 
 export { panelTexture } from './liftface.ts';
 
@@ -38,17 +45,18 @@ const END = 0.4;
 export function bankSpan(cars: number): number {
   return cars * PITCH + 2 * END;
 }
-/** Doors this open (or more) let people through (v7: sooner, so a walk in never stops at the doors). */
-const PASSABLE = 0.55;
-/** Standing this near a car's doorway (m, either side) or inside the car opens its doors (v7: a stride sooner). */
+/** Standing this near a car's doorway (m, either side) calls it, and keeps its doors open. */
 const SENSE = 2.4;
-const OPEN_S = 0.7;
-const CLOSE_S = 1.3;
-/** A door the sensor opened stays open this long after nobody is there. */
-const DWELL_S = 1.6;
+/** In the car, this near its doors (m) is on your way out. */
+const LEAVING = 0.72;
 /** A door's window: wide, high, its foot (m); the leaf's thickness. */
 const PANE = { w: 0.2, h: 1.3, y: 0.74 } as const;
 const LEAF = 0.035;
+/** Where the leaves run (m behind the front): the hall's pair, and the car's own behind them, which lags a little. */
+const RUN = [-0.085, -0.165] as const;
+const LAG = 0.07;
+/** A leaf's width: half the opening, and 2 cm in behind the jamb. */
+const LEAF_W = DOOR_W / 2 + 0.02;
 
 export interface CarBox {
   /** The car's floor, world metres (a rect, axis-aligned since banks face along x or z). */
@@ -66,6 +74,8 @@ export interface BankOpts {
   trim: string;
   /** The doors' finish. */
   door: string;
+  /** How near its doors somebody calls a car (m); SENSE if not given. */
+  sense?: number;
 }
 
 /** Local (bank) to world: +z out of the doors, +x to the left looking out. */
@@ -74,49 +84,34 @@ function frame(b: LiftBank): THREE.Matrix4 {
   return new THREE.Matrix4().makeRotationY(yaw).setPosition(b.x / 100, 0, b.z / 100);
 }
 
-/** What the city asks of an elevator: a bank of cars, or the casino's entrance doors (entrance.ts). */
-export interface Lift {
-  readonly spec: LiftBank;
-  readonly group: THREE.Group;
-  readonly yaw: number;
-  readonly cars: CarBox[];
-  /** The cars' ceiling (m), for the follow camera. */
-  readonly ceiling: number;
-  held: number;
-  onDoor: ((car: number, opening: boolean) => void) | null;
-  carAt(x: number, z: number, margin?: number): number;
-  centre(i: number): { x: number; z: number };
-  doorway(i: number): { x: number; z: number };
-  nearest(x: number, z: number): { car: number; d: number };
-  call(i: number): void;
-  isOpen(i: number): boolean;
-  isShut(i: number): boolean;
-  shut(i: number): void;
-  update(dt: number, people: Iterable<{ x: number; z: number }>): void;
-  dispose(): void;
+/** What an elevator lets you hear (City plays it, when you're near). */
+export interface LiftEars {
+  bell(car: number, down: boolean): void;
+  doors(car: number, opening: boolean): void;
+  pressed(car: number): void;
 }
 
-export class Bank implements Lift {
+export class Bank {
+  /** The cars' ceiling (m), for the follow camera. */
   readonly ceiling = CAR_H;
   readonly group = new THREE.Group();
   readonly yaw: number;
   readonly cars: CarBox[] = [];
-  /** Each car's doors: how open (0..1), where they're going, and who holds them shut. */
-  private readonly open: number[] = [];
-  private readonly want: number[] = [];
-  private readonly dwell: number[] = [];
+  /** Where the cars are, and how open their doors. */
+  readonly run: Cars;
   /** A car that's taking someone somewhere: its doors stay shut whoever stands there. */
   held = -1;
-  /** A car whose doors were opened by a call (E): it stays open a while. */
-  private called: number[] = [];
   private readonly doorBoxes: Box[] = [];
   private readonly doors: THREE.InstancedMesh;
   private readonly panes: THREE.InstancedMesh;
+  private readonly plates: THREE.MeshBasicMaterial;
   private readonly local: THREE.Matrix4;
   private readonly centres: { x: number; z: number }[] = [];
   private readonly m = new THREE.Matrix4();
-  /** The doors' sliding hum and their chime (sound.ts), when there are ears. */
-  onDoor: ((car: number, opening: boolean) => void) | null = null;
+  /** The bell, the doors and the buttons (sound.ts), when there are ears. */
+  ears: LiftEars | null = null;
+  private readonly sense: number;
+  private readonly sensed: Sensed[] = [];
 
   constructor(
     readonly spec: LiftBank,
@@ -131,6 +126,12 @@ export class Bank implements Lift {
     this.yaw = (spec.r / 256) * Math.PI * 2;
     this.local = frame(spec);
     const N = spec.cars;
+    this.sense = opts.sense ?? SENSE;
+    this.run = new Cars(spec.zone, N, serverNow, {
+      bell: (i, down) => this.ears?.bell(i, down),
+      doors: (i, opening) => this.ears?.doors(i, opening),
+      pressed: (i) => this.ears?.pressed(i),
+    });
     const span = bankSpan(N);
     const clad = mats.get(opts.clad);
     const trim = mats.get(opts.trim);
@@ -172,12 +173,15 @@ export class Bank implements Lift {
     // throws a specular hot spot at your feet, and the glow blooms it into a blob
     const steel = mats.get('steel');
     const floor = mats.get('lift-floor');
+    const slot = mats.get('marble-black');
+    const hall: THREE.BufferGeometry[] = [];
     for (let i = 0; i < N; i++) {
       const c = cx(i);
       const w = PITCH - 0.2;
       box(floor, c - w / 2, c + w / 2, 0, 0.012, -DEPTH, -FRONT + 0.001, 0.9);
-      // the threshold plate in the doorway
+      // the sill in the doorway, with the grooves the leaves run in
       box(steel, c - DOOR_W / 2, c + DOOR_W / 2, 0, 0.014, -FRONT, 0.01);
+      for (const z of RUN) box(slot, c - DOOR_W / 2, c + DOOR_W / 2, 0.013, 0.017, z - 0.007, z + 0.007);
       // bronze linings in the opening, over the piers' cut faces
       box(trim, c - DOOR_W / 2, c - DOOR_W / 2 + 0.025, 0, DOOR_H, -FRONT - 0.004, 0.035);
       box(trim, c + DOOR_W / 2 - 0.025, c + DOOR_W / 2, 0, DOOR_H, -FRONT - 0.004, 0.035);
@@ -192,36 +196,33 @@ export class Bank implements Lift {
       box(steel, c - 0.66, c - 0.62, 0.9, 0.94, -DEPTH, -DEPTH + 0.05);
       box(steel, c + 0.62, c + 0.66, 0.9, 0.94, -DEPTH, -DEPTH + 0.05);
       glow.add(new THREE.BoxGeometry(w - 0.5, 0.012, DEPTH - FRONT - 0.5), GLOW.soft, new THREE.Matrix4().makeTranslation(c, CAR_H - 0.006, (-DEPTH - FRONT) / 2).premultiply(L));
-      // the call plate's two buttons, right of the doors (a single car's too)
-      const px = c - DOOR_W / 2 - 0.34;
+      // the display and the lamp over the doors; the call buttons' plate right of them (a single car's too)
+      hall.push(landingPart('display', i, false, DISPLAY.w, DISPLAY.h, c, DOOR_H + 0.3, 0.03));
+      box(trim, c - DISPLAY.w / 2 - 0.014, c + DISPLAY.w / 2 + 0.014, DOOR_H + 0.3 - DISPLAY.h / 2 - 0.014, DOOR_H + 0.3 + DISPLAY.h / 2 + 0.014, 0, 0.027);
+      hall.push(landingPart('lamp', i, false, 0.4, 0.024, c, DOOR_H + 0.475, 0.024));
+      box(trim, c - 0.214, c + 0.214, DOOR_H + 0.475 - 0.021, DOOR_H + 0.475 + 0.021, 0, 0.021);
       if (i === 0 || N === 1) {
+        const px = c - DOOR_W / 2 - 0.34;
         box(trim, px - 0.06, px + 0.06, 0.98, 1.3, 0, 0.012);
-        for (const y of [1.2, 1.08]) glow.add(new THREE.CylinderGeometry(0.022, 0.022, 0.012, 16).rotateX(Math.PI / 2), GLOW.warm, new THREE.Matrix4().makeTranslation(px, y, 0.018).premultiply(L));
+        for (const [y, down] of [[1.21, false], [1.07, true]] as const) {
+          batch.add(new THREE.CylinderGeometry(0.036, 0.038, 0.012, 24).rotateX(Math.PI / 2), steel, new THREE.Matrix4().makeTranslation(px, y, 0.016).premultiply(L));
+          hall.push(landingPart('button', i, down, 0.07, 0.07, px, y, 0.0255));
+        }
       }
-      // the hall lantern, a lit slit over the portal
-      glow.add(new THREE.BoxGeometry(0.34, 0.02, 0.01), GLOW.shelf, new THREE.Matrix4().makeTranslation(c, DOOR_H + 0.52, 0.012).premultiply(L));
-      this.open.push(0);
-      this.want.push(0);
-      this.dwell.push(0);
-      this.called.push(0);
+      this.sensed.push({ near: false, you: false, others: 0 });
       const w0 = new THREE.Vector3(c - w / 2, 0, -DEPTH).applyMatrix4(L);
       const w1 = new THREE.Vector3(c + w / 2, 0, -FRONT).applyMatrix4(L);
       this.cars.push({ x0: Math.min(w0.x, w1.x), x1: Math.max(w0.x, w1.x), z0: Math.min(w0.z, w1.z), z1: Math.max(w0.z, w1.z) });
       const cc = carCentre(spec, i);
       this.centres.push({ x: cc.x / 100, z: cc.z / 100 });
     }
-    // the signs over the doors and each car's plate of buttons inside, beside its door: one mesh,
-    // one canvas (liftface.ts); over the doors inside, the display that counts
+    // each car's plate of buttons inside, beside its door: one mesh, one canvas (liftface.ts); over the
+    // doors inside, the display that counts
     const planes: THREE.BufferGeometry[] = [];
     const live: THREE.BufferGeometry[] = [];
     for (let i = 0; i < N; i++) {
       const c = cx(i);
-      const ind = new THREE.PlaneGeometry(SIGN.wide, SIGN.high);
-      remapUv(ind, SIGN.u, SIGN.v, 1, 1);
-      ind.translate(c, DOOR_H + 0.3, 0.038);
-      planes.push(ind);
       const cop = new THREE.PlaneGeometry(PLATE.wide, PLATE.high);
-      remapUv(cop, 0, 0, PLATE.u, 1);
       cop.rotateY(Math.PI);
       cop.translate(c - DOOR_W / 2 - 0.13, 1.32, -FRONT - 0.006);
       planes.push(cop);
@@ -232,20 +233,24 @@ export class Bank implements Lift {
     }
     const merged = mergePlanes(planes);
     merged.applyMatrix4(L);
-    const signs = new THREE.Mesh(merged, new THREE.MeshBasicMaterial({ map: panels, color: new THREE.Color(1, 1, 1).multiplyScalar(1.15) }));
-    (signs.material as THREE.Material).name = 'lift-signs';
-    signs.name = 'lift-panels';
+    this.plates = new THREE.MeshBasicMaterial({ map: panels, color: new THREE.Color(1, 1, 1).multiplyScalar(1.15) });
+    this.plates.name = 'lift-plates';
+    const signs = new THREE.Mesh(merged, this.plates);
+    signs.name = 'lift-plates';
     const display = new THREE.Mesh(mergePlanes(live).applyMatrix4(L), liveDisplay().material);
     display.name = 'lift-live';
-    this.group.add(signs, display);
+    const landings = new THREE.Mesh(mergeGeometries(hall).applyMatrix4(L), landingMaterial());
+    landings.name = 'lift-landing';
+    this.group.add(signs, display, landings);
 
-    // the doors: two brushed panels a car, parted from the middle
-    const panelGeo = new THREE.BoxGeometry(DOOR_W / 2 + 0.01, DOOR_H - 0.01, LEAF);
-    this.doors = new THREE.InstancedMesh(panelGeo, mats.get(opts.door), N * 2);
+    // the doors: two brushed leaves in the hall and two to the car, parted from the middle. They meet
+    // there, and their far edges are in behind the jambs
+    const panelGeo = new THREE.BoxGeometry(LEAF_W, DOOR_H - 0.008, LEAF);
+    this.doors = new THREE.InstancedMesh(panelGeo, mats.get(opts.door), N * LEAVES);
     this.doors.name = 'lift-doors';
     this.doors.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     // the windows ride on the doors (the same places, so nothing more to move)
-    this.panes = new THREE.InstancedMesh(paneGeometry(PANE.w, PANE.h, PANE.y - DOOR_H / 2, LEAF, 'both', -DOOR_H / 2), glassMaterial(), N * 2);
+    this.panes = new THREE.InstancedMesh(paneGeometry(PANE.w, PANE.h, PANE.y - DOOR_H / 2, LEAF, 'both', -DOOR_H / 2), glassMaterial(), N * LEAVES);
     this.panes.name = 'lift-glass';
     this.panes.instanceMatrix = this.doors.instanceMatrix;
     this.group.add(this.doors, this.panes);
@@ -303,93 +308,116 @@ export class Bank implements Lift {
     return { car, d };
   }
 
-  /** Open a car's doors for a while (a call from the hall). */
+  /** A walker's step `p` at velocity `v`, eased toward the middle of the doorway they're walking at. */
+  lineUp(p: { x: number; z: number }, v: { x: number; y: number }, dt: number): void {
+    const { car, d } = this.nearest(p.x, p.z);
+    if (d > 2) return;
+    const w = this.doorway(car);
+    // (out of the car, and along the wall)
+    const [ox, oz] = [Math.sin(this.yaw), Math.cos(this.yaw)];
+    const [dx, dz] = [p.x - w.x, p.z - w.z];
+    const k = lineUp(dx * ox + dz * oz, dx * oz - dz * ox, v.x * ox + v.y * oz, v.x * oz - v.y * ox, dt);
+    p.x += oz * k;
+    p.z -= ox * k;
+  }
+
+  /** Call car i: its doors open for a while, at once if it's here. */
   call(i: number): void {
-    this.called[i] = 4;
+    this.run.call(i);
   }
 
   isOpen(i: number): boolean {
-    return (this.open[i] ?? 0) >= PASSABLE;
+    return (this.run.cars[i]?.open ?? 0) >= PASSABLE;
   }
 
   isShut(i: number): boolean {
-    return (this.open[i] ?? 0) <= 0.001;
+    return (this.run.cars[i]?.open ?? 0) <= 0.001;
   }
 
-  /** Snap a car's doors shut (arriving: they open once the car has "stopped"). */
+  /** Car i has been called and is on its way. */
+  isComing(i: number): boolean {
+    return this.run.cars[i]?.coming ?? false;
+  }
+
+  /** Car i here with its doors shut (arriving in it: they open once it has "stopped"). */
   shut(i: number): void {
-    this.open[i] = 0;
-    this.want[i] = 0;
-    this.dwell[i] = 0;
+    this.run.arrive(i);
     this.writeDoors();
+    this.show();
   }
 
-  /** Every frame: the sensors (people at or in each car), the doors' travel, the collision. */
+  /** Every frame: who's at or in each car (you first in `people`), the cars, the doors' travel, the collision. */
   update(dt: number, people: Iterable<{ x: number; z: number }>): void {
     const N = this.spec.cars;
-    const near = new Array<boolean>(N).fill(false);
+    for (const s of this.sensed) {
+      s.near = s.you = false;
+      s.others = 0;
+    }
+    let you = true;
     for (const p of people) {
       const inCar = this.carAt(p.x, p.z, 0.05);
-      if (inCar >= 0) near[inCar] = true;
-      for (let i = 0; i < N; i++) {
-        const w = this.doorway(i);
-        if (Math.hypot(w.x - p.x, w.z - p.z) < SENSE) near[i] = true;
+      const s = this.sensed[inCar];
+      if (!s) {
+        // (the doors you're nearest, not every pair in reach)
+        const n = this.nearest(p.x, p.z);
+        if (n.d < this.sense) this.sensed[n.car]!.near = true;
+      } else if (you) s.you = true;
+      else {
+        s.others++;
+        const w = this.doorway(inCar);
+        if (Math.hypot(w.x - p.x, w.z - p.z) < LEAVING) s.near = true;
       }
+      you = false;
     }
-    let moved = false;
+    const moved = this.run.update(dt, this.sensed, this.held);
     for (let i = 0; i < N; i++) {
-      this.called[i] = Math.max(0, this.called[i]! - dt);
-      if (near[i] || this.called[i]! > 0) this.dwell[i] = DWELL_S;
-      else this.dwell[i] = Math.max(0, this.dwell[i]! - dt);
-      const want = i === this.held ? 0 : this.dwell[i]! > 0 ? 1 : 0;
-      if (want !== this.want[i]) {
-        this.want[i] = want;
-        this.onDoor?.(i, want === 1);
-      }
-      const o = this.open[i]!;
-      const next = want > o ? Math.min(1, o + dt / OPEN_S) : Math.max(0, o - dt / CLOSE_S);
-      if (next !== o) {
-        this.open[i] = next;
-        moved = true;
-      }
       const b = this.doorBoxes[i]!;
-      b.walk = next < PASSABLE;
-      b.cam = next < 0.3;
+      const open = this.run.cars[i]!.open;
+      b.walk = open < PASSABLE;
+      b.cam = open < 0.3;
     }
     if (moved) this.writeDoors();
+    landing.uTick.value = (landing.uTick.value + dt) % 1000;
+    this.show();
+  }
+
+  /** What the hall shows of the cars (one material for every bank: the one you're at writes it). */
+  private show(): void {
+    let called = false;
+    this.run.cars.forEach((c, i) => {
+      landing.uCars.value[i]!.set(rolled(c.level), c.dir, c.open > 0 ? 1 : Math.min(1, c.lit * 2), shaftAt(c.level - this.run.home));
+      called ||= c.coming;
+    });
+    const up = this.run.home < FLOORS[0]!.level;
+    const down = this.run.home > FLOORS.at(-1)!.level;
+    landing.uWays.value.set(up ? 1 : 0, down ? 1 : 0);
+    landing.uCall.value.set(called && up ? 1 : 0, called && !up ? 1 : 0);
   }
 
   private writeDoors(): void {
     const N = this.spec.cars;
-    const q = new THREE.Quaternion();
-    const s = new THREE.Vector3(1, 1, 1);
-    const p = new THREE.Vector3();
     for (let i = 0; i < N; i++) {
       const c = -(i - (N - 1) / 2) * PITCH;
-      // eased: quick to start, settling at the end (a real operator's S-curve)
-      const t = this.open[i]!;
-      const k = t * t * (3 - 2 * t);
-      const slide = k * (DOOR_W / 2 - 0.02);
-      for (const side of [-1, 1]) {
-        p.set(c + side * (DOOR_W / 4 + slide), DOOR_H / 2, -0.085);
-        this.m.compose(p, q, s).premultiply(this.local);
-        this.doors.setMatrixAt(i * 2 + (side < 0 ? 0 : 1), this.m);
-      }
+      RUN.forEach((z, k) => {
+        // eased: quick to start, settling at the end (a real operator's S-curve)
+        const t = Math.max(0, Math.min(1, (this.run.cars[i]!.open - (k ? LAG : 0)) / (1 - LAG)));
+        const slide = t * t * (3 - 2 * t) * (DOOR_W / 2 - 0.02);
+        for (const side of [-1, 1]) {
+          this.m.makeTranslation(c + side * (LEAF_W / 2 + slide), (DOOR_H - 0.008) / 2 + 0.004, z).premultiply(this.local);
+          this.doors.setMatrixAt(i * LEAVES + k * 2 + (side < 0 ? 0 : 1), this.m);
+        }
+      });
     }
     this.doors.instanceMatrix.needsUpdate = true;
   }
 
   dispose(): void {
-    this.doors.geometry.dispose();
-    this.panes.geometry.dispose();
+    // (its own plates, picture and all; the displays', landings' and glass's materials are every bank's)
+    for (const o of this.group.children) if (o instanceof THREE.Mesh) (o.geometry as THREE.BufferGeometry).dispose();
+    this.plates.map?.dispose();
+    this.plates.dispose();
     this.group.removeFromParent();
   }
-}
-
-/** Map a plane's UVs onto part of a canvas (u0..u1, v0..v1). */
-function remapUv(g: THREE.BufferGeometry, u0: number, v0: number, u1: number, v1: number): void {
-  const uv = g.getAttribute('uv') as THREE.BufferAttribute;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), v0 + uv.getY(i) * (v1 - v0));
 }
 
 function mergePlanes(list: THREE.BufferGeometry[]): THREE.BufferGeometry {

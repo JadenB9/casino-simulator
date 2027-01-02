@@ -3,6 +3,44 @@
 What changed in each numbered release of the casino. Older releases are described by their
 merge commits in the site repo.
 
+## 2.2.2 (2027-01-01)
+
+### Chat
+- The chat starts empty every time you log on. What was said before you came isn't shown.
+- Lines are deleted from the server after an hour at most, and a lobby table's with the table. Until then
+  they are only there for a connection that dropped, so you don't miss anything. Private messages stay as
+  they were: the last 50 between two players, for 30 days.
+
+### The elevators
+- Real elevators on every floor: two steel doors that meet in the middle and close flush in their frame,
+  with no gap to see past. Press the button and it lights, the display over the doors counts the car's
+  floors as it comes, the arrow shows which way it's going, the chime rings and the doors slide open.
+- Walk at the doors a little to one side and you're brought in front of them instead of sliding off along
+  the wall.
+- In the car the panel lights your floor and the display counts along until the doors open there.
+
+### Smoother
+- The street, the golf course and the karting hall are built a little at a time while the doors are still
+  closed, where the picture used to stand still for up to a second.
+- Hats, grills, special clothes and drinks are made ready while the casino loads. Anyone walking in with one
+  used to stop the game for a third of a second.
+- The same goes for the gilded statues, the felt and dice of the first table you sit down at, the first gun
+  you draw, and the windows of Maison Home and Ace Arms, which held the street up as you drove past them.
+- The first visit loads about a second faster.
+
+### Put right
+- The apartment's vault hung in the air by the window. It's built into the bedroom wall, and door frames,
+  curtains, the gun board and the neon sit where they belong.
+- The chandelier, the kitchen's lamps, lampshades, bunting and the market stalls' cloth could be seen
+  through from one side.
+- The Pool Deck's hot tub has a wall and a bench inside, and round bubbles instead of flickering squares;
+  the glints on the pool are small and sharp.
+- On the golf course the flags' numbers read the right way round from behind, and the lagoon has its rim.
+- At the karts the grandstand's sides are closed and the strips of light under the ceiling don't flicker.
+  At the bowling lanes there is a barrier where a way led round behind the walls.
+- New chairs at the street's café; the strips of light in the bank hang on brackets, and the yard's lamps
+  have housings.
+
 ## 2.2.1 (2027-01-01)
 
 Played from end to end from three brand-new accounts, on a computer and on a phone, and what was wrong on

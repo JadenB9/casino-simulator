@@ -294,8 +294,8 @@ export function defineCityMats(mats: Mats): void {
   // the loungers' and rails' teak: the deck's boards, oiled a shade darker
   mats.define1('teak', () => new THREE.MeshLambertMaterial({ map: deck(), color: '#c89a78' }));
   mats.define1('lift-floor', () => new THREE.MeshLambertMaterial({ map: granite(), color: '#8a8480' }));
-  const door = lazy(() => drawLiftDoor(256, 512, 107));
-  mats.define1('lift-door', (q) => (hi(q) ? new THREE.MeshStandardMaterial({ map: door(), metalness: 0.8, roughness: 0.34 }) : new THREE.MeshLambertMaterial({ map: door(), emissive: '#141312' })));
+  const door = lazy(() => drawLiftDoor(512, 1024, 107));
+  mats.define1('lift-door', (q) => (hi(q) ? new THREE.MeshStandardMaterial({ map: door(), metalness: 0.78, roughness: 0.3 }) : new THREE.MeshLambertMaterial({ map: door(), emissive: '#141312' })));
 }
 
 /** Honey limestone in big ashlar blocks (1.2 m by 0.6 m a block at 2.4 m a repeat), faint veins. */
@@ -399,44 +399,44 @@ function drawLiftDoor(w: number, h: number, seed: number): HTMLCanvasElement {
   c.height = h;
   const g = c.getContext('2d')!;
   const rnd = rng(seed);
-  g.fillStyle = '#b4b0a8';
-  g.fillRect(0, 0, w, h);
-  // the brushing: fine vertical streaks, lighter and darker
-  for (let i = 0; i < 1400; i++) {
-    const x = rnd() * w;
-    const y = rnd() * h;
-    g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.10)' : 'rgba(40,36,30,0.09)';
-    g.fillRect(x, y, 1, 20 + rnd() * 120);
+  // laid out at 256 by 512, drawn at twice that
+  const k = w / 256;
+  const W = 256;
+  const H = h / k;
+  g.scale(k, k);
+  g.fillStyle = '#d2cfc9';
+  g.fillRect(0, 0, W, H);
+  // the brushing: hair-fine vertical streaks, lighter and darker, over a few broad soft ones
+  for (let i = 0; i < 26; i++) {
+    g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.045)' : 'rgba(40,38,36,0.035)';
+    g.fillRect(rnd() * W, 0, 4 + rnd() * 16, H);
   }
-  // a soft sheen down the leaf
-  const sheen = g.createLinearGradient(0, 0, w, 0);
-  sheen.addColorStop(0, 'rgba(0,0,0,0.10)');
-  sheen.addColorStop(0.45, 'rgba(255,255,255,0.10)');
-  sheen.addColorStop(1, 'rgba(0,0,0,0.08)');
-  g.fillStyle = sheen;
-  g.fillRect(0, 0, w, h);
-  // the inset line
+  for (let i = 0; i < 9000; i++) {
+    g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(34,32,30,0.055)';
+    g.fillRect(rnd() * W, rnd() * (H + 80) - 80, 0.5, 30 + rnd() * 160);
+  }
+  // the sunk panel: a groove, lit along its far edge
   const m = 18;
-  g.strokeStyle = 'rgba(40,34,26,0.55)';
-  g.lineWidth = 2;
-  g.strokeRect(m, m, w - 2 * m, h - 2 * m - 60);
-  g.strokeStyle = 'rgba(255,250,240,0.35)';
-  g.lineWidth = 1;
-  g.strokeRect(m + 2, m + 2, w - 2 * m, h - 2 * m - 60);
+  g.strokeStyle = 'rgba(30,28,26,0.62)';
+  g.lineWidth = 1.5;
+  g.strokeRect(m, m, W - 2 * m, H - 2 * m - 60);
+  g.strokeStyle = 'rgba(255,255,255,0.55)';
+  g.lineWidth = 0.75;
+  g.strokeRect(m + 1.4, m + 1.4, W - 2 * m, H - 2 * m - 60);
   // the etching, in bronze: stepped lines round the window (bank.ts puts the glass in), a fan under it
-  const cx = w / 2;
-  g.strokeStyle = 'rgba(122,86,40,0.75)';
-  g.lineWidth = 2;
-  for (const [k, drop] of [[58, 40], [68, 30]] as const) {
+  const cx = W / 2;
+  g.strokeStyle = 'rgba(138,92,34,0.85)';
+  g.lineWidth = 1.5;
+  for (const [x, drop] of [[58, 40], [68, 30]] as const) {
     g.beginPath();
-    g.moveTo(cx - k, 352 + drop);
-    g.lineTo(cx - k, 66);
-    g.lineTo(cx - k + 14, 66);
-    g.lineTo(cx - k + 14, 40 - (k - 58));
-    g.lineTo(cx + k - 14, 40 - (k - 58));
-    g.lineTo(cx + k - 14, 66);
-    g.lineTo(cx + k, 66);
-    g.lineTo(cx + k, 352 + drop);
+    g.moveTo(cx - x, 352 + drop);
+    g.lineTo(cx - x, 66);
+    g.lineTo(cx - x + 14, 66);
+    g.lineTo(cx - x + 14, 40 - (x - 58));
+    g.lineTo(cx + x - 14, 40 - (x - 58));
+    g.lineTo(cx + x - 14, 66);
+    g.lineTo(cx + x, 66);
+    g.lineTo(cx + x, 352 + drop);
     g.stroke();
   }
   const top = 436;
@@ -445,25 +445,34 @@ function drawLiftDoor(w: number, h: number, seed: number): HTMLCanvasElement {
     g.arc(cx, top, r, Math.PI, Math.PI * 2);
     g.stroke();
   }
-  for (let k = -3; k <= 3; k++) {
+  for (let i = -3; i <= 3; i++) {
     g.beginPath();
     g.moveTo(cx, top);
-    g.lineTo(cx + Math.sin((k / 3.5) * (Math.PI / 2)) * 54, top - Math.cos((k / 3.5) * (Math.PI / 2)) * 54);
+    g.lineTo(cx + Math.sin((i / 3.5) * (Math.PI / 2)) * 54, top - Math.cos((i / 3.5) * (Math.PI / 2)) * 54);
     g.stroke();
   }
-  // the kick plate
-  g.fillStyle = 'rgba(60,50,38,0.45)';
-  g.fillRect(0, h - 44, w, 44);
-  g.fillStyle = 'rgba(255,245,225,0.25)';
-  g.fillRect(0, h - 44, w, 1);
+  // the kick plate, a darker steel with its screws
+  g.fillStyle = 'rgba(40,38,38,0.42)';
+  g.fillRect(0, H - 44, W, 44);
+  g.fillStyle = 'rgba(255,255,255,0.5)';
+  g.fillRect(0, H - 44, W, 0.75);
+  for (const y of [H - 37, H - 8])
+    for (const x of [14, W / 2, W - 14]) {
+      g.fillStyle = 'rgba(20,20,20,0.6)';
+      g.beginPath();
+      g.arc(x, y, 1.7, 0, Math.PI * 2);
+      g.fill();
+    }
   // the edges: where the leaves meet, and where each slides into its pier
-  const edge = g.createLinearGradient(0, 0, w, 0);
-  edge.addColorStop(0, 'rgba(0,0,0,0.55)');
+  const edge = g.createLinearGradient(0, 0, W, 0);
+  edge.addColorStop(0, 'rgba(0,0,0,0.85)');
+  edge.addColorStop(0.009, 'rgba(0,0,0,0.6)');
   edge.addColorStop(0.03, 'rgba(0,0,0,0)');
   edge.addColorStop(0.97, 'rgba(0,0,0,0)');
-  edge.addColorStop(1, 'rgba(0,0,0,0.55)');
+  edge.addColorStop(0.991, 'rgba(0,0,0,0.6)');
+  edge.addColorStop(1, 'rgba(0,0,0,0.85)');
   g.fillStyle = edge;
-  g.fillRect(0, 0, w, h);
+  g.fillRect(0, 0, W, H);
   return c;
 }
 

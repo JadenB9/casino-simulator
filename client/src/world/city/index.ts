@@ -10,6 +10,7 @@
 // here has the rest.
 
 import * as THREE from 'three';
+import { atOnce, breath, firstUse, SLICE_MS, type Making } from '../../render/slices.ts';
 import type { Quality } from '../../render/engine3d.ts';
 import type { Sfx } from '../../audio/sfx.ts';
 import type { Batch } from '../batch.ts';
@@ -24,7 +25,7 @@ import { LIFTS, floorOf } from '../../../../shared/src/lifts.ts';
 import { ZONES, zoneOf, type ZoneId } from '../../../../shared/src/zones.ts';
 import { calm } from '../../app/comfort.ts';
 import { toast } from '../../ui/kit.ts';
-import { panelTexture, type Lift } from './bank.ts';
+import { panelTexture, type Bank } from './bank.ts';
 import { EntranceLift, type Doorway } from './entrance.ts';
 import { defineCityMats } from './kit.ts';
 import { buildGround } from './ground.ts';
@@ -157,7 +158,7 @@ const CALL_REACH = 2.4;
 
 export class City {
   zone: ZoneId = 'casino';
-  /** The casino's elevator: the lobby's own street doors, opening onto a car (entrance.ts). */
+  /** The casino's elevator, in the lobby's doorway (entrance.ts). */
   readonly casinoBank: EntranceLift;
   private readonly zones = new Map<ZoneId, ZoneBuild>();
   private readonly preparing = new Map<ZoneId, Promise<void>>();
@@ -166,6 +167,9 @@ export class City {
   private readonly mirrored = new Set<ZoneId>();
   private readonly compiled = new Set<ZoneId>();
   private readonly ceilings = new Set<(x: number, z: number) => number | null>();
+  private readonly guests = new Map<ZoneId, THREE.Object3D[]>();
+  /** Floors half built (`buildGently`). */
+  private readonly making = new Map<ZoneId, { steps: Making<ZoneBuild>; quality: Quality }>();
   /** 2.2: the floors to play on, fetched once the casino is up (or for the first ride there). */
   private floors: typeof import('../floors/index.ts') | null = null;
   private floorsOn: Promise<void> | null = null;
@@ -216,13 +220,13 @@ export class City {
     this.quality = deps.quality;
     this.sounds = new LiftSounds(deps.sfx);
     this.nearFar = deps.camera.far;
-    // the casino's elevator is the lobby's street doors: its car's pieces go in with the lobby's
+    // the casino's elevator stands in the lobby's doorway: its pieces go in with the lobby's
     // (drawn and hidden with the room, no draw calls of their own)
     const room = batch.room;
     const glowRoom = glow.room;
     batch.room = 'lobby';
     glow.room = 'lobby';
-    this.casinoBank = new EntranceLift(LIFTS.casino, deps.door, batch, glow, deps.mats, deps.col, panelTexture('casino'), deps.quality);
+    this.casinoBank = new EntranceLift(LIFTS.casino, deps.door, batch, glow, deps.mats, deps.col, panelTexture('casino'));
     this.atFloor('casino');
     batch.room = room;
     glow.room = glowRoom;
@@ -236,6 +240,7 @@ export class City {
     this.sunWas = { color: floor.lighting.sun.color.clone(), pos: floor.lighting.sun.position.clone() };
     floor.interact.spots((p) => this.spots(p));
     floor.player.ground = (x, z) => this.groundAt(x, z);
+    floor.player.doorway = (p, v, dt) => this.bank.lineUp(p, v, dt);
     const send = (m: FloorClientMsg) => this.link?.send(m) ?? false;
     const host = new PlayHost({
       player: floor.player,
@@ -303,13 +308,13 @@ export class City {
     });
   }
 
-  /** The bank in the zone you're in. */
-  /** The street doors' two leaves (behind the loading screen). */
-  load(): Promise<void> {
-    return this.casinoBank.load().catch((err) => console.warn('the entrance doors failed to load', err));
+  /** The casino elevator's signs (behind the loading screen). */
+  load(): void {
+    this.casinoBank.load();
   }
 
-  get bank(): Lift {
+  /** The bank in the zone you're in. */
+  get bank(): Bank {
     return this.zone === 'casino' ? this.casinoBank : this.zones.get(this.zone)!.bank;
   }
 
@@ -405,33 +410,36 @@ export class City {
 
   setQuality(q: Quality): void {
     this.quality = q;
-    this.casinoBank.setQuality(q);
     for (const z of this.zones.values()) z.setQuality(q);
   }
 
-  /** Build a zone now if it isn't yet (a ride does it as the doors close), and compile its shaders. */
+  /** Build a zone if it isn't yet, between frames, and make its shaders ready (a ride does it from the button on). */
   prepare(zone: ZoneId): Promise<void> {
     if (zone === 'casino') return Promise.resolve();
     let p = this.preparing.get(zone);
     if (!p) {
       p = this.compile(zone);
       this.preparing.set(zone, p);
+      // (not for good: the next ride there tries again)
+      p.catch(() => this.preparing.delete(zone));
     }
     return p;
   }
 
   private async compile(zone: Exclude<ZoneId, 'casino'>): Promise<void> {
     if (!this.canBuild(zone)) await this.fetchFloors();
-    const z = this.build(zone);
+    const z = await this.buildGently(zone);
     await Promise.race([this.loading.get(zone), new Promise((r) => setTimeout(r, LOAD_WAIT))]);
     // shown only while the shaders are asked for, not until they're done: a frame drawn in between
     // would stand still until every one of them had linked
     const shown = z.group.visible;
     z.group.visible = true;
     try {
-      const compiled = this.deps.renderer.compileAsync(z.group, this.deps.camera, this.deps.scene);
+      const { renderer, camera, scene } = this.deps;
+      const compiled = [z.group, ...(this.guests.get(zone) ?? [])].map((o) => renderer.compileAsync(o, camera, scene));
       z.group.visible = shown;
-      await compiled;
+      await Promise.all(compiled);
+      await firstUse(renderer, true);
     } catch {
       /* compiled when first drawn instead */
     }
@@ -439,6 +447,17 @@ export class City {
     this.compiled.add(zone);
     if (this.zone === zone) this.reflect(zone, z);
     z.group.visible = shown || this.zone === zone;
+  }
+
+  /**
+   * What another slice has standing in a zone (the garage and its cars, the jail, the range's
+   * targets): its shaders are made ready with the zone's. Left out, the first frame on the street
+   * stood still for most of a second while they were.
+   */
+  addGuest(zone: Exclude<ZoneId, 'casino'>, group: THREE.Object3D): void {
+    const has = this.guests.get(zone);
+    if (has) has.push(group);
+    else this.guests.set(zone, [group]);
   }
 
   /** What a zone's wet ground and glass mirror, taken once from the middle of it with nothing else drawn. */
@@ -507,6 +526,7 @@ export class City {
     this.dissolve?.drop();
     for (const z of this.zones.values()) z.dispose();
     this.zones.clear();
+    this.making.clear();
     lampsOff();
     this.casinoBank.dispose();
     this.deps.camera.far = this.nearFar;
@@ -529,8 +549,57 @@ export class City {
   private build(zone: Exclude<ZoneId, 'casino'>): ZoneBuild {
     const had = this.zones.get(zone);
     if (had) return had;
+    // (what a ride has done of it so far is kept)
+    const m = this.make(zone);
+    try {
+      return this.put(zone, atOnce(m.steps), m.quality);
+    } finally {
+      this.making.delete(zone);
+    }
+  }
+
+  /** The same a few milliseconds a frame, so the car you're in and the floor outside keep moving. */
+  private async buildGently(zone: Exclude<ZoneId, 'casino'>): Promise<ZoneBuild> {
+    const had = this.zones.get(zone);
+    if (had) return had;
+    const m = this.make(zone);
+    for (;;) {
+      const t = performance.now();
+      try {
+        do {
+          const s = m.steps.next();
+          if (!s.done) continue;
+          this.making.delete(zone);
+          return this.put(zone, s.value, m.quality);
+        } while (performance.now() - t < SLICE_MS);
+      } catch (err) {
+        this.making.delete(zone);
+        throw err;
+      }
+      await breath();
+      // (wanted at once in the meantime, or the whole place is gone)
+      const z = this.zones.get(zone);
+      if (z) return z;
+      if (this.making.get(zone) !== m) throw new Error(`${zone}: not built`);
+    }
+  }
+
+  private make(zone: Exclude<ZoneId, 'casino'>): { steps: Making<ZoneBuild>; quality: Quality } {
+    let m = this.making.get(zone);
+    if (!m) {
+      const { mats, col } = this.deps;
+      const q = this.quality;
+      const steps: Making<ZoneBuild> = zone === 'ground' ? buildGround(mats, col, q) : zone === 'home' ? buildHome(mats, col, q) : zone === 'roof' ? buildRoof(mats, col, q) : this.floors!.buildFloor(zone, mats, col, q);
+      m = { steps, quality: q };
+      this.making.set(zone, m);
+    }
+    return m;
+  }
+
+  /** A floor just built: into the world, hidden, with its doors heard, its seats to sit on, its games. */
+  private put(zone: Exclude<ZoneId, 'casino'>, z: ZoneBuild, quality: Quality): ZoneBuild {
     const d = this.deps;
-    const z = zone === 'ground' ? buildGround(d.mats, d.col, this.quality) : zone === 'home' ? buildHome(d.mats, d.col, this.quality) : zone === 'roof' ? buildRoof(d.mats, d.col, this.quality) : this.floors!.buildFloor(zone, d.mats, d.col, this.quality);
+    if (quality !== this.quality) z.setQuality(this.quality);
     z.group.visible = false;
     // v7: a car that reaches the walker knocks them down
     if (z.traffic) {
@@ -596,7 +665,7 @@ export class City {
       return [{ key: `lift:panel:${this.zone}:${inCar}`, x: p.x, z: p.z, d: 0, label: 'Choose a floor', any: true, use: () => this.openPanel(inCar) }];
     }
     const n = bank.nearest(p.x, p.z);
-    if (n.d > CALL_REACH || bank.isOpen(n.car)) return [];
+    if (n.d > CALL_REACH || bank.isOpen(n.car) || bank.isComing(n.car)) return [];
     const w = bank.doorway(n.car);
     // (the doorway's middle stands in for the whole portal: anywhere in front of it is close enough)
     return [{ key: `lift:call:${this.zone}:${n.car}`, x: w.x, z: w.z, d: Math.max(0, n.d - 1.2), label: 'Call the elevator', use: () => bank.call(n.car) }];
@@ -701,6 +770,8 @@ export class City {
     this.lastRide = null;
     // (the code of the floors to play on, if it hasn't come yet)
     if (!this.canBuild(to)) void this.fetchFloors().catch(() => {});
+    // the floor you're going to is put together from now on, a little each frame
+    void this.prepare(to).catch(() => {});
   }
 
   /** The place in a car that nobody here has taken. */
@@ -719,7 +790,7 @@ export class City {
       if (!r.asked && (this.bank.isShut(r.car) || r.t > 3)) {
         // shut: ask the floor; the car sets off on its answer
         r.asked = true;
-        // the other floor is built (the first time) while nothing in the car moves, and made ready on the way
+        // (the other floor is being put together since the button; the floors change places once it's ready)
         void this.prepare(r.to).then(() => (r.ready = true));
         document.body.classList.add('lift-shut');
         if (!this.link) {
@@ -956,16 +1027,18 @@ export class City {
     return this.zones.get('ground')?.traffic ?? null;
   }
 
-  private hearDoors(bank: Lift): void {
-    bank.onDoor = (car, opening) => {
+  private hearDoors(bank: Bank): void {
+    /** Whether you're near enough to car i to hear it (a ride has its own sounds). */
+    const by = (car: number): boolean => {
       const f = this.floor;
-      // (a ride has its own sounds)
-      if (!f || bank !== this.bank || this.ride) return;
-      // only the doors you're by make a sound
+      if (!f || bank !== this.bank || this.ride) return false;
       const w = bank.doorway(car);
-      if (Math.hypot(w.x - f.player.position.x, w.z - f.player.position.z) > 6) return;
-      if (opening) this.sounds.chime();
-      this.sounds.doors(0.035);
+      return Math.hypot(w.x - f.player.position.x, w.z - f.player.position.z) < 6;
+    };
+    bank.ears = {
+      bell: (car, down) => void (by(car) && this.sounds.chime(down)),
+      doors: (car) => void (by(car) && this.sounds.doors(0.035)),
+      pressed: (car) => void (by(car) && this.sounds.press()),
     };
   }
 }

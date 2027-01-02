@@ -23,7 +23,6 @@ apartment's scripts/furniture/home/, the street's scripts/street/.
 | Everything else heard: the dances' beats, claps, the shop's effects, the elevator's chime and hum, rides, punches and the jail's buzzer, the bar's cork pops and clinks, a celebrity photo's shutter, the gift box chime, pachinko | synthesized in `client/src/audio/` (beat, claps, fx), `client/src/world/` (city, law, consumables, celebs sound files, rides.ts) and `client/src/games/*/sound.ts` (no files) | this repo | MIT, with the code | |
 | Distant chips in the room's sound | the chip sounds above, played again from the tables' spots | Kenney (kenney.nl) | CC0 1.0 | https://kenney.nl/assets/casino-audio |
 | People: bodies, heads and mocap (each file's avatar is in `assets/models/credits.json`) | `assets/models/person-*.glb` | Microsoft (Rocketbox) | MIT (notice below, and in `assets/models/LICENSE-rocketbox.txt`) | https://github.com/microsoft/Microsoft-Rocketbox |
-| door | `assets/models/door.glb` | Quaternius | CC0 1.0 | https://poly.pizza/m/blrNJIEdns |
 | velvet | `assets/textures/velvet.webp` | Poly Haven | CC0 1.0 | https://polyhaven.com/a/velour_velvet |
 | carpet normal | `assets/textures/carpet-normal.webp` | ambientCG | CC0 1.0 | https://ambientcg.com/view?id=Carpet013 |
 | Marble floor | `assets/textures/marble-tiles*.webp` | ambientCG | CC0 1.0 | https://ambientcg.com/view?id=Marble014 |

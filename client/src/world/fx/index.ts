@@ -14,12 +14,13 @@
 // an effect makes is let go when it ends; what they share (stock.ts) stays with the floor.
 
 import * as THREE from 'three';
+import { firstUse } from '../../render/slices.ts';
 import type { EffectReach, FxEvent, Statue } from '../../../../shared/src/items.ts';
 import type { Quality } from '../../render/engine3d.ts';
 import { serverNow } from '../../net/clock.ts';
 import type { Sfx } from '../../audio/sfx.ts';
 import { FxSounds } from '../../audio/fx.ts';
-import type { Characters, Person } from '../characters.ts';
+import type { Characters, Person, Template } from '../characters.ts';
 import type { Collider } from '../collision.ts';
 import type { Lighting } from '../lighting.ts';
 import type { Mats } from '../materials.ts';
@@ -221,15 +222,17 @@ export class FxPlayer {
    * Compile the effects' materials again now the casino's reflections exist (the gold takes them
    * up, which changes its shader), so the first coins and the first statue don't stall a frame.
    */
-  async rewarm(renderer: THREE.WebGLRenderer, scene: THREE.Scene): Promise<void> {
+  async rewarm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, tpl: Template | null): Promise<void> {
     const q = this.o.quality();
     this.stock.coin(q);
     const gold = new THREE.Mesh(this.stock.coinGeo, this.statues.gold(q));
     gold.position.y = -100;
     this.warm.add(gold);
+    if (tpl) this.warm.add(this.statues.sample(tpl));
     this.warm.visible = true;
     try {
       await renderer.compileAsync(this.warm, this.o.camera, scene);
+      await firstUse(renderer, false);
     } catch {
       /* compiled when first drawn instead */
     } finally {

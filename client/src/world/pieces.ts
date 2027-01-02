@@ -94,7 +94,7 @@ interface Finish {
 }
 
 export const FINISHES: Record<string, Finish> = {
-  'leather-red': { surface: 'leather', color: '#6a1015', rough: 0.95 },
+  'leather-red': { surface: 'leather', color: '#6a1015', rough: 0.95, double: true },
   'leather-black': { surface: 'leather', color: '#1f1b19', rough: 0.95 },
   'leather-brown': { surface: 'leather', color: '#54290f', rough: 0.95 },
   'velvet-green': { surface: 'velvet', color: '#0c4a30', rough: 0.9, sheen: ['#2c7a58', 0.5] },
@@ -134,7 +134,7 @@ export const FINISHES: Record<string, Finish> = {
   chandelier: { surface: 'chandelier', color: '#f0d2a6', metal: 0.6, rough: 0.6, low: '#c79f63' },
   'chandelier-lit': { surface: 'chandelier', color: '#8a7a66', rough: 0.9, glow: ['#ffb468', 0.7] },
   bulb: { color: '#000000', glow: ['#ffdcae', 3.2] },
-  'bulb-soft': { color: '#000000', glow: ['#ffc98a', 1.25] },
+  'bulb-soft': { color: '#000000', glow: ['#ffc98a', 1.25], double: true },
   'bulb-red': { color: '#1a0300', glow: ['#ff3417', 1.1] },
   // the gaming chair's bands (its desk's colour, an instance at a time) and its moulded parts
   trim: { surface: 'leather', color: '#c9c9c9', rough: 0.95 },
@@ -160,8 +160,9 @@ export const FINISHES: Record<string, Finish> = {
   'plain-metal': { color: '#ffffff', metal: 1, rough: 0.2, low: '#c0b8ac' },
   'plain-satin': { color: '#ffffff', metal: 1, rough: 0.32, low: '#c0b8ac' },
   'plain-paint': { color: '#ffffff', rough: 0.3, coat: [0.7, 0.08] },
-  'plain-matte': { color: '#ffffff', rough: 0.85 },
-  'plain-leather': { surface: 'leather', color: '#ffffff', rough: 0.9 },
+  // (sheets and shades one layer thick are among these three: seen from either side)
+  'plain-matte': { color: '#ffffff', rough: 0.85, double: true },
+  'plain-leather': { surface: 'leather', color: '#ffffff', rough: 0.9, double: true },
 };
 
 const maps = new Map<string, THREE.Texture>();

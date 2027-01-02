@@ -383,7 +383,7 @@ const LETTERS = [
 function neonSign(d, lib) {
   const o = new Item('neon-sign');
   // (high enough to clear the wine wall's top)
-  const [X, y0, y1] = [1.1, 2.7, 3.34];
+  const [X, y0, y1] = [1.1, 2.8, 3.44];
   const n = seg(d, 8, 5);
   // a black board on four standoffs, a lit line of glass round it
   o.add('paint', slab(-X, X, y0, y1, 0.02, 0.038, 0.004), linear('#0a0709'));

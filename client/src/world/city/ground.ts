@@ -6,6 +6,7 @@
 // buildings and the street's furniture are street/ (README.md).
 
 import * as THREE from 'three';
+import type { Making } from '../../render/slices.ts';
 import type { Quality } from '../../render/engine3d.ts';
 import type { Mats } from '../materials.ts';
 import type { Collider } from '../collision.ts';
@@ -33,7 +34,7 @@ import type { ZoneBuild } from './zone.ts';
 
 const G = GROUND;
 
-export function buildGround(mats: Mats, col: Collider, quality: Quality): ZoneBuild {
+export function* buildGround(mats: Mats, col: Collider, quality: Quality): Making<ZoneBuild> {
   const kit = new Kit('ground', mats, col, true);
   const skin = kit.skin!;
   const group = new THREE.Group();
@@ -43,6 +44,7 @@ export function buildGround(mats: Mats, col: Collider, quality: Quality): ZoneBu
   // --- the ground everywhere (under the lots too, a little lower, so a lot's own floor sits on it)
   kit.box('asphalt', G.zone.x0, G.zone.x1, -0.3, -0.02, G.zone.z0, G.zone.z1, 6);
 
+  yield;
   // --- the valet lobby: floor, walls, ceiling -----------------------------------------------------
   const H = G.hall;
   const HH = G.hallHeight;
@@ -156,6 +158,7 @@ export function buildGround(mats: Mats, col: Collider, quality: Quality): ZoneBu
   }
   kit.chandeliers.push({ x: 117, y: HH - 0.5, z: -3.2, size: 1.5, room: 'ground' }, { x: 117, y: HH - 0.5, z: 3.2, size: 1.5, room: 'ground' });
 
+  yield;
   // --- the glass front and its sliding doors -------------------------------------------------------
   const gx = H.x1;
   const mull = (z: number) => kit.box('brass', gx - 0.06, gx + 0.06, 0, 6.6, z - 0.05, z + 0.05);
@@ -202,6 +205,7 @@ export function buildGround(mats: Mats, col: Collider, quality: Quality): ZoneBu
   skin.box({ of: 'stone', tint: '#e8dac0' }, B.x1 - 0.3, B.x1, 6.8, 12, B.z0, B.z1);
   skin.box({ of: 'plain', tint: '#14100c', rough: 0.3 }, B.x1, B.x1 + 0.035, 7.9, 10.9, -10.6, 10.6);
 
+  yield;
   // --- porte-cochere, the sidewalk and the drive -----------------------------------------------------
   const C = G.canopy;
   const cy = G.canopyY;
@@ -273,6 +277,7 @@ export function buildGround(mats: Mats, col: Collider, quality: Quality): ZoneBu
     kit.solid(127.95, 129.2, z - 1.2, z + 1.2, 1.05);
   }
 
+  yield;
   // --- the plaza: pavers, hedges, palms, the name on a low stone wall ------------------------------
   const P = G.plaza;
   kit.box('pavers', P.x0, P.x1, -0.1, 0.004, P.z0, P.z1, 3.2);
@@ -319,6 +324,7 @@ export function buildGround(mats: Mats, col: Collider, quality: Quality): ZoneBu
   kit.box('brass', P.x1 - 0.61, P.x1 - 0.595, 0.12, 0.2, 3.3, 8.5);
   kit.solid(P.x1 - 1.2, P.x1 - 0.6, 3.2, 8.6, 1.1);
 
+  yield;
   // --- the valet's stacks and the surface lots ----------------------------------------------------------
   const V1 = { x0: 137.8, x1: 150 };
   for (const side of [-1, 1] as const) {
@@ -373,6 +379,7 @@ export function buildGround(mats: Mats, col: Collider, quality: Quality): ZoneBu
     }
   }
 
+  yield;
   // --- the street and the loop road round the block (v7: streets.ts) ---------------------------------
   const WW = G.walkWest;
   const WE = G.walkEast;
@@ -398,14 +405,16 @@ export function buildGround(mats: Mats, col: Collider, quality: Quality): ZoneBu
     kit.post(169.2, z, 0.6, 1.2);
   }
 
+  yield;
   // --- the city round it all -------------------------------------------------------------------------
-  const dressed = dressStreet(kit, high);
+  const dressed = yield* dressStreet(kit, high);
   for (const [x0, x1, y0, y1, z0, z1] of dressed.shops.glass) {
     // (its edges let into the frames, not flush with them)
     const [ix, iz] = x1 - x0 > z1 - z0 ? [0.006, 0] : [0, 0.006];
     kit.box('glass', x0 + ix, x1 - ix, y0, y1, z0 + iz, z1 - iz);
   }
   const moon = new THREE.Vector3(0.35, 0.62, -0.7);
+  yield;
   const city = facades(dressed.blocks, quality, { haze: '#2c2530', from: 70, half: 210, glow: 1, lit: 0.36 });
   group.add(city.mesh);
   // ground under all of it, a little below the zone's own
@@ -415,13 +424,15 @@ export function buildGround(mats: Mats, col: Collider, quality: Quality): ZoneBu
   group.add(beacons.points);
   group.add(skyDome('night', moon));
 
+  yield;
   // --- what moves: the cars, the doors ---------------------------------------------------------------
-  const parked = parkedCars(stalls(), mats, col, 0xca75);
+  const parked = yield* parkedCars(stalls(), mats, col, 0xca75);
   group.add(parked.group);
   // v7: round the loop road, one car a lane (fewer than the street had), and they can hit you
   const traffic = new Traffic(mats, 0x7aff, 1);
   group.add(traffic.group);
 
+  yield;
   // --- signs: the name over the canopy, VALET on its fascia, CONCIERGE, the monument ------------------
   const atlas = signAtlas([
     { text: 'CASINO SIMULATOR', font: '700 92px Cinzel, Georgia, serif', color: '#ffe2a6', glow: '#ffb35a' },
@@ -449,11 +460,14 @@ export function buildGround(mats: Mats, col: Collider, quality: Quality): ZoneBu
   );
   group.add(signs);
 
+  yield;
   // --- build -------------------------------------------------------------------------------------------
   const meshes = kit.batch.build(group, 'ground');
   const glowMeshes = kit.glow.build(group);
+  yield;
   const walls = skin.build(group, 'ground', quality)!;
   group.add(kit.pieces.group);
+  yield;
   const night = new LampLight(
     { x0: 97, x1: 222, z0: -84, z1: 84 },
     [
@@ -479,6 +493,7 @@ export function buildGround(mats: Mats, col: Collider, quality: Quality): ZoneBu
   // v8: the hall's furniture, the columns and the lot lights' feet in their soft shadows
   const shadows = kit.shadows();
   if (shadows) group.add(shadows);
+  yield;
   // 1.3: the street lamps, which a car can knock over
   const lamps = new StreetLamps(kit.lamps, mats, col, high);
   group.add(lamps.group);
@@ -552,7 +567,7 @@ export function buildGround(mats: Mats, col: Collider, quality: Quality): ZoneBu
         const mesh = o as THREE.Mesh;
         if (!mesh.isMesh) return;
         const mat = mesh.material as THREE.Material & { map?: THREE.Texture | null; emissiveMap?: THREE.Texture | null };
-        if (mat.name?.startsWith('sky-') || mat.name === 'city-signs' || mat.name === 'contact-shadow' || mat.name === 'lift-panels') {
+        if (mat.name?.startsWith('sky-') || mat.name === 'city-signs' || mat.name === 'contact-shadow') {
           mat.map?.dispose();
           mat.emissiveMap?.dispose();
           mat.dispose();

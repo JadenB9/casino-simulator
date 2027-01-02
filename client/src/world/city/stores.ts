@@ -4,6 +4,7 @@
 // Each is a single room with a glass front on the east sidewalk, sliding doors, its name over them.
 
 import * as THREE from 'three';
+import { makeReady } from '../../render/ready.ts';
 import { hdr } from '../materials.ts';
 import { GLOW } from '../lighting.ts';
 import { RANGE, STORES, type Store } from '../../../../shared/src/stores.ts';
@@ -33,6 +34,7 @@ export function buildStores(kit: Kit, group: THREE.Group, mats: Mats, col: Colli
   // 1.8: the guns on show are modelled as you come up to the store, one a frame
   const show = gunStore(kit);
   let guns: THREE.Mesh[] | null = null;
+  let gone = false;
   // v7.2: the showroom's sets are the pieces it sells, built as an apartment builds them
   const live: Live = { group, updates: [], disposers: [] };
   homeStore(kit, col, live);
@@ -48,11 +50,17 @@ export function buildStores(kit: Kit, group: THREE.Group, mats: Mats, col: Colli
       const near = Math.hypot(eye.x - (R.x0 + R.x1) / 2, eye.z - (R.z0 + R.z1) / 2) < 34;
       if (!guns && near) {
         const r = show.next();
-        if (r.done) group.add(...(guns = r.value));
+        if (r.done) {
+          guns = r.value;
+          const all = new THREE.Group();
+          all.add(...guns);
+          void makeReady(all).then(() => !gone && group.add(...r.value));
+        }
       }
       for (const m of guns ?? []) m.visible = near;
     },
     dispose() {
+      gone = true;
       for (const m of guns ?? []) {
         m.geometry.dispose();
         m.removeFromParent();

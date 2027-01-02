@@ -5,6 +5,7 @@
 // pieces), which `home.set()` rebuilds when what you own changes.
 
 import * as THREE from 'three';
+import type { Making } from '../../render/slices.ts';
 import type { Quality } from '../../render/engine3d.ts';
 import type { Mats } from '../materials.ts';
 import type { Collider } from '../collision.ts';
@@ -38,7 +39,7 @@ export interface HomeInterior {
 
 export type HomeBuild = ZoneBuild & { home: HomeInterior };
 
-export function buildHome(mats: Mats, col: Collider, quality: Quality): HomeBuild {
+export function* buildHome(mats: Mats, col: Collider, quality: Quality): Making<HomeBuild> {
   const kit = new Kit('home', mats, col);
   const group = new THREE.Group();
   group.name = 'zone:home';
@@ -100,6 +101,7 @@ export function buildHome(mats: Mats, col: Collider, quality: Quality): HomeBuil
   // below the terrace step the terrace is a ledge: its slab only
   kit.box('concrete', A.x1 + 0.14, TERRACE.x1, -0.6, -0.12, TERRACE.z0, TERRACE.z1, 3);
 
+  yield;
   // --- the city at night, far below and all round -------------------------------------------------
   const rnd = rng(0x40e7);
   const cx = (A.x0 + TERRACE.x1) / 2;
@@ -139,6 +141,7 @@ export function buildHome(mats: Mats, col: Collider, quality: Quality): HomeBuil
   const meshes = kit.batch.build(group, 'home');
   const glowMeshes = kit.glow.build(group);
 
+  yield;
   // --- yours: the finishes and the pieces ---------------------------------------------------------
   const flat = new Flat(mats, col);
   group.add(flat.group);

@@ -7,6 +7,7 @@
 // (the television's picture, the fish). A change to what you own touches only the slots it changes.
 
 import * as THREE from 'three';
+import { makeReady } from '../../render/ready.ts';
 import type { Mats } from '../materials.ts';
 import { hdr } from '../materials.ts';
 import { Collider } from '../collision.ts';
@@ -211,6 +212,7 @@ const BUILD: Record<HomeSlot, Builder> = {
     if (style === 'chef') {
       // an island with stools, facing the range
       a.put('kitchen-island');
+      a.put('lamp-caps');
       a.solid(-1.7, 1.7, 1.1, 2.3, 0.94);
       a.lamp(0, 1.62, 1.61, 0.8);
       a.lamp(0, 1.68, -1.35, 0.25);
@@ -563,16 +565,15 @@ export class Flat implements Furnished {
     }
     // v7.1: the gun wall on the games corner's wall: the owner's guns on a lit walnut board
     const guns = GUNS.filter((g) => owned.has(g.id));
-    const W = { x0: -153.7, x1: -148.4, z: APT.z1 - 0.02 };
     const hung = this.part('guns', guns.length ? guns.map((g) => g.id).join() : '', !guns.length ? null : (own, live) => {
-      const a = new At(own, { x: (W.x0 + W.x1) / 2, z: W.z, yaw: Math.PI }, live);
-      a.put('gun-board');
+      const a = new At(own, { x: GUN_WALL.x, z: GUN_WALL.z, yaw: Math.PI }, live);
+      a.put(boardFor(guns.length).name);
       a.lamp(0, 2.55, 0.5, 0.45);
       return a;
     });
     if (hung) {
       for (const m of this.rack) this.unhang(m);
-      this.rack = guns.length ? gunRack(guns, W) : [];
+      this.rack = guns.length ? gunRack(guns) : [];
       for (const m of this.rack) this.group.add(m);
     }
     lightFlat(t, [...this.parts.values()].flatMap((p) => p.at.lamps));
@@ -626,19 +627,34 @@ export class Flat implements Furnished {
   }
 }
 
+/** The middle of the gun wall, in the games corner. */
+const GUN_WALL = { x: -151.05, z: APT.z1 - 0.02 };
+/**
+ * 2.2.2: a board the size of the collection: for so many guns, its half width, how many hang in a
+ * row, and the height of each row (scripts/furniture/home/rooms.mjs makes them).
+ */
+const GUN_BOARDS = [
+  { upTo: 1, name: 'gun-board-1', half: 0.62, perRow: 1, rows: [1.98] },
+  { upTo: 2, name: 'gun-board-2', half: 0.68, perRow: 1, rows: [2.24, 1.74] },
+  { upTo: 3, name: 'gun-board-3', half: 0.7, perRow: 1, rows: [2.35, 1.8, 1.25] },
+  { upTo: 6, name: 'gun-board-6', half: 1.32, perRow: 2, rows: [2.35, 1.8, 1.25] },
+  { upTo: 9, name: 'gun-board-9', half: 1.95, perRow: 3, rows: [2.35, 1.8, 1.25] },
+  { upTo: Infinity, name: 'gun-board', half: 2.65, perRow: 4, rows: [2.35, 1.8, 1.25] },
+] as const;
+const boardFor = (n: number) => GUN_BOARDS.find((b) => n <= b.upTo)!;
+
 /**
  * The guns hung on the wall in rows, barrels pointing left, merged per material (a draw call a
  * finish, however many guns).
  */
-function gunRack(guns: readonly GunItem[], w: { x0: number; x1: number; z: number }): THREE.Mesh[] {
-  const perRow = Math.max(1, Math.ceil(guns.length / 3));
+function gunRack(guns: readonly GunItem[]): THREE.Mesh[] {
+  const { half, perRow, rows } = boardFor(guns.length);
   return mergedGuns(guns, 'home:guns', (model, i) => {
-    const row = Math.floor(i / perRow);
     const col = i % perRow;
-    const x = w.x1 - 0.35 - (col + 0.5) * ((w.x1 - w.x0 - 0.5) / perRow) + 0.2;
+    const x = GUN_WALL.x + half - 0.1 - (col + 0.5) * ((half * 2 - 0.2) / perRow);
     // lying flat against the board, the barrel to the left (-x), the grip down
     model.rotation.set(0, -Math.PI / 2, 0);
-    model.position.set(x + (model.userData.length as number) / 2, 2.35 - row * 0.55, w.z - 0.12);
+    model.position.set(x + (model.userData.length as number) / 2, rows[Math.min(rows.length - 1, Math.floor(i / perRow))]!, GUN_WALL.z - 0.12);
   });
 }
 
@@ -709,7 +725,12 @@ export function showPiece(kit: Kit, col: Collider, slot: HomeSlot, style: string
       meshes.push(art.mesh);
       live.disposers.push(art.dispose);
     }
-    for (const m of meshes) live.group.add(m);
+    // (in the scene once they can be drawn without a wait)
+    const all = new THREE.Group();
+    all.add(...meshes);
+    void makeReady(all).then(() => {
+      if (!gone) for (const m of meshes) live.group.add(m);
+    });
   };
   if (homePack(kit.mats.quality)) return stand();
   // a stand-in with nothing to it, there for three to call each frame the street is drawn, so the pieces

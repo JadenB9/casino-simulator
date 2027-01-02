@@ -32,6 +32,19 @@ float wNet( vec2 p, float t ) {
   return pow( 1.0 - a, 6.0 );
 }`;
 
+/** Bubbles on the tub, one to a cell: each swells from nothing where it comes up, and is gone. */
+const BUBBLES = /* glsl */ `
+float bubbles( vec2 p, float t ) {
+  vec2 i = floor( p );
+  float h = fract( sin( dot( i, vec2( 41.3, 289.1 ) ) ) * 43758.5 );
+  float k = fract( h * 91.7 );
+  float life = fract( h + t * ( 0.45 + 0.6 * k ) );
+  vec2 c = ( vec2( k, fract( h * 37.3 ) ) - 0.5 ) * 0.4;
+  float r = 0.06 + 0.24 * life;
+  float d = length( fract( p ) - 0.5 - c );
+  return smoothstep( r, r - 0.09, d ) * ( 0.45 + 0.55 * smoothstep( r - 0.16, r, d ) ) * ( 1.0 - life * life );
+}`;
+
 /** The basin: its floor by the depth, the steps' risers, the four walls, and the tub's inside. */
 function basin(high: boolean): THREE.BufferGeometry {
   const P = POOL;
@@ -86,10 +99,10 @@ function basin(high: boolean): THREE.BufferGeometry {
     const at = (r: number, t: number, y: number) => [T.x + Math.cos(t) * r, y, T.z + Math.sin(t) * r];
     const mid = (a + b) / 2;
     const into = [-Math.cos(mid), 0, -Math.sin(mid)];
-    quad(at(T.r, b, T.bench), at(T.r, a, T.bench), at(T.r, a, T.rim - 0.02), at(T.r, b, T.rim - 0.02), into);
-    quad(at(well, a, T.bench), at(T.r, a, T.bench), at(T.r, b, T.bench), at(well, b, T.bench), [0, 1, 0]);
-    quad(at(well, b, 0.02), at(well, a, 0.02), at(well, a, T.bench), at(well, b, T.bench), into);
-    quad(at(0, a, 0.02), at(well, a, 0.02), at(well, b, 0.02), at(0, b, 0.02), [0, 1, 0]);
+    quad(at(T.r, a, T.bench), at(T.r, b, T.bench), at(T.r, b, T.rim - 0.02), at(T.r, a, T.rim - 0.02), into);
+    quad(at(well, b, T.bench), at(T.r, b, T.bench), at(T.r, a, T.bench), at(well, a, T.bench), [0, 1, 0]);
+    quad(at(well, a, 0.02), at(well, b, 0.02), at(well, b, T.bench), at(well, a, T.bench), into);
+    quad(at(0, b, 0.02), at(well, b, 0.02), at(well, a, 0.02), at(0, a, 0.02), [0, 1, 0]);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -185,7 +198,7 @@ export class Water {
       Object.assign(s.uniforms, { uTime: this.time, uRings: { value: this.rings }, uCalm: calmUniform });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position;');
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', `#include <common>\nvarying vec3 vP;\nuniform float uTime;\nuniform float uCalm;\nuniform vec4 uRings[ ${count} ];\n${WAVES}`)
+        .replace('#include <common>', `#include <common>\nvarying vec3 vP;\nuniform float uTime;\nuniform float uCalm;\nuniform vec4 uRings[ ${count} ];\n${WAVES}\n${BUBBLES}`)
         .replace(
           '#include <color_fragment>',
           /* glsl */ `{
@@ -212,12 +225,14 @@ export class Water {
             float up = clamp( r.y, 0.0, 1.0 );
             vec3 night = mix( vec3( 0.19, 0.13, 0.13 ), vec3( 0.022, 0.035, 0.075 ), smoothstep( 0.0, 0.35, up ) );
             // the lights strung over it, as sparks on the ripples
-            float spark = pow( max( 0.0, dot( r, normalize( vec3( 0.25, 0.8, 0.3 ) ) ) ), 260.0 ) * 1.6;
-            spark += pow( max( 0.0, dot( r, normalize( vec3( - 0.45, 0.6, - 0.4 ) ) ) ), 380.0 ) * 1.4;
+            float spark = pow( max( 0.0, dot( r, normalize( vec3( 0.25, 0.8, 0.3 ) ) ) ), 2200.0 ) * 1.1;
+            spark += pow( max( 0.0, dot( r, normalize( vec3( - 0.45, 0.6, - 0.4 ) ) ) ), 3000.0 ) * 1.0;
             vec3 body = vec3( 0.06, 0.42, 0.5 );
             if ( tub ) {
-              float b = fract( sin( dot( floor( vP.xz * 22.0 + s * 14.0 ), vec2( 41.3, 289.1 ) ) + floor( t * 9.0 ) ) * 43758.5 );
-              foam += 0.16 + 0.34 * step( 0.72, b );
+              // round bubbles coming up and bursting, in drifts of froth over the jets
+              vec2 q = vP.xz + s * 0.5;
+              float froth = 0.5 + 0.5 * sin( q.x * 3.1 + sin( q.y * 2.7 + t * 0.9 ) * 1.4 + t * 0.5 ) * sin( q.y * 3.4 - sin( q.x * 2.3 - t * 0.7 ) * 1.3 );
+              foam += 0.05 + 0.2 * froth * froth + ( 0.34 + 0.66 * froth ) * ( bubbles( q * 13.0, t ) * 0.5 + bubbles( q * 25.0 + 7.3, t * 1.3 ) * 0.4 );
             }
             foam = clamp( foam, 0.0, 0.85 );
             float a = mix( 0.13, 0.92, f );

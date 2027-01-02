@@ -3,6 +3,10 @@
 // follow camera, then hands back the handles the rest of the client needs. See README.md.
 
 import * as THREE from 'three';
+import { firstUse } from '../render/slices.ts';
+import { drawnBy } from '../render/ready.ts';
+import { uploadPictures } from '../render/upload.ts';
+import { wardrobe } from './people/wardrobe.ts';
 import { isMobile, type Engine3D, type Quality } from '../render/engine3d.ts';
 import { DEFAULT_LOOK, type Look } from '../../../shared/src/look.ts';
 import { GAMES } from '../games/index.ts';
@@ -39,7 +43,7 @@ import { TableLight } from './table-light.ts';
 import { Grounding, floorShadows, stationShadows, wallStrips } from './grounding.ts';
 import { Props } from './props.ts';
 import { loadPieces } from './pieces.ts';
-import { Characters } from './characters.ts';
+import { Characters, clad } from './characters.ts';
 import { Player } from './player.ts';
 import { Interact, type SpotProvider } from './interact.ts';
 import { TouchControls } from './touch.ts';
@@ -235,6 +239,7 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
   const renderer = engine.renderer;
   const scene = engine.scene;
   const progress = opts.onProgress ?? (() => {});
+  drawnBy({ renderer, camera: engine.camera, scene });
   // the floors at a low angle stay crisp toward the far wall (free on a desktop card; Low keeps 8)
   const aniso = Math.min(quality === 'high' ? 16 : 8, renderer.capabilities.getMaxAnisotropy());
   progress(0.05);
@@ -306,12 +311,15 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
   root.add(staff.group);
   const mannequins = new Mannequins(characters, plan);
   root.add(mannequins.group);
+  // what stands already has its shaders made from here on, while the rest comes in
+  engine.offscreen = () => quality === 'high';
+  void renderer.compileAsync(scene, engine.camera).catch(() => {});
   await Promise.all([
     props.build(decor.props, chandeliers),
     characters.load(look).catch((err) => console.warn('character failed to load', err)),
     staff.load().catch((err) => console.warn('staff failed to load', err)),
     mannequins.load().catch((err) => console.warn('mannequins failed to load', err)),
-    city.load(), // v6 city6: the street doors' leaves
+    city.load(), // the signs by the elevator
   ]);
   // which seats have a chair or stool (other players sit on them; everywhere else they stand)
   measureSeats(stations, (s) => GAMES[s.game].seats(s.variant), [props.group, furniture.group]);
@@ -435,6 +443,8 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
   // compile every shader now, behind the loading screen, so the first frames and "Press E" don't
   // stall: what's hidden too (far stand-ins, the staff's still copies, characters out of view),
   // shown for the compile only, or it compiles on the spot the first time it comes into view
+  const own = characters.ready(look.body, clad(look).outfit);
+  const clothes = own && wardrobe(characters, look, own, scene);
   const hidden: THREE.Object3D[] = [];
   scene.traverse((o) => {
     if (o.visible) return;
@@ -442,11 +452,14 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
     o.visible = true;
   });
   try {
-    await renderer.compileAsync(scene, engine.camera);
+    // (the pictures go to the graphics card while it's at it)
+    await Promise.all([renderer.compileAsync(scene, engine.camera), uploadPictures(renderer, scene)]);
+    await firstUse(renderer, false);
   } catch {
     /* compiled lazily instead */
   } finally {
     for (const o of hidden) o.visible = false;
+    clothes?.group.removeFromParent();
   }
   // What the polished things mirror (High): each room captured from its own middle, as it stands
   // (light/reflections.ts): not you, not the chandeliers' passing glints, every room drawn.
@@ -466,7 +479,7 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
 
   // with the shaders compiled, the capture is only the drawing
   reflect();
-  await fx.rewarm(renderer, scene);
+  await fx.rewarm(renderer, scene, own);
   progress(1);
 
   const emotes = new Emotes({ ui, sfx: opts.sfx, ears: () => engine.camera.position });
@@ -707,6 +720,7 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
     fixtures: fixtures(plan, chandeliers, downlights, decor),
     reflect: () => reflect(true),
     dispose() {
+      clothes?.dispose();
       city.dispose();
       fx.dispose();
       photo.dispose();

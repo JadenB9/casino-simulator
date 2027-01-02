@@ -6,6 +6,7 @@
 // walk.
 
 import * as THREE from 'three';
+import { prefilter } from '../../render/prefilter.ts';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { ENV_LEVELS, ENV_SIZE, giUniforms } from '../../render/gi.ts';
 import type { LightAtlas } from './atlas.ts';
@@ -34,7 +35,7 @@ export function captureRooms(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
   const rt = new THREE.WebGLArrayRenderTarget(ENV_SIZE * 1.5, ENV_SIZE, atlas.rooms.length, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false });
   const mat = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { tCube: { value: null }, uLod: { value: 0 }, uSize: { value: 1 } }, depthTest: false, depthWrite: false, toneMapped: false });
   const quad = new FullScreenQuad(mat);
-  const pmrem = new THREE.PMREMGenerator(renderer);
+  const pmrem = prefilter(renderer);
   const before = renderer.getRenderTarget();
   const auto = renderer.autoClear;
   const cam = new THREE.Vector3();
@@ -56,7 +57,6 @@ export function captureRooms(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
     cube.dispose();
   }
   renderer.setRenderTarget(before);
-  pmrem.dispose();
   mat.dispose();
   quad.dispose();
   giUniforms.giEnv.value = rt.texture;
