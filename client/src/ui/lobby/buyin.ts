@@ -8,6 +8,7 @@
 // same options and the same answer: cents, or null. Whole dollars, as before.
 
 import { formatFortune, within, formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import { tableMoney } from '../../table/money.ts';
 import { REFILL_BELOW, REFILL_TO } from '../../../../shared/src/bank.ts';
 import { button, el, modal, setBuyInPanel } from '../kit.ts';
 import { NOTCHES, amountAt, buyInPicks, buyInProblem, notchOf } from './table-model.ts';
@@ -85,7 +86,9 @@ export function buyInPanel(opts: BuyInOpts, signal?: AbortSignal): Promise<Cents
     // the last pick is everything you have when the table would take more
     const all = max < opts.max;
     const chips = picks.map((v) => {
-      const b = button(all && v === max ? `All ${formatMoney(v)}` : formatMoney(v), () => set(v, 'pick'), { cls: 'ghost buyin-pick' });
+      // (five in a row: a billion and more in short)
+      const word = tableMoney(v, true);
+      const b = button(all && v === max ? `All ${word}` : word, () => set(v, 'pick'), { cls: 'ghost buyin-pick' });
       b.dataset.cents = String(v);
       return b;
     });

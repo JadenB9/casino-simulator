@@ -28,7 +28,7 @@
 
 import './chat.css';
 import { CHAT_MAX, cleanChat, type ChatLine, type ChatServerMsg, type DmClientMsg, type DmServerMsg, type EmoteId } from '../../../../shared/src/protocol.ts';
-import { formatMoney } from '../../../../shared/src/money.ts';
+import { formatFortune, fortune } from '../../../../shared/src/money.ts';
 import { isFreeEmote } from '../../../../shared/src/items.ts';
 import { FAV_DEFAULT, emoteGate, favourites, noteEmote, onFavourites } from '../social/favourites.ts';
 import { EMOTE_LABELS, emoteGlyph } from '../social/icons.ts';
@@ -433,7 +433,7 @@ export class ChatPanel {
     if (id === 'table' && !this.table) return [];
     const room = this.rooms[id];
     if (msg.t === 'egg') {
-      this.system(this.active === 'table' ? 'table' : 'floor', `Hello to you too! ${formatMoney(msg.amount)} is in your account.`);
+      this.system(this.active === 'table' ? 'table' : 'floor', `Hello to you too! ${formatFortune(fortune(msg.amount, msg.blocks), 3)} is in your account.`);
       // (said with /msg, which keeps the line up for an answer: that was it)
       if (this.named) this.input.blur();
       this.named = null;

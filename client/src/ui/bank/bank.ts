@@ -67,14 +67,22 @@ function standing(p: Profile, s: BankState | null): Note & { canAsk: boolean } {
   const banked = inBank(p, s);
   const total = p.balance + chips + banked;
   // Over the line without the tables: nothing on any table can change that.
-  if (p.balance + banked >= REFILL_BELOW) return { text: notYet(total, chips, banked), kind: '', canAsk: false };
+  if (p.balance + banked >= REFILL_BELOW) return { text: notYet(fortune(total, p.blocks), chips, banked), kind: '', canAsk: false };
   if (!sure) {
     // The bank asks each table what those chips are worth now, so let the player ask.
     return { text: `${formatMoney(chips)} went onto tables. The bank counts those chips at what they are worth now when you ask.`, kind: '', canAsk: true };
   }
   const add = refillFor(total);
-  if (add === 0) return { text: notYet(total, chips, banked), kind: '', canAsk: false };
+  if (add === 0) return { text: notYet(fortune(total, p.blocks), chips, banked), kind: '', canAsk: false };
   return { text: `You have ${formatMoney(total)} in all. The bank will add ${formatMoney(add)}.`, kind: 'ok', canAsk: true };
+}
+
+/** An amount in the statement: a fortune in words, its every figure on pointing at it. */
+function figure(cls: string, amount: Cents | bigint | null, sign = false): HTMLElement {
+  const text = amount === null ? '' : `${sign && amount > 0 ? '+' : ''}${formatFortune(amount)}`;
+  const e = el('span', `money ${cls}`.trim(), text);
+  if (amount !== null && /[a-z]/.test(text)) e.title = formatMoney(amount, { sign });
+  return e;
 }
 
 const TAKE = `Top up to ${formatMoney(REFILL_TO)}`;
@@ -416,6 +424,8 @@ export function openBank(deps: BankDeps): Closable {
     const render = (p: Profile | null) => {
       if (!p) return;
       bal.value.textContent = formatMoney(wallet(p));
+      // (every figure of it, on two lines where it needs them)
+      bal.tile.classList.toggle('long', bal.value.textContent.length > 22);
       tables.value.textContent = formatMoney(onTables(p).chips);
       loans.value.textContent = String(p.loansTaken);
       where.replaceChildren();
@@ -1054,8 +1064,8 @@ export function openBank(deps: BankDeps): Closable {
           el('span', 'bank-line-date', timeFmt.format(l.at)),
           text,
           el('span', 'bank-line-acct', d.account),
-          el('span', `money bank-line-amt ${amount > 0 ? 'win' : ''}`.trim(), amount === 0 ? '' : formatMoney(amount, { sign: true })),
-          el('span', 'money bank-line-bal', l.cash === 0 && !l.cashBlocks ? '' : formatMoney(fortune(l.balance, l.blocks))),
+          figure(`bank-line-amt ${amount > 0 ? 'win' : ''}`, amount === 0 ? null : amount, true),
+          figure('bank-line-bal', l.cash === 0 && !l.cashBlocks ? null : fortune(l.balance, l.blocks)),
         );
         body.append(row);
       }

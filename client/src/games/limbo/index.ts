@@ -6,7 +6,8 @@
 
 import './limbo.css';
 import type { GameClientModule, TableView } from '../contract.ts';
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { MIN_TARGET, MAX_TARGET, RETURN_HUNDREDTHS, winPayout, targetForChance } from '../../../../shared/src/games/limbo/rules.ts';
 import type { LimboEvent, LimboView } from '../../../../shared/src/games/limbo/engine.ts';
 import { tween, ease } from '../../table/tween.ts';

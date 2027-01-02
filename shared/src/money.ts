@@ -153,7 +153,8 @@ export function formatMoney(amount: Cents | bigint, opts: { sign?: boolean } = {
 }
 
 /** "$1.2K", "$50K", "$1.5M" for tight spaces; exact below $1,000. */
-export function formatCompact(amount: Cents | bigint): string {
+export function formatCompact(amount: Cents | bigint, digits = 1): string {
+  const trim = (n: number) => String(Math.round(n * 10 ** digits) / 10 ** digits);
   const d = Number(amount) / DOLLAR;
   const abs = Math.abs(d);
   if (abs < 1000) return formatMoney(amount);
@@ -171,26 +172,25 @@ const BIG = [['Qa', 'quadrillion'], ['Qi', 'quintillion'], ['Sx', 'sextillion'],
 
 /**
  * A fortune where there is room for a line of figures but not for thirty digits: every cent of it up
- * to a quintillion dollars, and from there "$12.345678 quintillion" (rounded down, so that it never
- * says more than there is).
+ * to a quadrillion dollars, and from there "$12.345678 quadrillion" (to the nearest).
  */
-export function formatFortune(amount: Cents | bigint): string {
-  const n = BigInt(amount);
-  const abs = n < 0n ? -n : n;
-  const quintillion = 10n ** 20n; // in cents
-  if (abs < quintillion) return formatMoney(amount);
-  let unit = quintillion;
-  let i = 1;
-  while (i < BIG.length - 1 && abs >= unit * 1000n) {
+export function formatFortune(amount: Cents | bigint, digits = 6): string {
+  const quadrillion = 10n ** 17n; // in cents
+  const scale = 10n ** BigInt(digits);
+  let n = BigInt(amount);
+  const sign = n < 0n ? '−' : '';
+  if (n < 0n) n = -n;
+  if (n < quadrillion) return formatMoney(amount);
+  let unit = quadrillion;
+  let i = 0;
+  const parts = () => (n * scale + unit / 2n) / unit;
+  while (i < BIG.length - 1 && parts() >= 1000n * scale) {
     unit *= 1000n;
     i++;
   }
-  const rest = String(((abs % unit) * 1_000_000n) / unit).padStart(6, '0').replace(/0+$/, '');
-  return `${n < 0n ? '−' : ''}$${grouped.format(abs / unit)}${rest ? `.${rest}` : ''} ${BIG[i]![1]}`;
-}
-
-function trim(n: number): string {
-  return (Math.round(n * 10) / 10).toString();
+  const all = parts();
+  const rest = String(all % scale).padStart(digits, '0').replace(/0+$/, '');
+  return `${sign}$${grouped.format(all / scale)}${rest ? `.${rest}` : ''} ${BIG[i]![1]}`;
 }
 
 /**

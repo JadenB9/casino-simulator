@@ -5,7 +5,8 @@
 
 import './diamonds.css';
 import type { GameClientModule, TableView } from '../contract.ts';
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { GEMS, GEM_NAMES, HANDS, PATTERNS, PATTERN_NAMES, PAYS, WAYS, matched, type Pattern } from '../../../../shared/src/games/diamonds/rules.ts';
 import type { DiamondsEvent, DiamondsHand, DiamondsView } from '../../../../shared/src/games/diamonds/engine.ts';
 import { wait } from '../../table/tween.ts';

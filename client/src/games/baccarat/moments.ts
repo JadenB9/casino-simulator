@@ -2,7 +2,7 @@
 // so the rule (never for a return at or below the stake) is unit tested: a pair bet that hits
 // (big), or a winning bet on a hand that won with a natural (nice).
 
-import { formatMoney } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import type { Coup, Hand, SeatResult } from '../../../../shared/src/games/baccarat/rules.ts';
 import type { Moment } from '../../table/celebrate.ts';
 

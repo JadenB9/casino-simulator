@@ -9,7 +9,7 @@ import type { GameClientModule, TableView } from '../contract.ts';
 import type { HighCardView } from '../../../../shared/src/games/highcard/engine.ts';
 import type { GameEvent } from '../../../../shared/src/engine.ts';
 import type { Card } from '../../../../shared/src/cards.ts';
-import { formatMoney } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { Felt } from '../../table/felt.ts';
 import { CardMesh, dealCard, CARD_W } from '../../table/cards.ts';
 import { ChipStack } from '../../table/chips.ts';

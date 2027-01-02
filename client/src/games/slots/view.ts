@@ -10,7 +10,8 @@
 
 import * as THREE from 'three';
 import type { TableView, TableViewCtx } from '../contract.ts';
-import { formatCompact, formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import { formatCompact, type Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { MACHINES, isMachineId, type Machine, type MachineId } from '../../../../shared/src/games/slots/machines.ts';
 import { neonSymbolAt } from '../../../../shared/src/games/slots/rules.ts';
 import type { ReelsEvent, ResultEvent, SlotsEvent, SlotsView, SpinEvent } from '../../../../shared/src/games/slots/protocol.ts';

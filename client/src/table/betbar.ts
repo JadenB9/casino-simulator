@@ -6,7 +6,8 @@
 // every table's tray, the wheels' and the dice games' too.
 
 import './betbar.css';
-import { BETTING_CHIPS, formatMoney, type Cents } from '../../../shared/src/money.ts';
+import { BETTING_CHIPS, type Cents } from '../../../shared/src/money.ts';
+import { formatMoney } from './money.ts';
 import { ChipTray, el } from '../ui/kit.ts';
 
 type Handlers = ConstructorParameters<typeof ChipTray>[0];

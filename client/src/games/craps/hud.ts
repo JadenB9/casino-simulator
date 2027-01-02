@@ -4,7 +4,8 @@
 // and what you have on it, and the plaque that tells each roll.
 
 import { el, button } from '../../ui/kit.ts';
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { numberWord, stickCall } from '../../../../shared/src/games/craps/calls.ts';
 import type { PointNumber } from '../../../../shared/src/games/craps/rules.ts';
 import type { CrapsView } from '../../../../shared/src/games/craps/protocol.ts';

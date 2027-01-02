@@ -3,7 +3,8 @@
 // the view from the results the machine showed (the server's own), from the moment you sit until
 // you leave; nothing is sent or stored.
 
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 
 export class SessionLog {
   spins = 0;

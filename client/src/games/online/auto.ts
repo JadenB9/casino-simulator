@@ -10,7 +10,8 @@
 // and leaving. The view wires those up; the driver keeps the count and the clock. Time runs on the
 // render loop (update), so a page in the background never sends anything.
 
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import type { SkipPlan } from '../../../../shared/src/games/skip.ts';
 
 /** What auto stops on besides the chips running short (always). Nulls are off. */

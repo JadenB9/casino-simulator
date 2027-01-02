@@ -6,7 +6,8 @@
 // piece is a real spot on its layout and covers exactly the numbers the call is named for.
 
 import { WHEEL, type Variant, spotByKey, numbersLabel } from '../../../../shared/src/games/roulette/rules.ts';
-import { formatMoney, type BetLimits, type Cents } from '../../../../shared/src/money.ts';
+import type { BetLimits, Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import type { BetInput } from '../../../../shared/src/games/roulette/protocol.ts';
 
 /** One chip (or `units` chips) on one spot of the layout. */

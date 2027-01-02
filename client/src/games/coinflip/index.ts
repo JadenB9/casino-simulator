@@ -10,7 +10,8 @@
 import './coinflip.css';
 import type { GameClientModule, TableView } from '../contract.ts';
 import type { GameEvent } from '../../../../shared/src/engine.ts';
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { MAX_STREAK, streakMult, type Side } from '../../../../shared/src/games/coinflip/rules.ts';
 import type { CoinflipRound, CoinflipView } from '../../../../shared/src/games/coinflip/engine.ts';
 import { tween, ease } from '../../table/tween.ts';

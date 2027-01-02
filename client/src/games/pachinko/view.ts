@@ -12,7 +12,8 @@
 import * as THREE from 'three';
 import type { TableView, TableViewCtx, TableSnapshot } from '../contract.ts';
 import type { GameEvent } from '../../../../shared/src/engine.ts';
-import { formatMoney, type BetLimits, type Cents } from '../../../../shared/src/money.ts';
+import type { BetLimits, Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { BATCH, POCKET_PAYS, JACKPOT_BALLS, ROUNDS, ROUND_BALLS, MAX_CHAIN, PUBLISHED_RTP, isKakuhen, ballValue } from '../../../../shared/src/games/pachinko/rules.ts';
 import type { BallView, LaunchEvent, PachinkoView, MachineData } from '../../../../shared/src/games/pachinko/engine.ts';
 import { el, button, maxButton } from '../../ui/kit.ts';

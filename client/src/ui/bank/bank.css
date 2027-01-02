@@ -135,6 +135,8 @@
 
 /* The cashier's window, on Checking. */
 .bank-stats { margin-bottom: 4px; }
+.bank-stats .stat.long { flex-basis: 100%; min-width: 0; }
+.bank-stats .stat.long .stat-value { white-space: normal; overflow-wrap: anywhere; }
 .bank-jumps { display: flex; flex-wrap: wrap; gap: 6px; }
 .bank-jump { height: 30px; padding: 0 12px; font-size: 13px; }
 .bank-cage { display: grid; gap: 12px; }

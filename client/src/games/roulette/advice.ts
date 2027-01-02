@@ -5,7 +5,8 @@
 
 import { type Spot, type Variant, pocketCount, spotByKey, spotName, spotsOf, pocketLabel } from '../../../../shared/src/games/roulette/rules.ts';
 import type { SeatSettle } from '../../../../shared/src/games/roulette/protocol.ts';
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 
 /** A spot's house edge as an exact fraction: what the house keeps of the pockets, over the pockets. */
 export function spotEdge(v: Variant, spot: Spot): [number, number] {

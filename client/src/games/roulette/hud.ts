@@ -3,7 +3,8 @@
 // Elements, classes and textContent only (the page's CSP blocks inline style attributes).
 
 import { el } from '../../ui/kit.ts';
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { colorOf, pocketLabel, describePocket, type Variant } from '../../../../shared/src/games/roulette/rules.ts';
 import { wheelStats, shares } from './stats.ts';
 import { putTip, uiArea } from '../../ui/area.ts';

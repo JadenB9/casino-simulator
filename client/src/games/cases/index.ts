@@ -6,7 +6,8 @@
 
 import './cases.css';
 import type { GameClientModule, TableView } from '../contract.ts';
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { CASES, CASE_INFO, RARITY_NAMES, WEIGHT, rarityOf, type CaseId } from '../../../../shared/src/games/cases/rules.ts';
 import { QUICK_MS, REEL_MS, type CaseOpen, type CasesEvent, type CasesView } from '../../../../shared/src/games/cases/engine.ts';
 import { el } from '../../ui/kit.ts';

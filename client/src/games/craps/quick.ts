@@ -8,7 +8,8 @@
 import { HARD_PAYS, POINTS, limitKey, betId, type Bet, type PointNumber } from '../../../../shared/src/games/craps/rules.ts';
 import type { BetRequest } from '../../../../shared/src/games/craps/protocol.ts';
 import type { TableConfig } from '../../../../shared/src/engine.ts';
-import { formatMoney, type BetLimits, type Cents } from '../../../../shared/src/money.ts';
+import type { BetLimits, Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 
 export type QuickId = 'across' | 'inside' | 'hardways';
 

@@ -109,7 +109,7 @@ export function openEffects(deps: EffectsDeps): Closable {
       const isArmed = armed?.id === fx.id;
       let when = '';
       // pressed once: what a second press leaves you with, by the button (the note under the list says it in full)
-      if (isArmed && busy === null) when = `Balance after: ${formatMoney(bal - fx.price)}`;
+      if (isArmed && busy === null) when = `Balance after: ${formatFortune(wallet(session.profile) - BigInt(fx.price))}`;
       else if (mine.some((e) => e.at <= now)) when = `Yours is on, ${clockText(Math.max(...mine.map((e) => e.until)) - now)} left`;
       else if (mine.length) when = `Yours starts in ${clockText(Math.min(...mine.map((e) => e.at)) - now)}`;
       else if (booked) when = 'Booked up for now';

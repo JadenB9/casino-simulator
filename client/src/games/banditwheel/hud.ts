@@ -4,7 +4,8 @@
 // textContent only (the page's CSP blocks inline style attributes).
 
 import { el, button } from '../../ui/kit.ts';
-import { formatMoney, type Cents, type ChipSpec } from '../../../../shared/src/money.ts';
+import type { Cents, ChipSpec } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { NUMBERS, type WheelNumber, numberAt } from '../../../../shared/src/games/banditwheel/rules.ts';
 import { chipTrayCanvases } from '../../table/chips.ts';
 import { squareCanvas } from './art.ts';

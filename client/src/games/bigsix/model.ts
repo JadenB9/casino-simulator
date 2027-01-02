@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { boxOutline, tableBody } from '../../table/body.ts';
 import { SPOTS } from '../../../../shared/src/games/bigsix/rules.ts';
 import { tableConfig } from '../../../../shared/src/table-configs.ts';
-import { formatMoney } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import type { TableConfig } from '../../../../shared/src/engine.ts';
 import { repaintable } from '../../table/limit-sign.ts';
 import type { Quality } from '../../render/engine3d.ts';

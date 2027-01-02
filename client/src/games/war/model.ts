@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { glass, plastic } from '../../table/surfaces.ts';
-import { formatMoney } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { DEFAULT_RULES, DECKS } from '../../../../shared/src/games/war/rules.ts';
 import { tableConfig } from '../../../../shared/src/table-configs.ts';
 import type { TableConfig } from '../../../../shared/src/engine.ts';

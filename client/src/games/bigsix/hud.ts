@@ -3,7 +3,8 @@
 // textContent only (the page's CSP blocks inline style attributes).
 
 import { el } from '../../ui/kit.ts';
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { type SymbolId, SPOTS, symbolAt, spotOf, paysLabel, callFor } from '../../../../shared/src/games/bigsix/rules.ts';
 import { badgeCanvas } from './art.ts';
 import { putTip, uiArea } from '../../ui/area.ts';

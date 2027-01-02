@@ -9,7 +9,7 @@ import { tableConfig } from '../../../../shared/src/table-configs.ts';
 import type { TableConfig } from '../../../../shared/src/engine.ts';
 import { boxOutline, tableBody } from '../../table/body.ts';
 import { repaintable } from '../../table/limit-sign.ts';
-import { formatMoney } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import type { Quality } from '../../render/engine3d.ts';
 import { Felt } from '../../table/felt.ts';
 import { layoutOf, zeroRects, XZ, X0, XR, XC, ZT, ZN, ZD, ZE, rowEdge, colEdge, type Rect } from './layout.ts';

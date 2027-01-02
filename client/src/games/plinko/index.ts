@@ -8,7 +8,8 @@
 
 import './plinko.css';
 import type { GameClientModule, TableView } from '../contract.ts';
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { ROWS, RISKS, RISK_NAMES, MULTS, binChance, type Risk, type Rows } from '../../../../shared/src/games/plinko/rules.ts';
 import type { DropEvent, PlinkoView } from '../../../../shared/src/games/plinko/engine.ts';
 import { attractTexture, pcModel, pcPose, PC_FOOTPRINT, PC_SEAT } from '../online/pc.ts';

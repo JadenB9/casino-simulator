@@ -265,7 +265,7 @@ export function openValet(deps: ValetDeps): Closable {
     }
     const short = c.price > balance();
     if (short) return { line: { text: `You're ${formatMoney(c.price - balance())} short. Chips on tables don't count here.`, kind: 'err' }, label: `Buy · ${formatMoney(c.price)}`, enabled: false };
-    return { line: { text: `Balance after: ${formatMoney(purse(c.price))}. It goes straight to your garage.`, kind: '' }, label: `Buy · ${formatMoney(c.price)}`, enabled: true };
+    return { line: { text: `Balance after: ${formatFortune(purse(c.price))}. It goes straight to your garage.`, kind: '' }, label: `Buy · ${formatMoney(c.price)}`, enabled: true };
   };
 
   /** How the picked car drives, as bars against the rest of the line-up, and its length. */

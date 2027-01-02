@@ -5,7 +5,8 @@
 // raise will need. The server checks every bet again, so a stale view only costs a refusal.
 
 import type { TableConfig } from '../../../shared/src/engine.ts';
-import { formatMoney, type BetLimits, type Cents } from '../../../shared/src/money.ts';
+import type { BetLimits, Cents } from '../../../shared/src/money.ts';
+import { formatMoney } from './money.ts';
 import { maxBet, type MaxBet } from '../../../shared/src/limits.ts';
 import type { Spot as RouletteSpot } from '../../../shared/src/games/roulette/rules.ts';
 import { limitKey as baccaratKey, type Spot as BaccaratSpot } from '../../../shared/src/games/baccarat/rules.ts';

@@ -7,7 +7,8 @@
 // go. Auto spins at the bet on the deck until one of its stops says enough, the credits can't
 // cover the bet, the server refuses a spin, or the player does anything at all at the machine.
 
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 
 /** What Auto stops on besides running out of credits (always). Nulls are off. */
 export interface AutoStops {

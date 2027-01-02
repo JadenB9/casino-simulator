@@ -17,7 +17,7 @@
 // only paid at fixed midnights, so how often you look can't compound it; and the fund's next step
 // is decided by the server from a secret, so nobody can know it before it happens.
 
-import { BLOCK, DOLLAR, LOAN_AMOUNT, formatMoney, type Cents } from './money.ts';
+import { BLOCK, DOLLAR, LOAN_AMOUNT, formatFortune, formatMoney, type Cents } from './money.ts';
 
 /** Under this much in all, the bank tops a player up... */
 export const REFILL_BELOW: Cents = 10_000 * DOLLAR;
@@ -30,10 +30,10 @@ export function refillFor(total: Cents): Cents {
 }
 
 /** The cashier's answer to someone at or over the line, with the numbers it counted. */
-export function notYet(total: Cents, onTables: Cents, inBank: Cents = 0): string {
+export function notYet(total: Cents | bigint, onTables: Cents, inBank: Cents = 0): string {
   const parts = [onTables > 0 ? `${formatMoney(onTables)} of it in chips on tables` : '', inBank > 0 ? `${formatMoney(inBank)} in the bank` : ''].filter(Boolean);
   const part = parts.length ? `, ${parts.join(' and ')}` : '';
-  return `You have ${formatMoney(total)} in all${part}. The bank tops you up when that is under ${formatMoney(REFILL_BELOW)}.`;
+  return `You have ${formatFortune(total)} in all${part}. The bank tops you up when that is under ${formatMoney(REFILL_BELOW)}.`;
 }
 
 export const HOUR_MS = 3_600_000;

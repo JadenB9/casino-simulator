@@ -12,7 +12,8 @@ import type { TableView, TableViewCtx, TableSnapshot, SeatMsg, MembersMsg } from
 import type { GameEvent, TableConfig } from '../../../../shared/src/engine.ts';
 import type { Member } from '../../../../shared/src/protocol.ts';
 import type { Card } from '../../../../shared/src/cards.ts';
-import { type Cents, formatMoney } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import type { BaccaratEvent, BaccaratView, ShoeView } from '../../../../shared/src/games/baccarat/protocol.ts';
 import {
   type Bets, type Coup, type Hand, type Spot, SPOTS, SPOT_NAMES, betTotal, handTotal, seatNumber,

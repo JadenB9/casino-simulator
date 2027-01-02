@@ -3,6 +3,7 @@
 // Durable Object with headers only it can set.
 
 import { CLOSE, PROTOCOL_VERSION, type CreateTableResponse, type HomeTableResponse, type JoinByPinResponse, type LoanResponse, type LoginResponse, type MeResponse, type StatsResponse, type TicketResponse } from '../../shared/src/protocol.ts';
+import { fortune } from '../../shared/src/money.ts';
 import { isValidName } from '../../shared/src/names.ts';
 import { PASSWORD_MAX, PASSWORD_MIN, isValidPassword } from '../../shared/src/password.ts';
 import { parseLook, lookFromJson } from '../../shared/src/look.ts';
@@ -201,7 +202,7 @@ async function handleApi(request: Request, env: Env, route: string, cors: Record
       // A buy-in or cash-out landed between the count and the loan: the count is stale.
       if (profile.inPlay !== counted.inPlay) return fail(409, 'BUSY', STILL_MOVING, cors);
       const inBank = await refillCounted(env.DB, claims.a, fundPrice, now);
-      return fail(409, 'NOT_ELIGIBLE', notYet(profile.balance + counted.chips + inBank, counted.chips, inBank), cors, {
+      return fail(409, 'NOT_ELIGIBLE', notYet(fortune(profile.balance + counted.chips + inBank, profile.blocks), counted.chips, inBank), cors, {
         balance: profile.balance,
         inPlay: profile.inPlay,
       });

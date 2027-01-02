@@ -13,7 +13,8 @@
 import './climb.css';
 import type { GameClientModule, TableView, TableViewCtx } from '../contract.ts';
 import type { GameEvent, GameId } from '../../../../shared/src/engine.ts';
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import type { ClimbOpts, ClimbResult, ClimbView } from '../../../../shared/src/games/climb.ts';
 import { attractTexture, pcModel, pcPose, PC_FOOTPRINT, PC_SEAT } from './pc.ts';
 import { SegChoice, NumberField, actionButton, labelled, InfoList, OutcomePop, siteTone, shortTone, multText, payOf, pctText, EXACT_RETURN, type FlatBoard } from './screen.ts';

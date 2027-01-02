@@ -10,7 +10,8 @@
 
 import * as THREE from 'three';
 import type { TableView, TableViewCtx } from '../contract.ts';
-import { formatCompact, formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import { formatCompact, type Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { LINEUP } from '../../../../shared/src/games/slots/lineup.ts';
 import { DIAMONDS } from '../../../../shared/src/games/slots/diamonds.ts';
 import { GOLDRUSH } from '../../../../shared/src/games/slots/goldrush.ts';

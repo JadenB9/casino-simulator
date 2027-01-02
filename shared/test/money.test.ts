@@ -44,12 +44,18 @@ describe('money', () => {
     // the last digits are right where a number's would not be
     expect(formatMoney(9_007_199_254_740_993n)).toBe('$90,071,992,547,409.93');
     expect(formatFortune(5_000_000)).toBe('$50,000');
-    expect(formatFortune(99_999_999_999_999_999_999n)).toBe('$999,999,999,999,999,999.99');
+    expect(formatFortune(99_999_999_999_999_999n)).toBe('$999,999,999,999,999.99');
+    expect(formatFortune(-(10n ** 17n))).toBe('−$1 quadrillion');
+    expect(formatFortune(99_999_999_000_000_000_000n)).toBe('$999.99999 quadrillion');
     expect(formatFortune(10n ** 20n)).toBe('$1 quintillion');
     expect(formatFortune(n)).toBe('$123.456789 septillion');
     expect(formatFortune(fortune(0, MOST_BLOCKS))).toBe('$90 octillion');
-    // never more than there is
-    expect(formatFortune(10n ** 23n - 1n)).toBe('$999.999999 quintillion');
+    // the nearest
+    expect(formatFortune(10n ** 23n - 1n)).toBe('$1 sextillion');
+    expect(formatFortune(fortune(0, MOST_BLOCKS) - 1n)).toBe('$90 octillion');
+    // (shorter where a number runs)
+    expect(formatFortune(n, 2)).toBe('$123.46 septillion');
+    expect(formatCompact(123_456_789_012_345, 3)).toBe('$1.235T');
     expect(formatCompact(fortune(0, 1_250))).toBe('$12.5Qa');
     expect(formatCompact(fortune(0, MOST_BLOCKS))).toBe('$90Oc');
   });

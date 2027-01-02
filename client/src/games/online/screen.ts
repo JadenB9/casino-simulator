@@ -20,7 +20,8 @@
 
 import * as THREE from 'three';
 import './online.css';
-import { DOLLAR, formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import { DOLLAR, type Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { el } from '../../ui/kit.ts';
 import { bestSpace, fitOf, measureChrome, wanders, type Rect } from '../../table/fit.ts';
 import { session } from '../../app/session.ts';

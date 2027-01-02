@@ -5,7 +5,8 @@
 // off your stack once the table has taken them, and the dealer thanks whoever tipped.
 
 import './tip.css';
-import { formatMoney, type Cents } from '../../../shared/src/money.ts';
+import type { Cents } from '../../../shared/src/money.ts';
+import { formatMoney } from './money.ts';
 import { el } from '../ui/kit.ts';
 import { isTyping, overlayCount } from '../ui/keyboard.ts';
 

@@ -6,7 +6,8 @@
 // as the engine's `raise.to`.
 
 import { el } from '../../ui/kit.ts';
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import type { Card } from '../../../../shared/src/cards.ts';
 import { cardText } from '../../../../shared/src/games/holdem/eval.ts';
 import type { HoldemAction, HoldemLegalView } from '../../../../shared/src/games/holdem/protocol.ts';

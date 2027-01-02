@@ -9,7 +9,7 @@
 // where a flat one would leave each number too small a target for a finger.
 
 import { el, button } from '../../ui/kit.ts';
-import { formatMoney } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { WHEEL, type Variant, colorOf, pocketLabel } from '../../../../shared/src/games/roulette/rules.ts';
 import { callsFor, type CallId } from './calls.ts';
 import { SLOTS, layoutTotal, type Layout } from './favourites.ts';

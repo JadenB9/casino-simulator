@@ -5,7 +5,8 @@
 // on the card with what it paid.
 
 import { el } from '../../ui/kit.ts';
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { LETTERS, FREE, LINES, CORNERS, CELLS, PATTERN_NAMES, toGo, type Pattern } from '../../../../shared/src/games/bingo/rules.ts';
 import type { CardView } from '../../../../shared/src/games/bingo/protocol.ts';
 import { multText } from './art.ts';

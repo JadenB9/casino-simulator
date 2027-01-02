@@ -2,7 +2,7 @@
 // (never for a return at or below what was risked) is unit tested.
 
 import type { Card } from '../../../../shared/src/cards.ts';
-import { formatMoney } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import {
   type Paytable,
   type Settlement,

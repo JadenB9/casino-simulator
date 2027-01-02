@@ -122,7 +122,8 @@ function roller(target: HTMLElement): (to: bigint) => void {
   let raf = 0;
   let flash = 0;
   const say = (v: bigint) => {
-    target.textContent = formatFortune(v);
+    // (few decimals: it runs, and the bar's width with it)
+    target.textContent = formatFortune(v, 3);
   };
   return (to) => {
     cancelAnimationFrame(raf);

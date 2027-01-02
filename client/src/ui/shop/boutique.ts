@@ -532,7 +532,7 @@ export function openShop(deps: ShopDeps): Closable {
     const cover = inVault(e) ? ` Your balance covers ${coverText(balance() / e.price)} of it.` : " Chips on tables don't count here.";
     const money = short
       ? { text: `You're ${formatMoney(e.price - balance())} short.${cover}`, kind: 'err' as const }
-      : { text: `Balance after: ${formatMoney(purse(e.price))}.`, kind: '' as const };
+      : { text: `Balance after: ${formatFortune(purse(e.price))}.`, kind: '' as const };
     if (owned === null && !e.fx) return { line: { text: 'Checking what you own.', kind: '' }, label: 'Buy', enabled: false };
     if (e.fx) {
       const wait = fxWait(e);

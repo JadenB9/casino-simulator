@@ -17,7 +17,7 @@ export function helloMoney(root: HTMLElement, amount: bigint, sfx?: { play(name:
   up?.remove();
   const words = (up = el('div', 'celebrate panel tier-huge'));
   words.setAttribute('role', 'status');
-  words.append(el('div', 'celebrate-title', 'Hello!'), el('div', 'celebrate-sub', `${formatFortune(amount)} is yours. Spend it badly.`));
+  words.append(el('div', 'celebrate-title', 'Hello!'), el('div', 'celebrate-sub', `${formatFortune(amount, 3)} is yours. Spend it badly.`));
   root.append(words);
   for (let i = 0; i < 6; i++) setTimeout(() => sfx?.play(i % 2 ? 'chips-stack' : 'chips-collide', { volume: 0.7 }), i * 170);
   setTimeout(() => words.classList.add('out'), HOLD_MS);

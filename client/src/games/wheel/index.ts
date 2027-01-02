@@ -6,7 +6,8 @@
 
 import './wheel.css';
 import type { GameClientModule, TableView } from '../contract.ts';
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { RISKS, RISK_NAMES, SEGMENTS, WHEELS, wheelTable, type Risk, type Segments } from '../../../../shared/src/games/wheel/rules.ts';
 import { SPIN_MS, type WheelEvent, type WheelSpin, type WheelView } from '../../../../shared/src/games/wheel/engine.ts';
 import { el } from '../../ui/kit.ts';

@@ -9,7 +9,7 @@ import { glass, plastic } from '../../table/surfaces.ts';
 import type { Quality } from '../../render/engine3d.ts';
 import { moonOutline, tableBody } from '../../table/body.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { formatMoney } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { dealingShoe, trayOf } from '../../table/fittings.ts';
 import { tableConfig } from '../../../../shared/src/table-configs.ts';
 import type { TableConfig } from '../../../../shared/src/engine.ts';
