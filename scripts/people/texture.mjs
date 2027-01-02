@@ -7,6 +7,7 @@
 // photographed whatever the colour.
 
 import { createRequire } from 'node:module';
+import { EYE, IRIS, eyeAt } from './face.mjs';
 import { LIN, blur, lum, nearest, raster, toLinear, toSrgb } from './raster.mjs';
 
 const sharp = createRequire(import.meta.url)('sharp');
@@ -195,6 +196,26 @@ export async function bodyTextures(recipe, part, isl, avatar, size, paintOver = 
 // --- heads -----------------------------------------------------------------------------------------
 
 const CELL = 8;
+/** How far inside an outline a point is (outside: negative), on the map. */
+function within(line, x, y) {
+  let inside = false;
+  let d = 1;
+  for (let i = 0, j = line.length - 1; i < line.length; j = i++) {
+    const [ax, ay] = line[j];
+    const [bx, by] = line[i];
+    if (ay > y !== by > y && x < ax + ((y - ay) / (by - ay)) * (bx - ax)) inside = !inside;
+    const l = (bx - ax) ** 2 + (by - ay) ** 2;
+    const k = l ? Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / l)) : 0;
+    d = Math.min(d, Math.hypot(x - ax - k * (bx - ax), y - ay - k * (by - ay)));
+  }
+  return inside ? d : -d;
+}
+/** How much redder cheeks, nose and ears are than the rest of a face. */
+const BLUSH = 0.09;
+/** An eye's share of the sheet, over its share of the avatar's: it is what one looks at. */
+const EYE_SCALE = 1.7;
+/** And a lash's over its share of the cards': each hair of it is there or not, texel by texel. */
+const LASH_SCALE = 1.35;
 
 /** A line given by points [x, y] in x order, at x. */
 function lineAt(points, x) {
@@ -280,7 +301,7 @@ function grouped(p, isl) {
 /**
  * A head's three images: its face, eyes and hair repacked with its hair cards onto one sheet, the
  * colour's alpha being the cards' cut-out. `head` and `cards` are parts (cards may be null); their
- * uvs are moved to the new sheet. Mask: red skin, green hair.
+ * uvs are moved to the new sheet. Mask: red skin, green hair, blue an eye (all of it its iris, half its white).
  */
 export async function headTextures(recipe, head, headIsl, cards, cardIsl, avatar, size) {
   const src = { color: avatar.texture('head', 'color'), normal: avatar.texture('head', 'normal'), gloss: avatar.texture('head', 'specular'), cards: cards ? avatar.texture('opacity', 'color') : null };
@@ -297,7 +318,7 @@ export async function headTextures(recipe, head, headIsl, cards, cardIsl, avatar
   const kinds = groups.map((tris) => {
     if (tris.length > 1500) return 'face';
     const [x, y] = centre(head, tris);
-    if (Math.abs(x - 0.264) < 0.02 && Math.abs(y - 0.933) < 0.02) return 'eye';
+    if (Math.abs(x - EYE.x) < 0.02 && Math.abs(y - EYE.y) < 0.02) return 'eye';
     return 'extra';
   });
   const cardGroups = cards ? grouped(cards, cardIsl) : [];
@@ -315,14 +336,14 @@ export async function headTextures(recipe, head, headIsl, cards, cardIsl, avatar
       }
     }
     const [ex, ey, ez] = recipe.eye;
-    if (lo[0] > ex - 0.028 && hi[0] < ex + 0.034 && lo[1] > ey - 0.022 && hi[1] < ey + 0.022 && lo[2] > ez - 0.02) return true;
-    return lo[0] > 0.05 && hi[1] < ey - 0.03 && hi[0] - lo[0] < 0.035 && hi[1] - lo[1] < 0.06 && hi[2] - lo[2] < 0.045 && lo[1] > ey - 0.12 && !recipe.noRings;
+    if (lo[0] > ex - 0.028 && hi[0] < ex + 0.034 && lo[1] > ey - 0.022 && hi[1] < ey + 0.022 && lo[2] > ez - 0.02) return 'lash';
+    return lo[0] > 0.05 && hi[1] < ey - 0.03 && hi[0] - lo[0] < 0.035 && hi[1] - lo[1] < (recipe.hoops ?? 0.06) && hi[2] - lo[2] < (recipe.hoops ?? 0.045) && lo[1] > ey - 0.12 - (recipe.hoops ?? 0);
   });
   let charts = null;
   for (const [face, extra, card] of [[1, 0.8, 0.62], [1, 0.7, 0.55], [0.98, 0.62, 0.5], [0.96, 0.55, 0.45], [0.94, 0.5, 0.4], [0.92, 0.45, 0.36], [0.9, 0.4, 0.32], [0.86, 0.4, 0.3]]) {
     const all = [
-      ...groups.map((tris, i) => ({ part: head, kind: kinds[i], ...chartOf(head, tris, kinds[i] === 'face' ? face : kinds[i] === 'eye' ? 0.9 : extra, size) })),
-      ...cardGroups.map((tris, i) => ({ part: cards, kind: own[i] ? 'own' : 'card', ...chartOf(cards, tris, card, size) })),
+      ...groups.map((tris, i) => ({ part: head, kind: kinds[i], ...chartOf(head, tris, kinds[i] === 'face' ? face : kinds[i] === 'eye' ? EYE_SCALE : extra, size) })),
+      ...cardGroups.map((tris, i) => ({ part: cards, kind: own[i] ? 'own' : 'card', ...chartOf(cards, tris, own[i] === 'lash' ? LASH_SCALE : card, size) })),
     ].sort((a, b) => b.cells.length - a.cells.length);
     if (pack(all, size)) {
       charts = all;
@@ -360,7 +381,8 @@ export async function headTextures(recipe, head, headIsl, cards, cardIsl, avatar
           for (let e = 0; e < 3; e++) col[i * 4 + e] = C.data[j * C.ch + e];
           // (fine strands thin out as the sheet shrinks: fatten them a little)
           col[i * 4 + 3] = card ? Math.min(255, C.data[j * C.ch + 3] * 1.45) : 255;
-          for (let e = 0; e < 3; e++) nor[i * 3 + e] = N ? N.data[j * N.ch + e] : e === 2 ? 255 : 128;
+          // (an eye is round and wet: the relief drawn on the scans' would break its glint)
+          for (let e = 0; e < 3; e++) nor[i * 3 + e] = N && code !== 2 ? N.data[j * N.ch + e] : e === 2 ? 255 : 128;
           glo[i] = G ? lum(G.data[j * G.ch], G.data[j * G.ch + 1], G.data[j * G.ch + 2]) / 255 : 0.2;
           kindAt[i] = code;
           home[i * 2] = sx / s;
@@ -431,8 +453,13 @@ export async function headTextures(recipe, head, headIsl, cards, cardIsl, avatar
     // the features (brows, eyes, lips, beard) stay part of the skin's detail, and so does the neck
     const feature = Math.max(step(0.205, 0.235, y) * (1 - step(0.125, 0.155, side)), step(0.25, 0.3, y) * (1 - step(0.14, 0.17, side)), step(0.36, 0.44, y) * (1 - step(0.24, 0.28, side)), step(0.5, 0.56, y));
     // the ear's own shadows
-    const ear = (1 - step(0.8, 1.05, Math.hypot((side - 0.255) / 0.05, (y - 0.345) / 0.08)));
-    h *= 1 - feature;
+    let ear = (1 - step(0.8, 1.05, Math.hypot((side - 0.255) / 0.05, (y - 0.345) / 0.08)));
+    // (under a fringe and hanging hair none of that shows: what is dark there is hair)
+    const shown = recipe.open ? step(-0.008, 0.008, within(recipe.open, x, y)) : 1;
+    ear *= shown;
+    h *= 1 - feature * shown;
+    // (a strand in the light is as fair as a forehead: above here it is hair all the same)
+    if (recipe.crown) h = Math.max(h, 1 - step(recipe.crown - 0.012, recipe.crown + 0.012, y));
     // (the hair over an ear is darker than any shadow in it)
     h = h * (1 - ear) + ear * (recipe.hairline ? 0 : step(0.82, 0.95, soft[i]) * (1 - step(0.31, 0.35, y)));
     hair[i] = h;
@@ -459,7 +486,13 @@ export async function headTextures(recipe, head, headIsl, cards, cardIsl, avatar
     for (let i = 0; i < n; i += 2) if (on(i)) for (let e = 0; e < 3; e++) v[e].push(LIN[col[i * 4 + e]]);
     return v;
   };
-  const skinMean = skin.map((x) => LIN[Math.round(x)]);
+  // (the cheeks are a face's rosiest place: measured by them alone, the rest of it came out grey)
+  const plainSkin = pick([[0.43, 0.3, 0.47, 0.335], [0.53, 0.3, 0.57, 0.335], [0.46, 0.43, 0.54, 0.455], [0.48, 0.25, 0.52, 0.3]]);
+  const skinMean = skin.map((x, e) => LIN[Math.round(x)] * 0.35 + LIN[Math.round(plainSkin[e])] * 0.65);
+  const rosy = (x, y) => {
+    const side = Math.abs(x - 0.5);
+    return Math.max(Math.exp(-(((side - 0.1) / 0.045) ** 2) - ((y - 0.335) / 0.035) ** 2), 0.7 * Math.exp(-((side / 0.022) ** 2) - ((y - 0.338) / 0.02) ** 2), 0.8 * Math.exp(-(((side - 0.255) / 0.035) ** 2) - ((y - 0.345) / 0.06) ** 2));
+  };
   const hv = avg((i) => solid[i] && hair[i] > 0.95);
   const hairMean = hv.map((x) => (x.length ? x.reduce((a, b) => a + b, 0) / x.length : 0.03));
   const img = Buffer.alloc(n * 4);
@@ -471,14 +504,23 @@ export async function headTextures(recipe, head, headIsl, cards, cardIsl, avatar
     const g = LIN[col[i * 4 + 1]];
     const l = LIN[col[i * 4 + 2]];
     img[i * 4 + 3] = col[i * 4 + 3];
-    if (kindAt[i] === 2 || kindAt[i] === 5) {
-      // (the white of an eye is no lighter than the skin round it, and in the lids' shade)
-      const shade = kindAt[i] === 2 ? 1 - 0.45 * step(0.08, 0.5, lum(r, g, l)) : 1;
-      [r, g, l].forEach((x, e) => (img[i * 4 + e] = toSrgb(x * shade)));
+    if (kindAt[i] === 2) {
+      const iris = eyeAt(home[i * 2], home[i * 2 + 1], IRIS[recipe.eyes ?? 'brown'], a);
+      for (let e = 0; e < 3; e++) img[i * 4 + e] = toSrgb(a[e]);
+      mask[i * 3 + 2] = Math.round(128 + 127 * iris);
+      continue;
+    }
+    if (kindAt[i] === 5) {
+      [r, g, l].forEach((x, e) => (img[i * 4 + e] = toSrgb(x)));
       continue;
     }
     const h = hair[i];
     detail(r, g, l, skinMean, 0.85, a);
+    if (kindAt[i] === 1) {
+      const blood = BLUSH * rosy(home[i * 2], home[i * 2 + 1]);
+      a[1] *= 1 - blood;
+      a[2] *= 1 - blood * 0.9;
+    }
     detail(r, g, l, hairMean, 0.3, b);
     const inner = kindAt[i] === 1 ? step(0.72, 0.95, deep[i]) : 1;
     // (hair thins out into the shade of its own roots)
@@ -492,7 +534,7 @@ export async function headTextures(recipe, head, headIsl, cards, cardIsl, avatar
     mask[i * 3 + 1] = Math.round(h * 255);
   }
   const relieved = relief({ ch: 3, data: nor }, null, (i) => {
-    if (kindAt[i] === 2) return 0.07;
+    if (kindAt[i] === 2) return 0.16;
     const s = glo[i];
     return (ROUGH[REGION.skin] * (1 - 0.4 * s)) * (1 - hair[i]) + 0.55 * hair[i];
   }, size, 1);
@@ -500,7 +542,14 @@ export async function headTextures(recipe, head, headIsl, cards, cardIsl, avatar
     const i = Math.min(size - 1, Math.floor(v * size)) * size + Math.min(size - 1, Math.floor(u * size));
     return kindAt[i] === 2 ? KIND.eye : kindAt[i] === 5 ? KIND.lash : kindAt[i] >= 3 ? KIND.locks : hair[i] > 0.5 ? KIND.hair : KIND.skin;
   };
-  return { size, color: img, normal: relieved, mask, kindAt: kindOf };
+  const lash = new Uint8Array(cards ? cards.n / 3 : 0);
+  cardGroups.forEach((tris, i) => own[i] && tris.forEach((t) => (lash[t] = 1)));
+  // the darkest place on the sheet: the middle of a pupil
+  let dark = null;
+  for (let i = 0; i < n && !dark; i++) if (kindAt[i] === 2 && Math.hypot(home[i * 2] - EYE.x, home[i * 2 + 1] - EYE.y) < EYE.r * 0.06) dark = [((i % size) + 0.5) / size, (Math.floor(i / size) + 0.5) / size];
+  const ball = new Uint8Array(head.n / 3);
+  groups.forEach((tris, i) => kinds[i] === 'eye' && tris.forEach((t) => (ball[t] = 1)));
+  return { size, color: img, normal: relieved, mask, kindAt: kindOf, lash, ball, dark };
 }
 
 /** The images as WebP, the mask at half size without loss (its colours are codes); `relief`: the normals' size (0 for none). */

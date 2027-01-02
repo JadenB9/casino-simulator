@@ -14,13 +14,13 @@ export type UniformId = 'vest' | 'blazer';
 /** The heads, per body: the players' five or three first, then the ones only staff and guests wear. */
 export const HEADS: Record<Body, readonly string[]> = {
   m: ['suit', 'casual', 'hoodie', 'punk', 'beach', 'bald', 'fade', 'crop', 'wave', 'beard'],
-  f: ['dress', 'smart', 'punk', 'tail', 'long', 'updo', 'bun'],
+  f: ['dress', 'smart', 'punk', 'tail', 'long', 'updo', 'bob'],
 };
 
 /** The faces the staff are dealt, per body. */
 export const STAFF_FACES: Record<Body, readonly string[]> = {
   m: ['crop', 'beard', 'suit', 'fade', 'wave', 'bald', 'casual'],
-  f: ['bun', 'smart', 'tail', 'updo', 'long'],
+  f: ['bob', 'smart', 'tail', 'updo', 'long'],
 };
 
 /** The Look.outfit that dresses a character in a uniform, with the `face`th of the staff's faces. */

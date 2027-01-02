@@ -74,17 +74,21 @@ export function weld(parts, kindAt = () => 0) {
   return { count: seen.size, ranges, kind: Uint8Array.from(v.kind), pos: Int16Array.from(v.pos), nor: Int8Array.from(v.nor), uv: Uint16Array.from(v.uv), joint: Uint8Array.from(v.joint), weight: Uint8Array.from(v.weight), index: Uint32Array.from(tris) };
 }
 
-/** Fewer triangles over the same vertices, about `share` of them. */
-export function lighter(m, share, error = 0.02, [from, to] = [0, m.index.length]) {
+/**
+ * Fewer triangles over the same vertices, about `share` of them. `keep(x, y, z)` says which of them
+ * (at rest, metres) stay as they are.
+ */
+export function lighter(m, share, error = 0.02, [from, to] = [0, m.index.length], keep = null) {
   const pos = Float32Array.from(m.pos, (x) => (x / 32767) * REACH);
   const attr = new Float32Array(m.count * 5);
   for (let i = 0; i < m.count; i++) {
     for (let e = 0; e < 3; e++) attr[i * 5 + e] = m.nor[i * 3 + e] / 127;
     for (let e = 0; e < 2; e++) attr[i * 5 + 3 + e] = m.uv[i * 2 + e] / 65535;
   }
+  const lock = keep && Uint8Array.from({ length: m.count }, (_, i) => (keep(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]) ? 1 : 0));
   const all = m.index.slice(from, to);
   const target = Math.floor((all.length * share) / 3) * 3;
-  const [index] = MeshoptSimplifier.simplifyWithAttributes(all, pos, 3, attr, 5, [0.25, 0.25, 0.25, 1, 1], null, target, error);
+  const [index] = MeshoptSimplifier.simplifyWithAttributes(all, pos, 3, attr, 5, [0.25, 0.25, 0.25, 1, 1], lock, target, error);
   return index;
 }
 
@@ -155,6 +159,35 @@ export async function writeRig(local, clips) {
     }
   }
   return Buffer.from(await io.writeBinary(doc));
+}
+
+/**
+ * The dark inside a mouth, a strip behind the lips (`line`: points along where they meet): the head is
+ * hollow, and a white collar behind the neck showed through at the corners. It lies behind what a
+ * grill puts there, and reaches as far down as the lips part over one.
+ */
+export function lining(line, head) {
+  const g = new THREE.BufferGeometry();
+  const mid = line[(line.length - 1) / 2];
+  const at = line.map(([x, y, z], i) => {
+    const in01 = 1 - Math.abs(i / (line.length - 1) - 0.5) * 2;
+    const at = mid[0] + (x - mid[0]) * 1.1;
+    const tall = 0.004 + 0.0065 * in01;
+    // (behind the skin all the way up and down it, wherever the lips curve back to)
+    const low = tall + 0.0075;
+    const ups = [-low - 0.001, -low * 0.66, -low * 0.33, 0, tall * 0.65, tall * 1.3];
+    const skin = ups.flatMap((up) => [-0.002, 0, 0.002].map((d) => frontAt([head], at + d, y + up))).filter((d) => d > mid[2] - 0.05);
+    return [at, y, Math.min(z, mid[2], ...skin) - 0.0022 - 0.02 * Math.min(1, in01 * 2), tall, low];
+  });
+  const pos = [];
+  for (let i = 1; i < at.length; i++) {
+    const [a, b] = at[i - 1][0] < at[i][0] ? [at[i - 1], at[i]] : [at[i], at[i - 1]];
+    const p = (q, s) => [q[0], q[1] + (s > 0 ? q[3] : -q[4]), q[2]];
+    pos.push(...p(a, -1), ...p(b, -1), ...p(b, 1), ...p(a, -1), ...p(b, 1), ...p(a, 1));
+  }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: pos.length }, (_, i) => (i % 3 === 1 ? -1 : 0)), 3));
+  return g;
 }
 
 /** A few triangles of our own as a part, all following one bone, every corner on one texel. */

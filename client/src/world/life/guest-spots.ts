@@ -54,7 +54,7 @@ export interface Stroll {
 type Dress = 'suit' | 'casual' | 'hoodie' | 'beach' | 'dress' | 'smart';
 const BODY: Record<Dress, Body> = { suit: 'm', casual: 'm', hoodie: 'm', beach: 'm', dress: 'f', smart: 'f' };
 /** Only heads the staff wear already, so a guest costs no new face to fetch. */
-const FACES: Record<Body, readonly string[]> = { m: ['wave', 'beard', 'crop', 'casual', 'fade', 'suit', 'bald'], f: ['long', 'tail', 'updo', 'smart', 'bun'] };
+const FACES: Record<Body, readonly string[]> = { m: ['wave', 'beard', 'crop', 'casual', 'fade', 'suit', 'bald'], f: ['long', 'tail', 'updo', 'smart', 'bob'] };
 const HAIR: Record<'fair' | 'dark', readonly string[]> = {
   fair: ['#2b1d14', '#6b4226', '#8f6a3e', '#1b1512', '#b89660', '#7a3b22', '#8c8a86'],
   dark: ['#0e0c0b', '#1b1512', '#2b1d14', '#6f6c68'],

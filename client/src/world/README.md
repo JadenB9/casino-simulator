@@ -119,6 +119,13 @@ sent. `pieces.ts` loads and merges the two into one skinned mesh of two groups (
 skin, hair, top, bottom or shoes, and the Look's colours multiply it. `Patch`es add cloth, gloss or
 gold to those materials. `far.ts` draws people far off as instanced stand-ins, one mesh per piece.
 
+The avatars were scanned blank. `scripts/people/face.mjs` gives a face its expression by moving its own
+face bones (`REST`, and `face` per head in recipes.mjs), makes the eyeballs round, and holds the eye
+colours; texture.mjs paints the eyes and measures the skin; mesh.mjs closes the mouth with a dark
+lining and keeps a face out of the thinning for Low. In the game `lookPose` and `detail` in
+characters.ts turn head and eyes to what somebody looks at, and blink. Look at every head up close, in
+any light, with `node scripts/e2e/faces-look.mjs` after touching any of it.
+
 ### Wearables
 `wearables.ts` puts the boutique's pieces on any character the factory makes, from the look:
 chains fitted to each outfit's neck and chest, grills, watches, aviators and hats skinned to

@@ -80,7 +80,8 @@ describe('the four new online games on the table host', () => {
     let stack = 50_000;
     let rounds = 0;
     let replayed = false;
-    for (let i = 0; i < 30 && rounds < 6; i++) {
+    // (until a first call was right, too: six wrong in a row is one run in 64)
+    for (let i = 0; i < 30 && (rounds < 6 || !replayed); i++) {
       c.msgs.length = 0;
       c.send({ t: 'act', aid: `bet${i}`, a: { type: 'bet', amount: 1_000, side: i % 2 ? 'heads' : 'tails' } });
       let ev = await events(c, 'flip');

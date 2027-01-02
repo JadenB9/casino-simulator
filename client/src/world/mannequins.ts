@@ -42,7 +42,7 @@ const gloss: Patch = {
 const GLOSS = { body: gloss, head: gloss };
 
 /** The heads that read as a form's: no hair, or hair close enough to be moulded on. */
-const HEAD = { m: 'bald', f: 'bun' } as const;
+const HEAD = { m: 'bald', f: 'tail' } as const;
 
 export class Mannequins {
   readonly group = new THREE.Group();

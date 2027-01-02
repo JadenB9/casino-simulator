@@ -394,6 +394,14 @@ export class Person implements Character {
   /** Where the head looks (world space), and the eased yaw/pitch it has got to. */
   private gaze: THREE.Vector3 | null = null;
   private readonly aim = { yaw: 0, pitch: 0 };
+  /**
+   * From the face's own directions (x to its left, y up, z ahead) to the head bone's, which lies on its
+   * side in these rigs, and back: the eyes and lids hang on that bone, so a turn of theirs goes over it.
+   */
+  private readonly faceIn = new THREE.Quaternion();
+  private readonly faceOut = new THREE.Quaternion();
+  /** How much it is looking at something (0-1, eased): an idle's own turns of the head give way to that. */
+  private looking = 0;
   /** Where it would like to look, before the head has eased there: the eyes go first. */
   private readonly want = { yaw: 0, pitch: 0 };
   /** The eyes' clock, when they next dart and the lids next close, and where they have darted. */
@@ -1851,13 +1859,15 @@ export class Person implements Character {
   private lookPose(dt: number): void {
     let yaw = 0;
     let pitch = 0;
+    let seen = false;
     if (this.gaze) {
       const p = this.root.worldToLocal(_v.copy(this.gaze));
       const flat = Math.hypot(p.x, p.z);
       yaw = Math.atan2(p.x, p.z);
       pitch = Math.atan2((this.template?.eyeY ?? EYE_Y) * (this.model?.scale.y ?? 1) - p.y, flat);
       // nobody turns their head right round: past this, look ahead again
-      if (Math.abs(yaw) > LOOK_GIVE_UP || flat < 0.2) yaw = pitch = 0;
+      seen = Math.abs(yaw) <= LOOK_GIVE_UP && flat >= 0.2;
+      if (!seen) yaw = pitch = 0;
       yaw = THREE.MathUtils.clamp(yaw, -LOOK_YAW, LOOK_YAW);
       pitch = THREE.MathUtils.clamp(pitch, -0.3, 0.6);
     }
@@ -1866,9 +1876,18 @@ export class Person implements Character {
     const k = 1 - Math.exp(-dt * 3.2);
     this.aim.yaw += (yaw - this.aim.yaw) * k;
     this.aim.pitch += (pitch - this.aim.pitch) * k;
-    if (Math.abs(this.aim.yaw) + Math.abs(this.aim.pitch) < 1e-4) return;
-    this.turn('neck', [this.aim.pitch * 0.35, this.aim.yaw * 0.4, 0]);
-    this.turn('head', [this.aim.pitch * 0.65, this.aim.yaw * 0.6, 0]);
+    this.looking += ((seen ? 1 : 0) - this.looking) * k;
+    if (this.looking < 0.002) this.looking = 0;
+    let { yaw: y, pitch: x } = this.aim;
+    if (this.looking > 0 && this.bones.head) {
+      // (which way the clip has the face by itself: most of that comes off, or it looks past them)
+      const f = _w.set(0, 0, 1).applyQuaternion(this.faceIn).applyQuaternion(spin(this.bones.head, _qd));
+      y -= THREE.MathUtils.clamp(Math.atan2(f.x, f.z), -0.9, 0.9) * 0.75 * this.looking;
+      x -= THREE.MathUtils.clamp(Math.atan2(-f.y, Math.hypot(f.x, f.z)), -0.4, 0.4) * 0.5 * this.looking;
+    }
+    if (Math.abs(y) + Math.abs(x) < 1e-4) return;
+    this.turn('neck', [x * 0.35, y * 0.4, 0]);
+    this.turn('head', [x * 0.65, y * 0.6, 0]);
   }
 
   /**
@@ -1896,17 +1915,29 @@ export class Person implements Character {
     if (this.eyeT > this.blinkAt + BLINK_S) this.blinkAt = this.eyeT + 1.6 + Math.random() * 4.4;
     const { eyeR, eyeL, lidR, lidL } = this.face;
     if (!eyeR || !eyeL) return;
-    // (the head has turned part of the way to what it looks at: the eyes go the rest)
-    const yaw = THREE.MathUtils.clamp((this.want.yaw - this.aim.yaw) * 0.8 + this.aim.yaw * 0.12, -0.42, 0.42) + this.dart[0];
-    const pitch = THREE.MathUtils.clamp((this.want.pitch - this.aim.pitch) * 0.8 + this.aim.pitch * 0.12, -0.25, 0.3) + this.dart[1];
-    eyeR.quaternion.setFromEuler(_euler.set(pitch, yaw, 0, 'YXZ'));
+    // (the head has turned part of the way to what it looks at: the eyes go the rest, and stay on it
+    // while the head moves, which is what makes a look meet yours)
+    let yaw = (this.want.yaw - this.aim.yaw) * 0.8 + this.aim.yaw * 0.12;
+    let pitch = (this.want.pitch - this.aim.pitch) * 0.8 + this.aim.pitch * 0.12;
+    if (this.gaze && this.looking > 0 && eyeR.parent) {
+      eyeR.parent.updateWorldMatrix(true, false);
+      const p = eyeR.parent.worldToLocal(_w.copy(this.gaze)).sub(_v.addVectors(eyeR.position, eyeL.position).multiplyScalar(0.5)).applyQuaternion(this.faceOut);
+      if (p.z > 0) {
+        yaw += (Math.atan2(p.x, p.z) - yaw) * this.looking;
+        pitch += (Math.atan2(-p.y, Math.hypot(p.x, p.z)) - pitch) * this.looking;
+      }
+    }
+    yaw = THREE.MathUtils.clamp(yaw, -0.46, 0.46) + this.dart[0];
+    pitch = THREE.MathUtils.clamp(pitch, -0.28, 0.32) + this.dart[1];
+    eyeR.quaternion.setFromEuler(_euler.set(pitch, yaw, 0, 'YXZ')).premultiply(this.faceIn).multiply(this.faceOut);
     eyeL.quaternion.copy(eyeR.quaternion);
     // the lids ride with the eyes a little, and close for a blink
     const b = (this.eyeT - this.blinkAt) / BLINK_S;
     const shut = b > 0 && b < 1 ? Math.min(1, Math.sin(b * Math.PI) * 1.35) : 0;
     const lid = Math.max(0, pitch) * 0.6 * (1 - shut) + LID_SHUT * shut;
-    if (lidR) lidR.quaternion.setFromEuler(_euler.set(lid, 0, 0));
-    if (lidL) lidL.quaternion.setFromEuler(_euler.set(lid, 0, 0));
+    _qd.setFromEuler(_euler.set(lid, 0, 0)).premultiply(this.faceIn).multiply(this.faceOut);
+    lidR?.quaternion.copy(_qd);
+    lidL?.quaternion.copy(_qd);
   }
 
   /**
@@ -2032,6 +2063,10 @@ export class Person implements Character {
       const b = model.getObjectByName(name);
       if (b) this.face[key] = b;
     }
+    const at = m.skeleton.bones.indexOf(this.bones.head as THREE.Bone);
+    if (at >= 0) m.skeleton.boneInverses[at]!.decompose(_v, this.faceIn, _w);
+    else this.faceIn.identity();
+    this.faceOut.copy(this.faceIn).invert();
     this.mesh = m;
     this.matKey = '';
     this.shownKey = key;

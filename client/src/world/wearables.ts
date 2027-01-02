@@ -309,6 +309,8 @@ interface Fit {
   eyes: [V3, V3];
   temple: number;
   mouth: V3;
+  /** How high the lips meet: a few millimetres under their middle, and not the same on any two faces. */
+  lipsY: number;
   /** The carrying pose (turns per bone, added on top of the animation) and where a held order sits, at rest. */
   carry: { turns: Map<string, THREE.Quaternion>; grip: THREE.Matrix4 } | null;
 }
@@ -318,6 +320,18 @@ let fitSeq = 0;
 
 function boneIndex(fit: Fit, name: string): number {
   return fit.names.indexOf(name.replace(/\./g, ''));
+}
+
+/** The top edge of the lower lip, by the part of it that comes down over a grill (parted()). */
+function lipsMeet(geo: THREE.BufferGeometry, mouth: V3): number {
+  const at = geo.getAttribute('position');
+  const kind = geo.getAttribute('kind') as THREE.BufferAttribute | undefined;
+  let top = -Infinity;
+  for (let i = 0; kind && i < kind.count; i++) {
+    if (kind.getY(i) < 128 || Math.abs(at.getX(i) - mouth.x) > 0.008 || at.getZ(i) < mouth.z - 0.02) continue;
+    top = Math.max(top, at.getY(i));
+  }
+  return Math.abs(top - mouth.y) < 0.01 ? top : mouth.y - 0.002;
 }
 
 /** From an eye's middle to the front of it (m). */
@@ -394,6 +408,7 @@ function fitFor(tpl: TemplateLike, female: boolean): Fit | null {
     eyes,
     temple,
     mouth: tpl.mouth.clone(),
+    lipsY: lipsMeet(geo, tpl.mouth),
     carry: null,
   };
   const fore: number[] = [];
@@ -1249,29 +1264,37 @@ const GRILLS: Record<string, GrillSpec> = {
 /** How far the lower lip comes down over a grill (m), for the metal to show. */
 const PARTED = 0.0075;
 
+/** A plain tooth, beside and under the capped ones. */
+const TOOTH = fin(0.44, 0.4, 0.33, 0, 0.35);
+
 /** Teeth on the arc of the jaw just behind the lips, which part to show them (parted()), and the dark of the mouth behind. */
 function buildGrill(fit: Fit, spec: GrillSpec, out: Out, headBone: number): void {
   const tw = fit.female ? 0.0056 : 0.0055;
-  const back = fit.female ? 0.0075 : 0.0115;
-  const { y: my, z: mz } = fit.mouth;
-  const rows: [number, number, number][] = [[my - 0.0016, spec.top, 0.0098]];
-  if (spec.rows === 2) rows.push([my - PARTED - 0.0022, spec.top, 0.0082]);
+  const back = fit.female ? 0.0075 : 0.0098;
+  const mz = fit.mouth.z;
+  const my = fit.lipsY;
+  const rows: [number, number, number][] = [[my - 0.0022, spec.top, 0.0098], [my - PARTED - 0.0036, spec.rows === 2 ? spec.top : 0, 0.0082]];
   const metal = METALS[spec.metal];
   const k = fit.female ? 15 : 19;
-  for (const [y, count, th] of rows) {
-    const z0 = mz - back - (y < my - 0.004 ? 0.0016 : 0);
-    for (let i = 0; i < count; i++) {
-      const dx = (i - (count - 1) / 2) * tw * 1.02;
+  for (const [y, capped, th] of rows) {
+    // (the lower row is the smaller, and bites behind the upper)
+    const lower = y < my - PARTED;
+    const across = lower ? 6 : 8;
+    const z0 = mz - back - (lower ? 0.003 : 0);
+    for (let i = 0; i < across; i++) {
+      const mid = i - (across - 1) / 2;
+      const dx = mid * tw * 1.02;
       const slope = -2 * k * dx;
       const n = V(-slope, 0, 1).normalize();
       const m = surfaceFrame(V(fit.cx + dx, y, z0 - k * dx * dx), V(1, 0, slope), n);
-      const tooth = new RoundedBoxGeometry(tw * 0.97, th, 0.0036, 4, 0.0017);
-      out.metal.add(tooth, m, metal, headBone);
-      if (spec.iced) out.gem.add(new RoundedBoxGeometry(tw * 0.74, th * 0.76, 0.001, 1, 0.0003), m.clone().multiply(translate(0, 0, 0.0017)), null, headBone);
+      const cap = Math.abs(mid) < capped / 2;
+      const tooth = new RoundedBoxGeometry(tw * 0.97, th, cap ? 0.0036 : 0.003, 4, cap ? 0.0017 : 0.0014);
+      out.metal.add(tooth, m, cap ? metal : TOOTH, headBone);
+      if (spec.iced && cap) out.gem.add(new RoundedBoxGeometry(tw * 0.74, th * 0.76, 0.001, 1, 0.0003), m.clone().multiply(translate(0, 0, 0.0017)), null, headBone);
     }
   }
-  const dark = new THREE.SphereGeometry(1, 20, 12).scale(0.025, 0.013, 0.012);
-  out.metal.add(dark, translate(fit.cx, my - PARTED / 2, mz - 0.0245), fin(0.012, 0.004, 0.004, 0, 0.7), headBone);
+  const dark = new THREE.SphereGeometry(1, 20, 12).scale(0.022, 0.0085, 0.01);
+  out.metal.add(dark, translate(fit.cx, my - PARTED / 2, mz - 0.0255), fin(0.012, 0.004, 0.004, 0, 0.7), headBone);
 }
 
 /** The lips parted over a grill. */

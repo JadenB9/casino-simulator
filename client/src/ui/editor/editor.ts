@@ -476,6 +476,8 @@ export function openEditor(deps: EditorDeps): Closable {
     }
     yaw += (yawTarget - yaw) * Math.min(1, dt * 9);
     room.pivot.rotation.y = yaw;
+    // whoever is looking at themself meets their own eye (and looks ahead again when turned away)
+    character.lookAt?.(cam.position);
     character.update(dt);
     // the zoom glides (gentler while motion is reduced); the camera is written only while it moves
     zoomNow += (zoom - zoomNow) * Math.min(1, dt * (calm() ? 4 : 8));
