@@ -68,6 +68,44 @@ function section(label: string, count?: string): HTMLElement {
   return h;
 }
 
+/** An amount's cell in the games table: in full, and rounded for where the full one doesn't fit. */
+function cash(amount: number, opts: { sign?: boolean; cls?: string; none?: boolean } = {}): HTMLTableCellElement {
+  if (opts.none) return td(DASH);
+  const c = td(formatMoney(amount, opts), opts.cls);
+  c.dataset.full = c.textContent!;
+  c.dataset.short = (opts.sign && amount > 0 ? '+' : '') + formatCompact(amount);
+  return c;
+}
+
+/**
+ * Every figure in view at the sheet's width: the key figures in one row, or two even ones; the games
+ * table in smaller type when it's wider than the sheet, and with rounded amounts when that isn't
+ * enough (a phone). Past that it scrolls.
+ */
+function fitFigures(body: HTMLElement): void {
+  const strip = body.querySelector<HTMLElement>('.pf-strip');
+  if (strip) {
+    strip.classList.toggle('two', false);
+    const tiles = strip.children as HTMLCollectionOf<HTMLElement>;
+    strip.classList.toggle('two', strip.clientWidth > 600 && tiles[tiles.length - 1]!.offsetTop > tiles[0]!.offsetTop);
+  }
+  const scroll = body.querySelector<HTMLElement>('.pf-scroll');
+  const games = scroll?.querySelector<HTMLElement>('.pf-games');
+  if (!scroll || !games) return;
+  const over = () => scroll.scrollWidth > scroll.clientWidth;
+  const round = (on: boolean) => {
+    games.classList.toggle('short', on);
+    for (const c of games.querySelectorAll<HTMLElement>('td[data-full]')) {
+      c.textContent = on ? c.dataset.short! : c.dataset.full!;
+      c.title = on ? c.dataset.full! : '';
+    }
+  };
+  games.classList.toggle('small', false);
+  round(false);
+  if (over()) games.classList.toggle('small', true);
+  if (over()) round(true);
+}
+
 const money0 = (v: number) => (v > 0 ? formatMoney(v) : DASH);
 
 // ---------------------------------------------------------------------------------------------
@@ -175,7 +213,7 @@ const SORTS: [GameSort, string][] = [
 /** The sort the games table was left in, across openings. */
 let gameSort: { by: GameSort; desc: boolean } = { by: 'rounds', desc: true };
 
-function renderGames(s: StatsResponse): HTMLElement {
+function renderGames(s: StatsResponse, painted: () => void): HTMLElement {
   const wrap = el('div', 'pf-games-wrap');
   const paint = () => {
     const { table: t, body, foot, heads } = table(SORTS.map(([, label]) => label), 'pf-games');
@@ -201,35 +239,33 @@ function renderGames(s: StatsResponse): HTMLElement {
     const rows = gameRows(s, gameSort.by, gameSort.desc);
     for (const r of rows) {
       const l = r.line;
-      const net = signed(l.net);
       const counted = l.counted > 0;
       const tr = el('tr');
       tr.append(
         td(CATALOG[r.game].name),
         td(l.rounds.toLocaleString('en-US')),
         td(r.rate === null ? DASH : formatRate(r.rate)),
-        td(formatMoney(l.wagered)),
-        td(net.text, net.cls),
-        td(counted ? money0(l.won) : DASH),
-        td(counted && l.lost > 0 ? formatMoney(-l.lost) : DASH),
-        td(money0(l.biggestWin)),
-        td(counted && l.biggestLoss > 0 ? formatMoney(-l.biggestLoss) : DASH),
+        cash(l.wagered),
+        cash(l.net, { sign: true, cls: signed(l.net).cls }),
+        cash(l.won, { none: !counted || l.won <= 0 }),
+        cash(-l.lost, { none: !counted || l.lost <= 0 }),
+        cash(l.biggestWin, { none: l.biggestWin <= 0 }),
+        cash(-l.biggestLoss, { none: !counted || l.biggestLoss <= 0 }),
       );
       body.append(tr);
     }
     const tot = s.total;
-    const net = signed(tot.net);
     const tr = el('tr');
     tr.append(
       td('All games'),
       td(tot.rounds.toLocaleString('en-US')),
       td(tot.counted > 0 ? formatRate(winRateBp(tot.wins, tot.counted)) : DASH),
-      td(formatMoney(tot.wagered)),
-      td(net.text, net.cls),
-      td(money0(tot.won)),
-      td(tot.lost > 0 ? formatMoney(-tot.lost) : DASH),
-      td(money0(tot.biggestWin)),
-      td(tot.biggestLoss > 0 ? formatMoney(-tot.biggestLoss) : DASH),
+      cash(tot.wagered),
+      cash(tot.net, { sign: true, cls: signed(tot.net).cls }),
+      cash(tot.won, { none: tot.won <= 0 }),
+      cash(-tot.lost, { none: tot.lost <= 0 }),
+      cash(tot.biggestWin, { none: tot.biggestWin <= 0 }),
+      cash(-tot.biggestLoss, { none: tot.biggestLoss <= 0 }),
     );
     foot.append(tr);
     if (rows.length === 0) {
@@ -247,6 +283,7 @@ function renderGames(s: StatsResponse): HTMLElement {
         `${left > 0 ? `${left} of the floor's games not played yet. ` : ''}Rounds, wagered, net and best cover every round you have played; win %, won, lost and worst count rounds since round-by-round records began.`,
       ),
     );
+    painted();
   };
   paint();
   return wrap;
@@ -410,7 +447,7 @@ export function openProfile(deps: ProfileDeps): Closable {
 
     // Key figures: the money from the session (live), the rest from the record.
     const tot = stats?.total ?? p.stats.total;
-    const strip = el('div', 'stats pf-strip');
+    const strip = el('div', 'stats fit pf-strip');
     const net = signed(tot.net);
     const netTile = statTile('Lifetime net', net.text);
     if (net.cls) netTile.value.classList.add(net.cls);
@@ -443,7 +480,7 @@ export function openProfile(deps: ProfileDeps): Closable {
     sheet.body.append(upper);
 
     sheet.body.append(section('By game', stats ? String(gameRows(stats).length) : undefined));
-    if (stats) sheet.body.append(renderGames(stats));
+    if (stats) sheet.body.append(renderGames(stats, () => fitFigures(sheet.body)));
     else sheet.body.append(el('p', 'quiet', statsProblem ? DASH : 'Reading your record.'));
 
     const lower = el('div', 'pf-lower');
@@ -464,11 +501,24 @@ export function openProfile(deps: ProfileDeps): Closable {
     { cls: 'ghost pf-del' });
     del.dataset.key = 'delete';
     sheet.body.append(del);
+    fitFigures(sheet.body);
     sheet.body.scrollTop = scroll;
     if (hadFocus) sheet.body.querySelector<HTMLElement>(`[data-key="${focused}"]`)?.focus({ preventScroll: true });
   };
 
-  off = deps.session.on((p) => render(p));
+  // (turning a phone, or a window pulled smaller)
+  let width = 0;
+  const sized = new ResizeObserver(() => {
+    if (sheet.body.clientWidth === width) return;
+    width = sheet.body.clientWidth;
+    fitFigures(sheet.body);
+  });
+  sized.observe(sheet.body);
+  const unhear = deps.session.on((p) => render(p));
+  off = () => {
+    sized.disconnect();
+    unhear();
+  };
   status = 'Updating';
   render(deps.session.profile);
   deps.api

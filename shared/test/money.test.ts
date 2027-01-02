@@ -17,6 +17,7 @@ describe('money', () => {
     expect(formatCompact(150_000_000)).toBe('$1.5M');
     expect(formatCompact(100_000_000_000)).toBe('$1B');
     expect(formatCompact(250_000_000_000)).toBe('$2.5B');
+    expect(formatCompact(-990_000_000_000_000)).toBe('−$9.9T');
     expect(formatCompact(99_900)).toBe('$999');
   });
 

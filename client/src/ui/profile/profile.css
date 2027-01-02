@@ -6,7 +6,10 @@
 .profile-sheet .sheet-head { align-items: center; }
 .pf-mono .monogram { width: 46px; height: 46px; font-size: 21px; }
 .pf-worn { margin: 3px 0 0; font-size: 14px; font-weight: 600; color: var(--accent-hi); }
-.pf-strip { margin-bottom: 22px; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
+.pf-strip { margin-bottom: 22px; }
+/* too long for one row: two rows that share the width, not one tile left over */
+.pf-strip.two .stat { flex-basis: calc(25% - 6px); }
+.pf-strip.two .stat-value { font-size: 19px; }
 .pf-strip .stat.lead { background: rgba(var(--accent-rgb), 0.07); }
 .pf-strip .stat.lead .stat-value { color: var(--accent-hi); }
 .pf-strip .stat-value { font-size: 21px; }
@@ -17,8 +20,8 @@
 .pf-problem { color: var(--lose); }
 
 /* The chart: the fortnight's total and its best and worst days above fourteen bars. */
-.pf-chart-head { display: flex; align-items: baseline; gap: 14px; margin: -2px 0 6px; }
-.pf-chart-total { font-size: 22px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.pf-chart-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: -2px 0 6px; }
+.pf-chart-total { white-space: nowrap; font-size: 22px; color: var(--ink); font-variant-numeric: tabular-nums; }
 .pf-chart-total.win { color: var(--win); }
 .pf-chart-total.lose { color: var(--lose); }
 .pf-chart-facts { font-size: 14px; color: var(--ink-3); }
@@ -46,6 +49,15 @@
 .pf-scroll { overflow-x: auto; }
 .pf-games td { font-size: 15px; padding-top: 7px; padding-bottom: 7px; }
 .pf-games th { padding-left: 6px; padding-right: 6px; }
+/* long figures (profile.ts fitFigures): smaller type first, then rounded amounts */
+.pf-games.small td { padding-left: 5px; padding-right: 5px; font-size: 12.5px; }
+.pf-games.small th { padding-left: 2px; padding-right: 2px; font-size: 12px; }
+.pf-games.small th:first-child, .pf-games.small td:first-child { padding-left: 0; }
+.pf-games.small th:last-child, .pf-games.small td:last-child { padding-right: 0; }
+.pf-games.short td { padding-left: 3px; padding-right: 3px; font-size: 13px; }
+.pf-games.short .pf-sort::after { content: none; }
+.pf-games.short .pf-sort.desc::after { content: ' \25BE'; }
+.pf-games.short .pf-sort.asc::after { content: ' \25B4'; }
 /* the arrow's room is kept on every heading, so sorting never shifts the columns */
 .pf-sort { padding: 2px 0; border: 0; border-radius: 3px; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; white-space: nowrap; cursor: pointer; transition: color 0.15s; }
 .pf-sort::after { content: ' \25BE'; visibility: hidden; }
@@ -71,8 +83,10 @@
   /* the game's name stays put while the figures scroll under it */
   .pf-games th:first-child, .pf-games td:first-child { position: sticky; left: 0; z-index: 1; background: var(--sheet-solid); }
   .pf-mono .monogram { width: 40px; height: 40px; font-size: 18px; }
-  .pf-chart-head { flex-wrap: wrap; gap: 4px 12px; }
   .pf-games th:nth-child(4), .pf-games td:nth-child(4), .pf-games th:nth-child(6), .pf-games td:nth-child(6), .pf-games th:nth-child(7), .pf-games td:nth-child(7) { display: none; }
+}
+@media (max-width: 370px) {
+  .pf-games.short td { font-size: 12px; }
 }
 
 /* Delete my account: out of the way at the foot, and its dialog. */

@@ -10,6 +10,10 @@ merge commits in the site repo.
   conversation. `/w`, `/dm` and `/tell` do the same. Anything else that starts with a slash is never said
   out loud.
 
+### Put right
+- Large amounts fit on your statistics page and in the bank: the boxes are as wide as their number, and
+  the table of games uses smaller type, or rounded amounts on a phone, before anything is cut off.
+
 ## 2.2.3 (2027-01-01)
 
 ### Faces

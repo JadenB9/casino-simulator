@@ -20,6 +20,9 @@
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; }
 .stats .stat { padding: 12px 14px 13px; border-radius: var(--radius); background: var(--btn-flat); min-width: 0; }
 .stats .stat:first-child { border-left: 0; }
+/* tiles for money of any size: each is as wide as its number, and the row breaks before one is cut */
+.stats.fit { display: flex; flex-wrap: wrap; }
+.stats.fit .stat { flex: 1 1 118px; min-width: max-content; }
 
 .seg { display: inline-flex; flex-wrap: wrap; overflow: hidden; }
 .seg-btn { height: 34px; padding: 0 14px; border: 0; border-left: 1px solid var(--line); background: transparent; color: var(--ink-2); font-size: 15px; font-weight: 600; cursor: pointer; transition: background 0.15s, color 0.15s; }
