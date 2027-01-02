@@ -17,7 +17,7 @@
     "test:mc": "vitest run --project montecarlo",
     "test:all": "vitest run",
     "typecheck": "npm run types && tsc -p shared && tsc -p server && tsc -p client",
-    "types": "wrangler types -c server/wrangler.toml server/worker-configuration.d.ts",
+    "types": "node scripts/secret.mjs && wrangler types -c server/wrangler.toml server/worker-configuration.d.ts",
     "privacy": "node scripts/privacy.mjs",
     "check": "npm run typecheck && npm test && npm run privacy",
     "size": "node scripts/size.mjs",

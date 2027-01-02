@@ -10,6 +10,7 @@
 //                                # scripts/e2e/loadtime.mjs; the dev pages and /casino/src/ aren't there
 import { spawn, execFileSync } from 'node:child_process';
 import { bin } from './bin.mjs';
+import './secret.mjs'; // a fresh copy has no secret to sign logins with yet
 
 const base = Number(process.env.PORT_BASE ?? 5173);
 const vitePort = base;
