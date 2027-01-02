@@ -22,9 +22,10 @@ its own profile.
   the floor. Ctrl K (⌘ K) searches every action, room and game, and P is photo mode. Rooms and
   what's in them are data (`client/src/world/rooms.ts`), so adding a table or a room is a data edit.
 - **Outside.** The elevators in the lobby go down to the ground floor (a valet lobby, the valet
-  stand and parking, the street, and across it your garage and the jail) and up to a roof terrace
-  facing a city skyline at sunset. Only the server moves you between floors
-  (`shared/src/zones.ts`).
+  stand and parking, the street, and across it your garage, the jail and two stores: Ace Arms for
+  guns, with a shooting range, and Maison Home for furniture) and up to a roof terrace facing a city
+  skyline at sunset. You call the car, watch its floor count on the display over the doors, and ride
+  it. Only the server moves you between floors (`shared/src/zones.ts`).
 - **Floors to play on.** Lucky Lanes (bowling, billiards, an arcade), the Pool Deck (a slide, a
   springboard, a hot tub), Lucky Links (nine holes of mini golf) and The Speedway (go-karts). They
   are free, they're played with whoever else is there, and the best scores hang on the walls. The
@@ -67,9 +68,9 @@ its own profile.
   from $60,000, worn on your character where everyone can see them; rides you stand on and go
   (B): a skateboard, an e-scooter, a hoverboard and a Segway; and in its vault the pieces over a
   billion (The Billionaire chain, the Emperor's Robe, the Hover Throne, the $5,000,000,000 Imperial
-  Crown). Also: eight emotes (Throw It Back, the Griddy, Backflip and more, $60,000 to $500,000),
+  Crown). Also: ten emotes (Throw It Back, the Griddy, Backflip and more, $60,000 to $500,000),
   nine room effects ($5,000 confetti to Own the Night at $1,000,000,000: your name on every sign
-  and screen), a $10,000,000 gold statue of you in the lobby (the three latest buyers), and twelve
+  and screen), a $10,000,000 gold statue of you in the lobby (the three latest buyers), and eighteen
   cars from $250,000 to $2,000,000,000, bought at the valet, brought round to the curb when you
   call, and parked in your own garage across the street.
 - **Food and drink.** Seventeen things on the bar's menu, brought by a waiter and had sip by sip
@@ -98,7 +99,8 @@ its own profile.
   bail at the jail's blackjack and Sic Bo tables (a fiftieth of what you're worth, $1,000 to
   $25,000; losses never take you below where you started), and you keep what you won.
 - **Other people.** Chat on the floor and at your table (T opens it), pinned open while you walk if
-  you like, speech bubbles, and six free emotes (wave, cheer, clap, thumbs up, shrug and 67).
+  you like, speech bubbles, and six free emotes (wave, cheer, clap, thumbs up, shrug and 67). The
+  chat starts empty each time you log on, and its lines are deleted after an hour at most.
   Players can send each other private messages: a name in the chat or in the list of who's online
   opens the conversation, kept for a month for whoever is out, and blocks someone you'd rather not
   hear from. Invite chosen players or everyone to your table: they get a card for two minutes and
