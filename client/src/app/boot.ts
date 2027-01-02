@@ -71,7 +71,8 @@ export async function boot(): Promise<void> {
   engine.onFrame((dt) => updateTweens(dt));
   const sfx = new Sfx();
   // A saved login is checked while the floor loads, not after it.
-  const saved = api.savedToken() ? api.me().catch(() => null) : Promise.resolve(null);
+  const saved = api.comeBack();
+  saved.catch(() => {}); // (start() answers for it)
   let app: App | null = null;
   // nothing is drawn behind the loading screen (see Engine3D.paused)
   engine.paused = true;
@@ -326,7 +327,13 @@ class App {
 
   async start(saved: Promise<Profile | null>): Promise<void> {
     this.world.player.setEnabled(false);
-    const profile = await saved;
+    let profile: Profile | null;
+    try {
+      profile = await saved;
+    } catch {
+      // still logged in, only the casino didn't answer
+      return this.halt("The casino isn't answering", "You're still logged in here. Check your connection and try again in a moment.", 'Try again');
+    }
     const back = takeSpot();
     if (profile) {
       session.set(profile);
@@ -342,7 +349,6 @@ class App {
       else this.showMenu();
       return;
     }
-    api.forgetToken();
     this.showLogin();
   }
 
