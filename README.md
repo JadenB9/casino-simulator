@@ -226,7 +226,8 @@ npm ci
 npm run dev                 # http://localhost:5173/casino/  (Vite on 5173, the Worker on 5174)
 ```
 
-`npm run dev` applies the D1 migrations to a local database and runs `wrangler dev` next to Vite.
+`npm run dev` applies the D1 migrations to a local database and runs `wrangler dev` next to Vite. The
+secret that signs the logins is made at random for your copy, in `server/.dev.vars` (never committed).
 Open a second browser (or a private window) to be a second player; each tab keeps its own login.
 
 ```sh
