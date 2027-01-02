@@ -35,6 +35,7 @@ import { castOf, keepFace } from './people/cast.ts';
 import { Pieces, type Built } from './people/pieces.ts';
 import { makeTints, personMaterial, setTints, type Patch, type PersonMaterial } from './people/materials.ts';
 import { wrap } from './falls.ts';
+import { notApart, seenApart } from '../render/apart.ts';
 import { DOWN, GESTURES, PIVOT, gestureOf, mirror, movesLegs, smooth, dances, type BoneKey, type Foot, type Hand, type HandMix, type How, type Pose, type PropId, type StaffGesture, type LawGesture, type Turn, type Vec } from './gestures.ts';
 import { disposeProp, propMesh } from './emote-props.ts';
 import { Ride, kneeFor, rideSpec, stanceYaw, type RideSpec } from './rides.ts';
@@ -216,7 +217,9 @@ export class Characters implements CharacterFactory {
         // room for twice as many, keeping this frame's so far
         const next = this.makePool(n * 2);
         next.instanceMatrix.array.set(pool.instanceMatrix.array.subarray(0, n * 16));
+        next.layers.mask = pool.layers.mask;
         pool.parent?.add(next);
+        notApart(pool);
         pool.removeFromParent();
         pool.dispose();
         this.pool = pool = next;
@@ -236,6 +239,7 @@ export class Characters implements CharacterFactory {
     m.count = 0;
     m.frustumCulled = false;
     m.renderOrder = 1;
+    seenApart(m);
     return m;
   }
 

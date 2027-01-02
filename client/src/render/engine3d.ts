@@ -117,13 +117,16 @@ export class Engine3D {
     this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     // A shader drawn into a picture of ours is not the one drawn to the canvas (that one tone-maps
     // and encodes as well), and three compiles for whichever it is set to draw to.
-    const compileAsync = this.renderer.compileAsync.bind(this.renderer);
-    this.renderer.compileAsync = (scene, camera, target) => {
+    // (compileAsync goes through compile)
+    const compile = this.renderer.compile.bind(this.renderer);
+    this.renderer.compile = (scene, camera, target) => {
       const before = this.renderer.getRenderTarget();
       if (this.offscreen() && !before) this.renderer.setRenderTarget((this.compileRT ??= new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })));
-      const done = compileAsync(scene, camera, target);
-      this.renderer.setRenderTarget(before);
-      return done;
+      try {
+        return compile(scene, camera, target);
+      } finally {
+        this.renderer.setRenderTarget(before);
+      }
     };
     // Everything that sets the ratio later (the floor's adaptive step-down on High) goes through
     // the same ceiling, so a phone never renders at its full 3x.

@@ -15,6 +15,7 @@ import type { EmoteId } from '../../../../shared/src/protocol.ts';
 import type { BodyPart, Character, CharacterFactory } from '../../world/contract.ts';
 import type { EngineLike } from '../menu/deps.ts';
 import { calmScale, fewer } from '../../app/comfort.ts';
+import { RoomApart, evenLamps } from '../../render/apart.ts';
 
 export type Framing = 'full' | 'chest' | 'face' | 'head' | 'wrist' | 'hand';
 
@@ -194,6 +195,7 @@ function room(at: THREE.Vector3): { group: THREE.Group; pivot: THREE.Group; vitr
   vitrine.visible = false;
   group.add(vitrine);
   const base = { key: key.intensity, rim: rim.intensity, fill: fill.intensity };
+  evenLamps(group);
 
   return {
     group,
@@ -378,6 +380,7 @@ export interface ShowroomOpts {
 export class Showroom {
   readonly character: Character;
   private readonly built: ReturnType<typeof room>;
+  private readonly apart: RoomApart;
   private readonly cam: THREE.PerspectiveCamera;
   private readonly camBefore: { position: THREE.Vector3; quaternion: THREE.Quaternion };
   private readonly offFrame: () => void;
@@ -404,12 +407,12 @@ export class Showroom {
     this.cam = opts.engine.camera;
     this.camBefore = { position: this.cam.position.clone(), quaternion: this.cam.quaternion.clone() };
     this.built = room(opts.at ?? new THREE.Vector3(9, -60, 0));
-    opts.engine.scene.add(this.built.group);
     this.character = opts.characters.create(opts.look, opts.name);
     this.character.setName('');
     this.character.setMotion(0);
     this.built.pivot.add(this.character.root);
     this.built.pivot.rotation.y = this.yaw;
+    this.apart = new RoomApart(opts.engine.scene, this.cam, this.built.group);
     this.offFrame = opts.engine.onFrame((dt) => this.update(dt));
   }
 
@@ -503,6 +506,7 @@ export class Showroom {
     this.built.vitrine.visible = this.cased && this.framing === 'full';
     this.built.mood(this.mood === 'none' && this.cased ? 'vault' : this.mood, this.clock);
     this.shower?.update(dt, this.clock);
+    this.apart.take();
     this.place(dt);
   }
 
@@ -552,6 +556,7 @@ export class Showroom {
 
   dispose(): void {
     this.offFrame();
+    this.apart.leave();
     this.gilded(false);
     this.shower?.dispose();
     this.character.dispose();
@@ -559,4 +564,33 @@ export class Showroom {
     this.cam.position.copy(this.camBefore.position);
     this.cam.quaternion.copy(this.camBefore.quaternion);
   }
+}
+
+/**
+ * The showroom with one of everything that may be seen in it, for `warmApart`: every effect's shower,
+ * the vitrine, the mirror ball, `figure`, and the same figure cast in gold.
+ */
+export function showroomSample(figure: THREE.Object3D): { group: THREE.Group; dispose(): void } {
+  const built = room(new THREE.Vector3());
+  const showers = (Object.keys(SHOWER_COUNT) as Shower[]).map((kind) => new Particles(kind));
+  const gold = statueGold();
+  for (const s of showers) built.group.add(s.mesh);
+  const statue = new THREE.Group();
+  figure.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || (m.material as THREE.Material).transparent) return;
+    const cast = m.clone(false);
+    cast.material = gold;
+    statue.add(cast);
+  });
+  built.pivot.add(figure, statue);
+  return {
+    group: built.group,
+    dispose() {
+      for (const s of showers) s.dispose();
+      built.pivot.clear();
+      gold.dispose();
+      built.dispose();
+    },
+  };
 }

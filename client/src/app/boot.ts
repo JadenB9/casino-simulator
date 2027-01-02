@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import * as api from '../net/api.ts';
 import { session } from './session.ts';
 import { TableSession } from './table-session.ts';
-import { Engine3D, savedQuality } from '../render/engine3d.ts';
+import { Engine3D, isMobile, savedQuality } from '../render/engine3d.ts';
 import { updateTweens } from '../table/tween.ts';
 import { loadCards } from '../table/cards.ts';
 import { TableStage, type Pose } from '../table/stage.ts';
@@ -46,6 +46,8 @@ import type { Person } from '../world/characters.ts'; // v6 law6
 // v6 cars6: the valet lot, the curb and the garage (world/cars/), the valet's panel (ui/cars/)
 import { Cars } from '../world/cars/index.ts';
 import { openValet } from '../ui/cars/valet.ts';
+import { DEFAULT_LOOK } from '../../../shared/src/look.ts';
+import { sparing, warmRooms } from '../ui/rooms.ts';
 import * as carsApi from '../ui/cars/api.ts';
 import { serverNow } from '../net/clock.ts';
 import { carItem } from '../../../shared/src/items.ts';
@@ -441,8 +443,23 @@ class App {
 
   /** 2.1: the guests and the rest of what comes in once the floor is up (once; world.dress). */
   private dressFloor(): void {
+    if (this.dressed) return;
+    this.dressed = true;
     void this.world.dress().catch((err) => console.warn('the guests stayed home', err));
+    // 2.2.5: the boutique's, the valet's and the editor's rooms, so none of them stands still when it opens
+    void warmRooms({
+      renderer: this.engine.renderer,
+      scene: this.engine.scene,
+      characters: this.world.characterFactory,
+      wardrobe: this.world.wardrobe,
+      cars: this.cars.mats,
+      look: session.profile?.look ?? DEFAULT_LOOK,
+    })
+      .catch((err) => console.warn('the rooms are made ready as they open', err))
+      // (a phone has less room for what may never be looked at)
+      .then(() => (isMobile() || sparing() ? undefined : this.world.city.ahead()));
   }
+  private dressed = false;
 
   /**
    * The slow pass across the floor behind login and the menu. Screens call it when they mount and

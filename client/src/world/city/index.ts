@@ -11,6 +11,7 @@
 
 import * as THREE from 'three';
 import { atOnce, breath, firstUse, SLICE_MS, type Making } from '../../render/slices.ts';
+import { shadersAhead } from '../../render/ready.ts';
 import type { Quality } from '../../render/engine3d.ts';
 import type { Sfx } from '../../audio/sfx.ts';
 import type { Batch } from '../batch.ts';
@@ -426,6 +427,16 @@ export class City {
     return p;
   }
 
+  /**
+   * 2.2.5: the street with its shops, the roof, and your apartment if you have one, made ready while
+   * you walk about: the first ride there then has nothing to wait for.
+   */
+  async ahead(): Promise<void> {
+    for (const zone of ['ground', 'roof', 'home'] as const) {
+      if (zone !== 'home' || this.homeTier() > 0) await this.prepare(zone).catch(() => {});
+    }
+  }
+
   private async compile(zone: Exclude<ZoneId, 'casino'>): Promise<void> {
     if (!this.canBuild(zone)) await this.fetchFloors();
     const z = await this.buildGently(zone);
@@ -436,10 +447,18 @@ export class City {
     z.group.visible = true;
     try {
       const { renderer, camera, scene } = this.deps;
-      const compiled = [z.group, ...(this.guests.get(zone) ?? [])].map((o) => renderer.compileAsync(o, camera, scene));
-      z.group.visible = shown;
-      await Promise.all(compiled);
-      await firstUse(renderer, true);
+      const roots = [z.group, ...(this.guests.get(zone) ?? [])];
+      if (this.ride) {
+        const compiled = roots.map((o) => renderer.compileAsync(o, camera, scene));
+        z.group.visible = shown;
+        await Promise.all(compiled);
+        await firstUse(renderer, true);
+      } else {
+        z.group.visible = shown;
+        const all: THREE.Object3D[] = [];
+        for (const r of roots) r.traverse((o) => void ((o as THREE.Mesh).material && all.push(o)));
+        await shadersAhead(renderer, all, camera, scene, () => this.ride !== null);
+      }
     } catch {
       /* compiled when first drawn instead */
     }

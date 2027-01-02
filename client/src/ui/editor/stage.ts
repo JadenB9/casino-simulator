@@ -7,6 +7,7 @@
 // and none of it ever touches the casino above.
 
 import * as THREE from 'three';
+import { evenLamps } from '../../render/apart.ts';
 
 export const PODIUM_TOP = 0.07;
 
@@ -157,6 +158,7 @@ export function dressingRoom(at: THREE.Vector3): DressingRoom {
   const bounce = new THREE.PointLight('#c48a5a', 1.1, 4, 1.8);
   bounce.position.set(0.3, 0.25, 1.4);
   group.add(key, key.target, rim, rim.target, kicker, kicker.target, fill, bounce);
+  evenLamps(group);
 
   const pivot = new THREE.Group();
   pivot.position.y = PODIUM_TOP;

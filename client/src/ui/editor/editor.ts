@@ -23,6 +23,7 @@ import { glyph } from '../menu/glyphs.ts';
 import { keycap, problemText, segmented } from '../menu/parts.ts';
 import { GLOBAL_KEYS, closeButton, focusables, holdKeyboard } from '../menu/sheet.ts';
 import { calm } from '../../app/comfort.ts';
+import { RoomApart } from '../../render/apart.ts';
 import { mannequins } from './mannequin.ts';
 import { BODY_CHOICES, BOTTOMS, HAIR, SHOES, SKINS, TOPS, luminance, outfitFor, outfitName, sizeWord, startingLook, type Swatch } from './palettes.ts';
 import { PODIUM_TOP, dressingRoom } from './stage.ts';
@@ -158,12 +159,12 @@ export function openEditor(deps: EditorDeps): Closable {
   const cam = engine.camera;
   const camBefore = { position: cam.position.clone(), quaternion: cam.quaternion.clone() };
   const room = dressingRoom(deps.at ?? new THREE.Vector3(0, -60, 0));
-  engine.scene.add(room.group);
   const character: Character = (deps.characters ?? mannequins).create(look, profile?.name ?? '');
   // no name tag here: the framing is for the character, and the tag would sit above the view
   character.setName('');
   character.setMotion(0);
   room.pivot.add(character.root);
+  const apart = new RoomApart(engine.scene, cam, room.group);
   let yaw = YAW;
   let yawTarget = YAW;
   // 0 the whole figure, 1 the close-up; `zoomNow` follows `zoom` a little behind
@@ -479,6 +480,7 @@ export function openEditor(deps: EditorDeps): Closable {
     // whoever is looking at themself meets their own eye (and looks ahead again when turned away)
     character.lookAt?.(cam.position);
     character.update(dt);
+    apart.take();
     // the zoom glides (gentler while motion is reduced); the camera is written only while it moves
     zoomNow += (zoom - zoomNow) * Math.min(1, dt * (calm() ? 4 : 8));
     if (Math.abs(zoom - zoomNow) < 0.0005) zoomNow = zoom;
@@ -559,6 +561,7 @@ export function openEditor(deps: EditorDeps): Closable {
     offFrame();
     cancelAnimationFrame(scrollRaf);
     removeEventListener('resize', onResize);
+    apart.leave();
     character.dispose();
     room.dispose();
     cam.position.copy(camBefore.position);

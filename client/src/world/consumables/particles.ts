@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { calm } from '../../app/comfort.ts';
+import { seenApart } from '../../render/apart.ts';
 
 const VERT = /* glsl */ `
 attribute float size;
@@ -184,6 +185,8 @@ export class Sparks {
 
   constructor(scene: THREE.Object3D) {
     scene.add(this.glow.points, this.plain.points);
+    seenApart(this.glow.points);
+    seenApart(this.plain.points);
     const tick = (r: THREE.WebGLRenderer, _s: THREE.Scene, cam: THREE.Camera) => {
       const k = r.getDrawingBufferSize(this.size).y * 0.5 * (cam as THREE.PerspectiveCamera).projectionMatrix.elements[5]!;
       (this.glow.points.material as THREE.ShaderMaterial).uniforms.uScale!.value = k;
