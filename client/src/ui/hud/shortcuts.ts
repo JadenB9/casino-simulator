@@ -58,6 +58,7 @@ export const SHORTCUTS: readonly { title: string; rows: readonly Row[] }[] = [
       ['1-6', 'Pick a free emote while the emotes are open'],
       ['Q-[', 'Pick a boutique or reward emote (a locked one shows its price)'],
       ['⇧ J', 'Join the newest invite'], // v6 invite6
+      ['↑ / ↓', 'In the chat: your earlier lines, and forward again'],
       ['Esc', 'Free the mouse, close a panel, stand up, leave'],
       [() => keyLabel('feats'), 'Achievements and challenges'],
       [() => keyLabel('mute'), 'Mute or unmute'],

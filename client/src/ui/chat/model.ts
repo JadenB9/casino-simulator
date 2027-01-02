@@ -171,3 +171,40 @@ export function command(text: string): { name: string; text: string } | 'help' |
   const m = /^\/(?:msg|message|dm|pm|w|whisper|tell)\s+@?(\w+)[,:]?\s+(.+)$/i.exec(text);
   return m && isValidName(m[1]) ? { name: m[1], text: m[2]! } : 'help';
 }
+
+/** How many of your own lines the arrows go back through. */
+export const RECALL = 50;
+
+/**
+ * The lines you've sent, for the up and down arrows: up goes back from the newest, down comes forward
+ * again, and past the newest is what you were typing. A line you start to change is yours from then
+ * on (`typed`), so nothing typed is ever lost to an arrow.
+ */
+export class Recall {
+  private readonly said: string[] = [];
+  /** How far back the line in the box is from; 0 is your own. */
+  private back = 0;
+  private own = '';
+
+  /** A line went out. The same one again is kept once. */
+  sent(text: string): void {
+    if (this.said.at(-1) !== text) this.said.push(text);
+    if (this.said.length > RECALL) this.said.shift();
+    this.typed();
+  }
+
+  /** What's in the box is your own again. */
+  typed(): void {
+    this.back = 0;
+    this.own = '';
+  }
+
+  /** The line an arrow brings (`by` 1 is up, -1 is down) with `now` in the box; null when there's none that way. */
+  step(by: 1 | -1, now: string): string | null {
+    const to = this.back + by;
+    if (to < 0 || to > this.said.length) return null;
+    if (this.back === 0) this.own = now;
+    this.back = to;
+    return to === 0 ? this.own : this.said[this.said.length - to]!;
+  }
+}
