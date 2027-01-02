@@ -6,7 +6,7 @@
 
 import '../shop/shop.css';
 import './store.css';
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import { formatFortune, formatMoney, type Cents } from '../../../../shared/src/money.ts';
 import type { BuyResponse } from '../../../../shared/src/items.ts';
 import type { GunItem } from '../../../../shared/src/arms.ts';
 import { button, el, modal, toast } from '../kit.ts';
@@ -16,6 +16,7 @@ import { applyMoney } from '../shop/bar.ts';
 import * as shopApi from '../shop/api.ts';
 import { session } from '../../app/session.ts';
 import type { Sfx } from '../../audio/sfx.ts';
+import { wallet, withMoney } from '../../app/fortune.ts';
 
 /** A gun's line in Ace Arms: its own words, then how it fires (a revolver isn't semi-automatic) and what it holds. */
 export function gunLine(g: GunItem): string {
@@ -74,7 +75,7 @@ export function openStore(o: StoreOpts): Sheet {
   let refusal: { id: string; text: string } | null = null;
   const paint = () => {
     const balance = session.profile?.balance ?? 0;
-    balVal.textContent = formatMoney(balance);
+    balVal.textContent = formatFortune(wallet(session.profile));
     // keep the scroll where it is, and the focus on the button it was on: a repaint shouldn't
     // jump you back to the top or drop you out of the list
     const scroll = body.scrollTop;
@@ -146,14 +147,14 @@ export function openStore(o: StoreOpts): Sheet {
   /** The confirm: the price, your balance now and after, then the purchase. */
   const confirm = (r: StoreRow) => {
     if (busy) return;
-    const now = session.profile?.balance ?? 0;
+    const now = wallet(session.profile);
     const rows = el('div', 'bq-confirm-rows');
     const line = (label: string, value: string, cls = '') => {
       const x = el('div', `bq-confirm-row ${cls}`.trim());
       x.append(el('span', '', label), el('span', 'money', value));
       return x;
     };
-    rows.append(line('Your balance', formatMoney(now)), line(r.name, `−${formatMoney(r.price)}`), line('Balance after: ', formatMoney(now - r.price), 'after'));
+    rows.append(line('Your balance', formatMoney(now)), line(r.name, `−${formatMoney(r.price)}`), line('Balance after: ', formatMoney(now - BigInt(r.price)), 'after'));
     const go = button('Buy', () => {
       m.close();
       void buy(r);
@@ -187,9 +188,9 @@ export function openStore(o: StoreOpts): Sheet {
       if (st && st < 500) ops.delete(r.id);
       refusal = { id: r.id, text: problemText(err) };
       toast(refusal.text, 'err');
-      const body = (err as { body?: { balance?: number; inPlay?: number } }).body;
+      const body = (err as { body?: { balance?: number; blocks?: number; inPlay?: number } }).body;
       const p = session.profile;
-      if (p && body?.balance !== undefined && body.inPlay !== undefined) session.set({ ...p, balance: body.balance, inPlay: body.inPlay });
+      if (p && body?.balance !== undefined && body.inPlay !== undefined) session.set(withMoney(p, { balance: body.balance, blocks: body.blocks, inPlay: body.inPlay }));
     } finally {
       busy = null;
       if (!sheet.closed) paint();

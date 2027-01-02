@@ -11,7 +11,7 @@
 // of strobing, houses crumble with a third of the pieces and no shake, and gusts drift slowly.
 
 import type { Cents } from '../../../../shared/src/money.ts';
-import { formatMoney } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import type { BlowdownView } from '../../../../shared/src/games/slots/protocol.ts';
 import { GRADE_NAMES, PIGS } from '../../../../shared/src/games/slots/pigs.ts';
 import type { Sfx } from '../../audio/sfx.ts';

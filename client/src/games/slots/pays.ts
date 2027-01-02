@@ -4,7 +4,8 @@
 // table reads in credits, as the glass prints it, or in money at the bet on the deck, with the
 // coins you're betting picked out.
 
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { NEON, SEVENS, WILD, WILD_MULTIPLIER, type MachineId, type NeonSymbol } from '../../../../shared/src/games/slots/machines.ts';
 import { el, button } from '../../ui/kit.ts';
 import { holdKeyboard, isTyping } from '../../ui/keyboard.ts';

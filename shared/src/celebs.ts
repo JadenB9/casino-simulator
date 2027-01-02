@@ -567,6 +567,7 @@ export interface DailyClaimResponse {
   amount: Cents;
   streak: number;
   balance: Cents;
+  blocks?: number;
   inPlay: Cents;
   rev: number;
   status: DailyStatus;
@@ -589,12 +590,12 @@ export type CelebServerMsg =
   /** The celebrity has a word with a player (everyone sees them turn and say it). */
   | { t: 'celeb.talk'; visit: number; id: number; line: number }
   /** To the player who said hello: the tip, paid, and the balance after it. */
-  | { t: 'celeb.tip'; visit: number; line: number; amount: Cents; balance: Cents; inPlay: Cents; rev: number; met: number }
+  | { t: 'celeb.tip'; visit: number; line: number; amount: Cents; balance: Cents; blocks?: number; inPlay: Cents; rev: number; met: number }
   | { t: 'celeb.no'; visit: number; code: CelebNo; msg: string }
   | { t: 'gift'; gift: GiftBox }
   /** Found (by `name`) or taken away (name null). */
   | { t: 'gift.gone'; id: number; name: string | null }
-  | { t: 'gift.won'; id: number; amount: Cents; balance: Cents; inPlay: Cents; rev: number }
+  | { t: 'gift.won'; id: number; amount: Cents; balance: Cents; blocks?: number; inPlay: Cents; rev: number }
   | { t: 'gift.no'; id: number; code: CelebNo; msg: string };
 
 /** A celebrity or gift message from a client, or null. */

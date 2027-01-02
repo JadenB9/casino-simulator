@@ -11,7 +11,7 @@ export interface SessionLike {
   set(p: Profile): void;
   on(fn: (p: Profile) => void): () => void;
   /** Spent in the boutique and at the bar since the page loaded (the HUD's net leaves it out). */
-  readonly spent?: number;
+  readonly spent?: bigint;
   /** A purchase landed for this much. */
   spend?(amount: number): void;
 }

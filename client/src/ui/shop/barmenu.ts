@@ -9,7 +9,7 @@
 import './shop.css';
 import './barmenu.css';
 import { BAR_MENU, barItem, type BarItem, type BarModel } from '../../../../shared/src/items.ts';
-import { formatMoney } from '../../../../shared/src/money.ts';
+import { formatFortune, formatMoney } from '../../../../shared/src/money.ts';
 import { serverNow } from '../../net/clock.ts';
 import { el } from '../kit.ts';
 import type { Closable, SessionLike, SfxLike } from '../menu/deps.ts';
@@ -23,6 +23,7 @@ import type { Bar } from './bar.ts';
 import { barPriceNow, happyBanner, happyHour, happyOn, priceTag } from '../../world/celebs/happy.ts'; // v6 celebs6: happy hour
 import { shopIcon } from './icons.ts';
 import { doesWords } from './does.ts';
+import { wallet } from '../../app/fortune.ts';
 
 export interface BarMenuDeps {
   root: HTMLElement;
@@ -183,7 +184,7 @@ export function openBarMenu(deps: BarMenuDeps): Closable {
   let shown: string | null = null;
   const paint = () => {
     const p = session.profile;
-    balVal.textContent = formatMoney(p?.balance ?? 0);
+    balVal.textContent = formatFortune(wallet(p));
     for (const [id, b] of buttons) {
       const it = barItem(id)!;
       b.disabled = busy !== null || (p?.balance ?? 0) < barPriceNow(it.price); // v6 celebs6

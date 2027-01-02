@@ -4,7 +4,8 @@
 // with Stop on it, and any key, any click at the machine, Esc, leaving, the tab going to the
 // background or the idle timer (which leaves the table) stops it.
 
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { el, button } from '../../ui/kit.ts';
 import { holdKeyboard } from '../../ui/keyboard.ts';
 import { AUTO_SPINS, SpinDriver, autoCount, type AutoStops, type SpinFn } from './auto.ts';

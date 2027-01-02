@@ -53,9 +53,13 @@ const schema = readFileSync(join(root, 'server/migrations/0001_casino.sql'), 'ut
 if (!existsSync(mig)) writeFileSync(mig, schema);
 else if (readFileSync(mig, 'utf8') !== schema) console.warn('warning: 014_casino.sql in the site differs from server/migrations; migrations are append-only, add a new one');
 
-// Later schema changes: server/migrations/000N_name.sql ships as 0(13+N)_casino_name.sql.
+// Later schema changes: 0002 to 0009 shipped as 0(13+N)_casino_name.sql. The site numbered migrations
+// of its own after those, so from 0010 on the next free number there is written down here.
+const SITE_NUMBER = { '0010': 42 };
 for (const f of readdirSync(join(root, 'server/migrations')).filter((x) => /^\d{4}_.+\.sql$/.test(x) && !x.startsWith('0001_'))) {
-  const n = 13 + Number(f.slice(0, 4));
+  const own = Number(f.slice(0, 4));
+  const n = own < 10 ? 13 + own : SITE_NUMBER[f.slice(0, 4)];
+  if (!n) throw new Error(`${f}: give it the next free number in the site's database/migrations (SITE_NUMBER above)`);
   const target = join(site, 'database/migrations', `${String(n).padStart(3, '0')}_casino_${f.slice(5)}`);
   const body = readFileSync(join(root, 'server/migrations', f), 'utf8');
   if (!existsSync(target)) writeFileSync(target, body);

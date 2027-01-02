@@ -181,6 +181,8 @@ body.calm .bq-item, body.calm .bq-cover-fill { transition: none; }
 }
 
 /* A phone upright: the showroom on top, the case below with its head and foot kept short. */
+/* a tablet upright: the line under the title stood in a column one word wide beside the balance */
+@media (max-width: 1000px) { .bq-head .sheet-sub { display: none; } }
 @media (max-width: 760px) {
   .boutique { flex-direction: column; }
   .bq-stage { min-height: 28vh; }

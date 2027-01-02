@@ -28,13 +28,13 @@
 
 import './chat.css';
 import { CHAT_MAX, cleanChat, type ChatLine, type ChatServerMsg, type DmClientMsg, type DmServerMsg, type EmoteId } from '../../../../shared/src/protocol.ts';
-import { formatMoney } from '../../../../shared/src/money.ts';
+import { formatFortune, fortune } from '../../../../shared/src/money.ts';
 import { isFreeEmote } from '../../../../shared/src/items.ts';
 import { FAV_DEFAULT, emoteGate, favourites, noteEmote, onFavourites } from '../social/favourites.ts';
 import { EMOTE_LABELS, emoteGlyph } from '../social/icons.ts';
 import { el } from '../kit.ts';
 import { holdKeyboard, isTyping, overlayCount } from '../keyboard.ts';
-import { MSG_HELP, RoomLog, SendGate, chatLook, command, continues, mentions, nameHue, type RoomId } from './model.ts';
+import { MSG_HELP, Recall, RoomLog, SendGate, chatLook, command, continues, mentions, nameHue, type RoomId } from './model.ts';
 import { DmBook } from './dm-model.ts';
 import { DmView } from './dms.ts';
 import { openMenu, type MenuItem } from './menu.ts';
@@ -145,6 +145,8 @@ export class ChatPanel {
   private readonly dmGate = new SendGate();
   /** What is half typed: one draft for the rooms, one per conversation, so neither ends up in the other. */
   private readonly drafts = new Map<string, string>();
+  /** What you've sent, for the arrows: kept apart the way the drafts are, so a private line never comes up in a room. */
+  private readonly recalls = new Map<string, Recall>();
   /** The last private line sent, to put back if it's refused. */
   private sent: { id: number; text: string } | null = null;
   /** The last /msg, until the floor answers it. */
@@ -311,9 +313,16 @@ export class ChatPanel {
       if (e.key === 'Enter' && !e.isComposing) {
         e.preventDefault();
         this.send();
+      } else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.isComposing && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        // (never the line's own start and end, which these keys go to otherwise: Home and End do)
+        e.preventDefault();
+        this.recall(e.key === 'ArrowUp' ? 1 : -1);
       }
     });
-    this.input.addEventListener('input', () => this.showCount());
+    this.input.addEventListener('input', () => {
+      this.recalls.get(this.draftKey())?.typed();
+      this.showCount();
+    });
     // The list of conversations and an open one's head hold the keyboard as the line does.
     const holds = (n: EventTarget | null) => n === this.input || (n instanceof Node && (this.dm.list.contains(n) || this.dm.head.contains(n)));
     root.addEventListener('focusin', (e) => holds(e.target) && this.typingStarted());
@@ -424,7 +433,7 @@ export class ChatPanel {
     if (id === 'table' && !this.table) return [];
     const room = this.rooms[id];
     if (msg.t === 'egg') {
-      this.system(this.active === 'table' ? 'table' : 'floor', `Hello to you too! ${formatMoney(msg.amount)} is in your account.`);
+      this.system(this.active === 'table' ? 'table' : 'floor', `Hello to you too! ${formatFortune(fortune(msg.amount, msg.blocks), 3)} is in your account.`);
       // (said with /msg, which keeps the line up for an answer: that was it)
       if (this.named) this.input.blur();
       this.named = null;
@@ -725,6 +734,7 @@ export class ChatPanel {
   private select(id: TabId, talk: { id: number; name: string } | null = null): void {
     if (this.input.value) this.drafts.set(this.draftKey(), this.input.value);
     else this.drafts.delete(this.draftKey());
+    this.recalls.get(this.draftKey())?.typed();
     this.active = id;
     if (id === 'dm') this.dm.at = talk;
     for (const [rid, room] of Object.entries(this.rooms) as [RoomId, Room][]) room.list.hidden = rid !== id;
@@ -800,6 +810,15 @@ export class ChatPanel {
     if (!this.pinned) this.show(false);
   }
 
+  /** An earlier line of yours back into the box (1), or a later one (-1). */
+  private recall(by: 1 | -1): void {
+    const line = this.recalls.get(this.draftKey())?.step(by, this.input.value) ?? null;
+    if (line === null || this.input.disabled) return;
+    this.input.value = line;
+    this.input.setSelectionRange(line.length, line.length);
+    this.showCount();
+  }
+
   private send(): void {
     const room = this.active;
     const to = room === 'dm' ? this.dm.at : null;
@@ -831,6 +850,9 @@ export class ChatPanel {
       this.flash('Not connected');
       return;
     }
+    const key = this.draftKey();
+    if (!this.recalls.has(key)) this.recalls.set(key, new Recall());
+    this.recalls.get(key)!.sent(text);
     this.input.value = '';
     this.showCount();
     if (named) {

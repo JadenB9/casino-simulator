@@ -6,7 +6,8 @@
 
 import { type Variant, spotByKey } from '../../../../shared/src/games/roulette/rules.ts';
 import { MAX_BETS_PER_ACTION, type BetInput } from '../../../../shared/src/games/roulette/protocol.ts';
-import { checkBet, formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import { checkBet, type Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import type { TableConfig } from '../../../../shared/src/engine.ts';
 
 export const SLOTS = 3;

@@ -9,6 +9,7 @@ import { MatBatch, carKit, loadCar } from './models.ts';
 import { shadowMesh } from './lot.ts';
 import { CarMaterials } from './materials.ts';
 import { showroomEnv } from './env.ts';
+import { RoomApart, evenLamps } from '../../render/apart.ts';
 
 export interface StudioOpts {
   scene: THREE.Scene;
@@ -35,15 +36,123 @@ function canvasTexture(w: number, h: number, paint: (g: CanvasRenderingContext2D
   return t;
 }
 
+interface Hall {
+  group: THREE.Group;
+  /** The turntable. */
+  pivot: THREE.Group;
+  dispose(): void;
+}
+
+/** A dealer's floor: polished dark stone, a turntable ringed in blue light, a curved grey backdrop, soft boxes overhead. */
+function hall(street: CarMaterials, environment: THREE.Texture | null): Hall {
+  const group = new THREE.Group();
+  group.name = 'car-studio';
+  const pivot = new THREE.Group();
+  group.add(pivot);
+  const own: { dispose(): void }[] = [];
+  const floorTex = canvasTexture(512, 512, (g) => {
+    const r = g.createRadialGradient(256, 256, 0, 256, 256, 256);
+    r.addColorStop(0, '#26282b');
+    r.addColorStop(0.35, '#1a1b1e');
+    r.addColorStop(0.75, '#0c0d0e');
+    r.addColorStop(1, '#060607');
+    g.fillStyle = r;
+    g.fillRect(0, 0, 512, 512);
+  });
+  const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.25, metalness: 0, envMap: environment, envMapIntensity: 0.25 });
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(16, 64).rotateX(-Math.PI / 2), floorMat);
+  group.add(floor);
+  const wallTex = canvasTexture(1024, 512, (g) => {
+    const v = g.createLinearGradient(0, 0, 0, 512);
+    v.addColorStop(0, '#050506');
+    v.addColorStop(0.45, '#1b1d21');
+    v.addColorStop(0.62, '#23262b');
+    v.addColorStop(1, '#0b0c0d');
+    g.fillStyle = v;
+    g.fillRect(0, 0, 1024, 512);
+  });
+  const wallMat = new THREE.MeshBasicMaterial({ map: wallTex, side: THREE.BackSide });
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(15, 15, 12, 64, 1, true), wallMat);
+  wall.position.y = 5;
+  group.add(wall);
+  // the turntable's base (it stays still) and its ring
+  const base = new MatBatch()
+    .add('trim', new THREE.CylinderGeometry(DISC_R + 0.3, DISC_R + 0.35, 0.05, 72).translate(0, 0.025, 0), '#101113')
+    .add('glow', new THREE.TorusGeometry(DISC_R + 0.31, 0.012, 6, 96).rotateX(Math.PI / 2).translate(0, 0.05, 0), '#3f8cff')
+    .build();
+  for (const [m, g] of base) {
+    own.push(g);
+    group.add(new THREE.Mesh(g, street.get(m)));
+  }
+  const disc = new MatBatch().add('trim', new THREE.CylinderGeometry(DISC_R, DISC_R, 0.05, 72).translate(0, 0.075, 0), '#1c1d21');
+  for (let i = 0; i < 36; i++) disc.add('metal', new THREE.BoxGeometry(0.015, 0.004, DISC_R * 0.92).translate(0, 0.102, DISC_R * 0.46).applyMatrix4(new THREE.Matrix4().makeRotationY((i / 36) * Math.PI * 2)), '#54585f');
+  for (const [m, g] of disc.build()) {
+    own.push(g);
+    pivot.add(new THREE.Mesh(g, street.get(m)));
+  }
+  // light: a big soft key above, a rim from behind, a low fill; short reach, so nothing up on the floor
+  const key = new THREE.SpotLight('#fff6ea', 20, 18, 0.8, 0.85, 1.2);
+  key.position.set(3.5, 8, 5.5);
+  key.target.position.set(0, 0.5, 0);
+  const rim = new THREE.SpotLight('#dfe8ff', 32, 18, 0.7, 0.8, 1.2);
+  rim.position.set(-4, 5, -6);
+  rim.target.position.set(0, 0.6, 0);
+  const fill = new THREE.PointLight('#e8ecf5', 4, 12, 1.4);
+  fill.position.set(-4.5, 1.6, 4);
+  group.add(key, key.target, rim, rim.target, fill);
+  evenLamps(group);
+  // the soft boxes, seen in the paint as long bright bars
+  const box = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.4), new THREE.MeshBasicMaterial({ color: '#fdf6ea', side: THREE.DoubleSide }));
+  box.position.set(0, 6.5, 0.5);
+  box.rotation.x = Math.PI / 2;
+  group.add(box);
+  own.push(floorTex, floorMat, floor.geometry, wallTex, wallMat, wall.geometry, box.geometry, box.material as THREE.Material);
+  return {
+    group,
+    pivot,
+    dispose() {
+      for (const o of own) o.dispose();
+      group.removeFromParent();
+    },
+  };
+}
+
+/** Stand this car in `into` instead of the one that's there, its lamps lit and its shadow under it (v8). */
+function park(id: string, mats: CarMaterials, into: THREE.Group): void {
+  for (const c of into.children) (c as THREE.Mesh).geometry.dispose();
+  into.clear();
+  const b = new MatBatch().car({ id, matrix: new THREE.Matrix4().makeTranslation(0, 0.1, 0), on: true });
+  for (const [m, g] of b.build()) into.add(new THREE.Mesh(g, mats.get(m)));
+  const shadow = b.shadows();
+  if (shadow) into.add(shadowMesh(shadow, mats.shadow, 'studio-shadow'));
+}
+
+/** The showroom with a car in it, for `warmApart`. */
+export function studioSample(id: string, street: CarMaterials, renderer: THREE.WebGLRenderer, environment: THREE.Texture | null): { group: THREE.Group; dispose(): void } {
+  const room = hall(street, environment);
+  const mats = new CarMaterials(street.quality, showroomEnv(renderer));
+  const car = new THREE.Group();
+  park(id, mats, car);
+  room.pivot.add(car);
+  return {
+    group: room.group,
+    dispose() {
+      for (const c of car.children) (c as THREE.Mesh).geometry.dispose();
+      mats.dispose();
+      room.dispose();
+    },
+  };
+}
+
 export class CarStudio {
-  private readonly group = new THREE.Group();
-  private readonly pivot = new THREE.Group();
+  private readonly hall: Hall;
+  private readonly group: THREE.Group;
+  private readonly pivot: THREE.Group;
   private readonly car = new THREE.Group();
-  private readonly geos: THREE.BufferGeometry[] = [];
-  private readonly own: { dispose(): void }[] = [];
   private readonly camBefore: { position: THREE.Vector3; quaternion: THREE.Quaternion };
   private readonly offFrame: () => void;
   private readonly mats: CarMaterials;
+  private readonly apart: RoomApart;
   private yaw = -0.6;
   private held = 0;
   private shown = '';
@@ -55,74 +164,14 @@ export class CarStudio {
 
   constructor(private readonly opts: StudioOpts) {
     this.camBefore = { position: opts.camera.position.clone(), quaternion: opts.camera.quaternion.clone() };
-    this.group.name = 'car-studio';
+    this.hall = hall(opts.mats, opts.scene.environment);
+    this.group = this.hall.group;
+    this.pivot = this.hall.pivot;
     this.group.position.copy(opts.at ?? new THREE.Vector3(40, -60, 0));
     this.mats = new CarMaterials(opts.mats.quality, showroomEnv(opts.renderer));
-    this.build();
     this.pivot.add(this.car);
-    this.group.add(this.pivot);
-    opts.scene.add(this.group);
+    this.apart = new RoomApart(opts.scene, opts.camera, this.group);
     this.offFrame = opts.onFrame((dt) => this.update(dt));
-  }
-
-  /** A dealer's floor: polished dark stone, a turntable ringed in blue light, a curved grey backdrop, soft boxes overhead. */
-  private build(): void {
-    const floorTex = canvasTexture(512, 512, (g) => {
-      const r = g.createRadialGradient(256, 256, 0, 256, 256, 256);
-      r.addColorStop(0, '#26282b');
-      r.addColorStop(0.35, '#1a1b1e');
-      r.addColorStop(0.75, '#0c0d0e');
-      r.addColorStop(1, '#060607');
-      g.fillStyle = r;
-      g.fillRect(0, 0, 512, 512);
-    });
-    const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.25, metalness: 0, envMap: this.opts.scene.environment, envMapIntensity: 0.25 });
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(16, 64).rotateX(-Math.PI / 2), floorMat);
-    this.group.add(floor);
-    const wallTex = canvasTexture(1024, 512, (g) => {
-      const v = g.createLinearGradient(0, 0, 0, 512);
-      v.addColorStop(0, '#050506');
-      v.addColorStop(0.45, '#1b1d21');
-      v.addColorStop(0.62, '#23262b');
-      v.addColorStop(1, '#0b0c0d');
-      g.fillStyle = v;
-      g.fillRect(0, 0, 1024, 512);
-    });
-    const wallMat = new THREE.MeshBasicMaterial({ map: wallTex, side: THREE.BackSide });
-    const wall = new THREE.Mesh(new THREE.CylinderGeometry(15, 15, 12, 64, 1, true), wallMat);
-    wall.position.y = 5;
-    this.group.add(wall);
-    // the turntable's base (it stays still) and its ring
-    const base = new MatBatch()
-      .add('trim', new THREE.CylinderGeometry(DISC_R + 0.3, DISC_R + 0.35, 0.05, 72).translate(0, 0.025, 0), '#101113')
-      .add('glow', new THREE.TorusGeometry(DISC_R + 0.31, 0.012, 6, 96).rotateX(Math.PI / 2).translate(0, 0.05, 0), '#3f8cff')
-      .build();
-    for (const [m, g] of base) {
-      this.geos.push(g);
-      this.group.add(new THREE.Mesh(g, this.opts.mats.get(m)));
-    }
-    const disc = new MatBatch().add('trim', new THREE.CylinderGeometry(DISC_R, DISC_R, 0.05, 72).translate(0, 0.075, 0), '#1c1d21');
-    for (let i = 0; i < 36; i++) disc.add('metal', new THREE.BoxGeometry(0.015, 0.004, DISC_R * 0.92).translate(0, 0.102, DISC_R * 0.46).applyMatrix4(new THREE.Matrix4().makeRotationY((i / 36) * Math.PI * 2)), '#54585f');
-    for (const [m, g] of disc.build()) {
-      this.geos.push(g);
-      this.pivot.add(new THREE.Mesh(g, this.opts.mats.get(m)));
-    }
-    // light: a big soft key above, a rim from behind, a low fill; short reach, so nothing up on the floor
-    const key = new THREE.SpotLight('#fff6ea', 20, 18, 0.8, 0.85, 1.2);
-    key.position.set(3.5, 8, 5.5);
-    key.target.position.set(0, 0.5, 0);
-    const rim = new THREE.SpotLight('#dfe8ff', 32, 18, 0.7, 0.8, 1.2);
-    rim.position.set(-4, 5, -6);
-    rim.target.position.set(0, 0.6, 0);
-    const fill = new THREE.PointLight('#e8ecf5', 4, 12, 1.4);
-    fill.position.set(-4.5, 1.6, 4);
-    this.group.add(key, key.target, rim, rim.target, fill);
-    // the soft boxes, seen in the paint as long bright bars
-    const box = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.4), new THREE.MeshBasicMaterial({ color: '#fdf6ea', side: THREE.DoubleSide }));
-    box.position.set(0, 6.5, 0.5);
-    box.rotation.x = Math.PI / 2;
-    this.group.add(box);
-    this.own.push(floorTex, floorMat, floor.geometry, wallTex, wallMat, wall.geometry, box.geometry, box.material as THREE.Material);
   }
 
   /** Put this car on the turntable (in its own paint): the light model at once, the full one when it's in. */
@@ -137,13 +186,7 @@ export class CarStudio {
   }
 
   private stand(id: string): void {
-    for (const c of this.car.children) (c as THREE.Mesh).geometry.dispose();
-    this.car.clear();
-    const b = new MatBatch().car({ id, matrix: new THREE.Matrix4().makeTranslation(0, 0.1, 0), on: true });
-    for (const [m, g] of b.build()) this.car.add(new THREE.Mesh(g, this.mats.get(m)));
-    // v8: its shadow on the turntable
-    const shadow = b.shadows();
-    if (shadow) this.car.add(shadowMesh(shadow, this.mats.shadow, 'studio-shadow'));
+    park(id, this.mats, this.car);
     const k = carKit(id);
     this.length = k.length;
     this.height = k.height;
@@ -163,6 +206,7 @@ export class CarStudio {
     if (this.held > 0) this.held -= dt;
     else this.yaw += dt * 0.22;
     this.pivot.rotation.y = this.yaw;
+    this.apart.take();
     this.place(dt);
   }
 
@@ -203,11 +247,10 @@ export class CarStudio {
 
   dispose(): void {
     this.offFrame();
+    this.apart.leave();
     for (const c of this.car.children) (c as THREE.Mesh).geometry.dispose();
-    for (const g of this.geos) g.dispose();
-    for (const o of this.own) o.dispose();
+    this.hall.dispose();
     this.mats.dispose();
-    this.group.removeFromParent();
     this.opts.camera.position.copy(this.camBefore.position);
     this.opts.camera.quaternion.copy(this.camBefore.quaternion);
   }

@@ -8,22 +8,17 @@
 // beside them. The op id is the payment's own key, so a retry, a second tab or a race collides on
 // the ledger's primary key, rolls the whole batch back, and is answered with the payment that
 // already landed. The money identity holds throughout:
-//   SUM(casino_ledger.amount) - SUM(casino_items.price) - SUM(casino_orders.price) = balance (+ in_play).
+//   SUM(casino_ledger.amount, and its blocks) - SUM(casino_items.price) - SUM(casino_orders.price) = balance (+ in_play).
 
-import type { Cents } from '../../shared/src/money.ts';
+import { isCents, type Cents } from '../../shared/src/money.ts';
 import { CELEB_IDS, DAILY_AMOUNTS, dailyAmount, dailyState, dayNumber, numberDay, streakAfterClaim, type CelebId, type DailyClaimResponse, type DailyStatus } from '../../shared/src/celebs.ts';
 import { bumpRate } from './db.ts';
+import { MONEY_COLUMNS, moneyFrom, moneyOf, moneyOnly, moved, type Money, type MoneyRow } from './fortune.ts';
 import { casinoDay } from './floor/wins.ts';
 import { fail, json } from './http.ts';
 
 /** Claims (and refused claims) per account per minute. */
 const CLAIM_LIMIT = 20;
-
-export interface Money {
-  balance: Cents;
-  inPlay: Cents;
-  rev: number;
-}
 
 export type GrantOutcome = ({ kind: 'paid' } & Money) | { kind: 'dup'; accountId: number; amount: Cents };
 
@@ -39,24 +34,26 @@ export function tallyStatement(db: D1Database, accountId: number, key: string, n
 
 /**
  * Pay `amount` to an account as a grant keyed `opId`, with `extra` statements in the same batch.
- * 'dup' means that op id has already been paid (to whichever account it names).
+ * 'dup' means that op id has already been paid (to whichever account it names). `blocks`: whole
+ * blocks of it beside `amount`, for more than an amount holds (fortune.ts).
  */
-export async function grant(db: D1Database, op: { opId: string; accountId: number; amount: Cents; now: number; extra?: D1PreparedStatement[] }): Promise<GrantOutcome> {
-  if (!Number.isSafeInteger(op.amount) || op.amount <= 0) throw new Error('grant: amount must be positive whole cents');
+export async function grant(db: D1Database, op: { opId: string; accountId: number; amount: Cents; blocks?: number; now: number; extra?: D1PreparedStatement[] }): Promise<GrantOutcome> {
+  const blocks = op.blocks ?? 0;
+  if (!isCents(op.amount) || !isCents(blocks) || op.amount + blocks === 0) throw new Error('grant: amount must be positive whole cents');
   try {
-    const results = await db.batch<{ balance: number; in_play: number; rev: number }>([
+    const results = await db.batch<MoneyRow>([
       db
-        .prepare(`INSERT INTO casino_ledger (op_id, account_id, kind, amount, table_id, created_at) VALUES (?1, ?2, 'grant', ?3, NULL, ?4)`)
-        .bind(op.opId, op.accountId, op.amount, op.now),
+        .prepare(`INSERT INTO casino_ledger (op_id, account_id, kind, amount, blocks, table_id, created_at) VALUES (?1, ?2, 'grant', ?3, ?5, NULL, ?4)`)
+        .bind(op.opId, op.accountId, op.amount, op.now, blocks),
       db
-        .prepare(`UPDATE casino_accounts SET balance = balance + ?2, rev = rev + 1, last_seen = ?3 WHERE id = ?1 RETURNING balance, in_play, rev`)
-        .bind(op.accountId, op.amount, op.now),
+        .prepare(`UPDATE casino_accounts SET ${moved('?2', '?4')}, rev = rev + 1, last_seen = ?3 WHERE id = ?1 RETURNING ${MONEY_COLUMNS}`)
+        .bind(op.accountId, op.amount, op.now, blocks),
       ...(op.extra ?? []),
     ]);
     const m = results[1]?.results?.[0];
     // No account row: the foreign key would already have failed the ledger insert.
     if (!m) throw new Error('grant: account not found');
-    return { kind: 'paid', balance: m.balance, inPlay: m.in_play, rev: m.rev };
+    return { kind: 'paid', ...moneyFrom(m) };
   } catch (err) {
     const landed = await db
       .prepare(`SELECT account_id, amount FROM casino_ledger WHERE op_id = ?1`)
@@ -65,11 +62,6 @@ export async function grant(db: D1Database, op: { opId: string; accountId: numbe
     if (landed) return { kind: 'dup', accountId: landed.account_id, amount: landed.amount };
     throw err;
   }
-}
-
-async function moneyOf(db: D1Database, accountId: number): Promise<Money> {
-  const m = await db.prepare(`SELECT balance, in_play, rev FROM casino_accounts WHERE id = ?1`).bind(accountId).first<{ balance: number; in_play: number; rev: number }>();
-  return { balance: m?.balance ?? 0, inPlay: m?.in_play ?? 0, rev: m?.rev ?? 0 };
 }
 
 /** When the casino's day that `now` falls in ends (ms): the next midnight in Las Vegas. */
@@ -141,8 +133,7 @@ export async function claimDaily(db: D1Database, accountId: number, now: number)
   });
   // a second tab (or a retry) got there first: today's bonus is already in
   if (paid.kind === 'dup') return { kind: 'already', status: await dailyStatus(db, accountId, now) };
-  const status = statusFrom({ ...t, last: today, streak }, now);
-  return { kind: 'claimed', amount, streak, money: { balance: paid.balance, inPlay: paid.inPlay, rev: paid.rev }, status };
+  return { kind: 'claimed', amount, streak, money: moneyOnly(paid), status: statusFrom({ ...t, last: today, streak }, now) };
 }
 
 export async function dailyApi(request: Request, env: Env, route: string, accountId: number, cors: Record<string, string>): Promise<Response> {
@@ -152,8 +143,8 @@ export async function dailyApi(request: Request, env: Env, route: string, accoun
     if (!(await bumpRate(env.DB, 'casino-daily', `a${accountId}`, CLAIM_LIMIT, 60_000, now))) return fail(429, 'RATE_LIMITED', 'Give it a minute.', cors);
     const r = await claimDaily(env.DB, accountId, now);
     if (r.kind === 'already') {
-      const m = await moneyOf(env.DB, accountId);
-      return fail(409, 'NOT_ELIGIBLE', "You've had today's bonus. Come back tomorrow.", cors, { balance: m.balance, inPlay: m.inPlay });
+      const { rev: _, ...m } = moneyFrom(await moneyOf(env.DB, accountId));
+      return fail(409, 'NOT_ELIGIBLE', "You've had today's bonus. Come back tomorrow.", cors, m);
     }
     return json({ amount: r.amount, streak: r.streak, ...r.money, status: r.status } satisfies DailyClaimResponse, 200, cors);
   }

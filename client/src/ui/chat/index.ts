@@ -18,6 +18,7 @@ import { session } from '../../app/session.ts';
 import { SayBubbles } from './bubbles.ts';
 import { doNotDisturb } from '../lobby/invite-model.ts';
 import { helloMoney } from './egg.ts';
+import { fortune } from '../../../../shared/src/money.ts';
 
 export type { RoomLink } from './panel.ts';
 export type { RoomId } from './model.ts';
@@ -79,8 +80,9 @@ export function createChat(deps: ChatDeps): Chat {
   });
   /** 2.0: the easter egg paid: the money, and a fuss to go with it. */
   const paid = (m: Extract<ChatServerMsg, { t: 'egg' }>) => {
-    session.balance(m.balance, m.inPlay, m.rev, m.amount);
-    helloMoney(deps.root, m.amount, deps.sfx);
+    const amount = fortune(m.amount, m.amountBlocks);
+    session.balance(m, amount);
+    helloMoney(deps.root, amount, deps.sfx);
   };
   let shown = false;
   const offs = [

@@ -54,6 +54,11 @@ Nothing else turned up. The rest of this file is what was checked.
 - Tokens: `v2.<payload>.<HMAC-SHA256>`, 30 days, checked for signature, version, a safe-integer
   account id and expiry. They are refused when forged, tampered, expired, signed with another
   secret, or for a deleted account (`accounts.test`, `security.test` "tokens").
+- Since 2.2.5 the browser keeps its last token for a week after each visit (`localStorage`
+  `casino.login`), so the casino opens logged in. What that changes: somebody else at the same
+  computer is logged in too until "Log out" (which forgets it), and a script on the page could read it
+  on a later day as well as during a visit. The page runs no script but its own (CSP below), and the
+  accounts hold play money.
 - Sockets never carry the token. They use a `k1` ticket that lasts 60 seconds, is bound to one path,
   and is spent once in the target object's SQLite, so a restart doesn't forget it. Tokens and
   tickets can't stand in for each other (`tickets.test`).

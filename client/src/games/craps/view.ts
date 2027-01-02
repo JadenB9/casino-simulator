@@ -16,7 +16,8 @@ import {
   PLACE_PAYS, HARD_PAYS, PROPS,
 } from '../../../../shared/src/games/craps/rules.ts';
 import { stickCall } from '../../../../shared/src/games/craps/calls.ts';
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { Felt } from '../../table/felt.ts';
 import { around, regionPoints } from '../../table/fit.ts';
 import { ChipStack, slideStack, CHIP_H } from '../../table/chips.ts';

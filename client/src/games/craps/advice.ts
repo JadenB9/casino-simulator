@@ -5,7 +5,7 @@
 
 import { type Bet, type PointNumber, POINTS, HARD_PAYS, PROPS, maxOdds, parseId } from '../../../../shared/src/games/craps/rules.ts';
 import { numberWord } from '../../../../shared/src/games/craps/calls.ts';
-import { formatMoney } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 
 /** A house edge as an exact fraction of each bet resolved: [numerator, denominator]. */
 export type Edge = readonly [number, number];

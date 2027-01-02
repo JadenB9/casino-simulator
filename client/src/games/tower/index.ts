@@ -10,7 +10,8 @@
 import './tower.css';
 import type { GameClientModule, TableView } from '../contract.ts';
 import type { GameEvent } from '../../../../shared/src/engine.ts';
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { DIFFICULTIES, SPECS, LEVELS, eggs, multiplier, surviveChance, type Difficulty } from '../../../../shared/src/games/tower/rules.ts';
 import type { TowerView } from '../../../../shared/src/games/tower/engine.ts';
 import { el } from '../../ui/kit.ts';

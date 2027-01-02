@@ -40,7 +40,7 @@ describe('D1 transfers', () => {
     const stats = { game: 'blackjack' as const, rounds: 4, wagered: 20_000, net: 7_500, biggestWin: 5_000 };
     const out = { opId: 'c:y:2', accountId: a.id, tableId: 'c', stack: 57_500, now: 2, stats };
     const r = await applyTransfer(env.DB, cashOutStatements(env.DB, out), out.opId);
-    expect(r).toMatchObject({ kind: 'applied', balance: 5_007_500, inPlay: 0 });
+    expect(r).toMatchObject({ kind: 'applied', money: { balance: 5_007_500, blocks: 0, in_play: 0 } });
     const esc = await env.DB.prepare(`SELECT count(*) AS n FROM casino_escrow WHERE account_id = ?1`).bind(a.id).first<any>();
     expect(esc.n).toBe(0);
     const st = await env.DB.prepare(`SELECT rounds, net, biggest_win FROM casino_stats WHERE account_id = ?1`).bind(a.id).first<any>();

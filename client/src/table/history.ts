@@ -5,7 +5,8 @@
 // tells the view (nothing more is asked of the server).
 
 import './history.css';
-import { formatMoney, type Cents } from '../../../shared/src/money.ts';
+import type { Cents } from '../../../shared/src/money.ts';
+import { formatMoney } from './money.ts';
 import { el } from '../ui/kit.ts';
 import { isTyping, overlayCount } from '../ui/keyboard.ts';
 

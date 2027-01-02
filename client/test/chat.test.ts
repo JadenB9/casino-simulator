@@ -3,7 +3,7 @@
 
 import { describe, it, expect, beforeAll } from 'vitest';
 import type { FloorLink as FloorLinkT, FloorTransport } from '../src/net/presence.ts';
-import { GROUP_MS, KEEP, RoomLog, SendGate, chatLook, command, continues, mentions, nameHue, sayFor } from '../src/ui/chat/model.ts';
+import { GROUP_MS, KEEP, RECALL, Recall, RoomLog, SendGate, chatLook, command, continues, mentions, nameHue, sayFor } from '../src/ui/chat/model.ts';
 import { CHAT_BURST, type ChatLine, type ChatServerMsg } from '../../shared/src/protocol.ts';
 
 // api.ts reads a constant Vite defines at build time; the unit project has no Vite define.
@@ -138,6 +138,44 @@ describe('SendGate', () => {
     expect(gate.take(1130)).toBe(false);
     // Idle a long while: back to a full burst, no more.
     expect([gate.take(60_000), gate.take(60_000), gate.take(60_000), gate.take(60_000)]).toEqual([true, true, true, false]);
+  });
+});
+
+describe('the up arrow', () => {
+  it('goes back through what you sent and forward again to what you were typing', () => {
+    const r = new Recall();
+    expect(r.step(1, 'hm')).toBeNull();
+    for (const line of ['one', '/msg Bea two', 'three', 'three']) r.sent(line);
+    expect(r.step(-1, 'hm')).toBeNull();
+    expect(r.step(1, 'hm')).toBe('three');
+    expect(r.step(1, 'three')).toBe('/msg Bea two');
+    expect(r.step(1, '/msg Bea two')).toBe('one');
+    expect(r.step(1, 'one')).toBeNull();
+    expect(r.step(-1, 'one')).toBe('/msg Bea two');
+    expect(r.step(-1, '/msg Bea two')).toBe('three');
+    expect(r.step(-1, 'three')).toBe('hm');
+    expect(r.step(-1, 'hm')).toBeNull();
+  });
+
+  it('starts from the newest after a line went out, and keeps one you changed', () => {
+    const r = new Recall();
+    r.sent('one');
+    r.sent('two');
+    r.step(1, '');
+    r.step(1, 'two');
+    r.typed(); // "one" became "one more"
+    expect(r.step(1, 'one more')).toBe('two');
+    expect(r.step(-1, 'two')).toBe('one more');
+    r.sent('one more');
+    expect(r.step(1, '')).toBe('one more');
+  });
+
+  it('remembers the newest few dozen', () => {
+    const r = new Recall();
+    for (let i = 0; i < RECALL + 20; i++) r.sent(`line ${i}`);
+    let last = '';
+    for (let l = r.step(1, ''); l !== null; l = r.step(1, l)) last = l;
+    expect(last).toBe('line 20');
   });
 });
 

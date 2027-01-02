@@ -7,7 +7,8 @@
 import * as THREE from 'three';
 import { Felt } from '../../table/felt.ts';
 import { CARD_W, CARD_H } from '../../table/cards.ts';
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { FELT_COLOR, weaveFor } from './art.ts';
 import { ONCE } from '../../render/paint.ts';
 

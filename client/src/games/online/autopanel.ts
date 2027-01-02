@@ -5,7 +5,8 @@
 // While Auto is chosen the game's main button reads Start autobet or Stop autobet (site.ts paints
 // it), and Space presses it.
 
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { el } from '../../ui/kit.ts';
 import { onOverlayChange, overlayCount } from '../../ui/keyboard.ts';
 import type { SkipDone, SkipPlan } from '../../../../shared/src/games/skip.ts';

@@ -37,6 +37,7 @@ import {
   type LeaderboardResponse,
 } from '../../shared/src/protocol.ts';
 import type { GameId } from '../../shared/src/engine.ts';
+import { BLOCK } from '../../shared/src/money.ts';
 import { CATALOG } from '../../shared/src/games/catalog.ts';
 import { KEEP_DAYS, WIN_RATE_MIN, WIN_RATE_MIN_GAME, addDays, dayKey, vegasDay, weekKey, weekOf, winRateBp } from '../../shared/src/stats.ts';
 
@@ -63,13 +64,15 @@ const TALLY = 'casino_tally INDEXED BY idx_casino_tally_key_n';
 
 /**
  * Net worth, spelled exactly as its expression index is (SQLite only uses the index for the same
- * expression): the balance, chips on tables and the bank (bank6's migration 0007: banked is
- * savings, open deposits and the Casino Index at cost).
+ * expression): a fortune's blocks (migration 0010), the balance, chips on tables and the bank (bank6's
+ * migration 0007: banked is savings, open deposits and the Casino Index at cost). It gives the order;
+ * the figure shown is WEALTH and the blocks, added up exactly where it is shown.
  */
-const WORTH = 'balance + in_play + banked';
-const WORTH_INDEX = 'idx_casino_accounts_networth';
+const WORTH = `blocks * ${BLOCK} + balance + in_play + banked`;
+const WORTH_INDEX = 'idx_casino_accounts_fortune';
+const WEALTH = 'balance + in_play + banked';
 /** The same, on a named row ("me.balance + me.in_play"). */
-const worthOf = (row: string) => WORTH.split(' + ').map((col) => `${row}.${col}`).join(' + ');
+const on = (row: string, sql: string) => sql.replace(/[a-z_]+/g, (col) => `${row}.${col}`);
 
 /** One board read through an index: the top rows, and one player's value and how many are ahead. */
 const gameStats = (col: 'net' | 'biggest_win' | 'rounds', index: string, down = false) => ({
@@ -86,15 +89,15 @@ const gameStats = (col: 'net' | 'biggest_win' | 'rounds', index: string, down = 
 
 export const SQL = {
   richestTop: `
-    SELECT id, ${WORTH} AS v
+    SELECT id, ${WEALTH} AS v, blocks
       FROM casino_accounts INDEXED BY ${WORTH_INDEX}
      WHERE ${WORTH} > 0
      ORDER BY ${WORTH} DESC, id
      LIMIT ?1`,
   richestPlace: `
-    SELECT ${worthOf('me')} AS v,
+    SELECT ${on('me', WEALTH)} AS v, me.blocks AS blocks,
            (SELECT COUNT(*) FROM casino_accounts AS o INDEXED BY ${WORTH_INDEX}
-             WHERE ${worthOf('o')} > ${worthOf('me')}) AS ahead
+             WHERE ${on('o', WORTH)} > ${on('me', WORTH)}) AS ahead
       FROM casino_accounts AS me
      WHERE me.id = ?1`,
   biggestWinTop: `
@@ -130,9 +133,9 @@ export const SQL = {
   tallyPlaceDown: `
     SELECT me.v AS v, (SELECT COUNT(*) FROM ${TALLY} WHERE key = ?2 AND n < me.v) AS ahead
       FROM (SELECT COALESCE((SELECT n FROM casino_tally WHERE account_id = ?1 AND key = ?2), 0) AS v) AS me`,
-  /** Every player's rounds, wagered and net over all their games. */
+  /** Every player's rounds, wagered and net over all their games (TOTAL: a SUM past 2^63 is an error, and the board with it). */
   statsTotals: `
-    SELECT account_id AS id, SUM(rounds) AS r, SUM(wagered) AS w, SUM(net) AS n FROM casino_stats
+    SELECT account_id AS id, TOTAL(rounds) AS r, TOTAL(wagered) AS w, TOTAL(net) AS n FROM casino_stats
      GROUP BY account_id`,
   /** Players with at least ?3 on rounds key ?1, and their wins key ?2. */
   rateRows: `
@@ -165,7 +168,7 @@ export const SQL = {
 // ---------------------------------------------------------------------------------------------
 // Boards as data
 
-type Row = { id: number; v: number; of?: number };
+type Row = { id: number; v: number; of?: number; blocks?: number };
 
 /** Bigger is better (1), or more negative is (-1: the losers' boards). */
 type Dir = 1 | -1;
@@ -266,6 +269,7 @@ interface Ranked {
   name: string;
   value: number;
   of?: number;
+  blocks?: number;
   rank: number;
 }
 
@@ -273,6 +277,7 @@ interface Place {
   rank: number | null;
   value: number;
   of?: number;
+  blocks?: number;
 }
 
 /** A scanned board: every eligible player, best first, and each one's row by id. */
@@ -305,7 +310,7 @@ function ranked(rows: (Row & { name: string })[]): Ranked[] {
   const out: Ranked[] = [];
   for (const [i, r] of rows.entries()) {
     const above = out[i - 1];
-    out.push({ id: r.id, name: r.name, value: r.v, ...(r.of !== undefined ? { of: r.of } : {}), rank: above && above.value === r.v ? above.rank : i + 1 });
+    out.push({ id: r.id, name: r.name, value: r.v, ...(r.of !== undefined ? { of: r.of } : {}), ...(r.blocks ? { blocks: r.blocks } : {}), rank: above && above.value === r.v && (above.blocks ?? 0) === (r.blocks ?? 0) ? above.rank : i + 1 });
   }
   return out;
 }
@@ -363,7 +368,7 @@ async function readBoards(db: D1Database, specs: Partial<Record<LeaderboardId, B
   for (const b of ids) {
     const s = specs[b]!;
     if (s.kind === 'indexed') {
-      tops[b] = (results[at.get(b)!]!.results as Row[]).map((r) => ({ id: r.id, v: r.v }));
+      tops[b] = (results[at.get(b)!]!.results as Row[]).map((r) => ({ id: r.id, v: r.v, ...(r.blocks ? { blocks: r.blocks } : {}) }));
       continue;
     }
     const list: Row[] = [];
@@ -403,7 +408,7 @@ async function readPlaces(db: D1Database, snap: Snapshot, accountId: number, boa
     out[b] = me ? { rank: 1 + ahead(l.list, me.v, s.dir), value: me.v, ...(me.of !== undefined ? { of: me.of } : {}) } : { rank: null, value: 0 };
   }
   if (indexed.length > 0) {
-    const results = await db.batch<{ v: number; ahead: number }>(
+    const results = await db.batch<{ v: number; ahead: number; blocks?: number }>(
       indexed.map((b) => {
         const [sql, ...args] = (snap.specs[b] as Indexed).place;
         return db.prepare(sql).bind(accountId, ...args);
@@ -413,7 +418,7 @@ async function readPlaces(db: D1Database, snap: Snapshot, accountId: number, boa
       const row = results[i]!.results[0];
       const value = row?.v ?? 0;
       // Nothing to rank (no money, no win, nothing lost, or the account is gone): no place.
-      out[b] = eligible(snap.specs[b]!, { id: accountId, v: value }) ? { rank: 1 + row!.ahead, value } : { rank: null, value: 0 };
+      out[b] = eligible(snap.specs[b]!, { id: accountId, v: value }) ? { rank: 1 + row!.ahead, value, ...(row!.blocks ? { blocks: row!.blocks } : {}) } : { rank: null, value: 0 };
     });
   }
   return out;
@@ -451,9 +456,10 @@ export async function leaderboard(db: D1Database, asker: { id: number; name: str
         name: r.name,
         value: r.value,
         ...(r.of !== undefined ? { of: r.of } : {}),
+        ...(r.blocks ? { blocks: r.blocks } : {}),
         ...(r.id === asker.id ? { you: true as const } : {}),
       })),
-      you: inTop(b) || !place ? null : { rank: place.rank, name: asker.name, value: place.value, ...(place.of !== undefined ? { of: place.of } : {}) },
+      you: inTop(b) || !place ? null : { rank: place.rank, name: asker.name, value: place.value, ...(place.of !== undefined ? { of: place.of } : {}), ...(place.blocks ? { blocks: place.blocks } : {}) },
     };
   }
   return { boards, ...(game ? { game } : {}), age: now - s.at };

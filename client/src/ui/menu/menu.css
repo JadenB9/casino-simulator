@@ -64,7 +64,7 @@
 .sheet-head { display: flex; align-items: center; gap: 16px; padding: 16px 20px 15px 24px; background: rgba(var(--lift-rgb), 0.045); }
 .sheet-titles { flex: 1; min-width: 0; }
 .sheet-title { margin: 0; font-family: var(--display); font-size: 22px; font-weight: 700; line-height: 1.2; color: var(--ink-hi); overflow-wrap: anywhere; }
-.sheet-sub { margin: 4px 0 0; font-size: 15px; color: var(--ink-3); }
+.sheet-sub { margin: 4px 0 0; font-size: 15px; color: var(--ink-3); overflow-wrap: anywhere; }
 .sheet-sub.err { color: var(--lose); }
 .sheet-body { padding: 18px 24px 22px; overflow: auto; overscroll-behavior: contain; }
 .sheet-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 18px; }

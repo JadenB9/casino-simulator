@@ -7,7 +7,8 @@
 // The deck's children keep one order, which slots.css lays out per screen by position: insert,
 // pays, sep, coin, down, bet, up, max, sep, auto, spin, net.
 
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { el, button } from '../../ui/kit.ts';
 import { wait } from '../../table/tween.ts';
 import { mountAutoDeck, type AutoDeck } from './autodeck.ts';

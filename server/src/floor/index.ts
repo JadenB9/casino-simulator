@@ -266,7 +266,7 @@ export class CasinoFloor extends DurableObject<Env> {
   }
 
   /** 2.0: the easter egg (egg.ts), to every tab of whoever said it. */
-  private async sayHello(ws: WebSocket, asked: Cents): Promise<void> {
+  private async sayHello(ws: WebSocket, asked: bigint): Promise<void> {
     const att = ws.deserializeAttachment() as FloorAtt | null;
     if (!att || !this.bucketsFor(ws).misc.take()) return;
     const now = Date.now();

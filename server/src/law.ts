@@ -42,6 +42,7 @@ import { INMATE_IDS, THEFT_FIRST_MS, THEFT_GAP_MS, nearestInmate, theftAmount } 
 import type { Presence } from './floor/presence.ts';
 import { SPAWN } from './floor/presence.ts';
 import { escrowsOf } from './db.ts';
+import { moved } from './fortune.ts';
 import type { CasinoTable } from './table/host.ts';
 
 /** What a table tells the floor about someone winning too much there. */
@@ -254,13 +255,14 @@ export class Law {
     this.nextTheft.set(accountId, now + between(THEFT_GAP_MS));
     try {
       const db = this.env.DB;
+      // (with blocks beside it (fortune.ts) the balance alone is over $10 trillion: the most, all the same)
       const acct = await db.prepare(`SELECT balance FROM casino_accounts WHERE id = ?1`).bind(accountId).first<{ balance: number }>();
       const amount = theftAmount(acct?.balance ?? 0);
       if (amount <= 0) return;
       const op = `theft:${accountId}:${now}`;
       await db.batch([
         db.prepare(`INSERT INTO casino_orders (op_id, account_id, item, price, created_at) VALUES (?1, ?2, 'inmate-theft', ?3, ?4)`).bind(op, accountId, amount, now),
-        db.prepare(`UPDATE casino_accounts SET balance = balance - ?2, rev = rev + 1 WHERE id = ?1`).bind(accountId, amount),
+        db.prepare(`UPDATE casino_accounts SET ${moved('-?2')}, rev = rev + 1 WHERE id = ?1`).bind(accountId, amount),
       ]);
       const inmate = INMATE_IDS.indexOf(nearestInmate(me.x / 100, me.z / 100, now));
       this.tell({ k: 'theft', id: accountId, name: me.name, staff: null, why: null, inmate, amount, x: me.x / 100, z: me.z / 100 });
@@ -306,7 +308,7 @@ export class Law {
             db
               .prepare(`INSERT INTO casino_orders (op_id, account_id, item, price, created_at) SELECT ?1, ?2, 'bail-out', ?3, ?4 WHERE EXISTS (SELECT 1 FROM casino_jail WHERE id = ?5 AND released_at IS NULL)`)
               .bind(op, payer, owed, now, row.id),
-            db.prepare(`UPDATE casino_accounts SET balance = balance - ?2, rev = rev + 1 WHERE id = ?1 AND EXISTS (SELECT 1 FROM casino_orders WHERE op_id = ?3)`).bind(payer, owed, op),
+            db.prepare(`UPDATE casino_accounts SET ${moved('-?2')}, rev = rev + 1 WHERE id = ?1 AND EXISTS (SELECT 1 FROM casino_orders WHERE op_id = ?3)`).bind(payer, owed, op),
           ]);
           if (!res[1]!.meta.changes) return 'They aren’t in jail.';
         } catch {

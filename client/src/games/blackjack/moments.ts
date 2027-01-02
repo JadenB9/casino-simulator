@@ -1,7 +1,7 @@
 // Which blackjack rounds get a celebration, as a pure function of the seat's settled round, so the
 // rule (never for a return at or below the stake) is unit tested.
 
-import { formatMoney } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import type { SpotView } from '../../../../shared/src/games/blackjack/protocol.ts';
 import type { Moment } from '../../table/celebrate.ts';
 

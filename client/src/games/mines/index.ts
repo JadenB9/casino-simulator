@@ -10,7 +10,8 @@
 import './mines.css';
 import type { GameClientModule, TableView } from '../contract.ts';
 import type { GameEvent } from '../../../../shared/src/engine.ts';
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { TILES, MIN_MINES, MAX_MINES, gemsOf, multiplier, gemsChance } from '../../../../shared/src/games/mines/rules.ts';
 import type { MinesView } from '../../../../shared/src/games/mines/engine.ts';
 import { el } from '../../ui/kit.ts';

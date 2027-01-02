@@ -7,7 +7,8 @@
 
 import './dice.css';
 import type { GameClientModule, TableView } from '../contract.ts';
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { GRID, MIN_CHANCE, MAX_CHANCE, RETURN_ROLLS, winCount, targetFor } from '../../../../shared/src/games/dice/rules.ts';
 import type { DiceView, RollEvent } from '../../../../shared/src/games/dice/engine.ts';
 import { tween, ease } from '../../table/tween.ts';

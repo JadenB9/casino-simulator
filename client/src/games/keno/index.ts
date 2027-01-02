@@ -6,7 +6,8 @@
 
 import './keno.css';
 import type { GameClientModule, TableView } from '../contract.ts';
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { NUMBERS, MAX_PICKS, RISKS, RISK_NAMES, PAYS, hitChance, type Risk } from '../../../../shared/src/games/keno/rules.ts';
 import type { KenoEvent, KenoView } from '../../../../shared/src/games/keno/engine.ts';
 import { wait } from '../../table/tween.ts';

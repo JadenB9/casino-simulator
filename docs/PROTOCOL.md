@@ -164,6 +164,7 @@ up, and before paying a feat), so the numbers can trail a table still in play.
 type Profile = {
   id: number; name: string; look: Look; createdAt: number;
   balance: number; inPlay: number; rev: number;             // cents; inPlay = chips on tables
+  blocks?: number;                                          // and this many times $10 trillion (only with any)
   tables: { tableId: string; game: GameId; escrow: number; stack?: number }[];
   loansTaken: number; loans: { amount: number; at: number }[];
   stats: {
@@ -302,6 +303,8 @@ type BankState = { now: number; balance: number; inPlay: number; rev: number; ba
 ```
 
 ## Socket tickets
+
+(Wherever a message or an answer carries `balance`, an account past $20 trillion has `blocks` beside it.)
 
 Sockets never carry the 30-day token. Right before each connection attempt the client asks for a
 ticket for the path it is about to open (`POST /ticket {target}` with the token, `target` being

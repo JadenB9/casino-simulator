@@ -6,7 +6,7 @@
 
 import './menu.css';
 import type { Profile } from '../../../../shared/src/protocol.ts';
-import { formatMoney } from '../../../../shared/src/money.ts';
+import { formatFortune, formatMoney } from '../../../../shared/src/money.ts';
 import { titleOf } from '../../../../shared/src/feats.ts';
 import { savedQuality } from '../../render/engine3d.ts';
 import { el } from '../kit.ts';
@@ -17,6 +17,7 @@ import { glyph, type GlyphName } from './glyphs.ts';
 import { keycap, playMoneyNote } from './parts.ts';
 import { overlayCount } from './sheet.ts';
 import { outfitName } from '../editor/palettes.ts';
+import { wallet } from '../../app/fortune.ts';
 
 export interface MenuDeps {
   root: HTMLElement;
@@ -118,7 +119,7 @@ export function mountMenu(deps: MenuDeps): MenuHandle {
     const wears = (p && titleOf(p.look.title)?.reward.title) ?? '';
     say(worn, wears);
     worn.hidden = !wears;
-    say(balance, formatMoney(p?.balance ?? 0));
+    say(balance, formatFortune(wallet(p)));
     say(onTables, formatMoney(p?.inPlay ?? 0));
     tablesTile.hidden = !p || p.inPlay === 0;
     say(facts.get('enter')!, online === null ? '' : `${online.toLocaleString('en-US')} online`);

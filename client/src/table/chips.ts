@@ -6,7 +6,7 @@
 // on the felt under it.
 
 import * as THREE from 'three';
-import { CHIPS, chipBreakdown, type ChipSpec, type Cents } from '../../../shared/src/money.ts';
+import { CHIPS, chipPile, type ChipSpec, type Cents } from '../../../shared/src/money.ts';
 import { tween, ease } from './tween.ts';
 import { GroundShadow, shadowPlane, softRect, type ShadowShape } from './shadow.ts';
 import { calm } from '../app/comfort.ts';
@@ -16,6 +16,8 @@ import { ONCE } from '../render/paint.ts';
 export const CHIP_R = 0.0197; // 39 mm across, the standard casino chip
 export const CHIP_H = 0.0033;
 const MAX_STACK = 20;
+/** And four columns to a pile, which is as many as stand clear of each other. */
+const MAX_CHIPS = 4 * MAX_STACK;
 const high = savedQuality() === 'high';
 /** Dyed clay gives back less light than the screen's colours do: their hues hold under the lamp. */
 const CLAY = high ? '#cfcfcf' : '#ffffff';
@@ -411,7 +413,7 @@ export class ChipStack extends THREE.Group {
       // a pile's instances are its own (the geometry and materials are shared)
       if (child instanceof THREE.InstancedMesh) child.dispose();
     }
-    const { stacks } = chipBreakdown(amount);
+    const stacks = chipPile(amount, MAX_CHIPS);
     let column = 0;
     let height = 0;
     let n = 0;

@@ -30,6 +30,8 @@ let textEl: HTMLElement | null = null;
 let keyEl: HTMLElement | null = null;
 let current: HTMLElement | null = null;
 let showTimer = 0;
+/** While a tip is up: its control may be taken off the page (its sheet closed), and nothing says so. */
+let watch = 0;
 let warmUntil = 0;
 /** When Tab (or an arrow) last moved focus: focus that came by keyboard shows the tip. */
 let navAt = -1e9;
@@ -109,10 +111,13 @@ function show(el: HTMLElement): void {
   b.classList.toggle('still', calm());
   // the next frame, so the fade starts from where it now stands
   requestAnimationFrame(() => current === el && b.classList.add('on'));
+  clearInterval(watch);
+  watch = window.setInterval(() => !el.isConnected && hide(), 200);
 }
 
 function hide(): void {
   clearTimeout(showTimer);
+  clearInterval(watch);
   if (current) {
     restoreTitle(current);
     if (box?.classList.contains('on')) warmUntil = performance.now() + WARM_MS;

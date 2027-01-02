@@ -222,6 +222,8 @@ export interface FloorWorld extends World {
   onShowCar(cb: (car: string) => void): void;
   /** 2.1: with the floor up and drawing: what the boot didn't wait for (the show car's full model, the guests). */
   dress(): Promise<void>;
+  /** 2.2.5: one of everything to wear, as it was made ready at the start (none when your model didn't come). */
+  readonly wardrobe: THREE.Group | null;
   useFx(o: { self?: () => number | null; marquee?: Marquee | null; tally?: { mesh: THREE.Mesh } | null }): void;
   /** The effects and statues themselves (for the dev floor and the checks). */
   readonly fx: FxPlayer;
@@ -701,6 +703,7 @@ export async function createWorld(engine: Engine3D, opts: WorldOptions = {}): Pr
     setStatues: (list) => fx.setStatues(list),
     setPaidToday: (total) => lounge.setToday(total),
     onShowCar: (cb) => showCars.onLook(cb),
+    wardrobe: clothes?.group ?? null,
     dress: () => (dressed ??= (async () => {
       await quiet();
       if (quality === 'high') await sharpenPictures(tex, aniso, (t) => renderer.initTexture(t));

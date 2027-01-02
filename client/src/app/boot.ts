@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import * as api from '../net/api.ts';
 import { session } from './session.ts';
 import { TableSession } from './table-session.ts';
-import { Engine3D, savedQuality } from '../render/engine3d.ts';
+import { Engine3D, isMobile, savedQuality } from '../render/engine3d.ts';
 import { updateTweens } from '../table/tween.ts';
 import { loadCards } from '../table/cards.ts';
 import { TableStage, type Pose } from '../table/stage.ts';
@@ -46,6 +46,8 @@ import type { Person } from '../world/characters.ts'; // v6 law6
 // v6 cars6: the valet lot, the curb and the garage (world/cars/), the valet's panel (ui/cars/)
 import { Cars } from '../world/cars/index.ts';
 import { openValet } from '../ui/cars/valet.ts';
+import { DEFAULT_LOOK } from '../../../shared/src/look.ts';
+import { sparing, warmRooms } from '../ui/rooms.ts';
 import * as carsApi from '../ui/cars/api.ts';
 import { serverNow } from '../net/clock.ts';
 import { carItem } from '../../../shared/src/items.ts';
@@ -71,7 +73,8 @@ export async function boot(): Promise<void> {
   engine.onFrame((dt) => updateTweens(dt));
   const sfx = new Sfx();
   // A saved login is checked while the floor loads, not after it.
-  const saved = api.savedToken() ? api.me().catch(() => null) : Promise.resolve(null);
+  const saved = api.comeBack();
+  saved.catch(() => {}); // (start() answers for it)
   let app: App | null = null;
   // nothing is drawn behind the loading screen (see Engine3D.paused)
   engine.paused = true;
@@ -326,7 +329,13 @@ class App {
 
   async start(saved: Promise<Profile | null>): Promise<void> {
     this.world.player.setEnabled(false);
-    const profile = await saved;
+    let profile: Profile | null;
+    try {
+      profile = await saved;
+    } catch {
+      // still logged in, only the casino didn't answer
+      return this.halt("The casino isn't answering", "You're still logged in here. Check your connection and try again in a moment.", 'Try again');
+    }
     const back = takeSpot();
     if (profile) {
       session.set(profile);
@@ -342,7 +351,6 @@ class App {
       else this.showMenu();
       return;
     }
-    api.forgetToken();
     this.showLogin();
   }
 
@@ -435,8 +443,23 @@ class App {
 
   /** 2.1: the guests and the rest of what comes in once the floor is up (once; world.dress). */
   private dressFloor(): void {
+    if (this.dressed) return;
+    this.dressed = true;
     void this.world.dress().catch((err) => console.warn('the guests stayed home', err));
+    // 2.2.5: the boutique's, the valet's and the editor's rooms, so none of them stands still when it opens
+    void warmRooms({
+      renderer: this.engine.renderer,
+      scene: this.engine.scene,
+      characters: this.world.characterFactory,
+      wardrobe: this.world.wardrobe,
+      cars: this.cars.mats,
+      look: session.profile?.look ?? DEFAULT_LOOK,
+    })
+      .catch((err) => console.warn('the rooms are made ready as they open', err))
+      // (a phone has less room for what may never be looked at)
+      .then(() => (isMobile() || sparing() ? undefined : this.world.city.ahead()));
   }
+  private dressed = false;
 
   /**
    * The slow pass across the floor behind login and the menu. Screens call it when they mount and
@@ -578,7 +601,7 @@ class App {
       atTable: () => this.table !== null || this.world.seated !== null,
     });
     // v6 celebs6: a celebrity's tip and a gift box land in the balance; their notices show while you walk the floor
-    this.world.life.celebs.useApp({ money: (m) => session.balance(m.balance, m.inPlay, m.rev, m.amount), sfx: this.sfx, onFloor: () => this.hud !== null && this.table === null && this.world.seated === null && overlayCount() === 0, snapper: this.engine });
+    this.world.life.celebs.useApp({ money: (m) => session.balance(m, m.amount), sfx: this.sfx, onFloor: () => this.hud !== null && this.table === null && this.world.seated === null && overlayCount() === 0, snapper: this.engine });
     // v6 bank6: money from other players, told on the floor (ui/bank/notices.ts)
     this.bankOff = bankNotices({ link, inbox: () => bankApi.bank().then((s) => s.inbox), me: api.me, setProfile: (p) => session.set(p), say: (t) => toast(t, 'info', 6000), sfx: this.sfx });
   }
@@ -666,7 +689,7 @@ class App {
     hud.addTool({ id: 'bar', button: shopButton('bar', 'Bar', () => this.openBarMenu()), label: 'Bar', group: 'shop', order: 30, keywords: 'drinks food order cocktails waiter' });
     // v6 celebs6: the daily bonus (its button, and its sheet on arrival while today's is waiting)
     const slot = document.createElement('div');
-    this.daily = mountDaily({ root: this.ui, bar: slot, api: dailyApi, money: (m) => session.balance(m.balance, m.inPlay, m.rev, m.amount), sfx: this.sfx });
+    this.daily = mountDaily({ root: this.ui, bar: slot, api: dailyApi, money: (m) => session.balance(m, m.amount), sfx: this.sfx });
     const gift = slot.querySelector<HTMLButtonElement>('.daily-btn');
     if (gift) hud.addTool({ id: 'daily', button: gift, label: 'Daily bonus', group: 'shop', order: 40, keywords: 'gift streak claim reward' });
     // v6 feats6: the achievements, their cup in More and your title under your name

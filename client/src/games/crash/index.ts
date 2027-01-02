@@ -11,7 +11,8 @@
 import './crash.css';
 import type { GameClientModule, TableView } from '../contract.ts';
 import type { GameEvent } from '../../../../shared/src/engine.ts';
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { CAP, MIN_AUTO, MAX_AUTO, timeTo, multAt } from '../../../../shared/src/games/crash/rules.ts';
 import { BETTING_MS, type CrashView, type CrashViewBet } from '../../../../shared/src/games/crash/engine.ts';
 import { serverNow } from '../../net/clock.ts';

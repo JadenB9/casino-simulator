@@ -4,7 +4,8 @@
 // element.style from code is fine).
 
 import { el } from '../../ui/kit.ts';
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { diceTotal, isTriple, sorted, describeRoll } from '../../../../shared/src/games/sicbo/rules.ts';
 import { PIPS } from './art.ts';
 import { putTip, uiArea } from '../../ui/area.ts';

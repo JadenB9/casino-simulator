@@ -2,7 +2,7 @@
 // falls under, and the day it's headed by), amounts typed as dollars, rates as percentages. Pure,
 // so the tests can read them.
 
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import { fortune, formatMoney, type Cents } from '../../../../shared/src/money.ts';
 import { FUND_NAME, formatPrice, formatUnits, termOf, type StatementLine } from '../../../../shared/src/bank.ts';
 import { STATUE, barItem, carItem, effectItem, emoteItem, wornItem } from '../../../../shared/src/items.ts';
 import { gunItem } from '../../../../shared/src/arms.ts';
@@ -15,7 +15,7 @@ import { CATALOG, isGameId } from '../../../../shared/src/games/catalog.ts';
  */
 export function parseDollars(text: string): Cents | null {
   const t = text.trim().replace(/^\$/, '').replace(/,/g, '');
-  if (!/^\d{1,13}(\.\d{0,2})?$/.test(t) || t === '') return null;
+  if (!/^\d{1,14}(\.\d{0,2})?$/.test(t) || t === '') return null;
   const [whole, frac = ''] = t.split('.');
   return Number(whole) * 100 + Number(frac.padEnd(2, '0'));
 }
@@ -134,9 +134,9 @@ export function dayHeading(at: number, today: Date): string {
 }
 
 /** The line's amount as the statement shows it: the change to checking, or else to the bank account. */
-export function lineAmount(l: StatementLine): Cents {
+export function lineAmount(l: StatementLine): Cents | bigint {
   if (l.src === 'bank' && (l.kind === 'interest')) return l.banked;
-  return l.cash;
+  return l.cashBlocks ? fortune(l.cash, l.cashBlocks) : l.cash;
 }
 
 /** "in 3 h 20 min", "in 45 s", or "now" */

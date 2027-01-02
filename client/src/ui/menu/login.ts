@@ -125,6 +125,7 @@ export function mountLogin(deps: LoginDeps): Closable {
   note.append(
     el('span', 'login-note-lead', 'New name? Pick a password and this name is yours.'),
     document.createTextNode(' Played here before passwords? The first one you pick claims your name.'),
+    el('span', 'login-note-stay', 'You stay logged in on this browser for a week. On a shared computer, log out from the main menu when you leave.'),
   );
   // Before the floor's lights are ever seen: the switch for anyone who needs them steady.
   const steady = el('button', 'calm-switch');

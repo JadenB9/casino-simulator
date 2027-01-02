@@ -9,9 +9,9 @@
 
 import './bank.css';
 import type { Profile, ProfileBank } from '../../../../shared/src/protocol.ts';
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import { formatFortune, fortune, formatMoney, type Cents } from '../../../../shared/src/money.ts';
 import {
-  DEPOSIT_CAP, DEPOSIT_MAX_OPEN, DEPOSIT_MIN, EARLY_FEE_PPM, FUND_CAP, FUND_DAY_DRIFT, FUND_DAY_VOL, FUND_MIN, FUND_NAME, INTEREST_DEN, REFILL_BELOW, REFILL_TO, SAVINGS_TIERS,
+  DEPOSIT_CAP, DEPOSIT_MAX_OPEN, DEPOSIT_MIN, EARLY_FEE_PPM, FUND_CAP, FUND_DAY_DRIFT, FUND_DAY_VOL, FUND_MIN, FUND_NAME, INTEREST_DEN, REFILL_BELOW, REFILL_TO, SAVINGS_MOST, SAVINGS_TIERS,
   SEND, TERMS, accrue, depositInterest, earlyFee, formatPrice, formatUnits, interestWeight, nextPayday, notYet, refillFor, unitsFor, valueOf, type BankState, type DepositView,
   type MarketResponse, type Received, type StatementLine, type TermId,
 } from '../../../../shared/src/bank.ts';
@@ -23,6 +23,7 @@ import * as realBank from './api.ts';
 import type { BankApi } from './api.ts';
 import { PriceChart } from './chart.ts';
 import { dayHeading, describe, lineAmount, lineGroup, parseDollars, percent, termLabel, until, type LineGroup } from './words.ts';
+import { wallet, withMoney } from '../../app/fortune.ts';
 
 export type BankPane = 'checking' | 'savings' | 'deposits' | 'fund' | 'send' | 'statement';
 
@@ -66,14 +67,22 @@ function standing(p: Profile, s: BankState | null): Note & { canAsk: boolean } {
   const banked = inBank(p, s);
   const total = p.balance + chips + banked;
   // Over the line without the tables: nothing on any table can change that.
-  if (p.balance + banked >= REFILL_BELOW) return { text: notYet(total, chips, banked), kind: '', canAsk: false };
+  if (p.balance + banked >= REFILL_BELOW) return { text: notYet(fortune(total, p.blocks), chips, banked), kind: '', canAsk: false };
   if (!sure) {
     // The bank asks each table what those chips are worth now, so let the player ask.
     return { text: `${formatMoney(chips)} went onto tables. The bank counts those chips at what they are worth now when you ask.`, kind: '', canAsk: true };
   }
   const add = refillFor(total);
-  if (add === 0) return { text: notYet(total, chips, banked), kind: '', canAsk: false };
+  if (add === 0) return { text: notYet(fortune(total, p.blocks), chips, banked), kind: '', canAsk: false };
   return { text: `You have ${formatMoney(total)} in all. The bank will add ${formatMoney(add)}.`, kind: 'ok', canAsk: true };
+}
+
+/** An amount in the statement: a fortune in words, its every figure on pointing at it. */
+function figure(cls: string, amount: Cents | bigint | null, sign = false): HTMLElement {
+  const text = amount === null ? '' : `${sign && amount > 0 ? '+' : ''}${formatFortune(amount)}`;
+  const e = el('span', `money ${cls}`.trim(), text);
+  if (amount !== null && /[a-z]/.test(text)) e.title = formatMoney(amount, { sign });
+  return e;
 }
 
 const TAKE = `Top up to ${formatMoney(REFILL_TO)}`;
@@ -174,13 +183,13 @@ function btn(label: string, cls = ''): HTMLButtonElement {
   return b;
 }
 
-/** "Checking  $1,200.00" under a field; clicking fills the field with it. */
-function fill(label: string, field: Field, amount: () => Cents): { b: HTMLButtonElement; paint(): void } {
+/** "Checking  $1,200.00" under a field; clicking fills the field with it (`all`: what it holds, when more than can go). */
+function fill(label: string, field: Field, amount: () => Cents, all: () => Cents | bigint = amount): { b: HTMLButtonElement; paint(): void } {
   const b = el('button', 'bank-fill');
   b.type = 'button';
   b.addEventListener('click', () => field.set(amount()));
   const paint = () => {
-    b.replaceChildren(el('span', '', label), el('span', 'money', formatMoney(amount())));
+    b.replaceChildren(el('span', '', label), el('span', 'money', formatFortune(all())));
     b.disabled = amount() <= 0;
   };
   paint();
@@ -219,6 +228,8 @@ function previewRow(label: string): { root: HTMLElement; show(text: string | nul
 
 /** "$1,200 → $950" */
 const move = (from: Cents, to: Cents) => `${formatMoney(from)} → ${formatMoney(to)}`;
+/** The same for checking, which may be a fortune: now, and with `by` more or less. */
+const moveChecking = (s: BankState, by: Cents) => `${formatFortune(wallet(s))} → ${formatFortune(wallet(s) + BigInt(by))}`;
 
 interface Pane {
   root: HTMLElement;
@@ -297,12 +308,12 @@ export function openBank(deps: BankDeps): Closable {
     skew = s.now - Date.now();
     loading.remove();
     const p = deps.session.profile;
-    if (p && (p.balance !== s.balance || p.rev !== s.rev || p.bank?.worth !== s.worth || p.bank?.gain !== s.gain)) {
-      deps.session.set({ ...p, balance: s.balance, inPlay: s.inPlay, rev: Math.max(p.rev, s.rev), bank: profileBank(s) });
+    if (p && (p.balance !== s.balance || p.blocks !== s.blocks || p.rev !== s.rev || p.bank?.worth !== s.worth || p.bank?.gain !== s.gain)) {
+      deps.session.set({ ...withMoney(p, { ...s, rev: Math.max(p.rev, s.rev) }), bank: profileBank(s) });
     }
-    sheet.sub.textContent = `Net worth ${formatMoney(s.worth)}`;
+    sheet.sub.textContent = `Net worth ${formatMoney(fortune(s.worth, s.blocks))}`;
     const open = s.deposits.filter((d) => d.closedAt === undefined).reduce((t, d) => t + d.principal, 0);
-    railItems.get('checking')!.amount.textContent = formatMoney(s.balance);
+    railItems.get('checking')!.amount.textContent = formatFortune(wallet(s));
     railItems.get('savings')!.amount.textContent = formatMoney(s.savings.balance);
     railItems.get('deposits')!.amount.textContent = formatMoney(open);
     railItems.get('fund')!.amount.textContent = formatMoney(s.fund.value);
@@ -412,7 +423,9 @@ export function openBank(deps: BankDeps): Closable {
     let note: Note | null = null;
     const render = (p: Profile | null) => {
       if (!p) return;
-      bal.value.textContent = formatMoney(p.balance);
+      bal.value.textContent = formatMoney(wallet(p));
+      // (every figure of it, on two lines where it needs them)
+      bal.tile.classList.toggle('long', bal.value.textContent.length > 22);
       tables.value.textContent = formatMoney(onTables(p).chips);
       loans.value.textContent = String(p.loansTaken);
       where.replaceChildren();
@@ -510,7 +523,7 @@ export function openBank(deps: BankDeps): Closable {
     tierRows.push({ row: above, from, upTo: Infinity });
     const field = amountField('Amount', 'bank-sav-amt');
     const fills = el('div', 'bank-fills');
-    const fromChecking = fill('Checking', field, () => state?.balance ?? 0);
+    const fromChecking = fill('Checking', field, () => Math.min(state?.balance ?? 0, SAVINGS_MOST - (state?.savings.balance ?? 0)), () => wallet(state));
     const fromSavings = fill('Savings', field, () => state?.savings.balance ?? 0);
     fills.append(fromChecking.b, fromSavings.b);
     const preview = el('div', 'bank-preview bank-rows');
@@ -559,10 +572,11 @@ export function openBank(deps: BankDeps): Closable {
         return;
       }
       field.problem(null);
-      const canIn = amount <= s.balance;
+      const room = SAVINGS_MOST - s.savings.balance;
+      const canIn = amount <= s.balance && amount <= room;
       const canOut = amount <= s.savings.balance;
-      pin.show(canIn ? `checking ${move(s.balance, s.balance - amount)} · savings ${move(s.savings.balance, s.savings.balance + amount)}, earning ${formatMoney(perDay(s.savings.balance + amount))} a day` : `more than your checking holds (${formatMoney(s.balance)})`, !canIn);
-      pout.show(canOut ? `savings ${move(s.savings.balance, s.savings.balance - amount)} · checking ${move(s.balance, s.balance + amount)}` : `more than your savings hold (${formatMoney(s.savings.balance)})`, !canOut);
+      pin.show(canIn ? `checking ${moveChecking(s, -amount)} · savings ${move(s.savings.balance, s.savings.balance + amount)}, earning ${formatMoney(perDay(s.savings.balance + amount))} a day` : amount > room ? `savings hold up to ${formatMoney(SAVINGS_MOST)}; ${formatMoney(room)} more fits` : `more than your checking holds (${formatMoney(s.balance)})`, !canIn);
+      pout.show(canOut ? `savings ${move(s.savings.balance, s.savings.balance - amount)} · checking ${moveChecking(s, amount)}` : `more than your savings hold (${formatMoney(s.savings.balance)})`, !canOut);
       put.disabled = !canIn;
       takeOut.disabled = !canOut;
     };
@@ -630,7 +644,7 @@ export function openBank(deps: BankDeps): Closable {
     }
     const field = amountField('Amount', 'bank-dep-amt');
     const fills = el('div', 'bank-fills');
-    const fromChecking = fill('Checking', field, () => state?.balance ?? 0);
+    const fromChecking = fill('Checking', field, () => state?.balance ?? 0, () => wallet(state));
     fills.append(fromChecking.b);
     const pre = el('p', 'bank-preview');
     const line = status();
@@ -674,7 +688,7 @@ export function openBank(deps: BankDeps): Closable {
         return;
       }
       const interest = depositInterest(amount, t);
-      pre.textContent = `Pays ${formatMoney(amount + interest)} (${formatMoney(interest)} interest) on ${shortFmt.format(now() + t.ms)}. Checking after: ${formatMoney((s?.balance ?? 0) - amount)}.`;
+      pre.textContent = `Pays ${formatMoney(amount + interest)} (${formatMoney(interest)} interest) on ${shortFmt.format(now() + t.ms)}. Checking after: ${formatMoney(wallet(s) - BigInt(amount))}.`;
     };
     field.input.addEventListener('input', preview);
     preview();
@@ -690,7 +704,7 @@ export function openBank(deps: BankDeps): Closable {
     const rows = new Map<string, { bar: HTMLElement; left: HTMLElement; action: HTMLButtonElement; d: DepositView; card: HTMLElement }>();
     const close = (d: DepositView, b: HTMLButtonElement) => {
       const matured = now() >= d.maturesAt;
-      const go = () => void act(b, line, `close:${d.id}`, (op) => bank.closeDeposit(d.id, op), (s) => (matured ? `Repaid ${formatMoney(d.principal + d.interest)}.` : `Broken early: ${formatMoney(d.principal - earlyFee(d.principal))} back.`) + ` Checking: ${formatMoney(s.balance)}.`);
+      const go = () => void act(b, line, `close:${d.id}`, (op) => bank.closeDeposit(d.id, op), (s) => (matured ? `Repaid ${formatMoney(d.principal + d.interest)}.` : `Broken early: ${formatMoney(d.principal - earlyFee(d.principal))} back.`) + ` Checking: ${formatMoney(wallet(s))}.`);
       if (matured) return go();
       const yes = btn('Break it', 'primary');
       const no = btn('Keep it', 'ghost');
@@ -804,7 +818,7 @@ export function openBank(deps: BankDeps): Closable {
     stats.append(units.tile, value.tile, cost.tile, gain.tile);
     const field = amountField('Amount', 'bank-fund-amt');
     const fills = el('div', 'bank-fills');
-    const fromChecking = fill('Checking', field, () => state?.balance ?? 0);
+    const fromChecking = fill('Checking', field, () => state?.balance ?? 0, () => wallet(state));
     const holding = fill('Holding', field, () => state?.fund.value ?? 0);
     fills.append(fromChecking.b, holding.b);
     const preview = el('div', 'bank-preview bank-rows');
@@ -856,10 +870,10 @@ export function openBank(deps: BankDeps): Closable {
       if (amount < FUND_MIN) buyWhy = `buys start at ${formatMoney(FUND_MIN)}`;
       else if (amount > s.balance) buyWhy = `more than your checking holds (${formatMoney(s.balance)})`;
       else if (s.fund.cost + amount > FUND_CAP) buyWhy = `the ${FUND_NAME} takes ${formatMoney(FUND_CAP)} per player at cost; ${formatMoney(Math.max(0, FUND_CAP - s.fund.cost))} more fits`;
-      pbuy.show(buyWhy ?? `about ${formatUnits(unitsFor(amount, p))} units at ${formatPrice(p)} · checking ${move(s.balance, s.balance - amount)}`, !!buyWhy);
+      pbuy.show(buyWhy ?? `about ${formatUnits(unitsFor(amount, p))} units at ${formatPrice(p)} · checking ${moveChecking(s, -amount)}`, !!buyWhy);
       if (s.fund.units === 0) psell.show("you don't hold any to sell", true);
-      else if (amount >= s.fund.value) psell.show(`all of it, ${formatMoney(valueOf(s.fund.units, p))} · checking ${move(s.balance, s.balance + valueOf(s.fund.units, p))}`);
-      else psell.show(`${formatMoney(amount)} of your ${formatMoney(s.fund.value)} · checking ${move(s.balance, s.balance + amount)}`);
+      else if (amount >= s.fund.value) psell.show(`all of it, ${formatMoney(valueOf(s.fund.units, p))} · checking ${moveChecking(s, valueOf(s.fund.units, p))}`);
+      else psell.show(`${formatMoney(amount)} of your ${formatMoney(s.fund.value)} · checking ${moveChecking(s, amount)}`);
       buyB.disabled = !!buyWhy;
       sellB.disabled = s.fund.units === 0;
     };
@@ -872,9 +886,9 @@ export function openBank(deps: BankDeps): Closable {
     sellB.addEventListener('click', () => {
       const amount = field.value();
       if (!amount) return line.show({ text: 'Type an amount in dollars.', kind: 'err' });
-      void act(sellB, line, `sell:${amount}`, (op) => bank.sell(amount, op), (s) => `Sold at ${formatPrice(s.fund.price)}. Checking: ${formatMoney(s.balance)}.`).then((ok) => ok && field.clear());
+      void act(sellB, line, `sell:${amount}`, (op) => bank.sell(amount, op), (s) => `Sold at ${formatPrice(s.fund.price)}. Checking: ${formatMoney(wallet(s))}.`).then((ok) => ok && field.clear());
     });
-    sellAll.addEventListener('click', () => void act(sellAll, line, 'sell:all', (op) => bank.sell('all', op), (s) => `Sold everything at ${formatPrice(s.fund.price)}. Checking: ${formatMoney(s.balance)}.`));
+    sellAll.addEventListener('click', () => void act(sellAll, line, 'sell:all', (op) => bank.sell('all', op), (s) => `Sold everything at ${formatPrice(s.fund.price)}. Checking: ${formatMoney(wallet(s))}.`));
     let lastStep = -1;
     return {
       root,
@@ -940,7 +954,7 @@ export function openBank(deps: BankDeps): Closable {
       else if (amount && amount < SEND.min) bad = `Transfers start at ${formatMoney(SEND.min)}.`;
       else if (amount && s && amount > s.send.sendable) bad = s.send.sendable > 0 ? `You can send up to ${formatMoney(s.send.sendable)} now.` : "You can't send money now.";
       field.problem(bad);
-      after.textContent = amount && !bad && s ? `After this: checking ${move(s.balance, s.balance - amount)}${name ? `, and ${name} gets ${formatMoney(amount)}` : ''}.` : '';
+      after.textContent = amount && !bad && s ? `After this: checking ${moveChecking(s, -amount)}${name ? `, and ${name} gets ${formatMoney(amount)}` : ''}.` : '';
       go.disabled = !s || s.send.sendable <= 0 || !!bad || !!to.hint.textContent;
     };
     for (const i of [to.input, field.input, note.input]) i.addEventListener('input', check);
@@ -965,10 +979,10 @@ export function openBank(deps: BankDeps): Closable {
       const yes = btn(`Send ${formatMoney(amount)}`, 'primary');
       const no = btn('Cancel', 'ghost');
       const who = to.input.value.trim();
-      const bal = state?.balance ?? 0;
+      const bal = wallet(state);
       const m = modal(
         'Confirm the transfer',
-        [`${formatMoney(amount)} to ${who}${note.input.value.trim() ? `, "${note.input.value.trim()}"` : ''}. Transfers can't be taken back.`, `Checking after: ${formatMoney(bal - amount)}.`],
+        [`${formatMoney(amount)} to ${who}${note.input.value.trim() ? `, "${note.input.value.trim()}"` : ''}. Transfers can't be taken back.`, `Checking after: ${formatMoney(bal - BigInt(amount))}.`],
         [no, yes],
         () => m.close(),
       );
@@ -1050,8 +1064,8 @@ export function openBank(deps: BankDeps): Closable {
           el('span', 'bank-line-date', timeFmt.format(l.at)),
           text,
           el('span', 'bank-line-acct', d.account),
-          el('span', `money bank-line-amt ${amount > 0 ? 'win' : ''}`.trim(), amount === 0 ? '' : formatMoney(amount, { sign: true })),
-          el('span', 'money bank-line-bal', l.cash === 0 ? '' : formatMoney(l.balance)),
+          figure(`bank-line-amt ${amount > 0 ? 'win' : ''}`, amount === 0 ? null : amount, true),
+          figure('bank-line-bal', l.cash === 0 && !l.cashBlocks ? null : fortune(l.balance, l.blocks)),
         );
         body.append(row);
       }
@@ -1065,7 +1079,7 @@ export function openBank(deps: BankDeps): Closable {
         body.append(empty);
       }
       // a purchases filter adds them up: the history of what you've bought
-      const spent = shown.reduce((t, l) => t + (lineAmount(l) < 0 ? -lineAmount(l) : 0), 0);
+      const spent = shown.reduce((t, l) => t + (lineAmount(l) < 0 ? -Number(lineAmount(l)) : 0), 0);
       summary.textContent = group === 'purchases' && shown.length ? `${shown.length} ${shown.length === 1 ? 'purchase' : 'purchases'} loaded, ${formatMoney(spent)} in all.` : '';
     };
     const load = () => {

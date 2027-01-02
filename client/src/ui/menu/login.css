@@ -73,6 +73,7 @@ body.calm .enter-spin { animation-duration: 2.4s; }
 .front-aside { display: grid; gap: 10px; padding-top: 16px; border-top: 1px solid rgba(var(--accent-rgb), 0.14); }
 .login-note { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ink-3); }
 .login-note-lead { display: block; margin-bottom: 2px; color: var(--ink-2); }
+.login-note-stay { display: block; margin-top: 6px; }
 .front-aside .calm-switch { justify-self: start; margin-top: 0; }
 
 @media (max-height: 820px) {

@@ -3,7 +3,7 @@
 
 import type { GameId } from '../../../../shared/src/engine.ts';
 import { CATALOG } from '../../../../shared/src/games/catalog.ts';
-import { formatMoney } from '../../../../shared/src/money.ts';
+import { formatFortune, formatMoney } from '../../../../shared/src/money.ts';
 import { GAME_LEADERBOARDS, LEADERBOARDS, type LeaderboardId } from '../../../../shared/src/protocol.ts';
 import { WIN_RATE_MIN, WIN_RATE_MIN_GAME, formatRate } from '../../../../shared/src/stats.ts';
 
@@ -228,16 +228,16 @@ export function boardsOf(game: GameId | null): readonly LeaderboardId[] {
 }
 
 /** A board value as the sheet writes it. */
-export function formatValue(unit: Unit, v: number): string {
+export function formatValue(unit: Unit, v: number | bigint): string {
   switch (unit) {
     case 'money':
-      return formatMoney(v);
+      return formatFortune(v);
     case 'signed':
       return formatMoney(v, { sign: true });
     case 'count':
       return v.toLocaleString('en-US');
     case 'rate':
-      return formatRate(v);
+      return formatRate(Number(v));
   }
 }
 

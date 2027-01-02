@@ -13,7 +13,7 @@
 import './hud.css';
 import { tips } from '../../app/tips.ts';
 import { isTyping, overlayCount, topPanel } from '../keyboard.ts';
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import { formatFortune, fortune, formatMoney, type Cents } from '../../../../shared/src/money.ts';
 import type { Profile } from '../../../../shared/src/protocol.ts';
 import { el, toast } from '../kit.ts';
 import type { Closable, SessionLike, SfxLike } from '../menu/deps.ts';
@@ -33,6 +33,7 @@ import { openPalette, type Command, type Palette } from './palette.ts';
 import { hideTooltip, installTooltips } from './tooltip.ts';
 import { mountFps } from './display.ts';
 import { openNotes } from '../feed/notes.ts';
+import { wallet } from '../../app/fortune.ts';
 
 export type { HudTool, ToolGroup } from './tools.ts';
 export type { Command } from './palette.ts';
@@ -116,16 +117,20 @@ function toolButton(name: IconName, label: string, onClick: () => void): HTMLBut
 }
 
 /** Rolls a money readout to its new value instead of jumping. */
-function roller(target: HTMLElement): (to: Cents) => void {
-  let shown: Cents | null = null;
+function roller(target: HTMLElement): (to: bigint) => void {
+  let shown: bigint | null = null;
   let raf = 0;
   let flash = 0;
+  const say = (v: bigint) => {
+    // (few decimals: it runs, and the bar's width with it)
+    target.textContent = formatFortune(v, 3);
+  };
   return (to) => {
     cancelAnimationFrame(raf);
     const from = shown;
     if (from === null || from === to || calm()) {
       shown = to;
-      target.textContent = formatMoney(to);
+      say(to);
       return;
     }
     // the lit tick starts over on the next frame (no layout read to restart it now)
@@ -133,12 +138,12 @@ function roller(target: HTMLElement): (to: Cents) => void {
     cancelAnimationFrame(flash);
     flash = requestAnimationFrame(() => target.classList.add('tick'));
     const start = performance.now();
-    const ms = Math.min(900, 350 + Math.log10(Math.abs(to - from) + 1) * 90);
+    const ms = Math.min(900, 350 + Math.log10(Math.abs(Number(to - from)) + 1) * 90);
     const step = (now: number) => {
       const t = Math.min(1, (now - start) / ms);
       const e = 1 - Math.pow(1 - t, 3);
-      shown = t === 1 ? to : Math.round(from + (to - from) * e);
-      target.textContent = formatMoney(shown);
+      shown = t === 1 ? to : from + ((to - from) * BigInt(Math.round(e * 1e6))) / 1_000_000n;
+      say(shown);
       if (t < 1) raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
@@ -472,13 +477,13 @@ export function mountHud(deps: HudDeps): Hud {
   // Session net: won or lost at play since the HUD came up (ui/hud/net.ts): the bank's top-ups
   // aren't winnings and the boutique's and the bar's prices aren't losses.
   const startedAt = Date.now();
-  const start = netStart(deps.session.profile, deps.session.spent ?? 0);
+  const start = netStart(deps.session.profile, deps.session.spent ?? 0n);
   let seat: { stack: Cents; escrow: Cents } | null = null;
   let netTimer = 0;
 
   const currentNet = () => {
     const p = deps.session.profile;
-    return p ? sessionNet(p, start, seat, deps.session.spent ?? 0) : null;
+    return p ? sessionNet(p, start, seat, deps.session.spent ?? 0n) : null;
   };
   // v6.1 casino61: the play reminder and the loss limit, on the same figures
   const reminder = mountReminder({ root: deps.root, startedAt, net: currentNet, onBreak: deps.onBreak });
@@ -504,19 +509,19 @@ export function mountHud(deps: HudDeps): Hud {
 
   // v7.1: at a table, net worth is what you had off it: your worth when you sat down less the
   // buy-in, held still until you stand up (the table's own tile counts the chips meanwhile)
-  let lastWorth = 0;
-  let seatedWorth: Cents | null = null;
+  let lastWorth = 0n;
+  let seatedWorth: bigint | null = null;
   const paint = (p: Profile) => {
     who.textContent = p.name;
     if (who instanceof HTMLButtonElement) who.setAttribute('aria-label', `Profile: ${p.name}`);
-    rollBalance(p.balance);
-    const w = p.bank?.worth ?? p.balance + p.inPlay;
+    rollBalance(wallet(p));
+    const w = fortune(p.bank?.worth ?? p.balance + p.inPlay, p.blocks);
     lastWorth = w;
     if (seatedWorth !== null) {
       worth.tile.hidden = false;
       rollWorth(seatedWorth);
     } else {
-      worth.tile.hidden = w === p.balance;
+      worth.tile.hidden = w === wallet(p);
       if (!worth.tile.hidden) rollWorth(w);
     }
     scheduleSession();
@@ -575,10 +580,13 @@ export function mountHud(deps: HudDeps): Hud {
         const p = deps.session.profile;
         if (p) paint(p);
       } else {
-        if (seat === null) seatedWorth = Math.max(0, lastWorth - (escrow ?? stack));
+        if (seat === null) {
+          const off = lastWorth - BigInt(escrow ?? stack);
+          seatedWorth = off > 0n ? off : 0n;
+        }
         seat = { stack, escrow: escrow ?? seat?.escrow ?? stack };
         table.tile.hidden = false;
-        rollTable(stack);
+        rollTable(BigInt(stack));
       }
       scheduleSession();
     },

@@ -1,7 +1,7 @@
 // Which Pai Gow hands get a celebration, as a pure function of the settlement, so the rule (never
 // for a return at or below what was risked) is unit tested.
 
-import { formatMoney } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import { type FortunePays, type Setting, type Settlement, FIVE_ACES, FORTUNE_NAMES, QUADS, STRAIGHT_FLUSH, category, highName, highScore } from '../../../../shared/src/games/paigow/rules.ts';
 import type { Moment, Tier } from '../../table/celebrate.ts';
 

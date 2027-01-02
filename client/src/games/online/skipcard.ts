@@ -2,7 +2,8 @@
 // the way as a line, and the few numbers worth knowing. It stays until the next bet, its own Close
 // or another run.
 
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import type { SkipDone } from '../../../../shared/src/games/skip.ts';
 import { el } from '../../ui/kit.ts';
 import { actionButton, multText } from './screen.ts';

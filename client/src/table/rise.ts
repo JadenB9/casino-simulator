@@ -5,7 +5,8 @@
 
 import './rise.css';
 import type * as THREE from 'three';
-import { formatMoney, type Cents } from '../../../shared/src/money.ts';
+import type { Cents } from '../../../shared/src/money.ts';
+import { formatMoney } from './money.ts';
 import { el } from '../ui/kit.ts';
 import { calm } from '../app/comfort.ts';
 import type { TableStage } from './stage.ts';

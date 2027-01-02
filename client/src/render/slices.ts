@@ -31,6 +31,7 @@ export function breath(): Promise<void> {
 
 interface Program {
   getUniforms(): unknown;
+  isReady(): boolean;
 }
 
 const seen = new WeakSet<object>();
@@ -38,12 +39,14 @@ const seen = new WeakSet<object>();
 /**
  * A linked shader is looked through the first time something is drawn with it (its uniforms, its
  * attributes: a few ms each, the graphics process waited for every time). This does it beforehand
- * for every one that's been made, `gentle`: a slice a frame, or else as fast as the page allows.
+ * for every one that's been made, `gentle`: a slice a frame, or else as fast as the page allows. One
+ * that's still being made is left to whoever asked for it: looking would wait for it.
  */
 export async function firstUse(renderer: THREE.WebGLRenderer, gentle: boolean): Promise<void> {
   const list = (renderer.info.programs ?? []).filter((p) => !seen.has(p)) as unknown as (Program & object)[];
   let t = performance.now();
   for (const p of list) {
+    if (!p.isReady()) continue;
     seen.add(p);
     p.getUniforms();
     if (performance.now() - t < (gentle ? SLICE_MS : 40)) continue;

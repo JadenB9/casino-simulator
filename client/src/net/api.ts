@@ -1,6 +1,8 @@
-// The account HTTP API. The token lives in sessionStorage, so each tab is its own player (open
-// a second tab and log in as someone else); the last name used is remembered in localStorage for
-// a one-click "Continue as ...".
+// The account HTTP API. The token is each tab's own (sessionStorage), and since 2.2.5 this browser
+// keeps the last login for a week as well (localStorage): a new tab, or the casino opened again days
+// later, is that player at once. A tab that has logged in as someone else stays someone else. The
+// week starts over each time you come back (the token itself is good for 30 days), and logging out
+// forgets it. The last name used is remembered apart from that, for "Continue as ...".
 
 import type {
   CheckAnswerResponse, CheckResponse, // v6 bot6
@@ -15,6 +17,9 @@ export const API_ORIGIN: string = __API_ORIGIN__;
 
 const TOKEN_KEY = 'casino.token';
 const NAME_KEY = 'casino.lastName';
+const KEPT_KEY = 'casino.login';
+/** How long a browser stays logged in without anyone coming back. */
+export const KEEP_LOGIN_MS = 7 * 24 * 60 * 60_000;
 
 export class ApiError extends Error {
   constructor(readonly status: number, readonly body: HttpError) {
@@ -30,16 +35,53 @@ function store(kind: 'session' | 'local'): Storage | null {
   }
 }
 
+/** This tab's login, or the one this browser kept (which is this tab's from then on). */
 export function savedToken(): string | null {
-  return store('session')?.getItem(TOKEN_KEY) ?? null;
+  const own = store('session')?.getItem(TOKEN_KEY);
+  if (own) return own;
+  const kept = keptToken();
+  if (kept) put('session', TOKEN_KEY, kept);
+  return kept;
+}
+
+function keptToken(): string | null {
+  const local = store('local');
+  const raw = local?.getItem(KEPT_KEY);
+  if (!raw) return null;
+  try {
+    const k = JSON.parse(raw) as { token?: unknown; until?: unknown };
+    // (never longer than a week from now, whatever the computer's clock did in between)
+    if (typeof k.token === 'string' && typeof k.until === 'number' && k.until > Date.now() && k.until <= Date.now() + KEEP_LOGIN_MS) return k.token;
+  } catch {
+    /* not ours */
+  }
+  local?.removeItem(KEPT_KEY);
+  return null;
+}
+
+/** Keep this tab's login for a week from now. */
+function keepLogin(): void {
+  const token = store('session')?.getItem(TOKEN_KEY);
+  if (token) put('local', KEPT_KEY, JSON.stringify({ token, until: Date.now() + KEEP_LOGIN_MS }));
+}
+
+/** (A browser that is full or keeps nothing just doesn't remember.) */
+function put(kind: 'session' | 'local', key: string, value: string): void {
+  try {
+    store(kind)?.setItem(key, value);
+  } catch {
+    /* not kept */
+  }
 }
 
 export function lastName(): string | null {
   return store('local')?.getItem(NAME_KEY) ?? null;
 }
 
+/** Logged out: neither this tab nor this browser knows who was here. */
 export function forgetToken(): void {
   store('session')?.removeItem(TOKEN_KEY);
+  store('local')?.removeItem(KEPT_KEY);
 }
 
 async function call<T>(path: string, init: RequestInit & { token?: string | null } = {}): Promise<T> {
@@ -74,7 +116,32 @@ export async function login(name: string, password: string): Promise<Profile> {
   const r = await call<LoginResponse>('login', { method: 'POST', body: JSON.stringify({ name, password }), token: null });
   store('session')?.setItem(TOKEN_KEY, r.token);
   store('local')?.setItem(NAME_KEY, r.profile.name);
+  keepLogin();
   return r.profile;
+}
+
+/**
+ * Whoever is still logged in here, or null when nobody is (or the login has run out, which forgets
+ * it). When the casino can't be reached it asks a few times, then throws and forgets nothing: a bad
+ * connection is no reason to log anyone out.
+ */
+export async function comeBack(waits: readonly number[] = [800, 2_000, 4_000]): Promise<Profile | null> {
+  if (!savedToken()) return null;
+  for (let i = 0; ; i++) {
+    try {
+      const p = await me();
+      keepLogin();
+      return p;
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        forgetToken();
+        return null;
+      }
+      const wait = waits[i];
+      if (wait === undefined) throw err;
+      await new Promise((r) => setTimeout(r, wait));
+    }
+  }
 }
 
 let deleting = false;

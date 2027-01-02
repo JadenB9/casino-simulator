@@ -2,7 +2,7 @@
 // few seconds. The bills are drawn on one canvas and gone with it; with less motion asked for
 // (app/comfort.ts) only the words show.
 
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import { formatFortune } from '../../../../shared/src/money.ts';
 import { calm } from '../../app/comfort.ts';
 import { el } from '../kit.ts';
 
@@ -12,12 +12,12 @@ const HOLD_MS = 5_000;
 
 let up: HTMLElement | null = null;
 
-export function helloMoney(root: HTMLElement, amount: Cents, sfx?: { play(name: string, opts?: { volume?: number }): void; readonly muted: boolean }): void {
+export function helloMoney(root: HTMLElement, amount: bigint, sfx?: { play(name: string, opts?: { volume?: number }): void; readonly muted: boolean }): void {
   // the next one takes the place of one still up
   up?.remove();
   const words = (up = el('div', 'celebrate panel tier-huge'));
   words.setAttribute('role', 'status');
-  words.append(el('div', 'celebrate-title', 'Hello!'), el('div', 'celebrate-sub', `${formatMoney(amount)} is yours. Spend it badly.`));
+  words.append(el('div', 'celebrate-title', 'Hello!'), el('div', 'celebrate-sub', `${formatFortune(amount, 3)} is yours. Spend it badly.`));
   root.append(words);
   for (let i = 0; i < 6; i++) setTimeout(() => sfx?.play(i % 2 ? 'chips-stack' : 'chips-collide', { volume: 0.7 }), i * 170);
   setTimeout(() => words.classList.add('out'), HOLD_MS);

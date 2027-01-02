@@ -47,7 +47,8 @@ server/src/        Cloudflare Worker + Durable Objects
   transfer.ts      buy-in / cash-out / top-up (loan) batches and applyTransfer()
   floor/           CasinoFloor: presence.ts, directory.ts
   table/           CasinoTable: host.ts (engine host, outbox, deadlines), party.ts (lobby/leader)
-server/migrations/ the D1 schema (0001 published to the site as 014_casino.sql, 000N as 0(13+N)_casino_*)
+server/migrations/ the D1 schema (shipped to the site under the numbers in scripts/build.mjs: 0001 as
+                   014_casino.sql, 0010 as 042_casino_fortune.sql)
 client/src/
   net/             sockets with jittered reconnect, typed messages, snapshot interpolation, clock
   world/           floor scene, props, lighting, character, controller, camera, stations
@@ -66,6 +67,23 @@ cents in larger steps (place 6/8 in $6 units, lay bets in $2/$3/$6 units, like a
 minimums), and the table enforces those steps. Hold'em pots that don't split evenly give the
 odd chip to the first winner left of the button. Payouts are otherwise exact: no breakage,
 which is what lets the measured house edge match the published one.
+
+### Fortunes
+
+There is no limit on what a player may have. A JavaScript number counts whole cents exactly only to
+about $90 trillion, so past $20 trillion an account keeps whole **blocks** of $10 trillion apart
+(`BLOCK` in `shared/src/money.ts`, `casino_accounts.blocks`, 0010), and `balance` stays between one
+block and two: always exact, and always enough for anything the casino sells or deals. Every UPDATE
+that moves a balance takes its SET from `moved()` (`server/src/fortune.ts`), which carries between the
+two in the same statement, so an overdraft is still `balance_nonneg` refusing. With no blocks nothing
+is different, and messages leave `blocks` out. To show or add up what somebody has, use `fortune()`
+(a bigint; `wallet()` in the client), never `balance` alone. The most there can be is
+9,000,000,000,000,000 blocks, $90 octillion.
+
+`formatMoney` shows every figure; `formatFortune` goes over to words from a quadrillion dollars
+("$12.5 quadrillion"); `client/src/table/money.ts` says "$1T" at a table on a phone. Seats, savings and
+a single buy-in have ceilings of their own (`CHIPS_MOST`, `SAVINGS_MOST`, `BUY_IN_MOST`), so what a
+table or the bank adds up stays exact as a number.
 
 ### Chips at the table
 
@@ -209,9 +227,12 @@ name takes more misses than one address can send, so nobody can lock a player ou
 single connection. "Per address" means per IP, and per /64 for IPv6, where one user can take a
 fresh address from their /64 for every request.
 
-The client keeps the token in `sessionStorage`, so two tabs can be two different players, and
-remembers the last name (never the password) in `localStorage`: "Continue as ..." fills in the
-name and asks only for its password.
+The client keeps the token in `sessionStorage`, so two tabs can be two different players. Since 2.2.5
+the browser also keeps its last login in `localStorage` for a week (`casino.login`, the token and when
+to forget it), started over at each visit: a new tab, or the casino opened days later, goes straight to
+the menu. Logging out, a token the server no longer takes, or a week without a visit forgets it. The
+last name is remembered apart from that (never the password): "Continue as ..." fills in the name and
+asks only for its password.
 
 ## CasinoFloor (one object, "main")
 
@@ -386,6 +407,12 @@ statistical test checks the crypto source itself.
 - **Light**: the casino's is traced ahead of time from its own lamps (`npm run bake`, into
   `client/public/assets/light/`) and read by every lit material on both qualities. Run it again
   after moving a room, a big piece or a lamp; `client/src/world/README.md` says how it works.
+- **Rooms apart** (`render/apart.ts`): the boutique's showroom, the valet's studio and the dressing
+  room have lamps of their own, and a lamp more or less used to mean every shader in view was made again
+  while the page stood still. They are on a camera layer of their own now, each with the same number of
+  lamps, so `warmRooms()` (`app/boot.ts`) makes their shaders once somebody is on the floor, one at a
+  time and beside the game; `RoomApart` shows each thing as its shader is ready and never waits. On a
+  computer the street, the roof and the apartment are made ready after them (`world/city ahead()`).
 - **Reconnect** with full-jitter backoff (0.5 s doubling to 30 s). A reconnect to a table
   gets the whole table state, so nothing is replayed.
 - **Theme** (`app/theme.ts`, `styles/theme.css`): the 2D layer (login and menu, HUD, sheets, panels,
@@ -452,7 +479,8 @@ they can see `sight.ts`. The floor's side is `server/src/law.ts`:
 sits (`cash` the balance, `saved`, `locked`, `units`/`cost`) and `gain`. Per account:
 
 ```
-balance            = SUM(ledger.amount) - SUM(items.price) - SUM(orders.price) + SUM(bank.cash)
+balance + blocks*B = SUM(ledger.amount) + SUM(ledger.blocks)*B - SUM(items.price)
+                     - SUM(orders.price) + SUM(bank.cash)          (B: a block, see Fortunes)
 savings.balance    = SUM(bank.saved)
 open principal     = SUM(bank.locked)
 holdings.units/cost = SUM(bank.units) / SUM(bank.cost)

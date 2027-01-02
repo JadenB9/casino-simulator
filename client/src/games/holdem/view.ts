@@ -8,7 +8,8 @@ import type { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import type { TableView, TableViewCtx } from '../contract.ts';
 import type { GameEvent } from '../../../../shared/src/engine.ts';
 import type { Card } from '../../../../shared/src/cards.ts';
-import { formatMoney, type Cents } from '../../../../shared/src/money.ts';
+import type { Cents } from '../../../../shared/src/money.ts';
+import { formatMoney } from '../../table/money.ts';
 import type { HoldemView, HoldemEvent, HoldemSeatView } from '../../../../shared/src/games/holdem/protocol.ts';
 import { ACT_MS } from '../../../../shared/src/games/holdem/engine.ts';
 import { HOLDEM_BUY_IN } from '../../../../shared/src/limits.ts';
@@ -28,6 +29,7 @@ import { around } from '../../table/fit.ts';
 import { uiArea } from '../../ui/area.ts';
 import { hideNearChairs } from './model.ts';
 import './holdem.css';
+import { wallet } from '../../app/fortune.ts';
 
 const SVG = 'http://www.w3.org/2000/svg';
 /** A phone, either way up: its plates are smaller (holdem.css). */
@@ -167,7 +169,7 @@ export function mountHoldem(ctx: TableViewCtx): TableView {
   seatPanel.dataset.dock = 'bar';
   ctx.ui.append(seatPanel);
   rebuy.addEventListener('click', async () => {
-    const amount = await kit.askBuyIn({ min: buyIn.min, max: buyIn.max, balance: session.profile?.balance ?? 0, verb: wasSeated ? 'Rebuy' : 'Buy in' });
+    const amount = await kit.askBuyIn({ min: buyIn.min, max: buyIn.max, balance: wallet(session.profile), verb: wasSeated ? 'Rebuy' : 'Buy in' });
     if (amount) link.buyIn(amount);
   });
   leave.addEventListener('click', () => {

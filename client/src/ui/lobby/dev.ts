@@ -107,7 +107,7 @@ function sit(tableId: string, floor: LobbyFloor, pin?: string): void {
         snap = m;
         party?.onTable(m);
       } else if (m.t === 'members') party?.onMembers(m);
-      else if (m.t === 'balance') session.balance(m.balance, m.inPlay, m.rev);
+      else if (m.t === 'balance') session.balance(m);
       else if (m.t === 'err') {
         toast(m.msg, 'err');
         party?.onError();

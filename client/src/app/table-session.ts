@@ -18,6 +18,7 @@ import type { GameEvent } from '../../../shared/src/engine.ts';
 import type { ChatServerMsg, Member, TableServerMsg } from '../../../shared/src/protocol.ts';
 import { CHECK_MSG } from '../../../shared/src/protocol.ts'; // v6 bot6
 import { limitsLabel, limitsOf, limitsParam, sameLimits, type TableLimits } from '../../../shared/src/limits.ts';
+import { wallet } from './fortune.ts';
 import { canTip, tipAmounts } from '../../../shared/src/tip.ts'; // v6.1 casino61
 import { TipControl, thanks } from '../table/tip.ts'; // v6.1 casino61
 
@@ -278,7 +279,7 @@ export class TableSession {
         break;
       }
       case 'balance':
-        session.balance(m.balance, m.inPlay, m.rev);
+        session.balance(m);
         break;
       case 'skip':
         this.skipped(m.aid, m.done);
@@ -361,7 +362,7 @@ export class TableSession {
     const p = session.profile;
     if (this.prompting || !snap || !p) return;
     this.prompting = true;
-    const amount = await this.kit.askBuyIn({ min: snap.meta.config.buyIn.min, max: snap.meta.config.buyIn.max, balance: p.balance });
+    const amount = await this.kit.askBuyIn({ min: snap.meta.config.buyIn.min, max: snap.meta.config.buyIn.max, balance: wallet(p) });
     this.prompting = false;
     if (amount) this.link.buyIn(amount);
   }

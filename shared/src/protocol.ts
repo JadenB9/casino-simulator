@@ -191,6 +191,8 @@ export interface Profile {
   look: Look;
   createdAt: number;
   balance: Cents;
+  /** 2.2.5: whole blocks of $10 trillion beside the balance, when there are any (money.ts `fortune`). */
+  blocks?: number;
   inPlay: Cents;
   rev: number;
   tables: { tableId: string; game: GameId | null; escrow: Cents; stack?: Cents }[];
@@ -205,7 +207,8 @@ export interface Profile {
   bank?: ProfileBank;
 }
 
-// v6 bank6: the bank on the profile. `worth` = balance + inPlay + savings + deposits + fundValue.
+// v6 bank6: the bank on the profile. `worth` = balance + inPlay + savings + deposits + fundValue
+// (the profile's blocks are not in it).
 export interface ProfileBank {
   savings: Cents;
   /** Principal in open term deposits. */
@@ -283,6 +286,7 @@ export interface HttpError {
   error: ErrorCode;
   msg: string;
   balance?: Cents;
+  blocks?: number;
   inPlay?: Cents;
   /** v6 bot6: refused because the Quick check is waiting (open it: GET /api/check). */
   check?: true;
@@ -315,6 +319,8 @@ export interface LeaderboardRow {
   value: number;
   /** winRate: the rounds the rate is out of. */
   of?: number;
+  /** richest: whole blocks of $10 trillion beside the value (money.ts `fortune`). */
+  blocks?: number;
   /** The player who asked. */
   you?: true;
 }
@@ -325,7 +331,7 @@ export interface Leaderboard {
    * The asker's own place when it isn't in `top` (null when it is). `rank` is null while there
    * is nothing to rank: no money, no win yet, too few rounds for a win rate...
    */
-  you: { rank: number | null; name: string; value: number; of?: number } | null;
+  you: { rank: number | null; name: string; value: number; of?: number; blocks?: number } | null;
 }
 
 export interface LeaderboardResponse {
@@ -360,7 +366,7 @@ export interface StatLine {
 export interface StatsResponse {
   name: string;
   createdAt: number;
-  worth: { balance: Cents; inPlay: Cents; total: Cents };
+  worth: { balance: Cents; inPlay: Cents; total: Cents; blocks?: number };
   total: StatLine;
   games: Partial<Record<GameId, StatLine>>;
   /** Net per casino day (Las Vegas), oldest first, STATS_DAYS of them ending today; 0 on a quiet day. */
@@ -710,7 +716,7 @@ export type TableServerMsg =
   | { t: 'members'; members: Member[]; leader: number | null; visibility: 'public' | 'private'; pin?: string; started: boolean; bots?: number }
   | { t: 'ev'; seq: number; events: unknown[]; view: unknown; now: number }
   | { t: 'seat'; status: SeatStatus; stack: Cents; escrow: Cents; seat: number | null }
-  | { t: 'balance'; balance: Cents; inPlay: Cents; rev: number }
+  | { t: 'balance'; balance: Cents; blocks?: number; inPlay: Cents; rev: number }
   /** 2.0: what a skipped run came to (to the one who asked, right after the table as it now stands). */
   | { t: 'skip'; aid: string; done: SkipDone }
   /**
@@ -718,7 +724,7 @@ export type TableServerMsg =
    * reward went to your balance (a 'grant' ledger row): `paid` is how much (it scales with the
    * round's stake, feats.ts cashFor) and `balance` is the money after it.
    */
-  | { t: 'feat'; feat: string; at: number; balance?: { balance: Cents; inPlay: Cents; rev: number }; paid?: Cents }
+  | { t: 'feat'; feat: string; at: number; balance?: { balance: Cents; blocks?: number; inPlay: Cents; rev: number }; paid?: Cents }
   /** v6.1: someone at the table tipped the dealer (everyone at it hears, for the dealer's thanks). */
   | { t: 'tipped'; accountId: number; name: string; amount: Cents }
   | { t: 'closed'; reason: string }
@@ -848,7 +854,7 @@ export type ChatServerMsg =
   /** Why your last line didn't go out. A mute ends at `until` (server time). */
   | { t: 'chat.no'; code: 'RATE_LIMITED' | 'MUTED' | 'BAD_REQUEST'; msg: string; until?: number; now: number }
   /** 2.0: the easter egg (server/src/egg.ts): what it paid, and your money after it. */
-  | { t: 'egg'; amount: Cents; balance: Cents; inPlay: Cents; rev: number };
+  | { t: 'egg'; amount: Cents; amountBlocks?: number; balance: Cents; blocks?: number; inPlay: Cents; rev: number };
 
 export function parseSay(raw: unknown): ChatClientMsg | null {
   // Generous: an emoji is two UTF-16 units, and cleaning (not this) decides what counts.

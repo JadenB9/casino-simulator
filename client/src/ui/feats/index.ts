@@ -35,7 +35,7 @@ const SHOW_BY_MS = 15_000;
 
 export interface FeatsDeps {
   root: HTMLElement;
-  session: SessionLike & { balance?(balance: number, inPlay: number, rev: number): void };
+  session: SessionLike & { balance?(m: NonNullable<TableFeat['balance']>): void };
   sfx?: SfxLike;
   /** GET /feats and the look save; the real ones by default. */
   api?: FeatsApi;
@@ -47,7 +47,7 @@ export interface FeatsDeps {
 export interface TableFeat {
   feat: string;
   at: number;
-  balance?: { balance: number; inPlay: number; rev: number };
+  balance?: { balance: number; blocks?: number; inPlay: number; rev: number };
   /** The cash it paid (it scales with the round's stake): short of the listed amount, the card says so. */
   paid?: number;
 }
@@ -121,7 +121,7 @@ export function mountFeats(deps: FeatsDeps): FeatsUi {
     const p = session.profile;
     const known = !(featOf(feat)?.reward.cash) || (balance !== undefined && paid !== undefined);
     if (known && p && !(p.feats ?? []).some((f) => f.feat === feat)) session.set({ ...p, feats: [...(p.feats ?? []), { feat, at, ...(paid !== undefined ? { paid } : {}) }] });
-    if (balance) deps.session.balance?.(balance.balance, balance.inPlay, balance.rev);
+    if (balance) deps.session.balance?.(balance);
     cards.show(feat, paid);
     sheet?.earned(feat, at, paid);
   };
